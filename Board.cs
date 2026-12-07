@@ -1,8 +1,10 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Input;
 using Avalonia.Media;
 using Avalonia.Media.Immutable;
 using ChessLite;
+using ChessLite.Movement;
 using ChessLite.Primitives;
 
 sealed class Board : Control
@@ -13,8 +15,11 @@ sealed class Board : Control
     static readonly ImmutableSolidColorBrush Letterbox = new(Color.FromRgb(48, 46, 43));
     static readonly ImmutableSolidColorBrush LightSquare = new(Color.FromRgb(240, 217, 181));
     static readonly ImmutableSolidColorBrush DarkSquare = new(Color.FromRgb(181, 136, 99));
+    static readonly ImmutableSolidColorBrush Selection = new(Color.FromArgb(128, 255, 255, 0));
+    static readonly ImmutableSolidColorBrush TargetDot = new(Color.FromArgb(64, 0, 0, 0));
 
     readonly Game _game = new();
+    Square _selected = Square.None;
 
     public override void Render(DrawingContext context)
     {
@@ -27,6 +32,17 @@ sealed class Board : Control
             for (var file = rank & 1; file < 8; file += 2)
             {
                 context.FillRectangle(DarkSquare, CellRect(SquareExtensions.FromRankFile(rank, file)));
+            }
+        }
+
+        if (_selected != Square.None)
+        {
+            context.FillRectangle(Selection, CellRect(_selected));
+            Span<Move> moves = stackalloc Move[218];
+            var count = _game.WriteLegalMovesFrom(_selected, moves);
+            foreach (var move in moves[..count])
+            {
+                context.DrawEllipse(TargetDot, null, CellRect(move.To).Center, 10, 10);
             }
         }
 
@@ -44,6 +60,41 @@ sealed class Board : Control
         }
     }
 
+    protected override void OnPointerPressed(PointerPressedEventArgs e)
+    {
+        if (!e.GetCurrentPoint(this).Properties.IsLeftButtonPressed
+            || _game.GetOutcome() is not null
+            || !BoardTransform().TryInvert(out var toBoard))
+        {
+            return;
+        }
+
+        var point = e.GetPosition(this).Transform(toBoard);
+        if (point.X < 0 || point.Y < 0 || point.X >= BoardSize || point.Y >= BoardSize)
+        {
+            return;
+        }
+
+        var target = SquareExtensions.FromRankFile(7 - (int)(point.Y / Cell), (int)(point.X / Cell));
+        if (_selected != Square.None
+            && (_game.TryGetLegalMove(_selected, target, PromotedPieceType.None, out var move)
+                || _game.TryGetLegalMove(_selected, target, PromotedPieceType.Queen, out move)))
+        {
+            _game.MakeMove(move);
+            _selected = Square.None;
+            if (TopLevel.GetTopLevel(this) is Window window)
+            {
+                window.Title = Status();
+            }
+        }
+        else
+        {
+            _selected = target != _selected && IsSideToMove(_game.Position.PieceAt(target)) ? target : Square.None;
+        }
+
+        InvalidateVisual();
+    }
+
     Matrix BoardTransform()
     {
         var size = Math.Min(Bounds.Width, Bounds.Height);
@@ -54,4 +105,26 @@ sealed class Board : Control
 
     static Rect CellRect(Square square) =>
         new(square.GetFile() * Cell, (7 - square.GetRank()) * Cell, Cell, Cell);
+
+    bool IsSideToMove(PieceType piece) =>
+        piece != PieceType.None && (piece <= PieceType.WhiteKing) == _game.Position.WhiteToMove;
+
+    string Status()
+    {
+        if (_game.GetOutcome() is { } outcome)
+        {
+            return outcome.Termination switch
+            {
+                GameTermination.Checkmate => outcome.Winner == PlayerColor.White ? "Checkmate, White wins" : "Checkmate, Black wins",
+                GameTermination.Stalemate => "Draw by stalemate",
+                GameTermination.InsufficientMaterial => "Draw by insufficient material",
+                GameTermination.FivefoldRepetition => "Draw by fivefold repetition",
+                GameTermination.SeventyFiveMoveRule => "Draw by 75-move rule",
+                _ => throw new ArgumentOutOfRangeException(nameof(outcome)),
+            };
+        }
+
+        var side = _game.Position.WhiteToMove ? "White to move" : "Black to move";
+        return _game.IsInCheck() ? side + " (check)" : side;
+    }
 }
