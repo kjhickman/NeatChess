@@ -18,6 +18,7 @@ sealed class Board : Control
     static readonly ImmutableSolidColorBrush Selection = new(Color.FromArgb(128, 255, 255, 0));
     static readonly ImmutableSolidColorBrush TargetDot = new(Color.FromArgb(64, 0, 0, 0));
     static readonly ImmutableSolidColorBrush DropHover = new(Color.FromArgb(77, 20, 85, 30));
+    static readonly ImmutableSolidColorBrush LastMoveTint = new(Color.FromArgb(105, 155, 199, 0));
     const double GhostOpacity = 0.3;
 
     static readonly RelativeScalar CheckGlowRadius = new(Math.Sqrt(0.5), RelativeUnit.Relative);
@@ -37,6 +38,7 @@ sealed class Board : Control
         new EllipseGeometry(new Rect(0, 0, Cell, Cell).Inflate(Cell * (0.8 * Math.Sqrt(0.5) - 0.5))));
 
     readonly Game _game = new();
+    Move? _lastMove;
     Square _selected = Square.None;
     Drag? _drag;
 
@@ -52,6 +54,12 @@ sealed class Board : Control
             {
                 context.FillRectangle(DarkSquare, CellRect(SquareExtensions.FromRankFile(rank, file)));
             }
+        }
+
+        if (_lastMove is { } last)
+        {
+            context.FillRectangle(LastMoveTint, CellRect(last.From));
+            context.FillRectangle(LastMoveTint, CellRect(last.To));
         }
 
         if (_game.IsInCheck())
@@ -226,13 +234,18 @@ sealed class Board : Control
             return false;
         }
 
+        Play(move);
+        return true;
+    }
+
+    void Play(Move move)
+    {
         _game.MakeMove(move);
+        _lastMove = move;
         if (TopLevel.GetTopLevel(this) is Window window)
         {
             window.Title = Status();
         }
-
-        return true;
     }
 
     Point ToBoard(Point control) =>
