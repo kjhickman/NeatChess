@@ -1,4 +1,5 @@
 using System.Runtime.InteropServices;
+using Avalonia;
 using Avalonia.Media.Imaging;
 using Avalonia.Platform;
 
@@ -25,18 +26,20 @@ sealed class Frame
 
     readonly Rgb[] _pixels;
     readonly int _width;
+    readonly Point _origin;
     readonly double _scale;
     readonly bool _flipped;
 
-    Frame(Rgb[] pixels, int width, double scale, bool flipped)
+    Frame(Rgb[] pixels, int width, Rect boardPixels, bool flipped)
     {
         _pixels = pixels;
         _width = width;
-        _scale = scale;
+        _origin = boardPixels.Position;
+        _scale = boardPixels.Width / BoardWindow.Size;
         _flipped = flipped;
     }
 
-    public static Frame From(WriteableBitmap bitmap, double boardSize, bool flipped)
+    public static Frame From(WriteableBitmap bitmap, Rect boardPixels, bool flipped)
     {
         using var buffer = bitmap.Lock();
         var width = buffer.Size.Width;
@@ -56,14 +59,14 @@ sealed class Frame
             }
         }
 
-        return new Frame(pixels, width, width / boardSize, flipped);
+        return new Frame(pixels, width, boardPixels, flipped);
     }
 
     public Rgb At(string square, double dx = 0, double dy = 0)
     {
         var center = BoardWindow.Center(square, _flipped);
-        var x = (int)((center.X + dx) * _scale);
-        var y = (int)((center.Y + dy) * _scale);
+        var x = (int)(_origin.X + (center.X + dx) * _scale);
+        var y = (int)(_origin.Y + (center.Y + dy) * _scale);
         return _pixels[y * _width + x];
     }
 

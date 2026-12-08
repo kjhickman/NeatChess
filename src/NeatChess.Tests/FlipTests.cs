@@ -32,7 +32,7 @@ public class FlipTests
         board.Flip();
         board.Drag("e2", "e4");
 
-        await Assert.That(board.Title).IsEqualTo("Black to move");
+        await Assert.That(board.Status).IsEqualTo("Black to move");
     }
 
     [Test]
@@ -43,7 +43,7 @@ public class FlipTests
         board.Flip();
         board.Play("g1f3");
 
-        await Assert.That(board.Title).IsEqualTo("Black to move");
+        await Assert.That(board.Status).IsEqualTo("Black to move");
     }
 
     [Test]
@@ -60,7 +60,7 @@ public class FlipTests
 
         using (Assert.Multiple())
         {
-            await Assert.That(board.Title).IsEqualTo("White to move");
+            await Assert.That(board.Status).IsEqualTo("White to move");
             await Assert.That(SelectionCorner(frame, "e2")).IsEqualTo(SelectionCorner(start, "e2"));
         }
     }

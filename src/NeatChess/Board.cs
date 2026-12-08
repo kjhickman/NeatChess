@@ -1,7 +1,6 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
-using Avalonia.Input.Platform;
 using Avalonia.Media;
 using Avalonia.Media.Immutable;
 using ChessLite;
@@ -45,12 +44,13 @@ sealed class Board : Control
 
     readonly GameSession _session;
     Interaction _interaction;
-    TopLevel? _host;
 
     public Board(GameSession session)
     {
         _session = session;
         _session.Changed += OnSessionChanged;
+        Focusable = true;
+        IsTabStop = false;
     }
 
     public override void Render(DrawingContext context)
@@ -276,46 +276,7 @@ sealed class Board : Control
         InvalidateVisual();
     }
 
-    protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
-    {
-        base.OnAttachedToVisualTree(e);
-        _host = TopLevel.GetTopLevel(this);
-        _host?.AddHandler(KeyDownEvent, OnHostKeyDown);
-        ShowStatus();
-    }
-
-    protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
-    {
-        _host?.RemoveHandler(KeyDownEvent, OnHostKeyDown);
-        _host = null;
-        base.OnDetachedFromVisualTree(e);
-    }
-
-    void OnHostKeyDown(object? sender, KeyEventArgs e)
-    {
-        var command = CommandFor(e, Application.Current?.PlatformSettings?.HotkeyConfiguration);
-        if (command == Command.None)
-        {
-            return;
-        }
-
-        e.Handled = true;
-        Cancel();
-        switch (command)
-        {
-            case Command.Flip:
-                _session.Flip();
-                break;
-            case Command.TakeBack:
-                _session.TakeBack();
-                break;
-            case Command.NewGame:
-                _session.NewGame();
-                break;
-        }
-    }
-
-    void Cancel()
+    public void Cancel()
     {
         if (_interaction.IsIdle)
         {
@@ -329,18 +290,8 @@ sealed class Board : Control
     void OnSessionChanged()
     {
         _interaction = Interaction.Idle;
-        ShowStatus();
         InvalidateVisual();
     }
-
-    static Command CommandFor(KeyEventArgs e, PlatformHotkeyConfiguration? hotkeys) => e switch
-    {
-        { KeyModifiers: KeyModifiers.None, Key: Key.F } => Command.Flip,
-        { KeyModifiers: KeyModifiers.None, Key: Key.Escape } => Command.Cancel,
-        { Key: Key.N } when e.KeyModifiers == hotkeys?.CommandModifiers => Command.NewGame,
-        _ when hotkeys?.Undo.Exists(gesture => gesture.Matches(e)) == true => Command.TakeBack,
-        _ => Command.None,
-    };
 
     bool TryMove(GameSession.Turn turn, Square from, Square to)
     {
@@ -357,14 +308,6 @@ sealed class Board : Control
         }
 
         return false;
-    }
-
-    void ShowStatus()
-    {
-        if (_host is Window window)
-        {
-            window.Title = _session.Status;
-        }
     }
 
     Point ToBoard(Point control) =>
@@ -416,8 +359,6 @@ sealed class Board : Control
 
     static PieceType Promoted(PromotedPieceType choice, bool white) =>
         (PieceType)((int)choice + (white ? 0 : PieceType.BlackPawn - PieceType.WhitePawn));
-
-    enum Command : byte { None, Cancel, Flip, TakeBack, NewGame }
 
     readonly struct Interaction
     {

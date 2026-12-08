@@ -8,11 +8,11 @@ public class NewGameTests
     static Rgb SquareCorner(Frame frame, string square) => frame.At(square, -30, -30);
 
     [Test]
-    public async Task Open_NewGame_TitleIsWhiteToMove()
+    public async Task Open_NewGame_StatusIsWhiteToMove()
     {
         using var board = BoardWindow.Open();
 
-        await Assert.That(board.Title).IsEqualTo("White to move");
+        await Assert.That(board.Status).IsEqualTo("White to move");
     }
 
     [Test]

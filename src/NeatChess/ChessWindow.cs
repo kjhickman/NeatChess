@@ -1,0 +1,92 @@
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Input;
+using Avalonia.Interactivity;
+using Avalonia.Layout;
+using Avalonia.Media;
+
+sealed class ChessWindow : Window
+{
+    const double BoardSize = 512;
+    const double PanelWidth = 280;
+    const double Gap = 8;
+
+    readonly GameSession _session = new();
+    readonly Board _board;
+    readonly TextBlock _status = new() { Name = "Status", TextWrapping = TextWrapping.Wrap };
+    readonly (Command Command, Button Button)[] _buttons;
+
+    public ChessWindow()
+    {
+        Title = "NeatChess";
+        Width = BoardSize + PanelWidth;
+        Height = BoardSize;
+
+        _board = new Board(_session);
+        _buttons =
+        [
+            .. Commands.All
+                .Where(command => command.Label is not null)
+                .Select(command => (command, new Button { Content = command.Label })),
+        ];
+        foreach (var (command, button) in _buttons)
+        {
+            button.Click += (_, _) => Run(command);
+        }
+
+        var groups = new StackPanel { Spacing = Gap };
+        foreach (var group in _buttons.GroupBy(entry => entry.Command.Group, entry => entry.Button))
+        {
+            var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = Gap };
+            row.Children.AddRange(group);
+            groups.Children.Add(row);
+        }
+
+        var panel = new DockPanel { LastChildFill = false };
+        DockPanel.SetDock(_status, Dock.Top);
+        DockPanel.SetDock(groups, Dock.Bottom);
+        panel.Children.AddRange([_status, groups]);
+
+        var side = new Border { Width = PanelWidth, Padding = new Thickness(16), Child = panel };
+        var layout = new DockPanel();
+        DockPanel.SetDock(side, Dock.Right);
+        layout.Children.AddRange([side, _board]);
+        Content = layout;
+
+        AddHandler(KeyDownEvent, OnKeyDown, RoutingStrategies.Tunnel);
+        _session.Changed += Refresh;
+        Refresh();
+    }
+
+    void OnKeyDown(object? sender, KeyEventArgs e)
+    {
+        var hotkeys = Application.Current?.PlatformSettings?.HotkeyConfiguration;
+        foreach (var command in Commands.All)
+        {
+            if (command.Key(e, hotkeys))
+            {
+                e.Handled = true;
+                Run(command);
+                return;
+            }
+        }
+    }
+
+    async void Run(Command command)
+    {
+        _board.Cancel();
+        if (command.CanRun(_session))
+        {
+            await command.Run(_session, Clipboard);
+        }
+    }
+
+    void Refresh()
+    {
+        _status.Text = _session.Status;
+        foreach (var (command, button) in _buttons)
+        {
+            button.IsEnabled = command.CanRun(_session);
+        }
+    }
+}

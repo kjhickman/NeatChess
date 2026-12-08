@@ -21,7 +21,7 @@ public class ClickTests
 
         using (Assert.Multiple())
         {
-            await Assert.That(board.Title).IsEqualTo("White to move");
+            await Assert.That(board.Status).IsEqualTo("White to move");
             await Assert.That(SelectionCorner(after, "e7")).IsEqualTo(SelectionCorner(before, "e7"));
         }
     }
@@ -61,7 +61,7 @@ public class ClickTests
 
         board.Play("e2e5");
 
-        await Assert.That(board.Title).IsEqualTo("White to move");
+        await Assert.That(board.Status).IsEqualTo("White to move");
     }
 
     [Test]
@@ -71,7 +71,7 @@ public class ClickTests
 
         board.Play("e2e4");
 
-        await Assert.That(board.Title).IsEqualTo("Black to move");
+        await Assert.That(board.Status).IsEqualTo("Black to move");
     }
 
     [Test]

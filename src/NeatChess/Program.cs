@@ -1,7 +1,6 @@
 using Avalonia;
-using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
-using Avalonia.Controls.Templates;
+using Avalonia.Themes.Fluent2;
 
 static class Program
 {
@@ -12,16 +11,13 @@ static class Program
 
 sealed class App : Application
 {
+    public override void Initialize() => Styles.Add(new Fluent2Theme());
+
     public override void OnFrameworkInitializationCompleted()
     {
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
-            desktop.MainWindow = new Window
-            {
-                Width = 512,
-                Height = 512,
-                Template = new FuncControlTemplate<Window>((_, _) => new Board(new GameSession())),
-            };
+            desktop.MainWindow = new ChessWindow();
         }
 
         base.OnFrameworkInitializationCompleted();

@@ -11,7 +11,7 @@ namespace NeatChess.Tests;
 
 sealed class HeadlessExecutor : ITestExecutor
 {
-    static readonly HeadlessUnitTestSession Session = HeadlessUnitTestSession.StartNew(typeof(TestApp));
+    static readonly HeadlessUnitTestSession Session = HeadlessUnitTestSession.StartNew(typeof(HeadlessApp));
 
     public ValueTask ExecuteTest(TestContext context, Func<ValueTask> action) =>
         new(Session.Dispatch(async () =>
@@ -21,10 +21,10 @@ sealed class HeadlessExecutor : ITestExecutor
         }, context.Execution.CancellationToken));
 }
 
-sealed class TestApp : Application
+static class HeadlessApp
 {
     public static AppBuilder BuildAvaloniaApp() =>
-        AppBuilder.Configure<TestApp>()
+        AppBuilder.Configure<App>()
             .UseSkia()
             .UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false });
 }

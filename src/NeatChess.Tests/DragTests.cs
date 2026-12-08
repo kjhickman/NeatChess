@@ -33,7 +33,7 @@ public class DragTests
 
         board.Drag("e2", "e4");
 
-        await Assert.That(board.Title).IsEqualTo("Black to move");
+        await Assert.That(board.Status).IsEqualTo("Black to move");
     }
 
     [Test]
@@ -46,7 +46,7 @@ public class DragTests
         board.MoveTo(offCenter);
         board.Release(offCenter);
 
-        await Assert.That(board.Title).IsEqualTo("Black to move");
+        await Assert.That(board.Status).IsEqualTo("Black to move");
     }
 
     [Test]
@@ -61,7 +61,7 @@ public class DragTests
 
         using (Assert.Multiple())
         {
-            await Assert.That(board.Title).IsEqualTo("Black to move");
+            await Assert.That(board.Status).IsEqualTo("Black to move");
             await Assert.That(frame.Piece("d5")).IsEquivalentTo(start.Piece("a2"), CollectionOrdering.Matching);
         }
     }
@@ -77,7 +77,7 @@ public class DragTests
 
         using (Assert.Multiple())
         {
-            await Assert.That(board.Title).IsEqualTo("White to move");
+            await Assert.That(board.Status).IsEqualTo("White to move");
             await Assert.That(SelectionCorner(frame, "g1")).IsEqualTo(SelectionCorner(start, "g1"));
             await Assert.That(frame.Piece("g1")).IsEquivalentTo(start.Piece("g1"), CollectionOrdering.Matching);
             await Assert.That(frame.Piece("g3")).IsEquivalentTo(start.Piece("g3"), CollectionOrdering.Matching);
@@ -99,7 +99,7 @@ public class DragTests
 
         using (Assert.Multiple())
         {
-            await Assert.That(board.Title).IsEqualTo("White to move");
+            await Assert.That(board.Status).IsEqualTo("White to move");
             await Assert.That(SelectionCorner(frame, "e2")).IsEqualTo(SelectionCorner(start, "e2"));
         }
     }
@@ -151,7 +151,7 @@ public class DragTests
         using (Assert.Multiple())
         {
             await Assert.That(SelectionCorner(frame, "e2")).IsNotEqualTo(SelectionCorner(start, "e2"));
-            await Assert.That(board.Title).IsEqualTo("Black to move");
+            await Assert.That(board.Status).IsEqualTo("Black to move");
         }
     }
 }

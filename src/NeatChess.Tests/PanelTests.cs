@@ -1,0 +1,151 @@
+using Avalonia.Input;
+using TUnit.Assertions.Enums;
+
+namespace NeatChess.Tests;
+
+public class PanelTests
+{
+    static Rgb Corner(Frame frame, string square) => frame.At(square, -30, -30);
+
+    [Test]
+    public async Task Open_TitleIsNeatChess()
+    {
+        using var board = BoardWindow.Open();
+
+        await Assert.That(board.WindowTitle).IsEqualTo("NeatChess");
+    }
+
+    [Test]
+    public async Task Open_TakebackAndNewGameDisabled()
+    {
+        using var board = BoardWindow.Open();
+
+        using (Assert.Multiple())
+        {
+            await Assert.That(board.IsEnabled("Takeback")).IsFalse();
+            await Assert.That(board.IsEnabled("New game")).IsFalse();
+            await Assert.That(board.IsEnabled("Flip")).IsTrue();
+        }
+    }
+
+    [Test]
+    public async Task Play_EnablesTakebackAndNewGame()
+    {
+        using var board = BoardWindow.Open();
+
+        board.Play("e2e4");
+
+        using (Assert.Multiple())
+        {
+            await Assert.That(board.IsEnabled("Takeback")).IsTrue();
+            await Assert.That(board.IsEnabled("New game")).IsTrue();
+        }
+    }
+
+    [Test]
+    public async Task ClickButton_Takeback_RestoresPositionAndTint()
+    {
+        using var board = BoardWindow.Open();
+        var start = board.Capture();
+        board.Play("e2e4", "e7e5");
+
+        board.ClickButton("Takeback");
+        var frame = board.Capture();
+
+        using (Assert.Multiple())
+        {
+            await Assert.That(board.Status).IsEqualTo("Black to move");
+            await Assert.That(frame.Piece("e7")).IsEquivalentTo(start.Piece("e7"), CollectionOrdering.Matching);
+            await Assert.That(Corner(frame, "e7")).IsEqualTo(Corner(start, "e7"));
+            await Assert.That(Corner(frame, "e2")).IsNotEqualTo(Corner(start, "e2"));
+        }
+    }
+
+    [Test]
+    public async Task ClickButton_NewGame_ResetsStatus()
+    {
+        using var board = BoardWindow.Open();
+        var start = board.Capture();
+        board.Play("e2e4");
+
+        board.ClickButton("New game");
+        var frame = board.Capture();
+
+        using (Assert.Multiple())
+        {
+            await Assert.That(board.Status).IsEqualTo("White to move");
+            await Assert.That(frame.Piece("e2")).IsEquivalentTo(start.Piece("e2"), CollectionOrdering.Matching);
+            await Assert.That(board.IsEnabled("New game")).IsFalse();
+        }
+    }
+
+    [Test]
+    public async Task ClickButton_Flip_DrawsBoardRotated()
+    {
+        using var board = BoardWindow.Open();
+        var start = board.Capture();
+
+        board.ClickButton("Flip");
+        var flipped = board.Capture();
+
+        using (Assert.Multiple())
+        {
+            await Assert.That(flipped.Piece("a1")).IsEquivalentTo(start.Piece("a1"), CollectionOrdering.Matching);
+            await Assert.That(flipped.Piece("e8")).IsEquivalentTo(start.Piece("e8"), CollectionOrdering.Matching);
+        }
+    }
+
+    [Test]
+    public async Task F_WithFlipButtonFocused_FlipsOnce()
+    {
+        using var board = BoardWindow.Open();
+        var start = board.Capture();
+        board.FocusButton("Flip");
+
+        board.Flip();
+        var flipped = board.Capture();
+
+        await Assert.That(flipped.Piece("a1")).IsEquivalentTo(start.Piece("a1"), CollectionOrdering.Matching);
+    }
+
+    [Test]
+    public async Task Undo_WithTakebackFocused_TakesBackOnce()
+    {
+        using var board = BoardWindow.Open();
+        board.Play("e2e4", "e7e5");
+        board.FocusButton("Takeback");
+
+        board.Undo();
+
+        await Assert.That(board.Status).IsEqualTo("Black to move");
+    }
+
+    [Test]
+    [Arguments(Key.Space)]
+    [Arguments(Key.Enter)]
+    public async Task Key_AfterTakebackClickThenBoardMove_KeepsMove(Key key)
+    {
+        using var board = BoardWindow.Open();
+        board.Play("e2e4", "e7e5");
+        board.ClickButton("Takeback");
+        board.Play("e7e5");
+
+        board.Type(key);
+
+        await Assert.That(board.Status).IsEqualTo("White to move");
+    }
+
+    [Test]
+    public async Task Status_AfterMoves_TitleStaysNeatChess()
+    {
+        using var board = BoardWindow.Open();
+
+        board.Play("e2e4", "f7f6", "d1h5");
+
+        using (Assert.Multiple())
+        {
+            await Assert.That(board.Status).IsEqualTo("Black to move (check)");
+            await Assert.That(board.WindowTitle).IsEqualTo("NeatChess");
+        }
+    }
+}

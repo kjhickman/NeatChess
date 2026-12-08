@@ -1,54 +1,46 @@
 using Avalonia;
 using Avalonia.Controls;
-using Avalonia.Controls.Templates;
 using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.Input.Platform;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 
 namespace NeatChess.Tests;
 
 sealed class BoardWindow : IDisposable
 {
-    const int Size = 512;
+    internal const int Size = 512;
     const int Cell = Size / 8;
 
-    readonly Window _window;
+    readonly ChessWindow _window;
     bool _flipped;
 
-    BoardWindow(Window window, Board board)
-    {
-        _window = window;
-        Board = board;
-    }
+    BoardWindow(ChessWindow window) => _window = window;
 
-    public string? Title => _window.Title;
+    public string? WindowTitle => _window.Title;
 
-    public Board Board { get; }
+    public string? Status => _window.GetVisualDescendants().OfType<TextBlock>().Single(text => text.Name == "Status").Text;
+
+    public Board Board => _window.GetVisualDescendants().OfType<Board>().Single();
 
     public static BoardWindow Open()
     {
-        var board = new Board(new GameSession());
-        var window = new Window
-        {
-            Width = Size,
-            Height = Size,
-            Template = new FuncControlTemplate<Window>((_, _) => board),
-        };
+        var window = new ChessWindow();
         window.Show();
         Dispatcher.UIThread.RunJobs();
-        return new BoardWindow(window, board);
+        return new BoardWindow(window);
     }
 
     public static Point Center(string square, bool flipped = false) => flipped
         ? new(('h' - square[0] + 0.5) * Cell, (square[1] - '1' + 0.5) * Cell)
         : new((square[0] - 'a' + 0.5) * Cell, ('8' - square[1] + 0.5) * Cell);
 
-    public void Press(Point at) => Settle(() => _window.MouseDown(at, MouseButton.Left));
+    public void Press(Point at) => Settle(() => _window.MouseDown(ToWindow(at), MouseButton.Left));
 
-    public void MoveTo(Point at) => Settle(() => _window.MouseMove(at));
+    public void MoveTo(Point at) => Settle(() => _window.MouseMove(ToWindow(at)));
 
-    public void Release(Point at) => Settle(() => _window.MouseUp(at, MouseButton.Left));
+    public void Release(Point at) => Settle(() => _window.MouseUp(ToWindow(at), MouseButton.Left));
 
     public void Click(string square)
     {
@@ -91,6 +83,23 @@ sealed class BoardWindow : IDisposable
 
     public void NewGame() => Type(Key.N, Hotkeys.CommandModifiers);
 
+    public bool IsEnabled(string label) => ButtonLabeled(label).IsEnabled;
+
+    public void FocusButton(string label) => Settle(() => ButtonLabeled(label).Focus(NavigationMethod.Tab));
+
+    public void ClickButton(string label)
+    {
+        var button = ButtonLabeled(label);
+        var center = button.TranslatePoint(new Rect(button.Bounds.Size).Center, _window)
+            ?? throw new InvalidOperationException($"The {label} button is not in the window.");
+        Settle(() => _window.MouseDown(center, MouseButton.Left));
+        Settle(() => _window.MouseUp(center, MouseButton.Left));
+        if (label == "Flip")
+        {
+            _flipped = !_flipped;
+        }
+    }
+
     static PlatformHotkeyConfiguration Hotkeys => Application.Current?.PlatformSettings?.HotkeyConfiguration
         ?? throw new InvalidOperationException("The headless platform has no hotkey configuration.");
 
@@ -99,10 +108,24 @@ sealed class BoardWindow : IDisposable
         AvaloniaHeadlessPlatform.ForceRenderTimerTick();
         using var bitmap = _window.CaptureRenderedFrame()
             ?? throw new InvalidOperationException("The headless window rendered no frame.");
-        return Frame.From(bitmap, Size, _flipped);
+        var pixelsPerUnit = bitmap.PixelSize.Width / _window.ClientSize.Width;
+        var board = new Rect(ToWindow(default), ToWindow(new Point(Size, Size)));
+        return Frame.From(bitmap, new Rect(board.Position * pixelsPerUnit, board.Size * pixelsPerUnit), _flipped);
     }
 
     public void Dispose() => _window.Close();
+
+    Button ButtonLabeled(string label) =>
+        _window.GetVisualDescendants().OfType<Button>().Single(button => Equals(button.Content, label));
+
+    Point ToWindow(Point onBoard)
+    {
+        var board = Board;
+        var side = Math.Min(board.Bounds.Width, board.Bounds.Height);
+        var origin = new Point((board.Bounds.Width - side) / 2, (board.Bounds.Height - side) / 2);
+        return board.TranslatePoint(origin + onBoard * (side / Size), _window)
+            ?? throw new InvalidOperationException("The board is not in the window.");
+    }
 
     static void Settle(Action input)
     {

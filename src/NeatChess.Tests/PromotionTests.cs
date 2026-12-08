@@ -23,7 +23,7 @@ public class PromotionTests
 
         using (Assert.Multiple())
         {
-            await Assert.That(board.Title).IsEqualTo("White to move");
+            await Assert.That(board.Status).IsEqualTo("White to move");
             await Assert.That(Corner(picker, "a1").Brightness).IsLessThan(Corner(before, "a1").Brightness - 60);
             await Assert.That(picker.Piece("g8")).IsEquivalentTo(start.Piece("d1"), CollectionOrdering.Matching);
             await Assert.That(picker.Piece("g7")).IsEquivalentTo(start.Piece("b1"), CollectionOrdering.Matching);
@@ -48,7 +48,7 @@ public class PromotionTests
 
         using (Assert.Multiple())
         {
-            await Assert.That(board.Title).IsEqualTo("Black to move");
+            await Assert.That(board.Status).IsEqualTo("Black to move");
             await Assert.That(frame.Piece("g8")).IsEquivalentTo(start.Piece(lookalike), CollectionOrdering.Matching);
         }
     }
@@ -67,7 +67,7 @@ public class PromotionTests
 
         using (Assert.Multiple())
         {
-            await Assert.That(board.Title).IsEqualTo("White to move");
+            await Assert.That(board.Status).IsEqualTo("White to move");
             await Assert.That(frame.Piece("h7")).IsEquivalentTo(start.Piece("h2"), CollectionOrdering.Matching);
             await Assert.That(Corner(frame, "a1")).IsEqualTo(Corner(before, "a1"));
         }
@@ -87,7 +87,7 @@ public class PromotionTests
 
         using (Assert.Multiple())
         {
-            await Assert.That(board.Title).IsEqualTo("White to move");
+            await Assert.That(board.Status).IsEqualTo("White to move");
             await Assert.That(frame.Piece("h7")).IsEquivalentTo(start.Piece("h2"), CollectionOrdering.Matching);
             await Assert.That(Corner(frame, "a1")).IsEqualTo(Corner(before, "a1"));
         }
@@ -105,7 +105,7 @@ public class PromotionTests
 
         using (Assert.Multiple())
         {
-            await Assert.That(board.Title).IsEqualTo("White to move");
+            await Assert.That(board.Status).IsEqualTo("White to move");
             await Assert.That(frame.Piece("g8")).IsEquivalentTo(start.Piece("d1"), CollectionOrdering.Matching);
         }
     }
@@ -124,7 +124,7 @@ public class PromotionTests
 
         using (Assert.Multiple())
         {
-            await Assert.That(board.Title).IsEqualTo("Black to move");
+            await Assert.That(board.Status).IsEqualTo("Black to move");
             await Assert.That(frame.Piece("g8")).IsEquivalentTo(start.Piece("h1"), CollectionOrdering.Matching);
         }
     }
@@ -144,7 +144,7 @@ public class PromotionTests
         using (Assert.Multiple())
         {
             await Assert.That(picker.Piece("g1")).IsEquivalentTo(start.Piece("d8"), CollectionOrdering.Matching);
-            await Assert.That(board.Title).IsEqualTo("White to move");
+            await Assert.That(board.Status).IsEqualTo("White to move");
             await Assert.That(frame.Piece("g1")).IsEquivalentTo(start.Piece("h8"), CollectionOrdering.Matching);
         }
     }
