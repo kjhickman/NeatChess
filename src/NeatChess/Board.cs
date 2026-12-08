@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Media;
+using Avalonia.Media.Imaging;
 using Avalonia.Media.Immutable;
 using ChessLite;
 using ChessLite.Movement;
@@ -26,16 +27,7 @@ sealed class Board : Control
     static readonly PromotedPieceType[] PickerChoices =
         [PromotedPieceType.Queen, PromotedPieceType.Knight, PromotedPieceType.Rook, PromotedPieceType.Bishop];
 
-    static readonly RelativeScalar CheckGlowRadius = new(Math.Sqrt(0.5), RelativeUnit.Relative);
-    static readonly ImmutableRadialGradientBrush CheckGlow = new(
-        [
-            new ImmutableGradientStop(0, Color.FromArgb(255, 255, 0, 0)),
-            new ImmutableGradientStop(0.25, Color.FromArgb(255, 231, 0, 0)),
-            new ImmutableGradientStop(0.89, Color.FromArgb(0, 169, 0, 0)),
-            new ImmutableGradientStop(1, Color.FromArgb(0, 158, 0, 0)),
-        ],
-        radiusX: CheckGlowRadius,
-        radiusY: CheckGlowRadius);
+    static readonly Bitmap CheckGlow = RasterizeCheckGlow(pixelsPerUnit: 2);
 
     static readonly Geometry CaptureCorners = new CombinedGeometry(
         GeometryCombineMode.Exclude,
@@ -76,7 +68,7 @@ sealed class Board : Control
 
         if (shown.CheckedKing != Square.None)
         {
-            context.FillRectangle(CheckGlow, CellRect(shown.CheckedKing));
+            context.DrawImage(CheckGlow, CellRect(shown.CheckedKing));
         }
 
         var lifted = _interaction.Lifted;
@@ -341,6 +333,36 @@ sealed class Board : Control
             ? (square.GetFile(), 7 - square.GetRank())
             : (7 - square.GetFile(), square.GetRank());
         return new(column * Cell, row * Cell, Cell, Cell);
+    }
+
+    static Bitmap RasterizeCheckGlow(int pixelsPerUnit)
+    {
+        var radius = new RelativeScalar(Math.Sqrt(0.5), RelativeUnit.Relative);
+        var glow = new ImmutableRadialGradientBrush(
+            [
+                new ImmutableGradientStop(0, Color.FromArgb(255, 255, 0, 0)),
+                new ImmutableGradientStop(0.25, Color.FromArgb(255, 231, 0, 0)),
+                new ImmutableGradientStop(0.89, Color.FromArgb(0, 169, 0, 0)),
+                new ImmutableGradientStop(1, Color.FromArgb(0, 158, 0, 0)),
+            ],
+            radiusX: radius,
+            radiusY: radius);
+
+        using var target = new RenderTargetBitmap(new PixelSize(Cell * pixelsPerUnit, Cell * pixelsPerUnit), new Vector(96, 96) * pixelsPerUnit);
+        using (var context = target.CreateDrawingContext())
+        {
+            context.FillRectangle(glow, new Rect(0, 0, Cell, Cell));
+        }
+
+        return ToImmutableBitmap(target);
+    }
+
+    static Bitmap ToImmutableBitmap(RenderTargetBitmap target)
+    {
+        using var png = new MemoryStream();
+        target.Save(png, PngBitmapEncoderOptions.Default);
+        png.Position = 0;
+        return new Bitmap(png);
     }
 
     static Square PickerSquare(Square promotion, int slot) =>

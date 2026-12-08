@@ -72,6 +72,17 @@ public class RenderAllocationTests
     }
 
     [Test]
+    public async Task Render_KingInCheck_AllocatesNothing()
+    {
+        using var board = BoardWindow.Open();
+        board.Play("e2e4", "f7f6", "d1h5");
+
+        var allocated = BytesAllocatedAfterFirstRender(board.Board);
+
+        await Assert.That(allocated).IsEqualTo(0);
+    }
+
+    [Test]
     public async Task Render_AfterResign_AllocatesNothing()
     {
         using var board = BoardWindow.Open();
