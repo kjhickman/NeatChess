@@ -14,4 +14,9 @@
     <PackageReference Include="ChessLite" Version="1.0.0-alpha.16" />
   </ItemGroup>
 
+  <ItemGroup>
+    <Compile Remove="tools/**" />
+    <None Update="NOTICE" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+
 </Project>
