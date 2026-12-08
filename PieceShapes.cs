@@ -17,7 +17,7 @@ static partial class PieceShapes
         PenLineJoin Join,
         Matrix? Transform);
 
-    readonly record struct Paint(Geometry Geometry, IBrush? Fill, IPen? Pen);
+    readonly record struct Paint(Geometry Geometry, IBrush Brush);
 
     const double CellSize = 64;
     const double ArtSize = 45;
@@ -28,18 +28,18 @@ static partial class PieceShapes
     static readonly ImmutableSolidColorBrush Black = new(Colors.Black);
     static readonly Paint[][] Pieces;
 
-    static PieceShapes() => Pieces = Array.ConvertAll(Art, layers => Array.ConvertAll(layers, Build));
+    static PieceShapes() => Pieces = Array.ConvertAll(Art, layers => layers.SelectMany(Build).ToArray());
 
     public static void Draw(DrawingContext context, PieceType piece)
     {
         using var scale = context.PushTransform(ArtToCell);
         foreach (var paint in Pieces[(int)piece - 1])
         {
-            context.DrawGeometry(paint.Fill, paint.Pen, paint.Geometry);
+            context.DrawGeometry(paint.Brush, null, paint.Geometry);
         }
     }
 
-    static Paint Build(Layer layer)
+    static IEnumerable<Paint> Build(Layer layer)
     {
         var geometry = Geometry.Parse((layer.EvenOdd ? "F0 " : "F1 ") + layer.Data);
         if (layer.Transform is { } transform)
@@ -47,15 +47,18 @@ static partial class PieceShapes
             geometry.Transform = new MatrixTransform(transform);
         }
 
-        var stroke = Brush(layer.Stroke);
-        var pen = stroke is null ? null : new ImmutablePen(stroke, layer.StrokeWidth, null, layer.Cap, layer.Join, MiterLimit);
-        return new Paint(geometry, Brush(layer.Fill), pen);
+        if (layer.Fill != Ink.None)
+        {
+            yield return new Paint(geometry, Brush(layer.Fill));
+        }
+
+        if (layer.Stroke != Ink.None)
+        {
+            var stroke = Brush(layer.Stroke);
+            var pen = new ImmutablePen(stroke, layer.StrokeWidth, null, layer.Cap, layer.Join, MiterLimit);
+            yield return new Paint(geometry.GetWidenedGeometry(pen), stroke);
+        }
     }
 
-    static ImmutableSolidColorBrush? Brush(Ink ink) => ink switch
-    {
-        Ink.Black => Black,
-        Ink.White => White,
-        _ => null,
-    };
+    static ImmutableSolidColorBrush Brush(Ink ink) => ink == Ink.White ? White : Black;
 }
