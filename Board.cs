@@ -29,6 +29,11 @@ sealed class Board : Control
         radiusX: CheckGlowRadius,
         radiusY: CheckGlowRadius);
 
+    static readonly Geometry CaptureCorners = new CombinedGeometry(
+        GeometryCombineMode.Exclude,
+        new RectangleGeometry(new Rect(0, 0, Cell, Cell)),
+        new EllipseGeometry(new Rect(0, 0, Cell, Cell).Inflate(Cell * (0.8 * Math.Sqrt(0.5) - 0.5))));
+
     readonly Game _game = new();
     Square _selected = Square.None;
 
@@ -59,7 +64,16 @@ sealed class Board : Control
             var count = _game.WriteLegalMovesFrom(_selected, moves);
             foreach (var move in moves[..count])
             {
-                context.DrawEllipse(TargetDot, null, CellRect(move.To).Center, 10, 10);
+                var cell = CellRect(move.To);
+                if (_game.Position.PieceAt(move.To) == PieceType.None)
+                {
+                    context.DrawEllipse(TargetDot, null, cell.Center, 10, 10);
+                }
+                else
+                {
+                    using var cellTransform = context.PushTransform(Matrix.CreateTranslation(cell.X, cell.Y));
+                    context.DrawGeometry(TargetDot, null, CaptureCorners);
+                }
             }
         }
 
