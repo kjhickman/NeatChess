@@ -7,7 +7,16 @@ namespace NeatChess.Tests;
 readonly record struct Rgb(byte R, byte G, byte B)
 {
     public int Brightness => R + G + B;
+
+    public Ink Ink => this switch
+    {
+        (255, 255, 255) => Ink.White,
+        (0, 0, 0) => Ink.Black,
+        _ => Ink.None,
+    };
 }
+
+enum Ink : byte { None, White, Black }
 
 sealed class Frame
 {
@@ -56,14 +65,14 @@ sealed class Frame
         return _pixels[y * _width + x];
     }
 
-    public Rgb[] Piece(string square)
+    public Ink[] Piece(string square)
     {
-        var samples = new List<Rgb>();
+        var samples = new List<Ink>();
         for (var dy = -PieceReach; dy <= PieceReach; dy += PieceStride)
         {
             for (var dx = -PieceReach; dx <= PieceReach; dx += PieceStride)
             {
-                samples.Add(At(square, dx, dy));
+                samples.Add(At(square, dx, dy).Ink);
             }
         }
 
