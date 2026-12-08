@@ -15,8 +15,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <Compile Remove="tools/**" />
-    <None Update="NOTICE" CopyToPublishDirectory="PreserveNewest" />
+    <None Include="../../NOTICE" Link="NOTICE" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>

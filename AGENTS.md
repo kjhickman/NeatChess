@@ -4,11 +4,13 @@ A two-player chess board for the desktop, built to use as little memory and CPU 
 
 ## Where things live
 
+The app is in `src/ChessGui/`. `ChessGui.slnx` at the repository root builds every project.
+
 - `Program.cs` opens one window with no theme. `Board` is its only content.
 - `Board.cs` owns all state (the ChessLite `Game`, the selected square, and the drag), all drawing, and all input.
 - `PieceShapes.cs` draws each piece from geometry it builds once at startup.
-- `PieceArt.cs` is generated from `pieces/cburnett/*.svg` by `tools/GeneratePieces.cs`. Do not edit it by hand.
-- `NOTICE` holds the BSD attribution for the piece art and ships with every publish.
+- `PieceArt.cs` is generated from `pieces/cburnett/*.svg` by `tools/GeneratePieces.cs` at the repository root. Do not edit it by hand.
+- The root `NOTICE` holds the BSD attribution for the piece art and ships with every publish.
 
 ## Project rules
 
@@ -18,10 +20,10 @@ A two-player chess board for the desktop, built to use as little memory and CPU 
 
 ## Build and verify
 
-- Build with `dotnet build -c Release`.
-- Run with `dotnet run -c Release`.
-- Publish with `dotnet publish -c Release -r osx-arm64`, or the runtime identifier for your platform.
-- Regenerate the piece art with `dotnet run --file tools/GeneratePieces.cs`.
+- Build with `dotnet build -c Release` from the repository root.
+- Run with `dotnet run --project src/ChessGui -c Release`.
+- Publish with `dotnet publish src/ChessGui -c Release -r osx-arm64`, or the runtime identifier for your platform.
+- Regenerate the piece art with `dotnet run --file tools/GeneratePieces.cs` from the repository root.
 - Build and publish must report 0 warnings. A trim or AOT warning marks code that can break in the published app.
 
 ## Working here
