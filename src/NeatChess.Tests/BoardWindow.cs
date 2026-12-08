@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Controls.Templates;
 using Avalonia.Headless;
 using Avalonia.Input;
+using Avalonia.Input.Platform;
 using Avalonia.Threading;
 
 namespace NeatChess.Tests;
@@ -32,7 +33,6 @@ sealed class BoardWindow : IDisposable
         {
             Width = Size,
             Height = Size,
-            Title = "White to move",
             Template = new FuncControlTemplate<Window>((_, _) => board),
         };
         window.Show();
@@ -86,6 +86,13 @@ sealed class BoardWindow : IDisposable
     }
 
     public void Escape() => Type(Key.Escape);
+
+    public void Undo() => Type(Hotkeys.Undo[0].Key, Hotkeys.Undo[0].KeyModifiers);
+
+    public void NewGame() => Type(Key.N, Hotkeys.CommandModifiers);
+
+    static PlatformHotkeyConfiguration Hotkeys => Application.Current?.PlatformSettings?.HotkeyConfiguration
+        ?? throw new InvalidOperationException("The headless platform has no hotkey configuration.");
 
     public Frame Capture()
     {

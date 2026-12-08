@@ -20,7 +20,6 @@ sealed class App : Application
             {
                 Width = 512,
                 Height = 512,
-                Title = "White to move",
                 Template = new FuncControlTemplate<Window>((_, _) => new Board()),
             };
         }

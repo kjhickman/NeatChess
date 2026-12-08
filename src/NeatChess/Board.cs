@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
+using Avalonia.Input.Platform;
 using Avalonia.Media;
 using Avalonia.Media.Immutable;
 using ChessLite;
@@ -42,7 +43,7 @@ sealed class Board : Control
         new RectangleGeometry(new Rect(0, 0, Cell, Cell)),
         new EllipseGeometry(new Rect(0, 0, Cell, Cell).Inflate(Cell * (0.8 * Math.Sqrt(0.5) - 0.5))));
 
-    readonly Game _game = new();
+    Game _game = new();
     Move? _lastMove;
     PlayerColor _bottom = PlayerColor.White;
     Interaction _interaction;
@@ -274,6 +275,7 @@ sealed class Board : Control
         base.OnAttachedToVisualTree(e);
         _host = TopLevel.GetTopLevel(this);
         _host?.AddHandler(KeyDownEvent, OnHostKeyDown);
+        ShowStatus();
     }
 
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
@@ -285,7 +287,7 @@ sealed class Board : Control
 
     void OnHostKeyDown(object? sender, KeyEventArgs e)
     {
-        var command = CommandFor(e);
+        var command = CommandFor(e, Application.Current?.PlatformSettings?.HotkeyConfiguration);
         if (command == Command.None)
         {
             return;
@@ -300,18 +302,31 @@ sealed class Board : Control
                 _bottom = _bottom == PlayerColor.White ? PlayerColor.Black : PlayerColor.White;
                 changed = true;
                 break;
+            case Command.TakeBack when _lastMove is not null:
+                _game.UndoMove();
+                _lastMove = _game.GetMoveHistory().Select(move => (Move?)move).LastOrDefault();
+                changed = true;
+                break;
+            case Command.NewGame when _lastMove is not null:
+                _game = new();
+                _lastMove = null;
+                changed = true;
+                break;
         }
 
         if (changed)
         {
+            ShowStatus();
             InvalidateVisual();
         }
     }
 
-    static Command CommandFor(KeyEventArgs e) => e switch
+    static Command CommandFor(KeyEventArgs e, PlatformHotkeyConfiguration? hotkeys) => e switch
     {
         { KeyModifiers: KeyModifiers.None, Key: Key.F } => Command.Flip,
         { KeyModifiers: KeyModifiers.None, Key: Key.Escape } => Command.Cancel,
+        { Key: Key.N } when e.KeyModifiers == hotkeys?.CommandModifiers => Command.NewGame,
+        _ when hotkeys?.Undo.Exists(gesture => gesture.Matches(e)) == true => Command.TakeBack,
         _ => Command.None,
     };
 
@@ -337,6 +352,11 @@ sealed class Board : Control
         _game.MakeMove(move);
         _lastMove = move;
         _interaction = Interaction.Idle;
+        ShowStatus();
+    }
+
+    void ShowStatus()
+    {
         if (_host is Window window)
         {
             window.Title = Status();
@@ -415,7 +435,7 @@ sealed class Board : Control
         return _game.IsInCheck() ? side + " (check)" : side;
     }
 
-    enum Command : byte { None, Cancel, Flip }
+    enum Command : byte { None, Cancel, Flip, TakeBack, NewGame }
 
     readonly struct Interaction
     {
