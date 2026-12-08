@@ -4,8 +4,8 @@ using System.Text.RegularExpressions;
 using System.Xml;
 using System.Xml.Linq;
 
-const string SourceDirectory = "src/ChessGui/pieces/cburnett";
-const string OutputPath = "src/ChessGui/PieceArt.cs";
+const string SourceDirectory = "src/NeatChess/pieces/cburnett";
+const string OutputPath = "src/NeatChess/PieceArt.cs";
 
 try
 {

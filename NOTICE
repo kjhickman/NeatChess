@@ -2,7 +2,7 @@ Chess piece artwork
 
 The chess pieces are the "cburnett" set, drawn by Colin M.L. Burnett
 (Wikimedia Commons user Cburnett) with later revisions by other Wikimedia
-Commons contributors. The source files are in src/ChessGui/pieces/cburnett
+Commons contributors. The source files are in src/NeatChess/pieces/cburnett
 and come unmodified from these Wikimedia Commons file pages:
 
 https://commons.wikimedia.org/wiki/File:Chess_plt45.svg

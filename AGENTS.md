@@ -1,10 +1,10 @@
-# Chess GUI
+# NeatChess
 
 A two-player chess board for the desktop, built to use as little memory and CPU as possible. ChessLite decides every chess rule. Avalonia draws one window. The app ships as a Native AOT binary.
 
 ## Where things live
 
-The app is in `src/ChessGui/`. `ChessGui.slnx` at the repository root builds every project.
+The app is in `src/NeatChess/`. `NeatChess.slnx` at the repository root builds every project.
 
 - `Program.cs` opens one window with no theme. `Board` is its only content.
 - `Board.cs` owns all state (the ChessLite `Game`, the selected square, and the drag), all drawing, and all input.
@@ -21,8 +21,8 @@ The app is in `src/ChessGui/`. `ChessGui.slnx` at the repository root builds eve
 ## Build and verify
 
 - Build with `dotnet build -c Release` from the repository root.
-- Run with `dotnet run --project src/ChessGui -c Release`.
-- Publish with `dotnet publish src/ChessGui -c Release -r osx-arm64`, or the runtime identifier for your platform.
+- Run with `dotnet run --project src/NeatChess -c Release`.
+- Publish with `dotnet publish src/NeatChess -c Release -r osx-arm64`, or the runtime identifier for your platform.
 - Regenerate the piece art with `dotnet run --file tools/GeneratePieces.cs` from the repository root.
 - Build and publish must report 0 warnings. A trim or AOT warning marks code that can break in the published app.
 
