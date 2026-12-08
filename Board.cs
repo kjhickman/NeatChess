@@ -17,6 +17,8 @@ sealed class Board : Control
     static readonly ImmutableSolidColorBrush DarkSquare = new(Color.FromRgb(181, 136, 99));
     static readonly ImmutableSolidColorBrush Selection = new(Color.FromArgb(128, 255, 255, 0));
     static readonly ImmutableSolidColorBrush TargetDot = new(Color.FromArgb(64, 0, 0, 0));
+    static readonly ImmutableSolidColorBrush DropHover = new(Color.FromArgb(77, 20, 85, 30));
+    const double GhostOpacity = 0.3;
 
     static readonly RelativeScalar CheckGlowRadius = new(Math.Sqrt(0.5), RelativeUnit.Relative);
     static readonly ImmutableRadialGradientBrush CheckGlow = new(
@@ -36,6 +38,7 @@ sealed class Board : Control
 
     readonly Game _game = new();
     Square _selected = Square.None;
+    Drag? _drag;
 
     public override void Render(DrawingContext context)
     {
@@ -57,13 +60,30 @@ sealed class Board : Control
             context.FillRectangle(CheckGlow, CellRect(king.GetFirstSquare()));
         }
 
+        var lifted = Square.None;
+        var pointer = default(Point);
+        if (_drag is { Started: true } drag)
+        {
+            lifted = _selected;
+            pointer = drag.Pointer;
+        }
+
+        var hover = lifted == Square.None ? Square.None : SquareAt(pointer);
+
         if (_selected != Square.None)
         {
             context.FillRectangle(Selection, CellRect(_selected));
             Span<Move> moves = stackalloc Move[218];
             var count = _game.WriteLegalMovesFrom(_selected, moves);
+            var hoverIsLegal = false;
             foreach (var move in moves[..count])
             {
+                if (move.To == hover)
+                {
+                    hoverIsLegal = true;
+                    continue;
+                }
+
                 var cell = CellRect(move.To);
                 if (_game.Position.PieceAt(move.To) == PieceType.None)
                 {
@@ -74,6 +94,11 @@ sealed class Board : Control
                     using var cellTransform = context.PushTransform(Matrix.CreateTranslation(cell.X, cell.Y));
                     context.DrawGeometry(TargetDot, null, CaptureCorners);
                 }
+            }
+
+            if (hoverIsLegal)
+            {
+                context.FillRectangle(DropHover, CellRect(hover));
             }
         }
 
@@ -87,43 +112,138 @@ sealed class Board : Control
 
             var cell = CellRect(square);
             using var cellTransform = context.PushTransform(Matrix.CreateTranslation(cell.X, cell.Y));
-            PieceShapes.Draw(context, piece);
+            if (square == lifted)
+            {
+                using var ghost = context.PushOpacity(GhostOpacity);
+                PieceShapes.Draw(context, piece);
+            }
+            else
+            {
+                PieceShapes.Draw(context, piece);
+            }
+        }
+
+        if (lifted != Square.None)
+        {
+            var center = ToBoard(pointer);
+            using var floating = context.PushTransform(Matrix.CreateTranslation(center.X - Cell / 2, center.Y - Cell / 2));
+            PieceShapes.Draw(context, _game.Position.PieceAt(lifted));
         }
     }
 
     protected override void OnPointerPressed(PointerPressedEventArgs e)
     {
-        if (!e.GetCurrentPoint(this).Properties.IsLeftButtonPressed
-            || _game.GetOutcome() is not null
-            || !BoardTransform().TryInvert(out var toBoard))
+        var press = e.GetCurrentPoint(this);
+        if (press.Properties.PointerUpdateKind != PointerUpdateKind.LeftButtonPressed
+            || _drag is not null
+            || _game.GetOutcome() is not null)
         {
             return;
         }
 
-        var point = e.GetPosition(this).Transform(toBoard);
-        if (point.X < 0 || point.Y < 0 || point.X >= BoardSize || point.Y >= BoardSize)
+        var target = SquareAt(press.Position);
+        if (target == Square.None)
         {
             return;
         }
 
-        var target = SquareExtensions.FromRankFile(7 - (int)(point.Y / Cell), (int)(point.X / Cell));
-        if (_selected != Square.None
-            && (_game.TryGetLegalMove(_selected, target, PromotedPieceType.None, out var move)
-                || _game.TryGetLegalMove(_selected, target, PromotedPieceType.Queen, out move)))
+        var previous = _selected;
+        if (previous != Square.None && TryPlay(target))
         {
-            _game.MakeMove(move);
-            _selected = Square.None;
-            if (TopLevel.GetTopLevel(this) is Window window)
-            {
-                window.Title = Status();
-            }
+            InvalidateVisual();
+            return;
         }
-        else
+
+        _selected = IsSideToMove(_game.Position.PieceAt(target)) ? target : Square.None;
+        if (_selected != Square.None)
         {
-            _selected = target != _selected && IsSideToMove(_game.Position.PieceAt(target)) ? target : Square.None;
+            _drag = Drag.Press(press.Position, wasSelected: previous == target);
+            e.Pointer.Capture(this);
         }
 
         InvalidateVisual();
+    }
+
+    protected override void OnPointerMoved(PointerEventArgs e)
+    {
+        if (_drag is not { } drag)
+        {
+            return;
+        }
+
+        var pointer = e.GetPosition(this);
+        var moved = drag.MoveTo(pointer, overOrigin: SquareAt(pointer) == _selected);
+        _drag = moved;
+        if (moved.Started)
+        {
+            InvalidateVisual();
+        }
+    }
+
+    protected override void OnPointerReleased(PointerReleasedEventArgs e)
+    {
+        if (e.InitialPressMouseButton != MouseButton.Left || _drag is not { } current)
+        {
+            return;
+        }
+
+        _drag = null;
+        var pointer = e.GetPosition(this);
+        var dest = SquareAt(pointer);
+        var drag = current.MoveTo(pointer, overOrigin: dest == _selected);
+
+        if (drag.Started && dest != Square.None && dest != _selected)
+        {
+            TryPlay(dest);
+        }
+        else if (drag.DeselectOnReturn && (dest == _selected || dest == Square.None))
+        {
+            _selected = Square.None;
+        }
+
+        InvalidateVisual();
+    }
+
+    protected override void OnPointerCaptureLost(PointerCaptureLostEventArgs e)
+    {
+        if (_drag is null)
+        {
+            return;
+        }
+
+        _drag = null;
+        _selected = Square.None;
+        InvalidateVisual();
+    }
+
+    bool TryPlay(Square to)
+    {
+        var from = _selected;
+        _selected = Square.None;
+        if (!_game.TryGetLegalMove(from, to, PromotedPieceType.None, out var move)
+            && !_game.TryGetLegalMove(from, to, PromotedPieceType.Queen, out move))
+        {
+            return false;
+        }
+
+        _game.MakeMove(move);
+        if (TopLevel.GetTopLevel(this) is Window window)
+        {
+            window.Title = Status();
+        }
+
+        return true;
+    }
+
+    Point ToBoard(Point control) =>
+        BoardTransform().TryInvert(out var toBoard) ? control.Transform(toBoard) : new Point(double.NaN, double.NaN);
+
+    Square SquareAt(Point control)
+    {
+        var point = ToBoard(control);
+        return point.X >= 0 && point.Y >= 0 && point.X < BoardSize && point.Y < BoardSize
+            ? SquareExtensions.FromRankFile(7 - (int)(point.Y / Cell), (int)(point.X / Cell))
+            : Square.None;
     }
 
     Matrix BoardTransform()
@@ -157,5 +277,18 @@ sealed class Board : Control
 
         var side = _game.Position.WhiteToMove ? "White to move" : "Black to move";
         return _game.IsInCheck() ? side + " (check)" : side;
+    }
+
+    readonly record struct Drag(Point PressedAt, Point Pointer, bool Started, bool DeselectOnReturn)
+    {
+        const double Threshold = 3;
+
+        public static Drag Press(Point at, bool wasSelected) => new(at, at, false, wasSelected);
+
+        public Drag MoveTo(Point pointer, bool overOrigin)
+        {
+            var started = Started || Point.Distance(pointer, PressedAt) >= Threshold;
+            return new(PressedAt, pointer, started, DeselectOnReturn || (started && !overOrigin));
+        }
     }
 }
