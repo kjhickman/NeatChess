@@ -19,6 +19,9 @@ static class Commands
         new("Flip", 0, Plain(Key.F), Always, Sync(session => session.Flip())),
         new("Resign", 1, NoKey, session => session.CanResign, Sync(session => session.Resign())),
         new("Claim draw", 1, NoKey, session => session.CanClaimDraw, Sync(session => session.ClaimDraw())),
+        new("Copy FEN", 2, NoKey, Always, (session, clipboard) => clipboard?.SetTextAsync(session.ShownFen) ?? Task.CompletedTask),
+        new("Copy PGN", 2, NoKey, Always, (session, clipboard) => clipboard?.SetTextAsync(session.GamePgn) ?? Task.CompletedTask),
+        new(null, 0, Gesture(hotkeys => hotkeys.Paste), Always, PasteFrom),
         new(null, 0, Plain(Key.Escape), Always, CancelOnly),
         new(null, 0, Plain(Key.Home), session => session.Viewed > 0, Sync(session => session.View(0))),
         new(null, 0, Plain(Key.Left), session => session.Viewed > 0, Sync(session => session.View(session.Viewed - 1))),
@@ -42,6 +45,9 @@ static class Commands
         run(session);
         return Task.CompletedTask;
     };
+
+    static async Task PasteFrom(GameSession session, IClipboard? clipboard) =>
+        session.Paste(clipboard is null ? null : await clipboard.TryGetTextAsync());
 
     static Task CancelOnly(GameSession _, IClipboard? __) => Task.CompletedTask;
 }

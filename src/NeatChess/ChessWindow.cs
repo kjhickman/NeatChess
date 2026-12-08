@@ -16,6 +16,7 @@ sealed class ChessWindow : Window
     readonly Board _board;
     readonly TextBlock _status = new() { Name = "Status", TextWrapping = TextWrapping.Wrap };
     readonly TextBlock _hint = new() { Name = "Hint", TextWrapping = TextWrapping.Wrap };
+    readonly TextBlock _notice = new() { Name = "Notice", TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, Gap, 0, 0) };
     readonly MoveList _moves;
     readonly (Command Command, Button Button)[] _buttons;
 
@@ -49,9 +50,10 @@ sealed class ChessWindow : Window
         var panel = new DockPanel();
         DockPanel.SetDock(_status, Dock.Top);
         DockPanel.SetDock(_hint, Dock.Top);
+        DockPanel.SetDock(_notice, Dock.Bottom);
         DockPanel.SetDock(groups, Dock.Bottom);
         _moves.View.Margin = new Thickness(0, Gap);
-        panel.Children.AddRange([_status, _hint, groups, _moves.View]);
+        panel.Children.AddRange([_status, _hint, _notice, groups, _moves.View]);
 
         var side = new Border { Width = PanelWidth, Padding = new Thickness(16), Child = panel };
         var layout = new DockPanel();
@@ -91,6 +93,7 @@ sealed class ChessWindow : Window
     {
         _status.Text = _session.Status;
         _hint.Text = _session.IsReviewing ? ReviewHint : null;
+        _notice.Text = _session.Notice;
         _moves.Show();
         foreach (var (command, button) in _buttons)
         {

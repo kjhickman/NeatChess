@@ -7,7 +7,9 @@ using ChessLite.State;
 
 sealed class GameSession
 {
+    const string NoGameOnClipboard = "The clipboard has no FEN or PGN.";
     static readonly Position StandardStart = new Game().Position.Clone();
+    static readonly string StandardFen = Fen.Format(StandardStart);
 
     Game _game;
     Position _initial;
@@ -15,9 +17,10 @@ sealed class GameSession
     GameOutcome? _outcome;
     Ending? _ending;
     int _viewed;
+    string? _notice;
     PlayerColor _bottom = PlayerColor.White;
 
-    public GameSession() => Reset(new Game(), StandardStart);
+    public GameSession() => Reset(new Game(), StandardStart, ending: null);
 
     public event Action? Changed;
 
@@ -39,7 +42,7 @@ sealed class GameSession
 
     public bool CanTakeBack => _ending is not null || PlyCount > 0;
 
-    public bool CanStartNewGame => CanTakeBack;
+    public bool CanStartNewGame => CanTakeBack || Fen.Format(_initial) != StandardFen;
 
     public bool CanResign => !IsOver;
 
@@ -57,6 +60,7 @@ sealed class GameSession
                     Ending.BlackResigned => "Black resigned, White wins",
                     Ending.ThreefoldClaimed => "Draw by threefold repetition",
                     Ending.FiftyMoveClaimed => "Draw by fifty-move rule",
+                    Ending.DrawAgreed => "Draw agreed",
                     _ => throw new ArgumentOutOfRangeException(nameof(ending)),
                 };
             }
@@ -79,6 +83,12 @@ sealed class GameSession
             return live.CheckedKing == Square.None ? side : side + " (check)";
         }
     }
+
+    public string? Notice => _notice;
+
+    public string ShownFen => Fen.Format(Shown.Position);
+
+    public string GamePgn => Pgn.Format(Pgn.FromGame(_game, EndingResult));
 
     public string SanAt(int ply) => _plies[ply].San;
 
@@ -103,7 +113,7 @@ sealed class GameSession
     {
         if (CanStartNewGame)
         {
-            Reset(new Game(), StandardStart);
+            Reset(new Game(), StandardStart, ending: null);
         }
     }
 
@@ -140,6 +150,43 @@ sealed class GameSession
         }
     }
 
+    public void Paste(string? text)
+    {
+        var trimmed = text.AsSpan().Trim();
+        if (trimmed.IsEmpty)
+        {
+            Publish(_viewed, NoGameOnClipboard);
+        }
+        else if (Fen.TryParse(trimmed, out var position))
+        {
+            Reset(new Game(position!), position!, ending: null);
+        }
+        else if (Pgn.TryParse(trimmed, out var record))
+        {
+            Reset(record!.CreateGame(), record.InitialPosition, EndingFor(record.Result));
+        }
+        else
+        {
+            Publish(_viewed, NoGameOnClipboard);
+        }
+    }
+
+    PgnResult? EndingResult => _ending switch
+    {
+        null => null,
+        Ending.WhiteResigned => PgnResult.BlackWins,
+        Ending.BlackResigned => PgnResult.WhiteWins,
+        _ => PgnResult.Draw,
+    };
+
+    static Ending? EndingFor(PgnResult result) => result switch
+    {
+        PgnResult.WhiteWins => Ending.BlackResigned,
+        PgnResult.BlackWins => Ending.WhiteResigned,
+        PgnResult.Draw => Ending.DrawAgreed,
+        _ => null,
+    };
+
     void Play(Move move)
     {
         _game.MakeMove(move);
@@ -147,11 +194,11 @@ sealed class GameSession
     }
 
     [MemberNotNull(nameof(_game), nameof(_initial), nameof(_plies))]
-    void Reset(Game game, Position initial)
+    void Reset(Game game, Position initial, Ending? ending)
     {
         _game = game;
         _initial = initial;
-        Commit(ending: null);
+        Commit(ending);
     }
 
     [MemberNotNull(nameof(_plies))]
@@ -172,13 +219,14 @@ sealed class GameSession
         Publish(PlyCount);
     }
 
-    void Publish(int viewed)
+    void Publish(int viewed, string? notice = null)
     {
         _viewed = viewed;
+        _notice = notice;
         Changed?.Invoke();
     }
 
-    enum Ending : byte { WhiteResigned, BlackResigned, ThreefoldClaimed, FiftyMoveClaimed }
+    enum Ending : byte { WhiteResigned, BlackResigned, ThreefoldClaimed, FiftyMoveClaimed, DrawAgreed }
 
     public readonly record struct Ply(Position Position, Move? Move, string San, Square CheckedKing)
     {

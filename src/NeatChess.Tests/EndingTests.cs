@@ -4,7 +4,7 @@ namespace NeatChess.Tests;
 
 public class EndingTests
 {
-    static readonly string[] KnightsDance = ["g1f3", "g8f6", "f3g1", "f6g8", "g1f3", "g8f6", "f3g1", "f6g8"];
+    internal static readonly string[] KnightsDance = ["g1f3", "g8f6", "f3g1", "f6g8", "g1f3", "g8f6", "f3g1", "f6g8"];
 
     [Test]
     public async Task Resign_WhiteToMove_StatusWhiteResigned()

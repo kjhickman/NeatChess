@@ -29,6 +29,8 @@ sealed class BoardWindow : IDisposable
         _window.GetVisualDescendants().OfType<TextBlock>().Single(text => text.Name == "Hint") is { IsEffectivelyVisible: true } hint
         && !string.IsNullOrEmpty(hint.Text);
 
+    public string? Notice => _window.GetVisualDescendants().OfType<TextBlock>().Single(text => text.Name == "Notice").Text;
+
     public string[] MoveRows =>
     [
         .. MoveGrid.Children
@@ -98,6 +100,12 @@ sealed class BoardWindow : IDisposable
 
     public void NewGame() => Type(Key.N, Hotkeys.CommandModifiers);
 
+    public void Paste() => Type(Hotkeys.Paste[0].Key, Hotkeys.Paste[0].KeyModifiers);
+
+    public Task SetClipboard(string text) => Clipboard.SetTextAsync(text);
+
+    public Task<string?> ReadClipboard() => Clipboard.TryGetTextAsync();
+
     public bool IsEnabled(string label) => ButtonLabeled(label).IsEnabled;
 
     public void FocusButton(string label) => Settle(() => ButtonLabeled(label).Focus(NavigationMethod.Tab));
@@ -135,6 +143,9 @@ sealed class BoardWindow : IDisposable
 
     static PlatformHotkeyConfiguration Hotkeys => Application.Current?.PlatformSettings?.HotkeyConfiguration
         ?? throw new InvalidOperationException("The headless platform has no hotkey configuration.");
+
+    IClipboard Clipboard => _window.Clipboard
+        ?? throw new InvalidOperationException("The headless window has no clipboard.");
 
     public Frame Capture()
     {
