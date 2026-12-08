@@ -13,6 +13,7 @@ public class RenderAllocationTests
         using var target = new RenderTargetBitmap(new PixelSize(512, 512));
         using var context = target.CreateDrawingContext();
         board.Render(context);
+        EmptyAllocationContext();
 
         var before = GC.GetAllocatedBytesForCurrentThread();
         for (var i = 0; i < MeasuredRenders; i++)
@@ -22,6 +23,8 @@ public class RenderAllocationTests
 
         return GC.GetAllocatedBytesForCurrentThread() - before;
     }
+
+    static void EmptyAllocationContext() => GC.Collect();
 
     [Test]
     public async Task Render_KnightSelected_AllocatesNothing()
