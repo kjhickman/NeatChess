@@ -12,7 +12,7 @@ public class EndingTests
         using var board = BoardWindow.Open();
         board.Play("e2e4", "e7e5");
 
-        board.ClickButton("Resign");
+        board.Choose("Resign");
 
         await Assert.That(board.Status).IsEqualTo("White resigned, Black wins");
     }
@@ -23,7 +23,7 @@ public class EndingTests
         using var board = BoardWindow.Open();
         board.Play("e2e4");
 
-        board.ClickButton("Resign");
+        board.Choose("Resign");
 
         await Assert.That(board.Status).IsEqualTo("Black resigned, White wins");
     }
@@ -34,13 +34,13 @@ public class EndingTests
         using var board = BoardWindow.Open();
         board.Play(KnightsDance);
 
-        board.ClickButton("Resign");
+        board.Choose("Resign");
         board.Play("e2e4");
 
         using (Assert.Multiple())
         {
-            await Assert.That(board.IsEnabled("Resign")).IsFalse();
-            await Assert.That(board.IsEnabled("Claim draw")).IsFalse();
+            await Assert.That(board.CanChoose("Resign")).IsFalse();
+            await Assert.That(board.CanChoose("Claim Draw")).IsFalse();
             await Assert.That(board.MoveRows.Length).IsEqualTo(4);
             await Assert.That(board.Status).IsEqualTo("White resigned, Black wins");
         }
@@ -53,7 +53,7 @@ public class EndingTests
         board.Play("e2e4", "e7e5", "g1f3");
         board.ClickMove(1);
 
-        board.ClickButton("Resign");
+        board.Choose("Resign");
 
         using (Assert.Multiple())
         {
@@ -70,7 +70,7 @@ public class EndingTests
 
         board.Play(KnightsDance[..7]);
 
-        await Assert.That(board.IsEnabled("Claim draw")).IsFalse();
+        await Assert.That(board.CanChoose("Claim Draw")).IsFalse();
     }
 
     [Test]
@@ -78,17 +78,17 @@ public class EndingTests
     {
         using var board = BoardWindow.Open();
         board.Play(KnightsDance);
-        var claimable = board.IsEnabled("Claim draw");
+        var claimable = board.CanChoose("Claim Draw");
 
-        board.ClickButton("Claim draw");
+        board.Choose("Claim Draw");
         board.Play("e2e4");
 
         using (Assert.Multiple())
         {
             await Assert.That(claimable).IsTrue();
             await Assert.That(board.Status).IsEqualTo("Draw by threefold repetition");
-            await Assert.That(board.IsEnabled("Claim draw")).IsFalse();
-            await Assert.That(board.IsEnabled("Resign")).IsFalse();
+            await Assert.That(board.CanChoose("Claim Draw")).IsFalse();
+            await Assert.That(board.CanChoose("Resign")).IsFalse();
             await Assert.That(board.MoveRows.Length).IsEqualTo(4);
         }
     }
@@ -98,9 +98,9 @@ public class EndingTests
     {
         using var board = BoardWindow.Open();
         board.Play("e2e4", "e7e5");
-        board.ClickButton("Resign");
+        board.Choose("Resign");
 
-        board.ClickButton("Takeback");
+        board.ClickTool("Take Back");
         board.Play("g1f3");
 
         using (Assert.Multiple())
@@ -115,11 +115,11 @@ public class EndingTests
     {
         using var board = BoardWindow.Open();
         board.Play(KnightsDance);
-        board.ClickButton("Claim draw");
+        board.Choose("Claim Draw");
 
-        board.ClickButton("Takeback");
-        var (status, claimable) = (board.Status, board.IsEnabled("Claim draw"));
-        board.ClickButton("Takeback");
+        board.ClickTool("Take Back");
+        var (status, claimable) = (board.Status, board.CanChoose("Claim Draw"));
+        board.ClickTool("Take Back");
 
         using (Assert.Multiple())
         {
@@ -127,7 +127,7 @@ public class EndingTests
             await Assert.That(claimable).IsTrue();
             await Assert.That(board.Status).IsEqualTo("Black to move");
             await Assert.That(board.MoveRows[^1]).IsEqualTo("4. Ng1");
-            await Assert.That(board.IsEnabled("Claim draw")).IsFalse();
+            await Assert.That(board.CanChoose("Claim Draw")).IsFalse();
         }
     }
 
@@ -138,16 +138,16 @@ public class EndingTests
         var start = board.Capture();
         board.Flip();
         board.Play("e2e4");
-        board.ClickButton("Resign");
+        board.Choose("Resign");
 
-        board.ClickButton("New game");
+        board.ClickTool("New Game");
         var frame = board.Capture();
 
         using (Assert.Multiple())
         {
             await Assert.That(board.Status).IsEqualTo("White to move");
-            await Assert.That(board.IsEnabled("Resign")).IsTrue();
-            await Assert.That(board.IsEnabled("Takeback")).IsFalse();
+            await Assert.That(board.CanChoose("Resign")).IsTrue();
+            await Assert.That(board.IsToolEnabled("Take Back")).IsFalse();
             await Assert.That(frame.Piece("a1")).IsEquivalentTo(start.Piece("a1"), CollectionOrdering.Matching);
             await Assert.That(frame.Piece("e2")).IsEquivalentTo(start.Piece("e2"), CollectionOrdering.Matching);
         }

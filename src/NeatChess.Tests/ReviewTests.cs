@@ -195,7 +195,7 @@ public class ReviewTests
         board.Play("e2e4", "e7e5", "g1f3");
         board.ClickMove(1);
 
-        board.ClickButton("Takeback");
+        board.ClickTool("Take Back");
 
         using (Assert.Multiple())
         {
@@ -214,7 +214,7 @@ public class ReviewTests
         board.Play("e2e4", "e7e5");
         board.ClickMove(1);
 
-        board.ClickButton("Flip");
+        board.ClickTool("Flip Board");
         var frame = board.Capture();
 
         using (Assert.Multiple())
@@ -233,7 +233,7 @@ public class ReviewTests
         board.Play(LongGame);
         board.ScrollMovesToTop();
 
-        board.ClickButton("Flip");
+        board.ClickTool("Flip Board");
 
         using (Assert.Multiple())
         {

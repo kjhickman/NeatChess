@@ -1,4 +1,5 @@
 using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
@@ -21,15 +22,13 @@ sealed class BoardWindow : IDisposable
 
     public string? WindowTitle => _window.Title;
 
-    public string? Status => _window.GetVisualDescendants().OfType<TextBlock>().Single(text => text.Name == "Status").Text;
+    public string? Status => Named<TextBlock>("Status").Text;
 
     public Board Board => _window.GetVisualDescendants().OfType<Board>().Single();
 
-    public bool HintVisible =>
-        _window.GetVisualDescendants().OfType<TextBlock>().Single(text => text.Name == "Hint") is { IsEffectivelyVisible: true } hint
-        && !string.IsNullOrEmpty(hint.Text);
+    public bool HintVisible => Named<TextBlock>("Hint") is { IsEffectivelyVisible: true } hint && !string.IsNullOrEmpty(hint.Text);
 
-    public string? Notice => _window.GetVisualDescendants().OfType<TextBlock>().Single(text => text.Name == "Notice").Text;
+    public string? Notice => Named<TextBlock>("Notice").Text;
 
     public string[] MoveRows =>
     [
@@ -106,18 +105,30 @@ sealed class BoardWindow : IDisposable
 
     public Task<string?> ReadClipboard() => Clipboard.TryGetTextAsync();
 
-    public bool IsEnabled(string label) => ButtonLabeled(label).IsEnabled;
-
-    public void FocusButton(string label) => Settle(() => ButtonLabeled(label).Focus(NavigationMethod.Tab));
-
-    public void ClickButton(string label)
+    public void ClickTool(string name)
     {
-        ClickAt(ButtonLabeled(label));
-        if (label == "Flip")
-        {
-            _flipped = !_flipped;
-        }
+        ClickAt(Tool(name));
+        NoteFlip(name);
     }
+
+    public bool IsToolEnabled(string name) => Tool(name).IsEffectivelyEnabled;
+
+    public void FocusTool(string name) => Settle(() => Tool(name).Focus(NavigationMethod.Tab));
+
+    public void Choose(string item)
+    {
+        ClickAt(OpenMenu(item));
+        NoteFlip(item);
+    }
+
+    public bool CanChoose(string item)
+    {
+        var enabled = OpenMenu(item).IsEffectivelyEnabled;
+        Escape();
+        return enabled;
+    }
+
+    public KeyGesture? MenuShortcut(string item) => MenuItem(item).InputGesture;
 
     public void ClickMove(int ply) => ClickAt(MoveCells[ply - 1]);
 
@@ -159,10 +170,31 @@ sealed class BoardWindow : IDisposable
 
     public void Dispose() => _window.Close();
 
-    Button ButtonLabeled(string label) =>
-        _window.GetVisualDescendants().OfType<Button>().Single(button => Equals(button.Content, label));
+    Button Tool(string name) =>
+        Named<Control>("TitleBar").GetVisualDescendants().OfType<Button>()
+            .Single(button => button.IsEffectivelyVisible && AutomationProperties.GetName(button) == name);
 
-    ScrollViewer Moves => _window.GetVisualDescendants().OfType<ScrollViewer>().Single(scroll => scroll.Name == "Moves");
+    MenuItem MenuItem(string item) =>
+        ((MenuFlyout)Tool("More").Flyout!).Items.OfType<MenuItem>().Single(menuItem => Equals(menuItem.Header, item));
+
+    MenuItem OpenMenu(string item)
+    {
+        ClickAt(Tool("More"));
+        return MenuItem(item);
+    }
+
+    void NoteFlip(string name)
+    {
+        if (name == "Flip Board")
+        {
+            _flipped = !_flipped;
+        }
+    }
+
+    T Named<T>(string name) where T : Control =>
+        _window.GetVisualDescendants().OfType<T>().Single(control => control.Name == name);
+
+    ScrollViewer Moves => Named<ScrollViewer>("Moves");
 
     Grid MoveGrid => (Grid)Moves.Content!;
 

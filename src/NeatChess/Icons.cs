@@ -1,0 +1,43 @@
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Controls.Documents;
+using Avalonia.Controls.Shapes;
+using Avalonia.Media;
+using Path = Avalonia.Controls.Shapes.Path;
+
+enum Icon : byte { Undo, ArrowDownUp, SquarePen, Ellipsis, ChevronsLeft, ChevronLeft, ChevronRight, ChevronsRight, Handshake, History }
+
+static class Icons
+{
+    const double ArtSize = 24;
+
+    static readonly Geometry[] Outlines = Array.ConvertAll(
+        [
+            "M9 14L4 9l5-5M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5a5.5 5.5 0 0 1 -5.5 5.5H11",
+            "M3 16l4 4 4-4M7 20V4M21 8l-4-4-4 4M17 4v16",
+            "M12 3H5a2 2 0 0 0 -2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2 -2v-7M18.375 2.625a1 1 0 0 1 3 3l-9.013 9.014a2 2 0 0 1 -0.853 0.505l-2.873 0.84a0.5 0.5 0 0 1 -0.62 -0.62l0.84 -2.873a2 2 0 0 1 0.506 -0.852z",
+            "M11 12a1 1 0 1 0 2 0a1 1 0 1 0 -2 0M18 12a1 1 0 1 0 2 0a1 1 0 1 0 -2 0M4 12a1 1 0 1 0 2 0a1 1 0 1 0 -2 0",
+            "M11 17l-5-5 5-5M18 17l-5-5 5-5",
+            "M15 18l-6-6 6-6",
+            "M9 18l6-6-6-6",
+            "M6 17l5-5-5-5M13 17l5-5-5-5",
+            "M11 17l2 2a1 1 0 1 0 3 -3M14 14l2.5 2.5a1 1 0 1 0 3 -3l-3.88 -3.88a3 3 0 0 0 -4.24 0l-0.88 0.88a1 1 0 1 1 -3 -3l2.81 -2.81a5.79 5.79 0 0 1 7.06 -0.87l0.47 0.28a2 2 0 0 0 1.42 0.25L21 4M21 3l1 11h-2M3 3L2 14l6.5 6.5a1 1 0 1 0 3 -3M3 4h8",
+            "M3 12a9 9 0 1 0 9 -9a9.75 9.75 0 0 0 -6.74 2.74L3 8M3 3v5h5M12 7v5l4 2",
+        ],
+        Geometry.Parse);
+
+    public static Control Create(Icon icon, double size = 18)
+    {
+        var outline = new Path
+        {
+            Data = Outlines[(int)icon],
+            Width = ArtSize,
+            Height = ArtSize,
+            StrokeThickness = 2,
+            StrokeLineCap = PenLineCap.Round,
+            StrokeJoin = PenLineJoin.Round,
+        };
+        outline.Bind(Shape.StrokeProperty, outline.GetObservable(TextElement.ForegroundProperty));
+        return new Viewbox { Width = size, Height = size, Child = outline };
+    }
+}

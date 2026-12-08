@@ -22,9 +22,9 @@ public class PanelTests
 
         using (Assert.Multiple())
         {
-            await Assert.That(board.IsEnabled("Takeback")).IsFalse();
-            await Assert.That(board.IsEnabled("New game")).IsFalse();
-            await Assert.That(board.IsEnabled("Flip")).IsTrue();
+            await Assert.That(board.IsToolEnabled("Take Back")).IsFalse();
+            await Assert.That(board.IsToolEnabled("New Game")).IsFalse();
+            await Assert.That(board.IsToolEnabled("Flip Board")).IsTrue();
         }
     }
 
@@ -37,8 +37,8 @@ public class PanelTests
 
         using (Assert.Multiple())
         {
-            await Assert.That(board.IsEnabled("Takeback")).IsTrue();
-            await Assert.That(board.IsEnabled("New game")).IsTrue();
+            await Assert.That(board.IsToolEnabled("Take Back")).IsTrue();
+            await Assert.That(board.IsToolEnabled("New Game")).IsTrue();
         }
     }
 
@@ -49,7 +49,7 @@ public class PanelTests
         var start = board.Capture();
         board.Play("e2e4", "e7e5");
 
-        board.ClickButton("Takeback");
+        board.ClickTool("Take Back");
         var frame = board.Capture();
 
         using (Assert.Multiple())
@@ -68,14 +68,14 @@ public class PanelTests
         var start = board.Capture();
         board.Play("e2e4");
 
-        board.ClickButton("New game");
+        board.ClickTool("New Game");
         var frame = board.Capture();
 
         using (Assert.Multiple())
         {
             await Assert.That(board.Status).IsEqualTo("White to move");
             await Assert.That(frame.Piece("e2")).IsEquivalentTo(start.Piece("e2"), CollectionOrdering.Matching);
-            await Assert.That(board.IsEnabled("New game")).IsFalse();
+            await Assert.That(board.IsToolEnabled("New Game")).IsFalse();
         }
     }
 
@@ -85,7 +85,7 @@ public class PanelTests
         using var board = BoardWindow.Open();
         var start = board.Capture();
 
-        board.ClickButton("Flip");
+        board.ClickTool("Flip Board");
         var flipped = board.Capture();
 
         using (Assert.Multiple())
@@ -100,7 +100,7 @@ public class PanelTests
     {
         using var board = BoardWindow.Open();
         var start = board.Capture();
-        board.FocusButton("Flip");
+        board.FocusTool("Flip Board");
 
         board.Flip();
         var flipped = board.Capture();
@@ -113,7 +113,7 @@ public class PanelTests
     {
         using var board = BoardWindow.Open();
         board.Play("e2e4", "e7e5");
-        board.FocusButton("Takeback");
+        board.FocusTool("Take Back");
 
         board.Undo();
 
@@ -127,7 +127,7 @@ public class PanelTests
     {
         using var board = BoardWindow.Open();
         board.Play("e2e4", "e7e5");
-        board.ClickButton("Takeback");
+        board.ClickTool("Take Back");
         board.Play("e7e5");
 
         board.Type(key);

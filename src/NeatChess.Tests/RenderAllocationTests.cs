@@ -90,7 +90,7 @@ public class RenderAllocationTests
     {
         using var board = BoardWindow.Open();
         board.Play("e2e4", "e7e5");
-        board.ClickButton("Resign");
+        board.Choose("Resign");
         board.Click("g1");
 
         var allocated = BytesAllocatedAfterFirstRender(board.Board);
