@@ -13,6 +13,7 @@ sealed class GameSession
     Position _initial;
     Ply[] _plies;
     GameOutcome? _outcome;
+    Ending? _ending;
     int _viewed;
     PlayerColor _bottom = PlayerColor.White;
 
@@ -34,16 +35,32 @@ sealed class GameSession
 
     public int FirstMoveNumber => _initial.FullmoveNumber;
 
-    public bool IsOver => _outcome is not null;
+    public bool IsOver => _outcome is not null || _ending is not null;
 
-    public bool CanTakeBack => PlyCount > 0;
+    public bool CanTakeBack => _ending is not null || PlyCount > 0;
 
-    public bool CanStartNewGame => PlyCount > 0;
+    public bool CanStartNewGame => CanTakeBack;
+
+    public bool CanResign => !IsOver;
+
+    public bool CanClaimDraw => !IsOver && _game.GetCurrentDrawClaims() != DrawClaim.None;
 
     public string Status
     {
         get
         {
+            if (_ending is { } ending)
+            {
+                return ending switch
+                {
+                    Ending.WhiteResigned => "White resigned, Black wins",
+                    Ending.BlackResigned => "Black resigned, White wins",
+                    Ending.ThreefoldClaimed => "Draw by threefold repetition",
+                    Ending.FiftyMoveClaimed => "Draw by fifty-move rule",
+                    _ => throw new ArgumentOutOfRangeException(nameof(ending)),
+                };
+            }
+
             if (_outcome is { } outcome)
             {
                 return outcome.Termination switch
@@ -74,8 +91,12 @@ sealed class GameSession
             return;
         }
 
-        _game.UndoMove();
-        Commit();
+        if (_ending is null)
+        {
+            _game.UndoMove();
+        }
+
+        Commit(ending: null);
     }
 
     public void NewGame()
@@ -83,6 +104,24 @@ sealed class GameSession
         if (CanStartNewGame)
         {
             Reset(new Game(), StandardStart);
+        }
+    }
+
+    public void Resign()
+    {
+        if (CanResign)
+        {
+            Commit(_game.Position.WhiteToMove ? Ending.WhiteResigned : Ending.BlackResigned);
+        }
+    }
+
+    public void ClaimDraw()
+    {
+        if (CanClaimDraw)
+        {
+            Commit(_game.GetCurrentDrawClaims().HasFlag(DrawClaim.ThreefoldRepetition)
+                ? Ending.ThreefoldClaimed
+                : Ending.FiftyMoveClaimed);
         }
     }
 
@@ -104,7 +143,7 @@ sealed class GameSession
     void Play(Move move)
     {
         _game.MakeMove(move);
-        Commit();
+        Commit(ending: null);
     }
 
     [MemberNotNull(nameof(_game), nameof(_initial), nameof(_plies))]
@@ -112,11 +151,11 @@ sealed class GameSession
     {
         _game = game;
         _initial = initial;
-        Commit();
+        Commit(ending: null);
     }
 
     [MemberNotNull(nameof(_plies))]
-    void Commit()
+    void Commit(Ending? ending)
     {
         var replay = new Game(_initial);
         var plies = new List<Ply> { Ply.After(replay, null, "") };
@@ -129,6 +168,7 @@ sealed class GameSession
 
         _plies = [.. plies];
         _outcome = _game.GetOutcome();
+        _ending = _outcome is null ? ending : null;
         Publish(PlyCount);
     }
 
@@ -137,6 +177,8 @@ sealed class GameSession
         _viewed = viewed;
         Changed?.Invoke();
     }
+
+    enum Ending : byte { WhiteResigned, BlackResigned, ThreefoldClaimed, FiftyMoveClaimed }
 
     public readonly record struct Ply(Position Position, Move? Move, string San, Square CheckedKing)
     {

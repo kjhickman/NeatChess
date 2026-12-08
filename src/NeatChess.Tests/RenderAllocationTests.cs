@@ -72,6 +72,19 @@ public class RenderAllocationTests
     }
 
     [Test]
+    public async Task Render_AfterResign_AllocatesNothing()
+    {
+        using var board = BoardWindow.Open();
+        board.Play("e2e4", "e7e5");
+        board.ClickButton("Resign");
+        board.Click("g1");
+
+        var allocated = BytesAllocatedAfterFirstRender(board.Board);
+
+        await Assert.That(allocated).IsEqualTo(0);
+    }
+
+    [Test]
     public async Task Render_PickerOpen_AllocatesNothing()
     {
         using var board = BoardWindow.Open();

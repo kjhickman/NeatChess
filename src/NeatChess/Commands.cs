@@ -17,6 +17,8 @@ static class Commands
         new("New game", 0, Chord(Key.N), session => session.CanStartNewGame, Sync(session => session.NewGame())),
         new("Takeback", 0, Gesture(hotkeys => hotkeys.Undo), session => session.CanTakeBack, Sync(session => session.TakeBack())),
         new("Flip", 0, Plain(Key.F), Always, Sync(session => session.Flip())),
+        new("Resign", 1, NoKey, session => session.CanResign, Sync(session => session.Resign())),
+        new("Claim draw", 1, NoKey, session => session.CanClaimDraw, Sync(session => session.ClaimDraw())),
         new(null, 0, Plain(Key.Escape), Always, CancelOnly),
         new(null, 0, Plain(Key.Home), session => session.Viewed > 0, Sync(session => session.View(0))),
         new(null, 0, Plain(Key.Left), session => session.Viewed > 0, Sync(session => session.View(session.Viewed - 1))),
@@ -30,6 +32,8 @@ static class Commands
 
     static KeyMatch Gesture(Func<PlatformHotkeyConfiguration, List<KeyGesture>> pick) =>
         (e, hotkeys) => hotkeys is not null && pick(hotkeys).Exists(gesture => gesture.Matches(e));
+
+    static bool NoKey(KeyEventArgs _, PlatformHotkeyConfiguration? __) => false;
 
     static bool Always(GameSession _) => true;
 
