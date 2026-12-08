@@ -57,9 +57,29 @@ public class EndingTests
 
         using (Assert.Multiple())
         {
-            await Assert.That(board.HintVisible).IsFalse();
+            await Assert.That(board.ReviewBarVisible).IsFalse();
             await Assert.That(board.HighlightedPly).IsEqualTo(3);
             await Assert.That(board.Status).IsEqualTo("Black resigned, White wins");
+        }
+    }
+
+    [Test]
+    public async Task ClaimCard_Threefold_ClaimsTheDraw()
+    {
+        using var board = BoardWindow.Open();
+        board.Play(KnightsDance[..7]);
+        var early = board.ClaimCardVisible;
+        board.Play(KnightsDance[7..]);
+        var available = board.ClaimCardVisible;
+
+        board.ClickButton("Claim");
+
+        using (Assert.Multiple())
+        {
+            await Assert.That(early).IsFalse();
+            await Assert.That(available).IsTrue();
+            await Assert.That(board.Status).IsEqualTo("Draw by threefold repetition");
+            await Assert.That(board.ClaimCardVisible).IsFalse();
         }
     }
 

@@ -101,8 +101,13 @@ sealed class Board : Control
     {
         get
         {
-            var side = Math.Max(0, Math.Min(Bounds.Width, Bounds.Height) - 2 * Inset);
-            return new Rect((Bounds.Width - side) / 2, (Bounds.Height - side) / 2, side, side);
+            var scaling = TopLevel.GetTopLevel(this)?.RenderScaling ?? 1;
+            var fit = Math.Max(0, Math.Min(Bounds.Width, Bounds.Height) - 2 * Inset);
+            var pixelsPerSquare = Math.Floor(fit * scaling / 8);
+            var side = pixelsPerSquare * 8 / scaling;
+            return new Rect(SnapToDevicePixels((Bounds.Width - side) / 2), SnapToDevicePixels((Bounds.Height - side) / 2), side, side);
+
+            double SnapToDevicePixels(double offset) => Math.Round(offset * scaling) / scaling;
         }
     }
 

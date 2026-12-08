@@ -1,0 +1,254 @@
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Controls.Documents;
+using Avalonia.Controls.Presenters;
+using Avalonia.Controls.Primitives;
+using Avalonia.Layout;
+using Avalonia.Markup.Xaml.MarkupExtensions;
+using Avalonia.Media;
+using Avalonia.Media.Immutable;
+using Avalonia.Styling;
+using Avalonia.Themes.Fluent2;
+
+static class NeatTheme
+{
+    public const string Canvas = "canvas";
+    public const string Sidebar = "sidebar";
+    public const string Translucent = "translucent";
+    public const string Tinted = "tinted";
+    public const string Capsule = "capsule";
+    public const string Segmented = "segmented";
+    public const string Tool = "tool";
+    public const string Nav = "nav";
+    public const string Primary = "primary";
+    public const string Ply = "ply";
+    public const string MoveNumber = "number";
+    public const string Title = "title";
+    public const string Subtitle = "subtitle";
+    public const string Section = "section";
+    public const string Caption = "caption";
+    public const string Emphasis = "emphasis";
+    public const string Accent = "accent";
+
+    public const double SidebarWidth = 300;
+
+    const string CanvasBrush = "NeatCanvas";
+    const string SidebarBrush = "NeatSidebar";
+    const string MaterialBrush = "NeatMaterial";
+    const string CardBrush = "NeatCard";
+    const string ControlBrush = "NeatControl";
+    const string HairlineBrush = "NeatHairline";
+    const string SecondaryText = "NeatSecondaryText";
+    const string TertiaryText = "NeatTertiaryText";
+    const string PrimaryText = "TextFillColorPrimaryBrush";
+    const string AccentColor = "NeatAccent";
+    const string AccentBrush = "NeatAccentBrush";
+    const string AccentTint = "NeatAccentTint";
+    const string AccentRing = "NeatAccentRing";
+
+    static readonly Color AvaloniaDefaultAccent = Color.FromRgb(0, 120, 215);
+    static readonly Color LightAccent = Color.FromRgb(0x00, 0x7A, 0xFF);
+    static readonly Color DarkAccent = Color.FromRgb(0x0A, 0x84, 0xFF);
+
+    public static void Install(Application app)
+    {
+        app.Styles.Add(new Fluent2Theme());
+        app.Resources["ControlCornerRadius"] = new CornerRadius(8);
+        app.Resources["OverlayCornerRadius"] = new CornerRadius(12);
+        app.Resources["TitleBarBackgroundBrush"] = Brushes.Transparent;
+        app.Resources["ContentControlThemeFontFamily"] = FontFamily.Default;
+        app.Resources.ThemeDictionaries[ThemeVariant.Light] = Palette(
+            canvas: Color.FromRgb(0xF3, 0xF3, 0xF5),
+            sidebar: Color.FromRgb(0xEB, 0xEB, 0xED),
+            material: Color.FromArgb(179, 238, 238, 242),
+            card: Color.FromArgb(184, 255, 255, 255),
+            control: Color.FromArgb(184, 255, 255, 255),
+            hairline: Color.FromArgb(41, 60, 60, 67),
+            secondary: Color.FromArgb(158, 60, 60, 67),
+            tertiary: Color.FromArgb(92, 60, 60, 67));
+        app.Resources.ThemeDictionaries[ThemeVariant.Dark] = Palette(
+            canvas: Color.FromRgb(0x1E, 0x1E, 0x20),
+            sidebar: Color.FromRgb(0x2E, 0x2E, 0x32),
+            material: Color.FromArgb(168, 42, 42, 46),
+            card: Color.FromArgb(18, 255, 255, 255),
+            control: Color.FromArgb(26, 255, 255, 255),
+            hairline: Color.FromArgb(28, 255, 255, 255),
+            secondary: Color.FromArgb(153, 235, 235, 245),
+            tertiary: Color.FromArgb(77, 235, 235, 245));
+        app.Styles.Add(ClassStyles());
+        TrackAccent(app);
+    }
+
+    static ResourceDictionary Palette(
+        Color canvas,
+        Color sidebar,
+        Color material,
+        Color card,
+        Color control,
+        Color hairline,
+        Color secondary,
+        Color tertiary) => new()
+    {
+        [CanvasBrush] = new ImmutableSolidColorBrush(canvas),
+        [SidebarBrush] = new ImmutableSolidColorBrush(sidebar),
+        [MaterialBrush] = new ImmutableSolidColorBrush(material),
+        [CardBrush] = new ImmutableSolidColorBrush(card),
+        [ControlBrush] = new ImmutableSolidColorBrush(control),
+        [HairlineBrush] = new ImmutableSolidColorBrush(hairline),
+        [SecondaryText] = new ImmutableSolidColorBrush(secondary),
+        [TertiaryText] = new ImmutableSolidColorBrush(tertiary),
+    };
+
+    static Styles ClassStyles() =>
+    [
+        Style(x => x.OfType<Border>().Class(Canvas), (Border.BackgroundProperty, Dynamic(CanvasBrush))),
+        Style(
+            x => x.OfType<Border>().Class(Sidebar),
+            (Border.BackgroundProperty, Dynamic(SidebarBrush)),
+            (Border.BorderBrushProperty, Dynamic(HairlineBrush)),
+            (Border.BorderThicknessProperty, new Thickness(0.5, 0, 0, 0))),
+        Style(
+            x => x.OfType<Window>().Class(Translucent).Descendant().OfType<Border>().Class(Sidebar),
+            (Border.BackgroundProperty, Dynamic(MaterialBrush))),
+        Style(
+            x => x.OfType<Border>().Class(Tinted),
+            (Border.BackgroundProperty, Dynamic(AccentTint)),
+            (Border.BorderBrushProperty, Dynamic(AccentRing)),
+            (Border.BorderThicknessProperty, new Thickness(0.5)),
+            (Border.CornerRadiusProperty, new CornerRadius(18)),
+            (Border.PaddingProperty, new Thickness(12, 6, 6, 6))),
+        Style(
+            x => x.OfType<Border>().Class(Capsule),
+            (Border.BackgroundProperty, Dynamic(ControlBrush)),
+            (Border.BorderBrushProperty, Dynamic(HairlineBrush)),
+            (Border.BorderThicknessProperty, new Thickness(0.5)),
+            (Border.CornerRadiusProperty, new CornerRadius(18)),
+            (Border.PaddingProperty, new Thickness(2))),
+        Style(
+            x => x.OfType<Border>().Class(Segmented),
+            (Border.BackgroundProperty, Dynamic(CardBrush)),
+            (Border.BorderBrushProperty, Dynamic(HairlineBrush)),
+            (Border.BorderThicknessProperty, new Thickness(0.5)),
+            (Border.CornerRadiusProperty, new CornerRadius(19)),
+            (Border.PaddingProperty, new Thickness(3))),
+        Style(x => x.OfType<MenuFlyoutPresenter>().Descendant().OfType<Separator>(), (Layoutable.MarginProperty, new Thickness(10, 1))),
+        Style(
+            x => x.OfType<Button>().Class(Tool),
+            [(Layoutable.WidthProperty, 38.0), .. IconOnly]),
+        Style(
+            x => x.OfType<Button>().Class(Nav),
+            [(Layoutable.HorizontalAlignmentProperty, HorizontalAlignment.Stretch), .. IconOnly]),
+        Style(x => x.OfType<Button>().Class(Tool).Class(":disabled"), (Visual.OpacityProperty, 0.3)),
+        Style(x => x.OfType<Button>().Class(Nav).Class(":disabled"), (Visual.OpacityProperty, 0.3)),
+        Style(
+            x => x.OfType<Button>().Class(Tool).Class(":disabled").Template().OfType<ContentPresenter>().Name("PART_ContentPresenter"),
+            (ContentPresenter.BackgroundProperty, Brushes.Transparent),
+            (ContentPresenter.ForegroundProperty, Dynamic(PrimaryText))),
+        Style(
+            x => x.OfType<Button>().Class(Nav).Class(":disabled").Template().OfType<ContentPresenter>().Name("PART_ContentPresenter"),
+            (ContentPresenter.BackgroundProperty, Brushes.Transparent),
+            (ContentPresenter.ForegroundProperty, Dynamic(PrimaryText))),
+        Style(
+            x => x.OfType<Button>().Class(Primary),
+            (TemplatedControl.BackgroundProperty, Dynamic(AccentBrush)),
+            (TemplatedControl.ForegroundProperty, Brushes.White),
+            (TemplatedControl.BorderThicknessProperty, new Thickness(0)),
+            (TemplatedControl.CornerRadiusProperty, new CornerRadius(14)),
+            (TemplatedControl.PaddingProperty, new Thickness(10, 5)),
+            (TemplatedControl.FontSizeProperty, 12.5),
+            (TemplatedControl.FontWeightProperty, FontWeight.SemiBold)),
+        Style(
+            x => x.OfType<Button>().Class(Primary).Class(":pointerover").Template().OfType<ContentPresenter>().Name("PART_ContentPresenter"),
+            (ContentPresenter.BackgroundProperty, Dynamic(AccentBrush)),
+            (ContentPresenter.ForegroundProperty, Brushes.White)),
+        Style(
+            x => x.OfType<Button>().Class(Primary).Class(":pressed").Template().OfType<ContentPresenter>().Name("PART_ContentPresenter"),
+            (ContentPresenter.BackgroundProperty, Dynamic(AccentBrush)),
+            (ContentPresenter.ForegroundProperty, Brushes.White),
+            (Visual.OpacityProperty, 0.85)),
+        Style(
+            x => x.OfType<ToggleButton>().Class(Ply),
+            [
+                .. Quiet,
+                (Layoutable.HeightProperty, 26.0),
+                (Layoutable.MarginProperty, new Thickness(2, 1)),
+                (TemplatedControl.CornerRadiusProperty, new CornerRadius(12)),
+                (TemplatedControl.PaddingProperty, new Thickness(8, 0)),
+                (TemplatedControl.FontSizeProperty, 13.0),
+                (TemplatedControl.FontWeightProperty, FontWeight.Medium),
+                (ContentControl.HorizontalContentAlignmentProperty, HorizontalAlignment.Left),
+            ]),
+        Style(x => x.OfType<ToggleButton>().Class(Ply).Class(":checked"), (TemplatedControl.FontWeightProperty, FontWeight.SemiBold)),
+        Style(
+            x => x.OfType<ToggleButton>().Class(Ply).Class(":checked").Template().OfType<ContentPresenter>().Name("PART_ContentPresenter"),
+            (ContentPresenter.BackgroundProperty, Dynamic(AccentBrush)),
+            (ContentPresenter.ForegroundProperty, Brushes.White)),
+        Style(
+            x => x.OfType<TextBlock>().Class(MoveNumber),
+            (TextBlock.FontSizeProperty, 12.0),
+            (TextBlock.ForegroundProperty, Dynamic(TertiaryText)),
+            (Layoutable.MinWidthProperty, 30.0),
+            (Layoutable.VerticalAlignmentProperty, VerticalAlignment.Center)),
+        Style(x => x.OfType<TextBlock>().Class(Title), (TextBlock.FontSizeProperty, 13.0), (TextBlock.FontWeightProperty, FontWeight.Bold)),
+        Style(x => x.OfType<TextBlock>().Class(Subtitle), (TextBlock.FontSizeProperty, 11.0), (TextBlock.ForegroundProperty, Dynamic(SecondaryText))),
+        Style(
+            x => x.OfType<TextBlock>().Class(Section),
+            (TextBlock.FontSizeProperty, 11.0),
+            (TextBlock.FontWeightProperty, FontWeight.Bold),
+            (TextBlock.ForegroundProperty, Dynamic(SecondaryText))),
+        Style(x => x.OfType<TextBlock>().Class(Caption), (TextBlock.FontSizeProperty, 11.5), (TextBlock.ForegroundProperty, Dynamic(SecondaryText))),
+        Style(x => x.OfType<TextBlock>().Class(Emphasis), (TextBlock.FontSizeProperty, 12.5), (TextBlock.FontWeightProperty, FontWeight.SemiBold)),
+        Style(x => x.OfType<Viewbox>().Class(Accent), (TextElement.ForegroundProperty, Dynamic(AccentBrush))),
+        Style(x => x.OfType<Board>(), (Board.AccentProperty, Dynamic(AccentColor))),
+    ];
+
+    static (AvaloniaProperty, object?)[] Quiet =>
+    [
+        (TemplatedControl.BackgroundProperty, Brushes.Transparent),
+        (TemplatedControl.BorderThicknessProperty, new Thickness(0)),
+        (ContentControl.VerticalContentAlignmentProperty, VerticalAlignment.Center),
+    ];
+
+    static (AvaloniaProperty, object?)[] IconOnly =>
+    [
+        .. Quiet,
+        (TemplatedControl.PaddingProperty, new Thickness(0)),
+        (TemplatedControl.CornerRadiusProperty, new CornerRadius(15)),
+        (Layoutable.HeightProperty, 30.0),
+        (ContentControl.HorizontalContentAlignmentProperty, HorizontalAlignment.Center),
+    ];
+
+    static Style Style(Func<Selector?, Selector> selector, params (AvaloniaProperty Property, object? Value)[] setters)
+    {
+        var style = new Style(selector);
+        foreach (var (property, value) in setters)
+        {
+            style.Setters.Add(new Setter(property, value));
+        }
+
+        return style;
+    }
+
+    static DynamicResourceExtension Dynamic(string key) => new(key);
+
+    static void TrackAccent(Application app)
+    {
+        Update();
+        app.ActualThemeVariantChanged += (_, _) => Update();
+        if (app.PlatformSettings is { } settings)
+        {
+            settings.ColorValuesChanged += (_, _) => Update();
+        }
+
+        void Update()
+        {
+            var accent = app.PlatformSettings?.GetColorValues().AccentColor1 is { } reported && reported != AvaloniaDefaultAccent
+                ? reported
+                : app.ActualThemeVariant == ThemeVariant.Dark ? DarkAccent : LightAccent;
+            app.Resources[AccentColor] = accent;
+            app.Resources[AccentBrush] = new ImmutableSolidColorBrush(accent);
+            app.Resources[AccentTint] = new ImmutableSolidColorBrush(accent, 0.12);
+            app.Resources[AccentRing] = new ImmutableSolidColorBrush(accent, 0.4);
+        }
+    }
+}

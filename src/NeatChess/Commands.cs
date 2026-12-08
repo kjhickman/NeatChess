@@ -2,6 +2,7 @@ using System.Windows.Input;
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
+using Avalonia.Controls.Chrome;
 using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Input.Platform;
@@ -52,6 +53,12 @@ sealed record Command(
 
 static class Commands
 {
+    public static readonly Command ClaimDraw;
+    public static readonly Command First;
+    public static readonly Command Previous;
+    public static readonly Command Next;
+    public static readonly Command Last;
+
     public static readonly Command[] All =
     [
         new("New Game", Shortcut.Chord(Key.N), Icon.SquarePen, MenuSection.Game, ToolbarGroup.Game,
@@ -60,7 +67,7 @@ static class Commands
             session => session.CanTakeBack, Sync(session => session.TakeBack())),
         new("Flip Board", Shortcut.Plain(Key.F), Icon.ArrowDownUp, MenuSection.Board, ToolbarGroup.Board,
             Always, Sync(session => session.Flip())),
-        new("Claim Draw", Shortcut.None, null, MenuSection.Result, ToolbarGroup.None,
+        ClaimDraw = new("Claim Draw", Shortcut.None, null, MenuSection.Result, ToolbarGroup.None,
             session => session.CanClaimDraw, Sync(session => session.ClaimDraw())),
         new("Resign", Shortcut.None, null, MenuSection.Result, ToolbarGroup.None,
             session => session.CanResign, Sync(session => session.Resign())),
@@ -70,13 +77,13 @@ static class Commands
             Always, CopyText(session => session.GamePgn)),
         new("Paste Position or Game", Shortcut.Platform(hotkeys => hotkeys.Paste), null, MenuSection.Clipboard, ToolbarGroup.None,
             Always, PasteFrom),
-        new("First Move", Shortcut.Plain(Key.Home), Icon.ChevronsLeft, MenuSection.None, ToolbarGroup.None,
+        First = new("First Move", Shortcut.Plain(Key.Home), Icon.ChevronsLeft, MenuSection.None, ToolbarGroup.None,
             session => session.Viewed > 0, Sync(session => session.View(0))),
-        new("Previous Move", Shortcut.Plain(Key.Left), Icon.ChevronLeft, MenuSection.None, ToolbarGroup.None,
+        Previous = new("Previous Move", Shortcut.Plain(Key.Left), Icon.ChevronLeft, MenuSection.None, ToolbarGroup.None,
             session => session.Viewed > 0, Sync(session => session.View(session.Viewed - 1))),
-        new("Next Move", Shortcut.Plain(Key.Right), Icon.ChevronRight, MenuSection.None, ToolbarGroup.None,
+        Next = new("Next Move", Shortcut.Plain(Key.Right), Icon.ChevronRight, MenuSection.None, ToolbarGroup.None,
             session => session.IsReviewing, Sync(session => session.View(session.Viewed + 1))),
-        new("Last Move", Shortcut.Plain(Key.End), Icon.ChevronsRight, MenuSection.None, ToolbarGroup.None,
+        Last = new("Last Move", Shortcut.Plain(Key.End), Icon.ChevronsRight, MenuSection.None, ToolbarGroup.None,
             session => session.IsReviewing, Sync(session => session.View(session.PlyCount))),
         new("Cancel Selection", Shortcut.Plain(Key.Escape), null, MenuSection.None, ToolbarGroup.None,
             Always, Nothing),
@@ -122,10 +129,10 @@ sealed class CommandSet
         _hotkeys = Application.Current?.PlatformSettings?.HotkeyConfiguration
             ?? throw new InvalidOperationException("The platform has no hotkey configuration.");
         _bound = Array.ConvertAll(Commands.All, command => new Bound(this, command));
-        _more = new Button { Content = Icons.Create(Icon.Ellipsis), Flyout = MoreMenu() };
+        _more = new Button { Content = Icons.Create(Icon.Ellipsis), Flyout = MoreMenu(), Classes = { NeatTheme.Tool } };
         AutomationProperties.SetName(_more, "More");
         ToolTip.SetTip(_more, "More");
-        _more.Bind(Visual.IsVisibleProperty, window.GetObservable(NativeMenu.IsNativeMenuExportedProperty, exported => !exported));
+        WindowDecorationProperties.SetElementRole(_more, WindowDecorationsElementRole.User);
         Toolbar = BuildToolbar();
 
         NativeMenu.SetMenu(window, BuildNativeMenu());
@@ -134,27 +141,57 @@ sealed class CommandSet
 
     public Control Toolbar { get; }
 
+    public Button IconButton(Command command) => CommandButton(Find(command), label: null);
+
+    public Button Button(Command command, string label) => CommandButton(Find(command), label);
+
     Control BuildToolbar()
     {
         var toolbar = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
         foreach (var group in _bound.Where(bound => bound.Command.Toolbar != ToolbarGroup.None).GroupBy(bound => bound.Command.Toolbar).OrderBy(group => group.Key))
         {
             var tools = new StackPanel { Orientation = Orientation.Horizontal };
-            tools.Children.AddRange(group.Select(IconButton));
-            toolbar.Children.Add(tools);
+            foreach (var bound in group)
+            {
+                var tool = CommandButton(bound, label: null);
+                tool.Classes.Add(NeatTheme.Tool);
+                WindowDecorationProperties.SetElementRole(tool, WindowDecorationsElementRole.User);
+                tools.Children.Add(tool);
+            }
+
+            toolbar.Children.Add(new Border { Classes = { NeatTheme.Capsule }, Child = tools });
         }
 
-        toolbar.Children.Add(_more);
+        var more = new Border { Classes = { NeatTheme.Capsule }, Child = _more };
+        more.Bind(Visual.IsVisibleProperty, _window.GetObservable(NativeMenu.IsNativeMenuExportedProperty, exported => !exported));
+        toolbar.Children.Add(more);
         return toolbar;
     }
 
-    static Button IconButton(Bound bound)
+    Bound Find(Command command) =>
+        Array.Find(_bound, bound => bound.Command == command)
+            ?? throw new ArgumentException($"{command.Title} is not in Commands.All.", nameof(command));
+
+    static Button CommandButton(Bound bound, string? label)
     {
         var command = bound.Command;
-        var button = new Button { Command = bound, Content = command.Icon is { } icon ? Icons.Create(icon) : command.Title };
-        AutomationProperties.SetName(button, command.Title);
+        var icon = command.Icon is { } shape ? Icons.Create(shape, label is null ? 18 : 15) : null;
+        var button = new Button { Command = bound, Content = label is null ? icon ?? (object)command.Title : Labeled(icon, label) };
+        AutomationProperties.SetName(button, label ?? command.Title);
         ToolTip.SetTip(button, bound.Gesture is { } gesture ? $"{command.Title} ({gesture.ToString("p", null)})" : command.Title);
         return button;
+    }
+
+    static StackPanel Labeled(Control? icon, string label)
+    {
+        var content = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4 };
+        if (icon is not null)
+        {
+            content.Children.Add(icon);
+        }
+
+        content.Children.Add(new TextBlock { Text = label, VerticalAlignment = VerticalAlignment.Center });
+        return content;
     }
 
     MenuFlyout MoreMenu()

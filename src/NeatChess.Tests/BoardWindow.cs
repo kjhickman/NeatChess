@@ -26,7 +26,9 @@ sealed class BoardWindow : IDisposable
 
     public Board Board => _window.GetVisualDescendants().OfType<Board>().Single();
 
-    public bool HintVisible => Named<TextBlock>("Hint") is { IsEffectivelyVisible: true } hint && !string.IsNullOrEmpty(hint.Text);
+    public bool ReviewBarVisible => Named<Control>("Review").IsEffectivelyVisible;
+
+    public bool ClaimCardVisible => Named<Control>("Claim").IsEffectivelyVisible;
 
     public string? Notice => Named<TextBlock>("Notice").Text;
 
@@ -130,6 +132,10 @@ sealed class BoardWindow : IDisposable
 
     public KeyGesture? MenuShortcut(string item) => MenuItem(item).InputGesture;
 
+    public void ClickButton(string name) => ClickAt(OutsideTitleBar(name));
+
+    public bool IsButtonEnabled(string name) => OutsideTitleBar(name).IsEffectivelyEnabled;
+
     public void ClickMove(int ply) => ClickAt(MoveCells[ply - 1]);
 
     public void FocusMove(int ply) => Settle(() => MoveCells[ply - 1].Focus(NavigationMethod.Tab));
@@ -173,6 +179,15 @@ sealed class BoardWindow : IDisposable
     Button Tool(string name) =>
         Named<Control>("TitleBar").GetVisualDescendants().OfType<Button>()
             .Single(button => button.IsEffectivelyVisible && AutomationProperties.GetName(button) == name);
+
+    Button OutsideTitleBar(string name)
+    {
+        var titleBar = Named<Control>("TitleBar");
+        return _window.GetVisualDescendants().OfType<Button>()
+            .Single(button => button.IsEffectivelyVisible
+                && AutomationProperties.GetName(button) == name
+                && !button.GetVisualAncestors().Contains(titleBar));
+    }
 
     MenuItem MenuItem(string item) =>
         ((MenuFlyout)Tool("More").Flyout!).Items.OfType<MenuItem>().Single(menuItem => Equals(menuItem.Header, item));

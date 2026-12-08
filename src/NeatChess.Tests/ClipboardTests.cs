@@ -246,7 +246,7 @@ public class ClipboardTests
 
         using (Assert.Multiple())
         {
-            await Assert.That(board.HintVisible).IsFalse();
+            await Assert.That(board.ReviewBarVisible).IsFalse();
             await Assert.That(board.HighlightedPly).IsEqualTo(3);
             await Assert.That(board.MoveRows).IsEquivalentTo(["1. d4 d5", "2. c4"], CollectionOrdering.Matching);
         }

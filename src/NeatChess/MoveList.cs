@@ -35,7 +35,7 @@ sealed class MoveList
             _grid.RowDefinitions.RemoveAt(_grid.RowDefinitions.Count - 1);
         }
 
-        Resize(_numbers, rows, _ => new TextBlock { VerticalAlignment = VerticalAlignment.Center });
+        Resize(_numbers, rows, _ => new TextBlock { Classes = { NeatTheme.MoveNumber } });
         for (var row = 0; row < rows; row++)
         {
             var number = _numbers[row];
@@ -73,7 +73,7 @@ sealed class MoveList
 
     MoveCell NewCell(int index)
     {
-        var cell = new MoveCell { HorizontalAlignment = HorizontalAlignment.Stretch };
+        var cell = new MoveCell { HorizontalAlignment = HorizontalAlignment.Stretch, Classes = { NeatTheme.Ply } };
         cell.Click += (_, _) => _session.View(index + 1);
         return cell;
     }

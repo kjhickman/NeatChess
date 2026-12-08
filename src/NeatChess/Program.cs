@@ -1,7 +1,6 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
-using Avalonia.Themes.Fluent2;
 
 static class Program
 {
@@ -21,7 +20,7 @@ sealed class App : Application
         NativeMenu.SetMenu(this, AppMenu.Create(Name));
     }
 
-    public override void Initialize() => Styles.Add(new Fluent2Theme());
+    public override void Initialize() => NeatTheme.Install(this);
 
     public override void OnFrameworkInitializationCompleted()
     {

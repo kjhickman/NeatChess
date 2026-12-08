@@ -8,6 +8,8 @@ using ChessLite.State;
 sealed class GameSession
 {
     const string NoGameOnClipboard = "The clipboard has no FEN or PGN.";
+    const string ThreefoldRepetition = "Threefold repetition";
+    const string FiftyMoveRule = "Fifty-move rule";
     static readonly Position StandardStart = new Game().Position.Clone();
     static readonly string StandardFen = Fen.Format(StandardStart);
 
@@ -46,7 +48,14 @@ sealed class GameSession
 
     public bool CanResign => !IsOver;
 
-    public bool CanClaimDraw => !IsOver && _game.GetCurrentDrawClaims() != DrawClaim.None;
+    public bool CanClaimDraw => OpenClaims != DrawClaim.None;
+
+    public string? DrawClaimReason => OpenClaims switch
+    {
+        DrawClaim.None => null,
+        var claims when claims.HasFlag(DrawClaim.ThreefoldRepetition) => ThreefoldRepetition,
+        _ => FiftyMoveRule,
+    };
 
     public string Status
     {
@@ -92,6 +101,8 @@ sealed class GameSession
 
     public string SanAt(int ply) => _plies[ply].San;
 
+    public int MoveNumberAt(int ply) => FirstMoveNumber + (ply - 1 + (StartsWithBlack ? 1 : 0)) / 2;
+
     public bool TryTakeTurn(out Turn turn) => Turn.TryTake(this, out turn);
 
     public void TakeBack()
@@ -129,9 +140,7 @@ sealed class GameSession
     {
         if (CanClaimDraw)
         {
-            Commit(_game.GetCurrentDrawClaims().HasFlag(DrawClaim.ThreefoldRepetition)
-                ? Ending.ThreefoldClaimed
-                : Ending.FiftyMoveClaimed);
+            Commit(OpenClaims.HasFlag(DrawClaim.ThreefoldRepetition) ? Ending.ThreefoldClaimed : Ending.FiftyMoveClaimed);
         }
     }
 
@@ -170,6 +179,8 @@ sealed class GameSession
             Publish(_viewed, NoGameOnClipboard);
         }
     }
+
+    DrawClaim OpenClaims => IsOver ? DrawClaim.None : _game.GetCurrentDrawClaims();
 
     PgnResult? EndingResult => _ending switch
     {

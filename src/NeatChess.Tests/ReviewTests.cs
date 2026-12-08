@@ -32,7 +32,7 @@ public class ReviewTests
     }
 
     [Test]
-    public async Task ClickMove_ShowsPositionTintAndHint()
+    public async Task ClickMove_ShowsPositionTintAndReviewBar()
     {
         using var board = BoardWindow.Open();
         var start = board.Capture();
@@ -44,7 +44,7 @@ public class ReviewTests
         using (Assert.Multiple())
         {
             await Assert.That(board.HighlightedPly).IsEqualTo(2);
-            await Assert.That(board.HintVisible).IsTrue();
+            await Assert.That(board.ReviewBarVisible).IsTrue();
             await Assert.That(board.Status).IsEqualTo("Black to move");
             await Assert.That(frame.Piece("g1")).IsEquivalentTo(start.Piece("g1"), CollectionOrdering.Matching);
             await Assert.That(frame.Piece("f3")).IsEquivalentTo(start.Piece("f3"), CollectionOrdering.Matching);
@@ -64,7 +64,7 @@ public class ReviewTests
 
         using (Assert.Multiple())
         {
-            await Assert.That(board.HintVisible).IsTrue();
+            await Assert.That(board.ReviewBarVisible).IsTrue();
             await Assert.That(board.MoveTop(1)).IsEqualTo(live);
         }
     }
@@ -81,9 +81,66 @@ public class ReviewTests
 
         using (Assert.Multiple())
         {
-            await Assert.That(board.HintVisible).IsFalse();
+            await Assert.That(board.ReviewBarVisible).IsFalse();
             await Assert.That(board.HighlightedPly).IsEqualTo(4);
             await Assert.That(board.Status).IsEqualTo("White to move");
+        }
+    }
+
+    [Test]
+    public async Task BackToGame_WhileReviewing_ReturnsLive()
+    {
+        using var board = BoardWindow.Open();
+        board.Play("e2e4", "e7e5", "g1f3");
+        board.ClickMove(1);
+        var reviewing = board.ReviewBarVisible;
+
+        board.ClickButton("Back to game");
+
+        using (Assert.Multiple())
+        {
+            await Assert.That(reviewing).IsTrue();
+            await Assert.That(board.ReviewBarVisible).IsFalse();
+            await Assert.That(board.HighlightedPly).IsEqualTo(3);
+        }
+    }
+
+    [Test]
+    public async Task Navigation_AtLiveMove_OnlyStepsBack()
+    {
+        using var board = BoardWindow.Open();
+
+        board.Play("e2e4", "e7e5");
+
+        using (Assert.Multiple())
+        {
+            await Assert.That(board.IsButtonEnabled("First Move")).IsTrue();
+            await Assert.That(board.IsButtonEnabled("Previous Move")).IsTrue();
+            await Assert.That(board.IsButtonEnabled("Next Move")).IsFalse();
+            await Assert.That(board.IsButtonEnabled("Last Move")).IsFalse();
+        }
+    }
+
+    [Test]
+    public async Task Navigation_StepsThroughTheGame()
+    {
+        using var board = BoardWindow.Open();
+        board.Play("e2e4", "e7e5", "g1f3");
+
+        board.ClickButton("First Move");
+        var first = board.HighlightedPly;
+        board.ClickButton("Next Move");
+        var next = board.HighlightedPly;
+        board.ClickButton("Last Move");
+        var last = board.HighlightedPly;
+        board.ClickButton("Previous Move");
+
+        using (Assert.Multiple())
+        {
+            await Assert.That(first).IsEqualTo(0);
+            await Assert.That(next).IsEqualTo(1);
+            await Assert.That(last).IsEqualTo(3);
+            await Assert.That(board.HighlightedPly).IsEqualTo(2);
         }
     }
 
@@ -131,7 +188,7 @@ public class ReviewTests
         using (Assert.Multiple())
         {
             await Assert.That(board.HighlightedPly).IsEqualTo(0);
-            await Assert.That(board.HintVisible).IsTrue();
+            await Assert.That(board.ReviewBarVisible).IsTrue();
             await Assert.That(board.IsMoveVisible(1)).IsTrue();
             await Assert.That(board.IsMoveVisible(LongGame.Length)).IsFalse();
             await Assert.That(home.Piece("d2")).IsEquivalentTo(start.Piece("d2"), CollectionOrdering.Matching);
@@ -143,7 +200,7 @@ public class ReviewTests
         using (Assert.Multiple())
         {
             await Assert.That(board.HighlightedPly).IsEqualTo(LongGame.Length);
-            await Assert.That(board.HintVisible).IsFalse();
+            await Assert.That(board.ReviewBarVisible).IsFalse();
             await Assert.That(board.IsMoveVisible(LongGame.Length)).IsTrue();
         }
     }
@@ -200,7 +257,7 @@ public class ReviewTests
         using (Assert.Multiple())
         {
             await Assert.That(board.MoveRows).IsEquivalentTo(["1. e4 e5"], CollectionOrdering.Matching);
-            await Assert.That(board.HintVisible).IsFalse();
+            await Assert.That(board.ReviewBarVisible).IsFalse();
             await Assert.That(board.HighlightedPly).IsEqualTo(2);
             await Assert.That(board.Status).IsEqualTo("White to move");
         }
@@ -219,7 +276,7 @@ public class ReviewTests
 
         using (Assert.Multiple())
         {
-            await Assert.That(board.HintVisible).IsTrue();
+            await Assert.That(board.ReviewBarVisible).IsTrue();
             await Assert.That(board.HighlightedPly).IsEqualTo(1);
             await Assert.That(frame.Piece("e7")).IsEquivalentTo(start.Piece("e7"), CollectionOrdering.Matching);
             await Assert.That(frame.Piece("e4")).IsEquivalentTo(start.Piece("e2"), CollectionOrdering.Matching);
