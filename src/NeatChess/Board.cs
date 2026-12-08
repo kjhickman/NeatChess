@@ -43,6 +43,7 @@ sealed class Board : Control
     static readonly ImmutablePen CaptureRing = new(new ImmutableSolidColorBrush(Color.FromArgb(61, 25, 25, 40)), CaptureRingWidth);
     static readonly ImmutablePen Edge = new(new ImmutableSolidColorBrush(Color.FromArgb(31, 0, 0, 0)), 0.5);
     static readonly ImmutableSolidColorBrush PickerDim = new(Color.FromArgb(64, 0, 0, 0));
+    static readonly ImmutableSolidColorBrush ResultVeil = new(Color.FromArgb(46, 0, 0, 0));
 
     static readonly PromotedPieceType[] PickerChoices =
         [PromotedPieceType.Queen, PromotedPieceType.Knight, PromotedPieceType.Rook, PromotedPieceType.Bishop];
@@ -157,6 +158,11 @@ sealed class Board : Control
             DrawTargets(context, shown.Position, lifted == Square.None ? Square.None : SquareAt(pointer));
             DrawLabels(context);
             DrawPieces(context, shown.Position, lifted);
+
+            if (_session.ShowsResult)
+            {
+                context.FillRectangle(ResultVeil, new Rect(0, 0, UnitsPerSide, UnitsPerSide));
+            }
 
             if (promoting)
             {

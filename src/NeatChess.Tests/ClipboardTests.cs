@@ -158,6 +158,7 @@ public class ClipboardTests
         using var board = await OpenWithClipboard($"1. e4 e5 {result}");
 
         board.Paste();
+        board.ClickButton("Review");
         board.Play("g1f3");
 
         using (Assert.Multiple())

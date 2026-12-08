@@ -10,6 +10,7 @@ sealed class GameSession
     const string NoGameOnClipboard = "The clipboard has no FEN or PGN.";
     const string ThreefoldRepetition = "Threefold repetition";
     const string FiftyMoveRule = "Fifty-move rule";
+    const string Drawn = "½-½";
     static readonly Position StandardStart = new Game().Position.Clone();
     static readonly string StandardFen = Fen.Format(StandardStart);
 
@@ -20,6 +21,7 @@ sealed class GameSession
     Ending? _ending;
     int _viewed;
     string? _notice;
+    bool _resultDismissed;
     PlayerColor _bottom = PlayerColor.White;
 
     public GameSession() => Reset(new Game(), StandardStart, ending: null);
@@ -61,30 +63,9 @@ sealed class GameSession
     {
         get
         {
-            if (_ending is { } ending)
+            if (Ended is { } verdict)
             {
-                return ending switch
-                {
-                    Ending.WhiteResigned => "White resigned, Black wins",
-                    Ending.BlackResigned => "Black resigned, White wins",
-                    Ending.ThreefoldClaimed => "Draw by threefold repetition",
-                    Ending.FiftyMoveClaimed => "Draw by fifty-move rule",
-                    Ending.DrawAgreed => "Draw agreed",
-                    _ => throw new ArgumentOutOfRangeException(nameof(ending)),
-                };
-            }
-
-            if (_outcome is { } outcome)
-            {
-                return outcome.Termination switch
-                {
-                    GameTermination.Checkmate => outcome.Winner == PlayerColor.White ? "Checkmate, White wins" : "Checkmate, Black wins",
-                    GameTermination.Stalemate => "Draw by stalemate",
-                    GameTermination.InsufficientMaterial => "Draw by insufficient material",
-                    GameTermination.FivefoldRepetition => "Draw by fivefold repetition",
-                    GameTermination.SeventyFiveMoveRule => "Draw by 75-move rule",
-                    _ => throw new ArgumentOutOfRangeException(nameof(outcome)),
-                };
+                return verdict.Status;
             }
 
             var live = _plies[PlyCount];
@@ -92,6 +73,10 @@ sealed class GameSession
             return live.CheckedKing == Square.None ? side : side + " (check)";
         }
     }
+
+    public GameResult? Result => Ended?.Result;
+
+    public bool ShowsResult => IsOver && !IsReviewing && !_resultDismissed;
 
     public string? Notice => _notice;
 
@@ -146,6 +131,15 @@ sealed class GameSession
         }
     }
 
+    public void DismissResult()
+    {
+        if (ShowsResult)
+        {
+            _resultDismissed = true;
+            Publish(_viewed);
+        }
+    }
+
     public void Flip()
     {
         _bottom = _bottom == PlayerColor.White ? PlayerColor.Black : PlayerColor.White;
@@ -183,6 +177,25 @@ sealed class GameSession
     }
 
     DrawClaim OpenClaims => IsOver ? DrawClaim.None : _game.GetCurrentDrawClaims();
+
+    Verdict? Ended => (_ending, _outcome) switch
+    {
+        (Ending.WhiteResigned, _) => new("White resigned, Black wins", new("0-1", "Resigned", "Black wins")),
+        (Ending.BlackResigned, _) => new("Black resigned, White wins", new("1-0", "Resigned", "White wins")),
+        (Ending.ThreefoldClaimed, _) => new("Draw by threefold repetition", new(Drawn, "Draw", ThreefoldRepetition)),
+        (Ending.FiftyMoveClaimed, _) => new("Draw by fifty-move rule", new(Drawn, "Draw", FiftyMoveRule)),
+        (Ending.DrawAgreed, _) => new("Draw agreed", new(Drawn, "Draw", "By agreement")),
+        (_, { Termination: GameTermination.Checkmate, Winner: PlayerColor.White }) =>
+            new("Checkmate, White wins", new("1-0", "Checkmate", "White wins")),
+        (_, { Termination: GameTermination.Checkmate }) => new("Checkmate, Black wins", new("0-1", "Checkmate", "Black wins")),
+        (_, { Termination: GameTermination.Stalemate }) => new("Draw by stalemate", new(Drawn, "Stalemate", "Draw")),
+        (_, { Termination: GameTermination.InsufficientMaterial }) =>
+            new("Draw by insufficient material", new(Drawn, "Draw", "Insufficient material")),
+        (_, { Termination: GameTermination.FivefoldRepetition }) => new("Draw by fivefold repetition", new(Drawn, "Draw", "Fivefold repetition")),
+        (_, { Termination: GameTermination.SeventyFiveMoveRule }) => new("Draw by 75-move rule", new(Drawn, "Draw", "75-move rule")),
+        (null, null) => null,
+        _ => throw new InvalidOperationException($"No verdict for {_ending} and {_outcome}."),
+    };
 
     PgnResult? EndingResult => _ending switch
     {
@@ -229,6 +242,7 @@ sealed class GameSession
         _plies = [.. plies];
         _outcome = _game.GetOutcome();
         _ending = _outcome is null ? ending : null;
+        _resultDismissed = false;
         Publish(PlyCount);
     }
 
@@ -240,6 +254,8 @@ sealed class GameSession
     }
 
     enum Ending : byte { WhiteResigned, BlackResigned, ThreefoldClaimed, FiftyMoveClaimed, DrawAgreed }
+
+    readonly record struct Verdict(string Status, GameResult Result);
 
     public readonly record struct Ply(Position Position, Move? Move, string San, Square CheckedKing)
     {
@@ -278,6 +294,8 @@ sealed class GameSession
         public void Play(Move move) => _session.Play(move);
     }
 }
+
+sealed record GameResult(string Score, string Headline, string Detail);
 
 readonly record struct Material(PieceType[] TakenByWhite, PieceType[] TakenByBlack, int WhiteLead)
 {

@@ -5,11 +5,17 @@ using Avalonia.Controls.Chrome;
 using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
+using Avalonia.Threading;
 
 sealed class ChessWindow : Window
 {
+    static readonly TimeSpan ToastLifetime = TimeSpan.FromSeconds(4);
+
     readonly GameSession _session = new();
     readonly TextBlock _status = new() { Name = "Status", Classes = { NeatTheme.Subtitle } };
+    readonly TextBlock _notice = new() { Name = "Notice" };
+    readonly Border _toast = new() { Name = "Toast", Classes = { NeatTheme.Toast }, IsHitTestVisible = false };
+    readonly DispatcherTimer _toastTimer = new() { Interval = ToastLifetime };
 
     public ChessWindow()
     {
@@ -30,6 +36,13 @@ sealed class ChessWindow : Window
         var canvas = new Border { Classes = { NeatTheme.Canvas } };
         var sidebar = new Sidebar(_session, commands) { Padding = new Thickness(14, chrome.TitleBarHeight, 14, 14) };
         var titleBar = TitleBar(chrome, commands.Toolbar);
+        var result = new ResultCard(_session, commands, board);
+        _toast.Child = _notice;
+        _toast.HorizontalAlignment = HorizontalAlignment.Center;
+        _toast.VerticalAlignment = VerticalAlignment.Bottom;
+        _toast.Margin = new Thickness(0, 0, 0, 26);
+        _toastTimer.Tick += (_, _) => HideToast();
+        Closed += (_, _) => _toastTimer.Stop();
 
         var layout = new Grid
         {
@@ -40,8 +53,10 @@ sealed class ChessWindow : Window
         Grid.SetColumn(sidebar, 1);
         Grid.SetRowSpan(sidebar, 2);
         Grid.SetRow(board, 1);
+        Grid.SetRow(result, 1);
         Grid.SetColumnSpan(titleBar, 2);
-        layout.Children.AddRange([canvas, sidebar, board, titleBar]);
+        Grid.SetRowSpan(_toast, 2);
+        layout.Children.AddRange([canvas, sidebar, board, result, titleBar, _toast]);
         Content = layout;
 
         _session.Changed += Refresh;
@@ -72,7 +87,28 @@ sealed class ChessWindow : Window
         return bar;
     }
 
-    void Refresh() => _status.Text = _session.Status;
+    void Refresh()
+    {
+        _status.Text = _session.Status;
+        ShowToast(_session.Notice);
+    }
+
+    void ShowToast(string? notice)
+    {
+        _toastTimer.Stop();
+        _notice.Text = notice;
+        _toast.IsVisible = notice is not null;
+        if (notice is not null)
+        {
+            _toastTimer.Start();
+        }
+    }
+
+    void HideToast()
+    {
+        _toastTimer.Stop();
+        _toast.IsVisible = false;
+    }
 
     readonly record struct Chrome(bool Extends, double TitleBarHeight, Thickness TitleInset, WindowTransparencyLevel[] Backdrops)
     {

@@ -27,7 +27,6 @@ sealed class Sidebar : Border
         VerticalAlignment = VerticalAlignment.Center,
         TextTrimming = TextTrimming.CharacterEllipsis,
     };
-    readonly TextBlock _notice = new() { Name = "Notice", TextWrapping = TextWrapping.Wrap };
 
     public Sidebar(GameSession session, CommandSet commands)
     {
@@ -63,8 +62,7 @@ sealed class Sidebar : Border
         DockPanel.SetDock(heading, Dock.Top);
         DockPanel.SetDock(navigation, Dock.Bottom);
         DockPanel.SetDock(_review, Dock.Bottom);
-        DockPanel.SetDock(_notice, Dock.Bottom);
-        layout.Children.AddRange([playersCard, _claim, heading, navigation, _review, _notice, _moves.View]);
+        layout.Children.AddRange([playersCard, _claim, heading, navigation, _review, _moves.View]);
         Child = layout;
 
         session.Changed += Refresh;
@@ -106,8 +104,6 @@ sealed class Sidebar : Border
         _claimReason.Text = reason;
         _review.IsVisible = _session.IsReviewing;
         _reviewing.Text = _session.Viewed == 0 ? "Viewing the start" : $"Viewing move {_session.MoveNumberAt(_session.Viewed)}";
-        _notice.Text = _session.Notice;
-        _notice.IsVisible = _session.Notice is not null;
         _moves.Show();
     }
 

@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Documents;
 using Avalonia.Controls.Shapes;
+using Avalonia.Layout;
 using Avalonia.Media;
 using Path = Avalonia.Controls.Shapes.Path;
 
@@ -39,5 +40,17 @@ static class Icons
         };
         outline.Bind(Shape.StrokeProperty, outline.GetObservable(TextElement.ForegroundProperty));
         return new Viewbox { Width = size, Height = size, Child = outline };
+    }
+
+    public static StackPanel WithLabel(Icon? icon, string label)
+    {
+        var content = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4 };
+        if (icon is { } shape)
+        {
+            content.Children.Add(Create(shape, 15));
+        }
+
+        content.Children.Add(new TextBlock { Text = label, VerticalAlignment = VerticalAlignment.Center });
+        return content;
     }
 }

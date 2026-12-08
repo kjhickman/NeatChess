@@ -35,6 +35,7 @@ public class EndingTests
         board.Play(KnightsDance);
 
         board.Choose("Resign");
+        board.ClickButton("Review");
         board.Play("e2e4");
 
         using (Assert.Multiple())
@@ -101,6 +102,7 @@ public class EndingTests
         var claimable = board.CanChoose("Claim Draw");
 
         board.Choose("Claim Draw");
+        board.ClickButton("Review");
         board.Play("e2e4");
 
         using (Assert.Multiple())

@@ -35,7 +35,10 @@ sealed class BoardWindow : IDisposable
             ? lead.Text
             : null;
 
-    public string? Notice => Named<TextBlock>("Notice").Text;
+    public string? Notice => Named<Control>("Toast").IsEffectivelyVisible ? Named<TextBlock>("Notice").Text : null;
+
+    public string? ResultHeadline =>
+        Named<Control>("Result").IsEffectivelyVisible ? Named<TextBlock>("ResultHeadline").Text : null;
 
     public string[] MoveRows =>
     [

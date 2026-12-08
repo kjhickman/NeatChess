@@ -14,6 +14,12 @@ using Avalonia.Themes.Fluent2;
 static class NeatTheme
 {
     public const string Canvas = "canvas";
+    public const string Popover = "popover";
+    public const string Toast = "toast";
+    public const string Secondary = "secondary";
+    public const string Kicker = "kicker";
+    public const string Headline = "headline";
+    public const string Detail = "detail";
     public const string Card = "card";
     public const string Divider = "divider";
     public const string WhiteAvatar = "white-avatar";
@@ -46,6 +52,7 @@ static class NeatTheme
     const string CardBrush = "NeatCard";
     const string ControlBrush = "NeatControl";
     const string HairlineBrush = "NeatHairline";
+    const string PopoverBrush = "NeatPopover";
     const string SecondaryText = "NeatSecondaryText";
     const string TertiaryText = "NeatTertiaryText";
     const string PrimaryText = "TextFillColorPrimaryBrush";
@@ -72,6 +79,7 @@ static class NeatTheme
             card: Color.FromArgb(184, 255, 255, 255),
             control: Color.FromArgb(184, 255, 255, 255),
             hairline: Color.FromArgb(41, 60, 60, 67),
+            popover: Color.FromRgb(250, 250, 252),
             secondary: Color.FromArgb(158, 60, 60, 67),
             tertiary: Color.FromArgb(92, 60, 60, 67));
         app.Resources.ThemeDictionaries[ThemeVariant.Dark] = Palette(
@@ -81,6 +89,7 @@ static class NeatTheme
             card: Color.FromArgb(18, 255, 255, 255),
             control: Color.FromArgb(26, 255, 255, 255),
             hairline: Color.FromArgb(28, 255, 255, 255),
+            popover: Color.FromRgb(46, 46, 50),
             secondary: Color.FromArgb(153, 235, 235, 245),
             tertiary: Color.FromArgb(77, 235, 235, 245));
         app.Styles.Add(ClassStyles());
@@ -94,6 +103,7 @@ static class NeatTheme
         Color card,
         Color control,
         Color hairline,
+        Color popover,
         Color secondary,
         Color tertiary) => new()
     {
@@ -103,6 +113,7 @@ static class NeatTheme
         [CardBrush] = new ImmutableSolidColorBrush(card),
         [ControlBrush] = new ImmutableSolidColorBrush(control),
         [HairlineBrush] = new ImmutableSolidColorBrush(hairline),
+        [PopoverBrush] = new ImmutableSolidColorBrush(popover),
         [SecondaryText] = new ImmutableSolidColorBrush(secondary),
         [TertiaryText] = new ImmutableSolidColorBrush(tertiary),
     };
@@ -135,6 +146,22 @@ static class NeatTheme
         Style(
             x => x.OfType<Border>().Class(BlackAvatar),
             [(Border.BackgroundProperty, new ImmutableSolidColorBrush(Color.FromRgb(0x2C, 0x2C, 0x30))), .. Avatar]),
+        Style(
+            x => x.OfType<Border>().Class(Popover),
+            (Border.BackgroundProperty, Dynamic(PopoverBrush)),
+            (Border.BorderBrushProperty, new ImmutableSolidColorBrush(Color.FromArgb(31, 0, 0, 0))),
+            (Border.BorderThicknessProperty, new Thickness(0.5)),
+            (Border.CornerRadiusProperty, new CornerRadius(30)),
+            (Border.PaddingProperty, new Thickness(20, 22, 20, 18)),
+            (Border.BoxShadowProperty, BoxShadows.Parse("0 24 60 0 #59000000"))),
+        Style(
+            x => x.OfType<Border>().Class(Toast),
+            (Border.BackgroundProperty, new ImmutableSolidColorBrush(Color.FromArgb(230, 30, 30, 34))),
+            (Border.CornerRadiusProperty, new CornerRadius(20)),
+            (Border.PaddingProperty, new Thickness(16, 10)),
+            (Border.BoxShadowProperty, BoxShadows.Parse("0 10 30 0 #4D000000")),
+            (TextElement.ForegroundProperty, Brushes.White),
+            (TextElement.FontWeightProperty, FontWeight.SemiBold)),
         Style(
             x => x.OfType<Border>().Class(Tinted),
             (Border.BackgroundProperty, Dynamic(AccentTint)),
@@ -192,6 +219,15 @@ static class NeatTheme
             (ContentPresenter.ForegroundProperty, Brushes.White),
             (Visual.OpacityProperty, 0.85)),
         Style(
+            x => x.OfType<Button>().Class(Secondary),
+            (TemplatedControl.BackgroundProperty, Dynamic(ControlBrush)),
+            (TemplatedControl.BorderBrushProperty, Dynamic(HairlineBrush)),
+            (TemplatedControl.BorderThicknessProperty, new Thickness(0.5)),
+            (TemplatedControl.CornerRadiusProperty, new CornerRadius(14)),
+            (TemplatedControl.PaddingProperty, new Thickness(10, 7)),
+            (TemplatedControl.FontSizeProperty, 13.0),
+            (TemplatedControl.FontWeightProperty, FontWeight.SemiBold)),
+        Style(
             x => x.OfType<ToggleButton>().Class(Ply),
             [
                 .. Quiet,
@@ -223,6 +259,23 @@ static class NeatTheme
             (TextBlock.ForegroundProperty, Dynamic(SecondaryText))),
         Style(x => x.OfType<TextBlock>().Class(Caption), (TextBlock.FontSizeProperty, 11.5), (TextBlock.ForegroundProperty, Dynamic(SecondaryText))),
         Style(x => x.OfType<TextBlock>().Class(Emphasis), (TextBlock.FontSizeProperty, 12.5), (TextBlock.FontWeightProperty, FontWeight.SemiBold)),
+        Style(
+            x => x.OfType<TextBlock>().Class(Kicker),
+            (TextBlock.FontSizeProperty, 12.0),
+            (TextBlock.FontWeightProperty, FontWeight.Bold),
+            (TextBlock.LetterSpacingProperty, 1.0),
+            (TextBlock.ForegroundProperty, Dynamic(SecondaryText)),
+            (Layoutable.HorizontalAlignmentProperty, HorizontalAlignment.Center)),
+        Style(
+            x => x.OfType<TextBlock>().Class(Headline),
+            (TextBlock.FontSizeProperty, 28.0),
+            (TextBlock.FontWeightProperty, FontWeight.Heavy),
+            (Layoutable.HorizontalAlignmentProperty, HorizontalAlignment.Center)),
+        Style(
+            x => x.OfType<TextBlock>().Class(Detail),
+            (TextBlock.FontSizeProperty, 14.0),
+            (TextBlock.ForegroundProperty, Dynamic(SecondaryText)),
+            (Layoutable.HorizontalAlignmentProperty, HorizontalAlignment.Center)),
         Style(x => x.OfType<TextBlock>().Class(PlayerName), (TextBlock.FontSizeProperty, 13.0), (TextBlock.FontWeightProperty, FontWeight.SemiBold)),
         Style(
             x => x.OfType<TextBlock>().Class(ToMove),

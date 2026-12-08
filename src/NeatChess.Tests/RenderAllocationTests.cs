@@ -1,5 +1,6 @@
 using Avalonia;
 using Avalonia.Media.Imaging;
+using Avalonia.Styling;
 using static NeatChess.Tests.BoardWindow;
 
 namespace NeatChess.Tests;
@@ -96,6 +97,46 @@ public class RenderAllocationTests
         var allocated = BytesAllocatedAfterFirstRender(board.Board);
 
         await Assert.That(allocated).IsEqualTo(0);
+    }
+
+    [Test]
+    public async Task Render_ResultShown_AllocatesNothing()
+    {
+        using var board = BoardWindow.Open();
+        board.Play("f2f3", "e7e5", "g2g4", "d8h4");
+
+        var allocated = BytesAllocatedAfterFirstRender(board.Board);
+
+        using (Assert.Multiple())
+        {
+            await Assert.That(board.ResultHeadline).IsEqualTo("Checkmate");
+            await Assert.That(allocated).IsEqualTo(0);
+        }
+    }
+
+    [Test]
+    public async Task Render_PickerOpenInDarkMode_AllocatesNothing()
+    {
+        var app = Application.Current!;
+        app.RequestedThemeVariant = ThemeVariant.Dark;
+        try
+        {
+            using var board = BoardWindow.Open();
+            board.Play(PromotionTests.PawnOnH7);
+            board.Play("h7g8");
+
+            var allocated = BytesAllocatedAfterFirstRender(board.Board);
+
+            using (Assert.Multiple())
+            {
+                await Assert.That(board.Board.ActualThemeVariant).IsEqualTo(ThemeVariant.Dark);
+                await Assert.That(allocated).IsEqualTo(0);
+            }
+        }
+        finally
+        {
+            app.RequestedThemeVariant = null;
+        }
     }
 
     [Test]

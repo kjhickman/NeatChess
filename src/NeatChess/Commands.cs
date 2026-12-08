@@ -53,6 +53,7 @@ sealed record Command(
 
 static class Commands
 {
+    public static readonly Command NewGame;
     public static readonly Command ClaimDraw;
     public static readonly Command First;
     public static readonly Command Previous;
@@ -61,7 +62,7 @@ static class Commands
 
     public static readonly Command[] All =
     [
-        new("New Game", Shortcut.Chord(Key.N), Icon.SquarePen, MenuSection.Game, ToolbarGroup.Game,
+        NewGame = new("New Game", Shortcut.Chord(Key.N), Icon.SquarePen, MenuSection.Game, ToolbarGroup.Game,
             session => session.CanStartNewGame, Sync(session => session.NewGame())),
         new("Take Back", Shortcut.Platform(hotkeys => hotkeys.Undo), Icon.Undo, MenuSection.Game, ToolbarGroup.Board,
             session => session.CanTakeBack, Sync(session => session.TakeBack())),
@@ -175,23 +176,13 @@ sealed class CommandSet
     static Button CommandButton(Bound bound, string? label)
     {
         var command = bound.Command;
-        var icon = command.Icon is { } shape ? Icons.Create(shape, label is null ? 18 : 15) : null;
-        var button = new Button { Command = bound, Content = label is null ? icon ?? (object)command.Title : Labeled(icon, label) };
+        var content = label is null
+            ? command.Icon is { } icon ? Icons.Create(icon) : command.Title
+            : (object)Icons.WithLabel(command.Icon, label);
+        var button = new Button { Command = bound, Content = content };
         AutomationProperties.SetName(button, label ?? command.Title);
         ToolTip.SetTip(button, bound.Gesture is { } gesture ? $"{command.Title} ({gesture.ToString("p", null)})" : command.Title);
         return button;
-    }
-
-    static StackPanel Labeled(Control? icon, string label)
-    {
-        var content = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4 };
-        if (icon is not null)
-        {
-            content.Children.Add(icon);
-        }
-
-        content.Children.Add(new TextBlock { Text = label, VerticalAlignment = VerticalAlignment.Center });
-        return content;
     }
 
     MenuFlyout MoreMenu()
