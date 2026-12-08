@@ -13,9 +13,12 @@ The app is in `src/NeatChess/`. `NeatChess.slnx` at the repository root builds e
 - The root `NOTICE` holds the BSD attribution for the piece art and ships with every publish.
 - `src/NeatChess.Tests/` holds TUnit tests that drive a real `Board` in a headless, Skia-rendered window. `BoardWindow` sends the pointer input and `Frame` reads the pixels.
 
+## ChessLite
+
+NeatChess uses the [ChessLite](https://github.com/kjhickman/ChessLite) NuGet package for every chess rule. Its API starts at `Game`. We also maintain ChessLite. If a change or new API in ChessLite would make NeatChess simpler or faster, tell the user, for example a missing query, an allocation-free overload, or a cheaper check. Don't work around a ChessLite gap silently.
+
 ## Project rules
 
-- Use ChessLite for every chess rule. Its API starts at `Game` ([ChessLite](https://github.com/kjhickman/ChessLite)).
 - Keep `Render` and the pointer handlers free of allocations. Cache brushes, pens, and geometry in `static readonly` fields, and use `stackalloc` for move lists.
 - Redraw only when state changes. Nothing should invalidate the board on a timer.
 
