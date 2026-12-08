@@ -19,7 +19,12 @@ sealed class Board : Control
     static readonly ImmutableSolidColorBrush TargetDot = new(Color.FromArgb(64, 0, 0, 0));
     static readonly ImmutableSolidColorBrush DropHover = new(Color.FromArgb(77, 20, 85, 30));
     static readonly ImmutableSolidColorBrush LastMoveTint = new(Color.FromArgb(105, 155, 199, 0));
+    static readonly ImmutableSolidColorBrush PickerDim = new(Color.FromArgb(150, 0, 0, 0));
+    static readonly ImmutableSolidColorBrush PickerSlot = new(Color.FromRgb(236, 236, 236));
     const double GhostOpacity = 0.3;
+
+    static readonly PromotedPieceType[] PickerChoices =
+        [PromotedPieceType.Queen, PromotedPieceType.Knight, PromotedPieceType.Rook, PromotedPieceType.Bishop];
 
     static readonly RelativeScalar CheckGlowRadius = new(Math.Sqrt(0.5), RelativeUnit.Relative);
     static readonly ImmutableRadialGradientBrush CheckGlow = new(
@@ -40,8 +45,7 @@ sealed class Board : Control
     readonly Game _game = new();
     Move? _lastMove;
     PlayerColor _bottom = PlayerColor.White;
-    Square _selected = Square.None;
-    Drag? _drag;
+    Interaction _interaction;
     TopLevel? _host;
 
     public override void Render(DrawingContext context)
@@ -70,24 +74,24 @@ sealed class Board : Control
             context.FillRectangle(CheckGlow, CellRect(king.GetFirstSquare()));
         }
 
-        var lifted = Square.None;
-        var pointer = default(Point);
-        if (_drag is { Started: true } drag)
-        {
-            lifted = _selected;
-            pointer = drag.Pointer;
-        }
-
+        var lifted = _interaction.Lifted;
+        var pointer = _interaction.Dragging is { } drag ? drag.Pointer : default;
         var hover = lifted == Square.None ? Square.None : SquareAt(pointer);
 
-        if (_selected != Square.None)
+        var selected = _interaction.Selected;
+        if (selected != Square.None)
         {
-            context.FillRectangle(Selection, CellRect(_selected));
+            context.FillRectangle(Selection, CellRect(selected));
             Span<Move> moves = stackalloc Move[218];
-            var count = _game.WriteLegalMovesFrom(_selected, moves);
+            var count = _game.WriteLegalMovesFrom(selected, moves);
             var hoverIsLegal = false;
             foreach (var move in moves[..count])
             {
+                if (move.PromotedPieceType is not (PromotedPieceType.None or PromotedPieceType.Queen))
+                {
+                    continue;
+                }
+
                 if (move.To == hover)
                 {
                     hoverIsLegal = true;
@@ -139,36 +143,72 @@ sealed class Board : Control
             using var floating = context.PushTransform(Matrix.CreateTranslation(center.X - Cell / 2, center.Y - Cell / 2));
             PieceShapes.Draw(context, _game.Position.PieceAt(lifted));
         }
+
+        if (_interaction.TryGetPromotion(out _, out var promotion))
+        {
+            DrawPicker(context, promotion);
+        }
+    }
+
+    void DrawPicker(DrawingContext context, Square promotion)
+    {
+        context.FillRectangle(PickerDim, new Rect(0, 0, BoardSize, BoardSize));
+        var white = promotion.GetRank() == 7;
+        for (var slot = 0; slot < PickerChoices.Length; slot++)
+        {
+            var cell = CellRect(PickerSquare(promotion, slot));
+            context.FillRectangle(PickerSlot, cell);
+            using var cellTransform = context.PushTransform(Matrix.CreateTranslation(cell.X, cell.Y));
+            PieceShapes.Draw(context, Promoted(PickerChoices[slot], white));
+        }
     }
 
     protected override void OnPointerPressed(PointerPressedEventArgs e)
     {
         var press = e.GetCurrentPoint(this);
         if (press.Properties.PointerUpdateKind != PointerUpdateKind.LeftButtonPressed
-            || _drag is not null
             || _game.GetOutcome() is not null)
         {
             return;
         }
 
         var target = SquareAt(press.Position);
-        if (target == Square.None)
+        if (_interaction.TryGetPromotion(out var from, out var to))
+        {
+            var choice = PickerChoiceAt(to, target);
+            if (choice != PromotedPieceType.None && _game.TryGetLegalMove(from, to, choice, out var move))
+            {
+                Play(move);
+            }
+            else
+            {
+                _interaction = Interaction.Idle;
+            }
+
+            InvalidateVisual();
+            return;
+        }
+
+        if (_interaction.Dragging is not null || target == Square.None)
         {
             return;
         }
 
-        var previous = _selected;
-        if (previous != Square.None && TryPlay(target))
+        var previous = _interaction.Selected;
+        if (previous != Square.None && TryMove(previous, target))
         {
             InvalidateVisual();
             return;
         }
 
-        _selected = IsSideToMove(_game.Position.PieceAt(target)) ? target : Square.None;
-        if (_selected != Square.None)
+        if (IsSideToMove(_game.Position.PieceAt(target)))
         {
-            _drag = Drag.Press(press.Position, wasSelected: previous == target);
+            _interaction = Interaction.Select(target, Drag.Press(press.Position, wasSelected: previous == target));
             e.Pointer.Capture(this);
+        }
+        else
+        {
+            _interaction = Interaction.Idle;
         }
 
         InvalidateVisual();
@@ -176,14 +216,14 @@ sealed class Board : Control
 
     protected override void OnPointerMoved(PointerEventArgs e)
     {
-        if (_drag is not { } drag)
+        if (_interaction.Dragging is not { } drag)
         {
             return;
         }
 
         var pointer = e.GetPosition(this);
-        var moved = drag.MoveTo(pointer, overOrigin: SquareAt(pointer) == _selected);
-        _drag = moved;
+        var moved = drag.MoveTo(pointer, overOrigin: SquareAt(pointer) == _interaction.Selected);
+        _interaction = _interaction.WithDrag(moved);
         if (moved.Started)
         {
             InvalidateVisual();
@@ -192,23 +232,27 @@ sealed class Board : Control
 
     protected override void OnPointerReleased(PointerReleasedEventArgs e)
     {
-        if (e.InitialPressMouseButton != MouseButton.Left || _drag is not { } current)
+        if (e.InitialPressMouseButton != MouseButton.Left || _interaction.Dragging is not { } current)
         {
             return;
         }
 
-        _drag = null;
+        var from = _interaction.Selected;
+        _interaction = Interaction.Select(from);
         var pointer = e.GetPosition(this);
         var dest = SquareAt(pointer);
-        var drag = current.MoveTo(pointer, overOrigin: dest == _selected);
+        var drag = current.MoveTo(pointer, overOrigin: dest == from);
 
-        if (drag.Started && dest != Square.None && dest != _selected)
+        if (drag.Started && dest != Square.None && dest != from)
         {
-            TryPlay(dest);
+            if (!TryMove(from, dest))
+            {
+                _interaction = Interaction.Idle;
+            }
         }
-        else if (drag.DeselectOnReturn && (dest == _selected || dest == Square.None))
+        else if (drag.DeselectOnReturn && (dest == from || dest == Square.None))
         {
-            _selected = Square.None;
+            _interaction = Interaction.Idle;
         }
 
         InvalidateVisual();
@@ -216,13 +260,12 @@ sealed class Board : Control
 
     protected override void OnPointerCaptureLost(PointerCaptureLostEventArgs e)
     {
-        if (_drag is null)
+        if (_interaction.Dragging is null)
         {
             return;
         }
 
-        _drag = null;
-        _selected = Square.None;
+        _interaction = Interaction.Idle;
         InvalidateVisual();
     }
 
@@ -249,42 +292,51 @@ sealed class Board : Control
         }
 
         e.Handled = true;
-        _selected = Square.None;
-        _drag = null;
+        var changed = !_interaction.IsIdle;
+        _interaction = Interaction.Idle;
         switch (command)
         {
             case Command.Flip:
                 _bottom = _bottom == PlayerColor.White ? PlayerColor.Black : PlayerColor.White;
+                changed = true;
                 break;
         }
 
-        InvalidateVisual();
+        if (changed)
+        {
+            InvalidateVisual();
+        }
     }
 
     static Command CommandFor(KeyEventArgs e) => e switch
     {
         { KeyModifiers: KeyModifiers.None, Key: Key.F } => Command.Flip,
+        { KeyModifiers: KeyModifiers.None, Key: Key.Escape } => Command.Cancel,
         _ => Command.None,
     };
 
-    bool TryPlay(Square to)
+    bool TryMove(Square from, Square to)
     {
-        var from = _selected;
-        _selected = Square.None;
-        if (!_game.TryGetLegalMove(from, to, PromotedPieceType.None, out var move)
-            && !_game.TryGetLegalMove(from, to, PromotedPieceType.Queen, out move))
+        if (_game.TryGetLegalMove(from, to, PromotedPieceType.None, out var move))
         {
-            return false;
+            Play(move);
+            return true;
         }
 
-        Play(move);
-        return true;
+        if (_game.TryGetLegalMove(from, to, PromotedPieceType.Queen, out _))
+        {
+            _interaction = Interaction.Promote(from, to);
+            return true;
+        }
+
+        return false;
     }
 
     void Play(Move move)
     {
         _game.MakeMove(move);
         _lastMove = move;
+        _interaction = Interaction.Idle;
         if (_host is Window window)
         {
             window.Title = Status();
@@ -324,6 +376,23 @@ sealed class Board : Control
         return new(column * Cell, row * Cell, Cell, Cell);
     }
 
+    static Square PickerSquare(Square promotion, int slot) =>
+        SquareExtensions.FromRankFile(promotion.GetRank() == 7 ? 7 - slot : slot, promotion.GetFile());
+
+    static PromotedPieceType PickerChoiceAt(Square promotion, Square square)
+    {
+        if (square == Square.None || square.GetFile() != promotion.GetFile())
+        {
+            return PromotedPieceType.None;
+        }
+
+        var slot = Math.Abs(square.GetRank() - promotion.GetRank());
+        return slot < PickerChoices.Length ? PickerChoices[slot] : PromotedPieceType.None;
+    }
+
+    static PieceType Promoted(PromotedPieceType choice, bool white) =>
+        (PieceType)((int)choice + (white ? 0 : PieceType.BlackPawn - PieceType.WhitePawn));
+
     bool IsSideToMove(PieceType piece) =>
         piece != PieceType.None && (piece <= PieceType.WhiteKing) == _game.Position.WhiteToMove;
 
@@ -346,7 +415,42 @@ sealed class Board : Control
         return _game.IsInCheck() ? side + " (check)" : side;
     }
 
-    enum Command : byte { None, Flip }
+    enum Command : byte { None, Cancel, Flip }
+
+    readonly struct Interaction
+    {
+        enum Kind : byte { Idle, Selecting, Promoting }
+
+        readonly Kind _kind;
+        readonly Square _from;
+        readonly Square _to;
+        readonly Drag? _drag;
+
+        Interaction(Kind kind, Square from, Square to, Drag? drag) =>
+            (_kind, _from, _to, _drag) = (kind, from, to, drag);
+
+        public static Interaction Idle => default;
+
+        public static Interaction Select(Square from, Drag? drag = null) => new(Kind.Selecting, from, Square.None, drag);
+
+        public static Interaction Promote(Square from, Square to) => new(Kind.Promoting, from, to, null);
+
+        public bool IsIdle => _kind == Kind.Idle;
+
+        public Square Selected => _kind == Kind.Selecting ? _from : Square.None;
+
+        public Drag? Dragging => _drag;
+
+        public Square Lifted => _drag is { Started: true } ? _from : Square.None;
+
+        public Interaction WithDrag(Drag drag) => _kind == Kind.Selecting ? new(Kind.Selecting, _from, Square.None, drag) : this;
+
+        public bool TryGetPromotion(out Square from, out Square to)
+        {
+            (from, to) = _kind == Kind.Promoting ? (_from, _to) : (Square.None, Square.None);
+            return _kind == Kind.Promoting;
+        }
+    }
 
     readonly record struct Drag(Point PressedAt, Point Pointer, bool Started, bool DeselectOnReturn)
     {

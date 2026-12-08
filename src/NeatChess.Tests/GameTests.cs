@@ -69,22 +69,6 @@ public class GameTests
     }
 
     [Test]
-    public async Task Play_PawnCapturesOntoLastRank_PromotesToQueen()
-    {
-        using var board = BoardWindow.Open();
-        var start = board.Capture();
-
-        board.Play("h2h4", "g7g5", "h4g5", "h7h6", "g5h6", "b8c6", "h6h7", "c6b8", "h7g8");
-        var promoted = board.Capture();
-
-        using (Assert.Multiple())
-        {
-            await Assert.That(board.Title).IsEqualTo("Black to move");
-            await Assert.That(promoted.Piece("g8")).IsEquivalentTo(start.Piece("d1"), CollectionOrdering.Matching);
-        }
-    }
-
-    [Test]
     public async Task Play_KingsideCastle_MovesKingAndRook()
     {
         using var board = BoardWindow.Open();

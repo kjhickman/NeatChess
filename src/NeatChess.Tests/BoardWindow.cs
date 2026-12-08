@@ -85,6 +85,8 @@ sealed class BoardWindow : IDisposable
         _flipped = !_flipped;
     }
 
+    public void Escape() => Type(Key.Escape);
+
     public Frame Capture()
     {
         AvaloniaHeadlessPlatform.ForceRenderTimerTick();
