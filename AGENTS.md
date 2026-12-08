@@ -1,6 +1,6 @@
 # NeatChess
 
-A two-player chess board for the desktop, built to use as little memory and CPU as possible. ChessLite decides every chess rule. Avalonia draws one window. The app ships as a Native AOT binary.
+A cross-platform chess GUI for the desktop. Built with Avalonia.
 
 ## Where things live
 
@@ -14,7 +14,7 @@ The app is in `src/NeatChess/`. `NeatChess.slnx` at the repository root builds e
 
 ## Project rules
 
-- Use ChessLite for every chess rule. Its API starts at `Game` (https://github.com/kjhickman/ChessLite).
+- Use ChessLite for every chess rule. Its API starts at `Game` ([ChessLite](https://github.com/kjhickman/ChessLite)).
 - Keep `Render` and the pointer handlers free of allocations. Cache brushes, pens, and geometry in `static readonly` fields, and use `stackalloc` for move lists.
 - Redraw only when state changes. Nothing should invalidate the board on a timer.
 
