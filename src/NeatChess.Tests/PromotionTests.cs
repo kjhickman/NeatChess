@@ -74,6 +74,28 @@ public class PromotionTests
     }
 
     [Test]
+    public async Task Promote_ClickCancelMark_CancelsAndKeepsPawn()
+    {
+        using var board = BoardWindow.Open();
+        var start = board.Capture();
+        board.Play(PawnOnH7);
+        var before = board.Capture();
+        board.Play("h7g8");
+        var cancelMark = BoardWindow.Center("g4") + new Avalonia.Point(0, -20);
+
+        board.Press(cancelMark);
+        board.Release(cancelMark);
+        var frame = board.Capture();
+
+        using (Assert.Multiple())
+        {
+            await Assert.That(board.Status).IsEqualTo("White to move");
+            await Assert.That(frame.Piece("h7")).IsEquivalentTo(start.Piece("h2"), CollectionOrdering.Matching);
+            await Assert.That(Corner(frame, "a1")).IsEqualTo(Corner(before, "a1"));
+        }
+    }
+
+    [Test]
     public async Task Promote_Escape_CancelsAndKeepsPawn()
     {
         using var board = BoardWindow.Open();

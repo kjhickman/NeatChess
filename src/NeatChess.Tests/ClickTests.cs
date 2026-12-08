@@ -8,7 +8,7 @@ public class ClickTests
 
     static Rgb CaptureCorner(Frame frame, string square) => frame.At(square, -30, -30);
 
-    static Rgb InsideCaptureRing(Frame frame, string square) => frame.At(square, -22, -22);
+    static Rgb OnCaptureRing(Frame frame, string square) => frame.At(square, -27, 0);
 
     [Test]
     public async Task Click_OpponentPiece_SelectsNothing()
@@ -104,7 +104,7 @@ public class ClickTests
     }
 
     [Test]
-    public async Task Click_PawnThatCanCapture_ShadesCaptureTargetOutsideRing()
+    public async Task Click_PawnThatCanCapture_RingsCaptureTarget()
     {
         using var board = BoardWindow.Open();
         board.Play("e2e4", "d7d5");
@@ -115,13 +115,13 @@ public class ClickTests
 
         using (Assert.Multiple())
         {
-            await Assert.That(CaptureCorner(after, "d5").Brightness).IsLessThan(CaptureCorner(before, "d5").Brightness - DotDarkening);
-            await Assert.That(InsideCaptureRing(after, "d5")).IsEqualTo(InsideCaptureRing(before, "d5"));
+            await Assert.That(OnCaptureRing(after, "d5").Brightness).IsLessThan(OnCaptureRing(before, "d5").Brightness - DotDarkening);
+            await Assert.That(CaptureCorner(after, "d5")).IsEqualTo(CaptureCorner(before, "d5"));
         }
     }
 
     [Test]
-    public async Task Click_PawnThatCanCapture_DotsQuietTargetWithoutCorners()
+    public async Task Click_PawnThatCanCapture_DotsQuietTargetWithoutRing()
     {
         using var board = BoardWindow.Open();
         board.Play("e2e4", "d7d5");
@@ -132,7 +132,7 @@ public class ClickTests
 
         using (Assert.Multiple())
         {
-            await Assert.That(CaptureCorner(after, "e5")).IsEqualTo(CaptureCorner(before, "e5"));
+            await Assert.That(OnCaptureRing(after, "e5")).IsEqualTo(OnCaptureRing(before, "e5"));
             await Assert.That(after.At("e5").Brightness).IsLessThan(before.At("e5").Brightness - DotDarkening);
         }
     }

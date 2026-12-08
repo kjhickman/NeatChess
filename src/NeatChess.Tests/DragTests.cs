@@ -18,11 +18,13 @@ public class DragTests
         board.MoveTo(Center("e3"));
         board.MoveTo(Center("e4") + pointerOffset);
         var frame = board.Capture();
+        var ghost = frame.At("e2", 0, 4);
 
         using (Assert.Multiple())
         {
             await Assert.That(frame.At("e4", pointerOffset.X, pointerOffset.Y + 4).Brightness).IsGreaterThan(700);
-            await Assert.That((int)frame.At("e2", 0, 4).B).IsLessThan(200);
+            await Assert.That(ghost).IsNotEqualTo(SelectionCorner(frame, "e2"));
+            await Assert.That(ghost.Ink).IsEqualTo(Ink.None);
         }
     }
 

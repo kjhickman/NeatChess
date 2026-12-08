@@ -12,8 +12,8 @@ namespace NeatChess.Tests;
 
 sealed class BoardWindow : IDisposable
 {
-    internal const int Size = 512;
-    const int Cell = Size / 8;
+    internal const double Size = Board.UnitsPerSide;
+    const double Cell = Size / 8;
 
     readonly ChessWindow _window;
     bool _flipped;
@@ -212,14 +212,8 @@ sealed class BoardWindow : IDisposable
         Settle(() => _window.MouseUp(center, MouseButton.Left));
     }
 
-    Point ToWindow(Point onBoard)
-    {
-        var board = Board;
-        var side = Math.Min(board.Bounds.Width, board.Bounds.Height);
-        var origin = new Point((board.Bounds.Width - side) / 2, (board.Bounds.Height - side) / 2);
-        return board.TranslatePoint(origin + onBoard * (side / Size), _window)
-            ?? throw new InvalidOperationException("The board is not in the window.");
-    }
+    Point ToWindow(Point onBoard) =>
+        Board.TranslatePoint(Board.ToControl(onBoard), _window) ?? throw new InvalidOperationException("The board is not in the window.");
 
     static void Settle(Action input)
     {

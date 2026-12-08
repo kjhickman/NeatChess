@@ -2,8 +2,8 @@ namespace NeatChess.Tests;
 
 public class NewGameTests
 {
-    static readonly Rgb DarkSquare = new(181, 136, 99);
-    static readonly Rgb LightSquare = new(240, 217, 181);
+    static readonly Rgb DarkSquare = new(0x8D, 0xA2, 0xBA);
+    static readonly Rgb LightSquare = new(0xE4, 0xEA, 0xF1);
 
     static Rgb SquareCorner(Frame frame, string square) => frame.At(square, -30, -30);
 

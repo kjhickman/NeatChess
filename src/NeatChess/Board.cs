@@ -1,41 +1,81 @@
+using System.Diagnostics.CodeAnalysis;
+using System.Globalization;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using Avalonia.Media.Immutable;
+using Avalonia.Styling;
 using ChessLite;
 using ChessLite.Movement;
 using ChessLite.Primitives;
+using ChessLite.State;
 
 sealed class Board : Control
 {
-    const int Cell = 64;
-    const int BoardSize = Cell * 8;
+    public const double UnitsPerSide = Cell * 8;
 
-    static readonly ImmutableSolidColorBrush Letterbox = new(Color.FromRgb(48, 46, 43));
-    static readonly ImmutableSolidColorBrush LightSquare = new(Color.FromRgb(240, 217, 181));
-    static readonly ImmutableSolidColorBrush DarkSquare = new(Color.FromRgb(181, 136, 99));
-    static readonly ImmutableSolidColorBrush Selection = new(Color.FromArgb(128, 255, 255, 0));
-    static readonly ImmutableSolidColorBrush TargetDot = new(Color.FromArgb(64, 0, 0, 0));
-    static readonly ImmutableSolidColorBrush DropHover = new(Color.FromArgb(77, 20, 85, 30));
-    static readonly ImmutableSolidColorBrush LastMoveTint = new(Color.FromArgb(105, 155, 199, 0));
-    static readonly ImmutableSolidColorBrush PickerDim = new(Color.FromArgb(150, 0, 0, 0));
-    static readonly ImmutableSolidColorBrush PickerSlot = new(Color.FromRgb(236, 236, 236));
+    const int Cell = 64;
+    const double Inset = 32;
+    const double CornerExtent = 20;
     const double GhostOpacity = 0.3;
+    const double TargetDotRadius = Cell * 0.15;
+    const double CaptureRingWidth = Cell * 0.085;
+    const double CaptureRingRadius = Cell * 0.46 - CaptureRingWidth / 2;
+    const double LabelSize = Cell * 0.17;
+    const double LabelInsetX = Cell * 0.06;
+    const double LabelInsetY = Cell * 0.05;
+    const double PickerPadding = 5;
+    const double PickerCancelHeight = 24;
+    const double PickerRadius = 22;
+    const double PickerSlotRadius = 16;
+    const double PickerCrossReach = 4;
+    const double ShadowReach = 48;
+
+    public static readonly StyledProperty<Color> AccentProperty =
+        AvaloniaProperty.Register<Board, Color>(nameof(Accent), Color.FromRgb(0x00, 0x7A, 0xFF));
+
+    static readonly ImmutableSolidColorBrush LightSquare = new(Color.FromRgb(0xE4, 0xEA, 0xF1));
+    static readonly ImmutableSolidColorBrush DarkSquare = new(Color.FromRgb(0x8D, 0xA2, 0xBA));
+    static readonly ImmutableSolidColorBrush LastMoveTint = new(Color.FromArgb(107, 255, 200, 30));
+    static readonly ImmutableSolidColorBrush TargetInk = new(Color.FromArgb(51, 25, 25, 40));
+    static readonly ImmutablePen CaptureRing = new(new ImmutableSolidColorBrush(Color.FromArgb(61, 25, 25, 40)), CaptureRingWidth);
+    static readonly ImmutablePen Edge = new(new ImmutableSolidColorBrush(Color.FromArgb(31, 0, 0, 0)), 0.5);
+    static readonly ImmutableSolidColorBrush PickerDim = new(Color.FromArgb(64, 0, 0, 0));
 
     static readonly PromotedPieceType[] PickerChoices =
         [PromotedPieceType.Queen, PromotedPieceType.Knight, PromotedPieceType.Rook, PromotedPieceType.Bishop];
 
+    static readonly Size PickerSize = new(Cell + 2 * PickerPadding, PickerChoices.Length * Cell + PickerCancelHeight + 2 * PickerPadding);
+    static readonly Geometry Outline = Squircle(new Rect(0, 0, UnitsPerSide, UnitsPerSide), CornerExtent);
     static readonly Bitmap CheckGlow = RasterizeCheckGlow(pixelsPerUnit: 2);
 
-    static readonly Geometry CaptureCorners = new CombinedGeometry(
-        GeometryCombineMode.Exclude,
-        new RectangleGeometry(new Rect(0, 0, Cell, Cell)),
-        new EllipseGeometry(new Rect(0, 0, Cell, Cell).Inflate(Cell * (0.8 * Math.Sqrt(0.5) - 0.5))));
+    static readonly Bitmap BoardShadow = RasterizeShadow(
+        new Size(UnitsPerSide, UnitsPerSide),
+        CornerExtent,
+        new BoxShadows(
+            new BoxShadow { OffsetY = 2, Blur = 4, Color = Color.FromArgb(15, 0, 0, 0) },
+            [new BoxShadow { OffsetY = 13, Blur = 33, Spread = -9, Color = Color.FromArgb(89, 0, 0, 0) }]));
+
+    static readonly Bitmap PickerShadow = RasterizeShadow(
+        PickerSize,
+        PickerRadius,
+        new BoxShadows(new BoxShadow { OffsetY = 15, Blur = 36, Color = Color.FromArgb(89, 0, 0, 0) }));
+
+    static readonly Geometry[] RankLabels = LayOutLabels("12345678", text => new Point(LabelInsetX, LabelInsetY));
+
+    static readonly Geometry[] FileLabels = LayOutLabels(
+        "abcdefgh",
+        text => new Point(Cell - LabelInsetX - text.Width, Cell - LabelInsetY - text.Height));
 
     readonly GameSession _session;
     Interaction _interaction;
+    IImmutableBrush _selection;
+    IImmutableBrush _queenTint;
+    Popover _popover;
+
+    static Board() => AffectsRender<Board>(AccentProperty);
 
     public Board(GameSession session)
     {
@@ -43,79 +83,160 @@ sealed class Board : Control
         _session.Changed += OnSessionChanged;
         Focusable = true;
         IsTabStop = false;
+        Restyle();
+        ActualThemeVariantChanged += (_, _) =>
+        {
+            Restyle();
+            InvalidateVisual();
+        };
+    }
+
+    public Color Accent
+    {
+        get => GetValue(AccentProperty);
+        set => SetValue(AccentProperty, value);
+    }
+
+    public Rect SquaresBounds
+    {
+        get
+        {
+            var side = Math.Max(0, Math.Min(Bounds.Width, Bounds.Height) - 2 * Inset);
+            return new Rect((Bounds.Width - side) / 2, (Bounds.Height - side) / 2, side, side);
+        }
+    }
+
+    public Point ToControl(Point onBoard) => onBoard.Transform(BoardTransform());
+
+    protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
+    {
+        base.OnPropertyChanged(change);
+        if (change.Property == AccentProperty)
+        {
+            Restyle();
+        }
     }
 
     public override void Render(DrawingContext context)
     {
-        context.FillRectangle(Letterbox, new Rect(Bounds.Size));
+        context.FillRectangle(Brushes.Transparent, new Rect(Bounds.Size));
         using var boardTransform = context.PushTransform(BoardTransform());
-
-        context.FillRectangle(LightSquare, new Rect(0, 0, BoardSize, BoardSize));
-        for (var rank = 0; rank < 8; rank++)
-        {
-            for (var file = rank & 1; file < 8; file += 2)
-            {
-                context.FillRectangle(DarkSquare, CellRect(SquareExtensions.FromRankFile(rank, file)));
-            }
-        }
+        context.DrawImage(BoardShadow, new Rect(-ShadowReach, -ShadowReach, UnitsPerSide + 2 * ShadowReach, UnitsPerSide + 2 * ShadowReach));
 
         var shown = _session.Shown;
-        if (shown.Move is { } last)
-        {
-            context.FillRectangle(LastMoveTint, CellRect(last.From));
-            context.FillRectangle(LastMoveTint, CellRect(last.To));
-        }
-
-        if (shown.CheckedKing != Square.None)
-        {
-            context.DrawImage(CheckGlow, CellRect(shown.CheckedKing));
-        }
-
         var lifted = _interaction.Lifted;
         var pointer = _interaction.Dragging is { } drag ? drag.Pointer : default;
-        var hover = lifted == Square.None ? Square.None : SquareAt(pointer);
-
-        var selected = _interaction.Selected;
-        if (selected != Square.None && _session.TryTakeTurn(out var turn))
+        var promoting = _interaction.TryGetPromotion(out _, out var promotion);
+        using (context.PushGeometryClip(Outline))
         {
-            context.FillRectangle(Selection, CellRect(selected));
-            Span<Move> moves = stackalloc Move[218];
-            var count = turn.WriteLegalMovesFrom(selected, moves);
-            var hoverIsLegal = false;
-            foreach (var move in moves[..count])
+            context.FillRectangle(LightSquare, new Rect(0, 0, UnitsPerSide, UnitsPerSide));
+            for (var rank = 0; rank < 8; rank++)
             {
-                if (move.PromotedPieceType is not (PromotedPieceType.None or PromotedPieceType.Queen))
+                for (var file = rank & 1; file < 8; file += 2)
                 {
-                    continue;
-                }
-
-                if (move.To == hover)
-                {
-                    hoverIsLegal = true;
-                    continue;
-                }
-
-                var cell = CellRect(move.To);
-                if (shown.Position.PieceAt(move.To) == PieceType.None)
-                {
-                    context.DrawEllipse(TargetDot, null, cell.Center, 10, 10);
-                }
-                else
-                {
-                    using var cellTransform = context.PushTransform(Matrix.CreateTranslation(cell.X, cell.Y));
-                    context.DrawGeometry(TargetDot, null, CaptureCorners);
+                    context.FillRectangle(DarkSquare, CellRect(SquareExtensions.FromRankFile(rank, file)));
                 }
             }
 
-            if (hoverIsLegal)
+            if (shown.Move is { } last)
             {
-                context.FillRectangle(DropHover, CellRect(hover));
+                context.FillRectangle(LastMoveTint, CellRect(last.From));
+                context.FillRectangle(LastMoveTint, CellRect(last.To));
+            }
+
+            if (shown.CheckedKing != Square.None)
+            {
+                context.DrawImage(CheckGlow, CellRect(shown.CheckedKing));
+            }
+
+            DrawTargets(context, shown.Position, lifted == Square.None ? Square.None : SquareAt(pointer));
+            DrawLabels(context);
+            DrawPieces(context, shown.Position, lifted);
+
+            if (promoting)
+            {
+                context.FillRectangle(PickerDim, new Rect(0, 0, UnitsPerSide, UnitsPerSide));
             }
         }
 
+        context.DrawGeometry(null, Edge, Outline);
+
+        if (lifted != Square.None)
+        {
+            var center = ToBoard(pointer);
+            using var floating = context.PushTransform(Matrix.CreateTranslation(center.X - Cell / 2, center.Y - Cell / 2));
+            PieceShapes.Draw(context, shown.Position.PieceAt(lifted));
+        }
+
+        if (promoting)
+        {
+            DrawPicker(context, promotion);
+        }
+    }
+
+    void DrawTargets(DrawingContext context, Position position, Square hover)
+    {
+        var selected = _interaction.Selected;
+        if (selected == Square.None || !_session.TryTakeTurn(out var turn))
+        {
+            return;
+        }
+
+        context.FillRectangle(_selection, CellRect(selected));
+        Span<Move> moves = stackalloc Move[218];
+        var count = turn.WriteLegalMovesFrom(selected, moves);
+        var hoverIsLegal = false;
+        foreach (var move in moves[..count])
+        {
+            if (move.PromotedPieceType is not (PromotedPieceType.None or PromotedPieceType.Queen))
+            {
+                continue;
+            }
+
+            if (move.To == hover)
+            {
+                hoverIsLegal = true;
+                continue;
+            }
+
+            var center = CellRect(move.To).Center;
+            if (position.PieceAt(move.To) == PieceType.None)
+            {
+                context.DrawEllipse(TargetInk, null, center, TargetDotRadius, TargetDotRadius);
+            }
+            else
+            {
+                context.DrawEllipse(null, CaptureRing, center, CaptureRingRadius, CaptureRingRadius);
+            }
+        }
+
+        if (hoverIsLegal)
+        {
+            context.FillRectangle(TargetInk, CellRect(hover));
+        }
+    }
+
+    void DrawLabels(DrawingContext context)
+    {
+        var whiteBottom = _session.Bottom == PlayerColor.White;
+        for (var row = 0; row < 8; row++)
+        {
+            using var cell = context.PushTransform(Matrix.CreateTranslation(0, row * Cell));
+            context.DrawGeometry(LabelInk(column: 0, row), null, RankLabels[whiteBottom ? 7 - row : row]);
+        }
+
+        for (var column = 0; column < 8; column++)
+        {
+            using var cell = context.PushTransform(Matrix.CreateTranslation(column * Cell, 7 * Cell));
+            context.DrawGeometry(LabelInk(column, row: 7), null, FileLabels[whiteBottom ? column : 7 - column]);
+        }
+    }
+
+    void DrawPieces(DrawingContext context, Position position, Square lifted)
+    {
         for (var square = Square.a1; square <= Square.h8; square++)
         {
-            var piece = shown.Position.PieceAt(square);
+            var piece = position.PieceAt(square);
             if (piece == PieceType.None)
             {
                 continue;
@@ -133,31 +254,32 @@ sealed class Board : Control
                 PieceShapes.Draw(context, piece);
             }
         }
-
-        if (lifted != Square.None)
-        {
-            var center = ToBoard(pointer);
-            using var floating = context.PushTransform(Matrix.CreateTranslation(center.X - Cell / 2, center.Y - Cell / 2));
-            PieceShapes.Draw(context, shown.Position.PieceAt(lifted));
-        }
-
-        if (_interaction.TryGetPromotion(out _, out var promotion))
-        {
-            DrawPicker(context, promotion);
-        }
     }
 
     void DrawPicker(DrawingContext context, Square promotion)
     {
-        context.FillRectangle(PickerDim, new Rect(0, 0, BoardSize, BoardSize));
+        var first = CellRect(PickerSquare(promotion, 0));
+        var last = CellRect(PickerSquare(promotion, PickerChoices.Length - 1));
+        var cancel = last.Y > first.Y
+            ? new Rect(last.X, last.Bottom, Cell, PickerCancelHeight)
+            : new Rect(last.X, last.Y - PickerCancelHeight, Cell, PickerCancelHeight);
+        var popover = first.Union(last).Union(cancel).Inflate(PickerPadding);
+
+        context.DrawImage(PickerShadow, popover.Inflate(ShadowReach));
+        context.DrawRectangle(_popover.Fill, _popover.Ring, new RoundedRect(popover, PickerRadius));
+        context.DrawRectangle(_queenTint, null, new RoundedRect(first.Deflate(2), PickerSlotRadius));
+
         var white = promotion.GetRank() == 7;
         for (var slot = 0; slot < PickerChoices.Length; slot++)
         {
             var cell = CellRect(PickerSquare(promotion, slot));
-            context.FillRectangle(PickerSlot, cell);
             using var cellTransform = context.PushTransform(Matrix.CreateTranslation(cell.X, cell.Y));
             PieceShapes.Draw(context, Promoted(PickerChoices[slot], white));
         }
+
+        var mark = cancel.Center;
+        context.DrawLine(_popover.Cross, mark + new Vector(-PickerCrossReach, -PickerCrossReach), mark + new Vector(PickerCrossReach, PickerCrossReach));
+        context.DrawLine(_popover.Cross, mark + new Vector(-PickerCrossReach, PickerCrossReach), mark + new Vector(PickerCrossReach, -PickerCrossReach));
     }
 
     protected override void OnPointerPressed(PointerPressedEventArgs e)
@@ -308,7 +430,7 @@ sealed class Board : Control
     Square SquareAt(Point control)
     {
         var point = ToBoard(control);
-        if (point.X < 0 || point.Y < 0 || point.X >= BoardSize || point.Y >= BoardSize)
+        if (point.X < 0 || point.Y < 0 || point.X >= UnitsPerSide || point.Y >= UnitsPerSide)
         {
             return Square.None;
         }
@@ -321,10 +443,9 @@ sealed class Board : Control
 
     Matrix BoardTransform()
     {
-        var size = Math.Min(Bounds.Width, Bounds.Height);
-        var scale = size / BoardSize;
-        return Matrix.CreateScale(scale, scale)
-            * Matrix.CreateTranslation((Bounds.Width - size) / 2, (Bounds.Height - size) / 2);
+        var area = SquaresBounds;
+        var scale = area.Width / UnitsPerSide;
+        return Matrix.CreateScale(scale, scale) * Matrix.CreateTranslation(area.X, area.Y);
     }
 
     Rect CellRect(Square square)
@@ -333,6 +454,79 @@ sealed class Board : Control
             ? (square.GetFile(), 7 - square.GetRank())
             : (7 - square.GetFile(), square.GetRank());
         return new(column * Cell, row * Cell, Cell, Cell);
+    }
+
+    [MemberNotNull(nameof(_selection), nameof(_queenTint), nameof(_popover))]
+    void Restyle()
+    {
+        _selection = new ImmutableSolidColorBrush(Accent, 0.58);
+        _queenTint = new ImmutableSolidColorBrush(Accent, 0.16);
+        _popover = ActualThemeVariant == ThemeVariant.Dark ? Popover.Dark : Popover.Light;
+    }
+
+    static ImmutableSolidColorBrush LabelInk(int column, int row) => ((column + row) & 1) == 0 ? DarkSquare : LightSquare;
+
+    static Geometry Squircle(Rect rect, double extent)
+    {
+        const int StepsPerCorner = 16;
+        Point[] centers =
+        [
+            new(rect.Right - extent, rect.Top + extent),
+            new(rect.Right - extent, rect.Bottom - extent),
+            new(rect.Left + extent, rect.Bottom - extent),
+            new(rect.Left + extent, rect.Top + extent),
+        ];
+
+        var geometry = new StreamGeometry();
+        using (var path = geometry.Open())
+        {
+            for (var corner = 0; corner < centers.Length; corner++)
+            {
+                for (var step = 0; step <= StepsPerCorner; step++)
+                {
+                    var angle = (corner - 1 + (double)step / StepsPerCorner) * Math.PI / 2;
+                    var point = centers[corner] + new Vector(Superellipse(Math.Cos(angle)), Superellipse(Math.Sin(angle))) * extent;
+                    if (corner == 0 && step == 0)
+                    {
+                        path.BeginFigure(point, isFilled: true);
+                    }
+                    else
+                    {
+                        path.LineTo(point);
+                    }
+                }
+            }
+
+            path.EndFigure(isClosed: true);
+        }
+
+        return geometry;
+
+        static double Superellipse(double unit) => Math.Sign(unit) * Math.Sqrt(Math.Abs(unit));
+    }
+
+    static Geometry[] LayOutLabels(string labels, Func<FormattedText, Point> origin)
+    {
+        var typeface = new Typeface(FontFamily.Default, FontStyle.Normal, FontWeight.Bold);
+        return
+        [
+            .. labels.Select(label =>
+            {
+                var text = new FormattedText(label.ToString(), CultureInfo.InvariantCulture, FlowDirection.LeftToRight, typeface, LabelSize, Brushes.Black);
+                return text.BuildGeometry(origin(text)) ?? throw new InvalidOperationException($"The font has no glyph for {label}.");
+            }),
+        ];
+    }
+
+    static Bitmap RasterizeShadow(Size size, double radius, BoxShadows shadows)
+    {
+        using var target = new RenderTargetBitmap(new PixelSize((int)(size.Width + 2 * ShadowReach), (int)(size.Height + 2 * ShadowReach)));
+        using (var context = target.CreateDrawingContext())
+        {
+            context.DrawRectangle(Brushes.Transparent, null, new RoundedRect(new Rect(ShadowReach, ShadowReach, size.Width, size.Height), radius), shadows);
+        }
+
+        return ToImmutableBitmap(target);
     }
 
     static Bitmap RasterizeCheckGlow(int pixelsPerUnit)
@@ -381,6 +575,19 @@ sealed class Board : Control
 
     static PieceType Promoted(PromotedPieceType choice, bool white) =>
         (PieceType)((int)choice + (white ? 0 : PieceType.BlackPawn - PieceType.WhitePawn));
+
+    sealed record Popover(IImmutableBrush Fill, IPen Ring, IPen Cross)
+    {
+        public static readonly Popover Light = new(
+            new ImmutableSolidColorBrush(Color.FromArgb(240, 250, 250, 252)),
+            new ImmutablePen(new ImmutableSolidColorBrush(Color.FromArgb(38, 0, 0, 0)), 0.5),
+            new ImmutablePen(new ImmutableSolidColorBrush(Color.FromArgb(158, 60, 60, 67)), 1.5, lineCap: PenLineCap.Round));
+
+        public static readonly Popover Dark = new(
+            new ImmutableSolidColorBrush(Color.FromArgb(240, 46, 46, 50)),
+            new ImmutablePen(new ImmutableSolidColorBrush(Color.FromArgb(28, 255, 255, 255)), 0.5),
+            new ImmutablePen(new ImmutableSolidColorBrush(Color.FromArgb(153, 235, 235, 245)), 1.5, lineCap: PenLineCap.Round));
+    }
 
     readonly struct Interaction
     {
