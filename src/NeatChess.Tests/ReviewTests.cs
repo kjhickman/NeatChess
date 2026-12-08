@@ -1,0 +1,260 @@
+using Avalonia.Input;
+using TUnit.Assertions.Enums;
+
+namespace NeatChess.Tests;
+
+public class ReviewTests
+{
+    internal static readonly string[] LongGame =
+    [
+        .. new[]
+            {
+                ("a2a3", "a7a6"), ("a3a4", "a6a5"), ("b2b3", "b7b6"), ("b3b4", "b6b5"), ("h2h3", "h7h6"),
+                ("h3h4", "h6h5"), ("c2c3", "c7c6"), ("c3c4", "c6c5"), ("d2d3", "d7d6"), ("d3d4", "d6d5"),
+            }
+            .SelectMany(pawns => new[] { pawns.Item1, pawns.Item2, "g1f3", "g8f6", "f3g1", "f6g8" }),
+    ];
+
+    static Rgb Corner(Frame frame, string square) => frame.At(square, -30, -30);
+
+    static Rgb SelectionCorner(Frame frame, string square) => frame.At(square, 28, -28);
+
+    static Rgb AboveKing(Frame frame, string square) => frame.At(square, 0, -29);
+
+    [Test]
+    public async Task Play_ListPairsMovesByNumber()
+    {
+        using var board = BoardWindow.Open();
+
+        board.Play("e2e4", "e7e5", "g1f3");
+
+        await Assert.That(board.MoveRows).IsEquivalentTo(["1. e4 e5", "2. Nf3"], CollectionOrdering.Matching);
+    }
+
+    [Test]
+    public async Task ClickMove_ShowsPositionTintAndHint()
+    {
+        using var board = BoardWindow.Open();
+        var start = board.Capture();
+        board.Play("e2e4", "e7e5", "g1f3");
+
+        board.ClickMove(2);
+        var frame = board.Capture();
+
+        using (Assert.Multiple())
+        {
+            await Assert.That(board.HighlightedPly).IsEqualTo(2);
+            await Assert.That(board.HintVisible).IsTrue();
+            await Assert.That(board.Status).IsEqualTo("Black to move");
+            await Assert.That(frame.Piece("g1")).IsEquivalentTo(start.Piece("g1"), CollectionOrdering.Matching);
+            await Assert.That(frame.Piece("f3")).IsEquivalentTo(start.Piece("f3"), CollectionOrdering.Matching);
+            await Assert.That(Corner(frame, "e7")).IsNotEqualTo(Corner(start, "e7"));
+            await Assert.That(Corner(frame, "g1")).IsEqualTo(Corner(start, "g1"));
+        }
+    }
+
+    [Test]
+    public async Task ClickMove_StartingReview_KeepsListInPlace()
+    {
+        using var board = BoardWindow.Open();
+        board.Play("e2e4", "e7e5", "g1f3");
+        var live = board.MoveTop(1);
+
+        board.ClickMove(1);
+
+        using (Assert.Multiple())
+        {
+            await Assert.That(board.HintVisible).IsTrue();
+            await Assert.That(board.MoveTop(1)).IsEqualTo(live);
+        }
+    }
+
+    [Test]
+    public async Task ClickMove_Last_ReturnsLive()
+    {
+        using var board = BoardWindow.Open();
+        board.Play("e2e4", "e7e5", "g1f3");
+        board.ClickMove(1);
+
+        board.ClickMove(3);
+        board.Play("b8c6");
+
+        using (Assert.Multiple())
+        {
+            await Assert.That(board.HintVisible).IsFalse();
+            await Assert.That(board.HighlightedPly).IsEqualTo(4);
+            await Assert.That(board.Status).IsEqualTo("White to move");
+        }
+    }
+
+    [Test]
+    public async Task Left_WithMoveFocused_StepsOnce()
+    {
+        using var board = BoardWindow.Open();
+        board.Play("e2e4", "e7e5", "g1f3");
+        board.FocusMove(3);
+
+        board.Type(Key.Left);
+
+        await Assert.That(board.HighlightedPly).IsEqualTo(2);
+    }
+
+    [Test]
+    public async Task Right_AfterHome_ShowsFirstMove()
+    {
+        using var board = BoardWindow.Open();
+        var start = board.Capture();
+        board.Play("e2e4", "e7e5");
+        board.Type(Key.Home);
+
+        board.Type(Key.Right);
+        var frame = board.Capture();
+
+        using (Assert.Multiple())
+        {
+            await Assert.That(board.HighlightedPly).IsEqualTo(1);
+            await Assert.That(frame.Piece("e4")).IsEquivalentTo(start.Piece("e2"), CollectionOrdering.Matching);
+            await Assert.That(frame.Piece("e7")).IsEquivalentTo(start.Piece("e7"), CollectionOrdering.Matching);
+        }
+    }
+
+    [Test]
+    public async Task HomeAndEnd_HighlightAndScroll()
+    {
+        using var board = BoardWindow.Open();
+        var start = board.Capture();
+        board.Play(LongGame);
+
+        board.Type(Key.Home);
+        var home = board.Capture();
+
+        using (Assert.Multiple())
+        {
+            await Assert.That(board.HighlightedPly).IsEqualTo(0);
+            await Assert.That(board.HintVisible).IsTrue();
+            await Assert.That(board.IsMoveVisible(1)).IsTrue();
+            await Assert.That(board.IsMoveVisible(LongGame.Length)).IsFalse();
+            await Assert.That(home.Piece("d2")).IsEquivalentTo(start.Piece("d2"), CollectionOrdering.Matching);
+            await Assert.That(Corner(home, "g8")).IsEqualTo(Corner(start, "g8"));
+        }
+
+        board.Type(Key.End);
+
+        using (Assert.Multiple())
+        {
+            await Assert.That(board.HighlightedPly).IsEqualTo(LongGame.Length);
+            await Assert.That(board.HintVisible).IsFalse();
+            await Assert.That(board.IsMoveVisible(LongGame.Length)).IsTrue();
+        }
+    }
+
+    [Test]
+    public async Task Click_WhileReviewing_IsIgnored()
+    {
+        using var board = BoardWindow.Open();
+        board.Play("e2e4", "e7e5");
+        board.ClickMove(1);
+        var before = board.Capture();
+
+        board.Click("g1");
+        var afterSelect = board.Capture();
+        board.Click("f3");
+
+        using (Assert.Multiple())
+        {
+            await Assert.That(SelectionCorner(afterSelect, "g1")).IsEqualTo(SelectionCorner(before, "g1"));
+            await Assert.That(board.MoveRows).IsEquivalentTo(["1. e4 e5"], CollectionOrdering.Matching);
+            await Assert.That(board.HighlightedPly).IsEqualTo(1);
+        }
+    }
+
+    [Test]
+    public async Task Review_CheckGlowFollowsShownPosition()
+    {
+        using var board = BoardWindow.Open();
+        var start = board.Capture();
+        board.Play("e2e4", "f7f6", "d1h5", "g7g6");
+
+        board.ClickMove(3);
+        var check = board.Capture();
+        board.ClickMove(2);
+        var quiet = board.Capture();
+
+        var glow = AboveKing(check, "e8");
+        using (Assert.Multiple())
+        {
+            await Assert.That(glow.R - glow.G).IsGreaterThan(60);
+            await Assert.That(AboveKing(quiet, "e8")).IsEqualTo(AboveKing(start, "e8"));
+        }
+    }
+
+    [Test]
+    public async Task Takeback_WhileReviewing_ReturnsLiveAndUndoes()
+    {
+        using var board = BoardWindow.Open();
+        board.Play("e2e4", "e7e5", "g1f3");
+        board.ClickMove(1);
+
+        board.ClickButton("Takeback");
+
+        using (Assert.Multiple())
+        {
+            await Assert.That(board.MoveRows).IsEquivalentTo(["1. e4 e5"], CollectionOrdering.Matching);
+            await Assert.That(board.HintVisible).IsFalse();
+            await Assert.That(board.HighlightedPly).IsEqualTo(2);
+            await Assert.That(board.Status).IsEqualTo("White to move");
+        }
+    }
+
+    [Test]
+    public async Task Flip_WhileReviewing_StaysReviewing()
+    {
+        using var board = BoardWindow.Open();
+        var start = board.Capture();
+        board.Play("e2e4", "e7e5");
+        board.ClickMove(1);
+
+        board.ClickButton("Flip");
+        var frame = board.Capture();
+
+        using (Assert.Multiple())
+        {
+            await Assert.That(board.HintVisible).IsTrue();
+            await Assert.That(board.HighlightedPly).IsEqualTo(1);
+            await Assert.That(frame.Piece("e7")).IsEquivalentTo(start.Piece("e7"), CollectionOrdering.Matching);
+            await Assert.That(frame.Piece("e4")).IsEquivalentTo(start.Piece("e2"), CollectionOrdering.Matching);
+        }
+    }
+
+    [Test]
+    public async Task Flip_AfterScrollingList_KeepsScroll()
+    {
+        using var board = BoardWindow.Open();
+        board.Play(LongGame);
+        board.ScrollMovesToTop();
+
+        board.ClickButton("Flip");
+
+        using (Assert.Multiple())
+        {
+            await Assert.That(board.IsMoveVisible(1)).IsTrue();
+            await Assert.That(board.IsMoveVisible(LongGame.Length)).IsFalse();
+        }
+    }
+
+    [Test]
+    public async Task Play_LongGame_LastMoveVisible()
+    {
+        using var board = BoardWindow.Open();
+
+        board.Play(LongGame);
+
+        using (Assert.Multiple())
+        {
+            await Assert.That(board.MoveRows.Length).IsEqualTo(30);
+            await Assert.That(board.MoveRows[^1]).IsEqualTo("30. Ng1 Ng8");
+            await Assert.That(board.IsMoveVisible(LongGame.Length)).IsTrue();
+            await Assert.That(board.IsMoveVisible(1)).IsFalse();
+        }
+    }
+}

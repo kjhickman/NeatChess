@@ -1,5 +1,6 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.Input.Platform;
@@ -23,6 +24,20 @@ sealed class BoardWindow : IDisposable
     public string? Status => _window.GetVisualDescendants().OfType<TextBlock>().Single(text => text.Name == "Status").Text;
 
     public Board Board => _window.GetVisualDescendants().OfType<Board>().Single();
+
+    public bool HintVisible =>
+        _window.GetVisualDescendants().OfType<TextBlock>().Single(text => text.Name == "Hint") is { IsEffectivelyVisible: true } hint
+        && !string.IsNullOrEmpty(hint.Text);
+
+    public string[] MoveRows =>
+    [
+        .. MoveGrid.Children
+            .GroupBy(Grid.GetRow)
+            .OrderBy(row => row.Key)
+            .Select(row => string.Join(' ', row.OrderBy(Grid.GetColumn).Select(Text))),
+    ];
+
+    public int HighlightedPly => Array.FindIndex(MoveCells, cell => cell.IsChecked == true) + 1;
 
     public static BoardWindow Open()
     {
@@ -89,15 +104,33 @@ sealed class BoardWindow : IDisposable
 
     public void ClickButton(string label)
     {
-        var button = ButtonLabeled(label);
-        var center = button.TranslatePoint(new Rect(button.Bounds.Size).Center, _window)
-            ?? throw new InvalidOperationException($"The {label} button is not in the window.");
-        Settle(() => _window.MouseDown(center, MouseButton.Left));
-        Settle(() => _window.MouseUp(center, MouseButton.Left));
+        ClickAt(ButtonLabeled(label));
         if (label == "Flip")
         {
             _flipped = !_flipped;
         }
+    }
+
+    public void ClickMove(int ply) => ClickAt(MoveCells[ply - 1]);
+
+    public void FocusMove(int ply) => Settle(() => MoveCells[ply - 1].Focus(NavigationMethod.Tab));
+
+    public void ScrollMovesToTop()
+    {
+        var center = Moves.TranslatePoint(new Rect(Moves.Bounds.Size).Center, _window)
+            ?? throw new InvalidOperationException("The move list is not in the window.");
+        Settle(() => _window.MouseWheel(center, new Vector(0, 100)));
+    }
+
+    public double MoveTop(int ply) => MoveCells[ply - 1].TranslatePoint(default, _window)?.Y
+        ?? throw new InvalidOperationException($"Move {ply} is not in the window.");
+
+    public bool IsMoveVisible(int ply)
+    {
+        var (moves, cell) = (Moves, MoveCells[ply - 1]);
+        var top = cell.TranslatePoint(default, moves)
+            ?? throw new InvalidOperationException($"Move {ply} is not in the move list.");
+        return top.Y >= 0 && top.Y + cell.Bounds.Height <= moves.Viewport.Height;
     }
 
     static PlatformHotkeyConfiguration Hotkeys => Application.Current?.PlatformSettings?.HotkeyConfiguration
@@ -117,6 +150,24 @@ sealed class BoardWindow : IDisposable
 
     Button ButtonLabeled(string label) =>
         _window.GetVisualDescendants().OfType<Button>().Single(button => Equals(button.Content, label));
+
+    ScrollViewer Moves => _window.GetVisualDescendants().OfType<ScrollViewer>().Single(scroll => scroll.Name == "Moves");
+
+    Grid MoveGrid => (Grid)Moves.Content!;
+
+    ToggleButton[] MoveCells =>
+        [.. MoveGrid.Children.OfType<ToggleButton>().OrderBy(Grid.GetRow).ThenBy(Grid.GetColumn)];
+
+    static string? Text(Control control) =>
+        control is TextBlock text ? text.Text : (string?)((ContentControl)control).Content;
+
+    void ClickAt(Control control)
+    {
+        var center = control.TranslatePoint(new Rect(control.Bounds.Size).Center, _window)
+            ?? throw new InvalidOperationException($"{control} is not in the window.");
+        Settle(() => _window.MouseDown(center, MouseButton.Left));
+        Settle(() => _window.MouseUp(center, MouseButton.Left));
+    }
 
     Point ToWindow(Point onBoard)
     {

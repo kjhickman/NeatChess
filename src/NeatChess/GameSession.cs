@@ -1,6 +1,7 @@
 using System.Diagnostics.CodeAnalysis;
 using ChessLite;
 using ChessLite.Movement;
+using ChessLite.Parsing;
 using ChessLite.Primitives;
 using ChessLite.State;
 
@@ -24,6 +25,14 @@ sealed class GameSession
     public PlayerColor Bottom => _bottom;
 
     public int PlyCount => _plies.Length - 1;
+
+    public int Viewed => _viewed;
+
+    public bool IsReviewing => _viewed < PlyCount;
+
+    public bool StartsWithBlack => !_initial.WhiteToMove;
+
+    public int FirstMoveNumber => _initial.FullmoveNumber;
 
     public bool IsOver => _outcome is not null;
 
@@ -54,6 +63,8 @@ sealed class GameSession
         }
     }
 
+    public string SanAt(int ply) => _plies[ply].San;
+
     public bool TryTakeTurn(out Turn turn) => Turn.TryTake(this, out turn);
 
     public void TakeBack()
@@ -81,6 +92,15 @@ sealed class GameSession
         Publish(_viewed);
     }
 
+    public void View(int ply)
+    {
+        var clamped = Math.Clamp(ply, 0, PlyCount);
+        if (clamped != _viewed)
+        {
+            Publish(clamped);
+        }
+    }
+
     void Play(Move move)
     {
         _game.MakeMove(move);
@@ -99,11 +119,12 @@ sealed class GameSession
     void Commit()
     {
         var replay = new Game(_initial);
-        var plies = new List<Ply> { Ply.After(replay, null) };
+        var plies = new List<Ply> { Ply.After(replay, null, "") };
         foreach (var move in _game.GetMoveHistory())
         {
+            var san = San.Format(replay.Position, move);
             replay.MakeMove(move);
-            plies.Add(Ply.After(replay, move));
+            plies.Add(Ply.After(replay, move, san));
         }
 
         _plies = [.. plies];
@@ -117,13 +138,13 @@ sealed class GameSession
         Changed?.Invoke();
     }
 
-    public readonly record struct Ply(Position Position, Move? Move, Square CheckedKing)
+    public readonly record struct Ply(Position Position, Move? Move, string San, Square CheckedKing)
     {
-        public static Ply After(Game game, Move? move)
+        public static Ply After(Game game, Move? move, string san)
         {
             var position = game.Position.Clone();
             var king = position.WhiteToMove ? position.WhiteKing : position.BlackKing;
-            return new(position, move, game.IsInCheck() ? king.GetFirstSquare() : Square.None);
+            return new(position, move, san, game.IsInCheck() ? king.GetFirstSquare() : Square.None);
         }
     }
 
@@ -135,7 +156,7 @@ sealed class GameSession
 
         public static bool TryTake(GameSession session, out Turn turn)
         {
-            var open = session._viewed == session.PlyCount && !session.IsOver;
+            var open = !session.IsReviewing && !session.IsOver;
             turn = open ? new Turn(session) : default;
             return open;
         }

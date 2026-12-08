@@ -10,10 +10,13 @@ sealed class ChessWindow : Window
     const double BoardSize = 512;
     const double PanelWidth = 280;
     const double Gap = 8;
+    const string ReviewHint = "Reviewing. Press End to return.";
 
     readonly GameSession _session = new();
     readonly Board _board;
     readonly TextBlock _status = new() { Name = "Status", TextWrapping = TextWrapping.Wrap };
+    readonly TextBlock _hint = new() { Name = "Hint", TextWrapping = TextWrapping.Wrap };
+    readonly MoveList _moves;
     readonly (Command Command, Button Button)[] _buttons;
 
     public ChessWindow()
@@ -23,6 +26,7 @@ sealed class ChessWindow : Window
         Height = BoardSize;
 
         _board = new Board(_session);
+        _moves = new MoveList(_session);
         _buttons =
         [
             .. Commands.All
@@ -42,10 +46,12 @@ sealed class ChessWindow : Window
             groups.Children.Add(row);
         }
 
-        var panel = new DockPanel { LastChildFill = false };
+        var panel = new DockPanel();
         DockPanel.SetDock(_status, Dock.Top);
+        DockPanel.SetDock(_hint, Dock.Top);
         DockPanel.SetDock(groups, Dock.Bottom);
-        panel.Children.AddRange([_status, groups]);
+        _moves.View.Margin = new Thickness(0, Gap);
+        panel.Children.AddRange([_status, _hint, groups, _moves.View]);
 
         var side = new Border { Width = PanelWidth, Padding = new Thickness(16), Child = panel };
         var layout = new DockPanel();
@@ -84,6 +90,8 @@ sealed class ChessWindow : Window
     void Refresh()
     {
         _status.Text = _session.Status;
+        _hint.Text = _session.IsReviewing ? ReviewHint : null;
+        _moves.Show();
         foreach (var (command, button) in _buttons)
         {
             button.IsEnabled = command.CanRun(_session);

@@ -18,6 +18,10 @@ static class Commands
         new("Takeback", 0, Gesture(hotkeys => hotkeys.Undo), session => session.CanTakeBack, Sync(session => session.TakeBack())),
         new("Flip", 0, Plain(Key.F), Always, Sync(session => session.Flip())),
         new(null, 0, Plain(Key.Escape), Always, CancelOnly),
+        new(null, 0, Plain(Key.Home), session => session.Viewed > 0, Sync(session => session.View(0))),
+        new(null, 0, Plain(Key.Left), session => session.Viewed > 0, Sync(session => session.View(session.Viewed - 1))),
+        new(null, 0, Plain(Key.Right), session => session.IsReviewing, Sync(session => session.View(session.Viewed + 1))),
+        new(null, 0, Plain(Key.End), session => session.IsReviewing, Sync(session => session.View(session.PlyCount))),
     ];
 
     static KeyMatch Plain(Key key) => (e, _) => e.KeyModifiers == KeyModifiers.None && e.Key == key;
