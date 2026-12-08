@@ -1,0 +1,72 @@
+using System.Runtime.InteropServices;
+using Avalonia.Media.Imaging;
+using Avalonia.Platform;
+
+namespace NeatChess.Tests;
+
+readonly record struct Rgb(byte R, byte G, byte B)
+{
+    public int Brightness => R + G + B;
+}
+
+sealed class Frame
+{
+    const int PieceReach = 30;
+    const int PieceStride = 4;
+
+    readonly Rgb[] _pixels;
+    readonly int _width;
+    readonly double _scale;
+
+    Frame(Rgb[] pixels, int width, double scale)
+    {
+        _pixels = pixels;
+        _width = width;
+        _scale = scale;
+    }
+
+    public static Frame From(WriteableBitmap bitmap, double boardSize)
+    {
+        using var buffer = bitmap.Lock();
+        var width = buffer.Size.Width;
+        var height = buffer.Size.Height;
+        var row = new byte[buffer.RowBytes];
+        var pixels = new Rgb[width * height];
+        var rgba = buffer.Format == PixelFormat.Rgba8888;
+        for (var y = 0; y < height; y++)
+        {
+            Marshal.Copy(buffer.Address + y * buffer.RowBytes, row, 0, row.Length);
+            for (var x = 0; x < width; x++)
+            {
+                var p = x * 4;
+                pixels[y * width + x] = rgba
+                    ? new Rgb(row[p], row[p + 1], row[p + 2])
+                    : new Rgb(row[p + 2], row[p + 1], row[p]);
+            }
+        }
+
+        return new Frame(pixels, width, width / boardSize);
+    }
+
+    public Rgb At(string square, double dx = 0, double dy = 0)
+    {
+        var center = BoardWindow.Center(square);
+        var x = (int)((center.X + dx) * _scale);
+        var y = (int)((center.Y + dy) * _scale);
+        return _pixels[y * _width + x];
+    }
+
+    public Rgb[] Piece(string square)
+    {
+        var samples = new List<Rgb>();
+        for (var dy = -PieceReach; dy <= PieceReach; dy += PieceStride)
+        {
+            for (var dx = -PieceReach; dx <= PieceReach; dx += PieceStride)
+            {
+                samples.Add(At(square, dx, dy));
+            }
+        }
+
+        return [.. samples];
+    }
+}

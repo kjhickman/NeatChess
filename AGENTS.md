@@ -11,6 +11,7 @@ The app is in `src/NeatChess/`. `NeatChess.slnx` at the repository root builds e
 - `PieceShapes.cs` draws each piece from geometry it builds once at startup.
 - `PieceArt.cs` is generated from `pieces/cburnett/*.svg` by `tools/GeneratePieces.cs` at the repository root. Do not edit it by hand.
 - The root `NOTICE` holds the BSD attribution for the piece art and ships with every publish.
+- `src/NeatChess.Tests/` holds TUnit tests that drive a real `Board` in a headless, Skia-rendered window. `BoardWindow` sends the pointer input and `Frame` reads the pixels.
 
 ## Project rules
 
@@ -22,6 +23,7 @@ The app is in `src/NeatChess/`. `NeatChess.slnx` at the repository root builds e
 
 - Build with `dotnet build -c Release` from the repository root.
 - Run with `dotnet run --project src/NeatChess -c Release`.
+- Test with `dotnet test`.
 - Publish with `dotnet publish src/NeatChess -c Release -r osx-arm64`, or the runtime identifier for your platform.
 - Regenerate the piece art with `dotnet run --file tools/GeneratePieces.cs` from the repository root.
 - Build and publish must report 0 warnings. A trim or AOT warning marks code that can break in the published app.

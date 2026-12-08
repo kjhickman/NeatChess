@@ -1,3 +1,4 @@
 <Solution>
   <Project Path="src/NeatChess/NeatChess.csproj" />
+  <Project Path="src/NeatChess.Tests/NeatChess.Tests.csproj" />
 </Solution>

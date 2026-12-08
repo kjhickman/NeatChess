@@ -1,0 +1,48 @@
+using Avalonia;
+using Avalonia.Media.Imaging;
+using static NeatChess.Tests.BoardWindow;
+
+namespace NeatChess.Tests;
+
+public class RenderAllocationTests
+{
+    const int MeasuredRenders = 100;
+
+    static long BytesAllocatedAfterFirstRender(Board board)
+    {
+        using var target = new RenderTargetBitmap(new PixelSize(512, 512));
+        using var context = target.CreateDrawingContext();
+        board.Render(context);
+
+        var before = GC.GetAllocatedBytesForCurrentThread();
+        for (var i = 0; i < MeasuredRenders; i++)
+        {
+            board.Render(context);
+        }
+
+        return GC.GetAllocatedBytesForCurrentThread() - before;
+    }
+
+    [Test]
+    public async Task Render_KnightSelected_AllocatesNothing()
+    {
+        using var board = BoardWindow.Open();
+        board.Click("g1");
+
+        var allocated = BytesAllocatedAfterFirstRender(board.Board);
+
+        await Assert.That(allocated).IsEqualTo(0);
+    }
+
+    [Test]
+    public async Task Render_MidDrag_AllocatesNothing()
+    {
+        using var board = BoardWindow.Open();
+        board.Press(Center("b1"));
+        board.MoveTo(Center("c3") + new Point(7, 7));
+
+        var allocated = BytesAllocatedAfterFirstRender(board.Board);
+
+        await Assert.That(allocated).IsEqualTo(0);
+    }
+}
