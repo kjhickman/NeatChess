@@ -18,6 +18,17 @@ sealed class Board : Control
     static readonly ImmutableSolidColorBrush Selection = new(Color.FromArgb(128, 255, 255, 0));
     static readonly ImmutableSolidColorBrush TargetDot = new(Color.FromArgb(64, 0, 0, 0));
 
+    static readonly RelativeScalar CheckGlowRadius = new(Math.Sqrt(0.5), RelativeUnit.Relative);
+    static readonly ImmutableRadialGradientBrush CheckGlow = new(
+        [
+            new ImmutableGradientStop(0, Color.FromArgb(255, 255, 0, 0)),
+            new ImmutableGradientStop(0.25, Color.FromArgb(255, 231, 0, 0)),
+            new ImmutableGradientStop(0.89, Color.FromArgb(0, 169, 0, 0)),
+            new ImmutableGradientStop(1, Color.FromArgb(0, 158, 0, 0)),
+        ],
+        radiusX: CheckGlowRadius,
+        radiusY: CheckGlowRadius);
+
     readonly Game _game = new();
     Square _selected = Square.None;
 
@@ -33,6 +44,12 @@ sealed class Board : Control
             {
                 context.FillRectangle(DarkSquare, CellRect(SquareExtensions.FromRankFile(rank, file)));
             }
+        }
+
+        if (_game.IsInCheck())
+        {
+            var king = _game.Position.WhiteToMove ? _game.Position.WhiteKing : _game.Position.BlackKing;
+            context.FillRectangle(CheckGlow, CellRect(king.GetFirstSquare()));
         }
 
         if (_selected != Square.None)
