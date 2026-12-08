@@ -1,9 +1,30 @@
-# Agent rules
+# Chess GUI
 
-## Comments
+A two-player chess board for the desktop, built to use as little memory and CPU as possible. ChessLite decides every chess rule. Avalonia draws one window. The app ships as a Native AOT binary.
 
-Do not write `//` or `/* */` comments. Make the code clear through names and structure instead. XML doc comments (`///`) on public APIs are the exception. Any other comment stays only with the user's approval.
+## Where things live
 
-## Commits
+- `Program.cs` opens one window with no theme. `Board` is its only content.
+- `Board.cs` owns all state (the ChessLite `Game`, the selected square, and the drag), all drawing, and all input.
+- `PieceShapes.cs` draws each piece from geometry it builds once at startup.
+- `PieceArt.cs` is generated from `pieces/cburnett/*.svg` by `tools/GeneratePieces.cs`. Do not edit it by hand.
+- `NOTICE` holds the BSD attribution for the piece art and ships with every publish.
 
-Write a Conventional Commits subject line only, for example `fix: deterministic zobrist keys`. Aim for 50 characters, 72 at most. Do not write a body.
+## Project rules
+
+- Use ChessLite for every chess rule. Its API starts at `Game` (https://github.com/kjhickman/ChessLite).
+- Keep `Render` and the pointer handlers free of allocations. Cache brushes, pens, and geometry in `static readonly` fields, and use `stackalloc` for move lists.
+- Redraw only when state changes. Nothing should invalidate the board on a timer.
+
+## Build and verify
+
+- Build with `dotnet build -c Release`.
+- Run with `dotnet run -c Release`.
+- Publish with `dotnet publish -c Release -r osx-arm64`, or the runtime identifier for your platform.
+- Regenerate the piece art with `dotnet run --file tools/GeneratePieces.cs`.
+- Build and publish must report 0 warnings. A trim or AOT warning marks code that can break in the published app.
+
+## Working here
+
+- Do not write `//` or `/* */` comments. Make the code clear through names and structure instead. XML doc comments (`///`) on public APIs are the exception. Any other comment stays only with the user's approval.
+- Write a Conventional Commits subject line only, for example `fix: deterministic zobrist keys`. Aim for 50 characters, 72 at most. Do not write a body.
