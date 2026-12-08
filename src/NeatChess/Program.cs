@@ -20,7 +20,7 @@ sealed class App : Application
             {
                 Width = 512,
                 Height = 512,
-                Template = new FuncControlTemplate<Window>((_, _) => new Board()),
+                Template = new FuncControlTemplate<Window>((_, _) => new Board(new GameSession())),
             };
         }
 

@@ -43,11 +43,15 @@ sealed class Board : Control
         new RectangleGeometry(new Rect(0, 0, Cell, Cell)),
         new EllipseGeometry(new Rect(0, 0, Cell, Cell).Inflate(Cell * (0.8 * Math.Sqrt(0.5) - 0.5))));
 
-    Game _game = new();
-    Move? _lastMove;
-    PlayerColor _bottom = PlayerColor.White;
+    readonly GameSession _session;
     Interaction _interaction;
     TopLevel? _host;
+
+    public Board(GameSession session)
+    {
+        _session = session;
+        _session.Changed += OnSessionChanged;
+    }
 
     public override void Render(DrawingContext context)
     {
@@ -63,16 +67,16 @@ sealed class Board : Control
             }
         }
 
-        if (_lastMove is { } last)
+        var shown = _session.Shown;
+        if (shown.Move is { } last)
         {
             context.FillRectangle(LastMoveTint, CellRect(last.From));
             context.FillRectangle(LastMoveTint, CellRect(last.To));
         }
 
-        if (_game.IsInCheck())
+        if (shown.CheckedKing != Square.None)
         {
-            var king = _game.Position.WhiteToMove ? _game.Position.WhiteKing : _game.Position.BlackKing;
-            context.FillRectangle(CheckGlow, CellRect(king.GetFirstSquare()));
+            context.FillRectangle(CheckGlow, CellRect(shown.CheckedKing));
         }
 
         var lifted = _interaction.Lifted;
@@ -80,11 +84,11 @@ sealed class Board : Control
         var hover = lifted == Square.None ? Square.None : SquareAt(pointer);
 
         var selected = _interaction.Selected;
-        if (selected != Square.None)
+        if (selected != Square.None && _session.TryTakeTurn(out var turn))
         {
             context.FillRectangle(Selection, CellRect(selected));
             Span<Move> moves = stackalloc Move[218];
-            var count = _game.WriteLegalMovesFrom(selected, moves);
+            var count = turn.WriteLegalMovesFrom(selected, moves);
             var hoverIsLegal = false;
             foreach (var move in moves[..count])
             {
@@ -100,7 +104,7 @@ sealed class Board : Control
                 }
 
                 var cell = CellRect(move.To);
-                if (_game.Position.PieceAt(move.To) == PieceType.None)
+                if (shown.Position.PieceAt(move.To) == PieceType.None)
                 {
                     context.DrawEllipse(TargetDot, null, cell.Center, 10, 10);
                 }
@@ -119,7 +123,7 @@ sealed class Board : Control
 
         for (var square = Square.a1; square <= Square.h8; square++)
         {
-            var piece = _game.Position.PieceAt(square);
+            var piece = shown.Position.PieceAt(square);
             if (piece == PieceType.None)
             {
                 continue;
@@ -142,7 +146,7 @@ sealed class Board : Control
         {
             var center = ToBoard(pointer);
             using var floating = context.PushTransform(Matrix.CreateTranslation(center.X - Cell / 2, center.Y - Cell / 2));
-            PieceShapes.Draw(context, _game.Position.PieceAt(lifted));
+            PieceShapes.Draw(context, shown.Position.PieceAt(lifted));
         }
 
         if (_interaction.TryGetPromotion(out _, out var promotion))
@@ -168,7 +172,7 @@ sealed class Board : Control
     {
         var press = e.GetCurrentPoint(this);
         if (press.Properties.PointerUpdateKind != PointerUpdateKind.LeftButtonPressed
-            || _game.GetOutcome() is not null)
+            || !_session.TryTakeTurn(out var turn))
         {
             return;
         }
@@ -177,9 +181,9 @@ sealed class Board : Control
         if (_interaction.TryGetPromotion(out var from, out var to))
         {
             var choice = PickerChoiceAt(to, target);
-            if (choice != PromotedPieceType.None && _game.TryGetLegalMove(from, to, choice, out var move))
+            if (choice != PromotedPieceType.None && turn.TryGetLegalMove(from, to, choice, out var move))
             {
-                Play(move);
+                turn.Play(move);
             }
             else
             {
@@ -196,13 +200,13 @@ sealed class Board : Control
         }
 
         var previous = _interaction.Selected;
-        if (previous != Square.None && TryMove(previous, target))
+        if (previous != Square.None && TryMove(turn, previous, target))
         {
             InvalidateVisual();
             return;
         }
 
-        if (IsSideToMove(_game.Position.PieceAt(target)))
+        if (turn.IsMine(target))
         {
             _interaction = Interaction.Select(target, Drag.Press(press.Position, wasSelected: previous == target));
             e.Pointer.Capture(this);
@@ -233,7 +237,9 @@ sealed class Board : Control
 
     protected override void OnPointerReleased(PointerReleasedEventArgs e)
     {
-        if (e.InitialPressMouseButton != MouseButton.Left || _interaction.Dragging is not { } current)
+        if (e.InitialPressMouseButton != MouseButton.Left
+            || _interaction.Dragging is not { } current
+            || !_session.TryTakeTurn(out var turn))
         {
             return;
         }
@@ -246,7 +252,7 @@ sealed class Board : Control
 
         if (drag.Started && dest != Square.None && dest != from)
         {
-            if (!TryMove(from, dest))
+            if (!TryMove(turn, from, dest))
             {
                 _interaction = Interaction.Idle;
             }
@@ -294,31 +300,37 @@ sealed class Board : Control
         }
 
         e.Handled = true;
-        var changed = !_interaction.IsIdle;
-        _interaction = Interaction.Idle;
+        Cancel();
         switch (command)
         {
             case Command.Flip:
-                _bottom = _bottom == PlayerColor.White ? PlayerColor.Black : PlayerColor.White;
-                changed = true;
+                _session.Flip();
                 break;
-            case Command.TakeBack when _lastMove is not null:
-                _game.UndoMove();
-                _lastMove = _game.GetMoveHistory().Select(move => (Move?)move).LastOrDefault();
-                changed = true;
+            case Command.TakeBack:
+                _session.TakeBack();
                 break;
-            case Command.NewGame when _lastMove is not null:
-                _game = new();
-                _lastMove = null;
-                changed = true;
+            case Command.NewGame:
+                _session.NewGame();
                 break;
+        }
+    }
+
+    void Cancel()
+    {
+        if (_interaction.IsIdle)
+        {
+            return;
         }
 
-        if (changed)
-        {
-            ShowStatus();
-            InvalidateVisual();
-        }
+        _interaction = Interaction.Idle;
+        InvalidateVisual();
+    }
+
+    void OnSessionChanged()
+    {
+        _interaction = Interaction.Idle;
+        ShowStatus();
+        InvalidateVisual();
     }
 
     static Command CommandFor(KeyEventArgs e, PlatformHotkeyConfiguration? hotkeys) => e switch
@@ -330,15 +342,15 @@ sealed class Board : Control
         _ => Command.None,
     };
 
-    bool TryMove(Square from, Square to)
+    bool TryMove(GameSession.Turn turn, Square from, Square to)
     {
-        if (_game.TryGetLegalMove(from, to, PromotedPieceType.None, out var move))
+        if (turn.TryGetLegalMove(from, to, PromotedPieceType.None, out var move))
         {
-            Play(move);
+            turn.Play(move);
             return true;
         }
 
-        if (_game.TryGetLegalMove(from, to, PromotedPieceType.Queen, out _))
+        if (turn.TryGetLegalMove(from, to, PromotedPieceType.Queen, out _))
         {
             _interaction = Interaction.Promote(from, to);
             return true;
@@ -347,19 +359,11 @@ sealed class Board : Control
         return false;
     }
 
-    void Play(Move move)
-    {
-        _game.MakeMove(move);
-        _lastMove = move;
-        _interaction = Interaction.Idle;
-        ShowStatus();
-    }
-
     void ShowStatus()
     {
         if (_host is Window window)
         {
-            window.Title = Status();
+            window.Title = _session.Status;
         }
     }
 
@@ -375,7 +379,7 @@ sealed class Board : Control
         }
 
         var (column, row) = ((int)(point.X / Cell), (int)(point.Y / Cell));
-        return _bottom == PlayerColor.White
+        return _session.Bottom == PlayerColor.White
             ? SquareExtensions.FromRankFile(7 - row, column)
             : SquareExtensions.FromRankFile(row, 7 - column);
     }
@@ -390,7 +394,7 @@ sealed class Board : Control
 
     Rect CellRect(Square square)
     {
-        var (column, row) = _bottom == PlayerColor.White
+        var (column, row) = _session.Bottom == PlayerColor.White
             ? (square.GetFile(), 7 - square.GetRank())
             : (7 - square.GetFile(), square.GetRank());
         return new(column * Cell, row * Cell, Cell, Cell);
@@ -412,28 +416,6 @@ sealed class Board : Control
 
     static PieceType Promoted(PromotedPieceType choice, bool white) =>
         (PieceType)((int)choice + (white ? 0 : PieceType.BlackPawn - PieceType.WhitePawn));
-
-    bool IsSideToMove(PieceType piece) =>
-        piece != PieceType.None && (piece <= PieceType.WhiteKing) == _game.Position.WhiteToMove;
-
-    string Status()
-    {
-        if (_game.GetOutcome() is { } outcome)
-        {
-            return outcome.Termination switch
-            {
-                GameTermination.Checkmate => outcome.Winner == PlayerColor.White ? "Checkmate, White wins" : "Checkmate, Black wins",
-                GameTermination.Stalemate => "Draw by stalemate",
-                GameTermination.InsufficientMaterial => "Draw by insufficient material",
-                GameTermination.FivefoldRepetition => "Draw by fivefold repetition",
-                GameTermination.SeventyFiveMoveRule => "Draw by 75-move rule",
-                _ => throw new ArgumentOutOfRangeException(nameof(outcome)),
-            };
-        }
-
-        var side = _game.Position.WhiteToMove ? "White to move" : "Black to move";
-        return _game.IsInCheck() ? side + " (check)" : side;
-    }
 
     enum Command : byte { None, Cancel, Flip, TakeBack, NewGame }
 

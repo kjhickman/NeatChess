@@ -28,7 +28,7 @@ sealed class BoardWindow : IDisposable
 
     public static BoardWindow Open()
     {
-        var board = new Board();
+        var board = new Board(new GameSession());
         var window = new Window
         {
             Width = Size,
