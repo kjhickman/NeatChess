@@ -39,8 +39,10 @@ sealed class Board : Control
 
     readonly Game _game = new();
     Move? _lastMove;
+    PlayerColor _bottom = PlayerColor.White;
     Square _selected = Square.None;
     Drag? _drag;
+    TopLevel? _host;
 
     public override void Render(DrawingContext context)
     {
@@ -224,6 +226,47 @@ sealed class Board : Control
         InvalidateVisual();
     }
 
+    protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        base.OnAttachedToVisualTree(e);
+        _host = TopLevel.GetTopLevel(this);
+        _host?.AddHandler(KeyDownEvent, OnHostKeyDown);
+    }
+
+    protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        _host?.RemoveHandler(KeyDownEvent, OnHostKeyDown);
+        _host = null;
+        base.OnDetachedFromVisualTree(e);
+    }
+
+    void OnHostKeyDown(object? sender, KeyEventArgs e)
+    {
+        var command = CommandFor(e);
+        if (command == Command.None)
+        {
+            return;
+        }
+
+        e.Handled = true;
+        _selected = Square.None;
+        _drag = null;
+        switch (command)
+        {
+            case Command.Flip:
+                _bottom = _bottom == PlayerColor.White ? PlayerColor.Black : PlayerColor.White;
+                break;
+        }
+
+        InvalidateVisual();
+    }
+
+    static Command CommandFor(KeyEventArgs e) => e switch
+    {
+        { KeyModifiers: KeyModifiers.None, Key: Key.F } => Command.Flip,
+        _ => Command.None,
+    };
+
     bool TryPlay(Square to)
     {
         var from = _selected;
@@ -242,7 +285,7 @@ sealed class Board : Control
     {
         _game.MakeMove(move);
         _lastMove = move;
-        if (TopLevel.GetTopLevel(this) is Window window)
+        if (_host is Window window)
         {
             window.Title = Status();
         }
@@ -254,9 +297,15 @@ sealed class Board : Control
     Square SquareAt(Point control)
     {
         var point = ToBoard(control);
-        return point.X >= 0 && point.Y >= 0 && point.X < BoardSize && point.Y < BoardSize
-            ? SquareExtensions.FromRankFile(7 - (int)(point.Y / Cell), (int)(point.X / Cell))
-            : Square.None;
+        if (point.X < 0 || point.Y < 0 || point.X >= BoardSize || point.Y >= BoardSize)
+        {
+            return Square.None;
+        }
+
+        var (column, row) = ((int)(point.X / Cell), (int)(point.Y / Cell));
+        return _bottom == PlayerColor.White
+            ? SquareExtensions.FromRankFile(7 - row, column)
+            : SquareExtensions.FromRankFile(row, 7 - column);
     }
 
     Matrix BoardTransform()
@@ -267,8 +316,13 @@ sealed class Board : Control
             * Matrix.CreateTranslation((Bounds.Width - size) / 2, (Bounds.Height - size) / 2);
     }
 
-    static Rect CellRect(Square square) =>
-        new(square.GetFile() * Cell, (7 - square.GetRank()) * Cell, Cell, Cell);
+    Rect CellRect(Square square)
+    {
+        var (column, row) = _bottom == PlayerColor.White
+            ? (square.GetFile(), 7 - square.GetRank())
+            : (7 - square.GetFile(), square.GetRank());
+        return new(column * Cell, row * Cell, Cell, Cell);
+    }
 
     bool IsSideToMove(PieceType piece) =>
         piece != PieceType.None && (piece <= PieceType.WhiteKing) == _game.Position.WhiteToMove;
@@ -291,6 +345,8 @@ sealed class Board : Control
         var side = _game.Position.WhiteToMove ? "White to move" : "Black to move";
         return _game.IsInCheck() ? side + " (check)" : side;
     }
+
+    enum Command : byte { None, Flip }
 
     readonly record struct Drag(Point PressedAt, Point Pointer, bool Started, bool DeselectOnReturn)
     {

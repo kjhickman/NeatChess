@@ -13,6 +13,7 @@ sealed class BoardWindow : IDisposable
     const int Cell = Size / 8;
 
     readonly Window _window;
+    bool _flipped;
 
     BoardWindow(Window window, Board board)
     {
@@ -39,8 +40,9 @@ sealed class BoardWindow : IDisposable
         return new BoardWindow(window, board);
     }
 
-    public static Point Center(string square) =>
-        new((square[0] - 'a' + 0.5) * Cell, ('8' - square[1] + 0.5) * Cell);
+    public static Point Center(string square, bool flipped = false) => flipped
+        ? new(('h' - square[0] + 0.5) * Cell, (square[1] - '1' + 0.5) * Cell)
+        : new((square[0] - 'a' + 0.5) * Cell, ('8' - square[1] + 0.5) * Cell);
 
     public void Press(Point at) => Settle(() => _window.MouseDown(at, MouseButton.Left));
 
@@ -50,16 +52,16 @@ sealed class BoardWindow : IDisposable
 
     public void Click(string square)
     {
-        Press(Center(square));
-        Release(Center(square));
+        Press(Center(square, _flipped));
+        Release(Center(square, _flipped));
     }
 
     public void Drag(string from, string to)
     {
-        Press(Center(from));
-        MoveTo((Center(from) + Center(to)) / 2);
-        MoveTo(Center(to));
-        Release(Center(to));
+        Press(Center(from, _flipped));
+        MoveTo((Center(from, _flipped) + Center(to, _flipped)) / 2);
+        MoveTo(Center(to, _flipped));
+        Release(Center(to, _flipped));
     }
 
     public void Play(params string[] uciMoves)
@@ -71,12 +73,24 @@ sealed class BoardWindow : IDisposable
         }
     }
 
+    public void Type(Key key, KeyModifiers modifiers = KeyModifiers.None) => Settle(() =>
+    {
+        _window.KeyPress(key, (RawInputModifiers)modifiers, PhysicalKey.None, null);
+        _window.KeyRelease(key, (RawInputModifiers)modifiers, PhysicalKey.None, null);
+    });
+
+    public void Flip()
+    {
+        Type(Key.F);
+        _flipped = !_flipped;
+    }
+
     public Frame Capture()
     {
         AvaloniaHeadlessPlatform.ForceRenderTimerTick();
         using var bitmap = _window.CaptureRenderedFrame()
             ?? throw new InvalidOperationException("The headless window rendered no frame.");
-        return Frame.From(bitmap, Size);
+        return Frame.From(bitmap, Size, _flipped);
     }
 
     public void Dispose() => _window.Close();

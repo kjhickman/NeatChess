@@ -26,15 +26,17 @@ sealed class Frame
     readonly Rgb[] _pixels;
     readonly int _width;
     readonly double _scale;
+    readonly bool _flipped;
 
-    Frame(Rgb[] pixels, int width, double scale)
+    Frame(Rgb[] pixels, int width, double scale, bool flipped)
     {
         _pixels = pixels;
         _width = width;
         _scale = scale;
+        _flipped = flipped;
     }
 
-    public static Frame From(WriteableBitmap bitmap, double boardSize)
+    public static Frame From(WriteableBitmap bitmap, double boardSize, bool flipped)
     {
         using var buffer = bitmap.Lock();
         var width = buffer.Size.Width;
@@ -54,12 +56,12 @@ sealed class Frame
             }
         }
 
-        return new Frame(pixels, width, width / boardSize);
+        return new Frame(pixels, width, width / boardSize, flipped);
     }
 
     public Rgb At(string square, double dx = 0, double dy = 0)
     {
-        var center = BoardWindow.Center(square);
+        var center = BoardWindow.Center(square, _flipped);
         var x = (int)((center.X + dx) * _scale);
         var y = (int)((center.Y + dy) * _scale);
         return _pixels[y * _width + x];

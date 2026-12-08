@@ -45,4 +45,17 @@ public class RenderAllocationTests
 
         await Assert.That(allocated).IsEqualTo(0);
     }
+
+    [Test]
+    public async Task Render_FlippedWithLastMove_AllocatesNothing()
+    {
+        using var board = BoardWindow.Open();
+        board.Flip();
+        board.Play("e2e4");
+        board.Click("e7");
+
+        var allocated = BytesAllocatedAfterFirstRender(board.Board);
+
+        await Assert.That(allocated).IsEqualTo(0);
+    }
 }
