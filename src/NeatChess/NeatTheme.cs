@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Controls.Documents;
 using Avalonia.Controls.Presenters;
 using Avalonia.Controls.Primitives;
+using Avalonia.Controls.Shapes;
 using Avalonia.Layout;
 using Avalonia.Markup.Xaml.MarkupExtensions;
 using Avalonia.Media;
@@ -13,6 +14,13 @@ using Avalonia.Themes.Fluent2;
 static class NeatTheme
 {
     public const string Canvas = "canvas";
+    public const string Card = "card";
+    public const string Divider = "divider";
+    public const string WhiteAvatar = "white-avatar";
+    public const string BlackAvatar = "black-avatar";
+    public const string PlayerName = "player";
+    public const string Lead = "lead";
+    public const string ToMove = "to-move";
     public const string Sidebar = "sidebar";
     public const string Translucent = "translucent";
     public const string Tinted = "tinted";
@@ -111,6 +119,23 @@ static class NeatTheme
             x => x.OfType<Window>().Class(Translucent).Descendant().OfType<Border>().Class(Sidebar),
             (Border.BackgroundProperty, Dynamic(MaterialBrush))),
         Style(
+            x => x.OfType<Border>().Class(Card),
+            (Border.BackgroundProperty, Dynamic(CardBrush)),
+            (Border.BorderBrushProperty, Dynamic(HairlineBrush)),
+            (Border.BorderThicknessProperty, new Thickness(0.5)),
+            (Border.CornerRadiusProperty, new CornerRadius(18))),
+        Style(
+            x => x.OfType<Border>().Class(Divider),
+            (Border.BackgroundProperty, Dynamic(HairlineBrush)),
+            (Layoutable.HeightProperty, 0.5),
+            (Layoutable.MarginProperty, new Thickness(52, 0, 0, 0))),
+        Style(
+            x => x.OfType<Border>().Class(WhiteAvatar),
+            [(Border.BackgroundProperty, Brushes.White), .. Avatar]),
+        Style(
+            x => x.OfType<Border>().Class(BlackAvatar),
+            [(Border.BackgroundProperty, new ImmutableSolidColorBrush(Color.FromRgb(0x2C, 0x2C, 0x30))), .. Avatar]),
+        Style(
             x => x.OfType<Border>().Class(Tinted),
             (Border.BackgroundProperty, Dynamic(AccentTint)),
             (Border.BorderBrushProperty, Dynamic(AccentRing)),
@@ -192,14 +217,35 @@ static class NeatTheme
         Style(x => x.OfType<TextBlock>().Class(Title), (TextBlock.FontSizeProperty, 13.0), (TextBlock.FontWeightProperty, FontWeight.Bold)),
         Style(x => x.OfType<TextBlock>().Class(Subtitle), (TextBlock.FontSizeProperty, 11.0), (TextBlock.ForegroundProperty, Dynamic(SecondaryText))),
         Style(
-            x => x.OfType<TextBlock>().Class(Section),
+            x => Selectors.Or(x.OfType<TextBlock>().Class(Section), x.OfType<TextBlock>().Class(Lead)),
             (TextBlock.FontSizeProperty, 11.0),
             (TextBlock.FontWeightProperty, FontWeight.Bold),
             (TextBlock.ForegroundProperty, Dynamic(SecondaryText))),
         Style(x => x.OfType<TextBlock>().Class(Caption), (TextBlock.FontSizeProperty, 11.5), (TextBlock.ForegroundProperty, Dynamic(SecondaryText))),
         Style(x => x.OfType<TextBlock>().Class(Emphasis), (TextBlock.FontSizeProperty, 12.5), (TextBlock.FontWeightProperty, FontWeight.SemiBold)),
+        Style(x => x.OfType<TextBlock>().Class(PlayerName), (TextBlock.FontSizeProperty, 13.0), (TextBlock.FontWeightProperty, FontWeight.SemiBold)),
+        Style(
+            x => x.OfType<TextBlock>().Class(ToMove),
+            (TextBlock.FontSizeProperty, 11.0),
+            (TextBlock.FontWeightProperty, FontWeight.SemiBold),
+            (TextBlock.ForegroundProperty, Dynamic(AccentBrush))),
         Style(x => x.OfType<Viewbox>().Class(Accent), (TextElement.ForegroundProperty, Dynamic(AccentBrush))),
+        Style(
+            x => x.OfType<Ellipse>().Class(Accent),
+            (Shape.FillProperty, Dynamic(AccentBrush)),
+            (Layoutable.WidthProperty, 7.0),
+            (Layoutable.HeightProperty, 7.0)),
         Style(x => x.OfType<Board>(), (Board.AccentProperty, Dynamic(AccentColor))),
+    ];
+
+    static (AvaloniaProperty, object?)[] Avatar =>
+    [
+        (Border.WidthProperty, 30.0),
+        (Border.HeightProperty, 30.0),
+        (Border.CornerRadiusProperty, new CornerRadius(15)),
+        (Border.BorderBrushProperty, new ImmutableSolidColorBrush(Color.FromArgb(51, 0, 0, 0))),
+        (Border.BorderThicknessProperty, new Thickness(0.5)),
+        (Layoutable.VerticalAlignmentProperty, VerticalAlignment.Center),
     ];
 
     static (AvaloniaProperty, object?)[] Quiet =>

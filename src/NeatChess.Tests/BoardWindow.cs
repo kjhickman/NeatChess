@@ -30,6 +30,11 @@ sealed class BoardWindow : IDisposable
 
     public bool ClaimCardVisible => Named<Control>("Claim").IsEffectivelyVisible;
 
+    public string? Lead(string side) =>
+        Named<Control>(side).GetVisualDescendants().OfType<TextBlock>().Single(text => text.Name == "Lead") is { IsEffectivelyVisible: true } lead
+            ? lead.Text
+            : null;
+
     public string? Notice => Named<TextBlock>("Notice").Text;
 
     public string[] MoveRows =>

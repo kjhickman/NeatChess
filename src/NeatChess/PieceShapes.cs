@@ -39,6 +39,15 @@ static partial class PieceShapes
         }
     }
 
+    public static void DrawHalo(DrawingContext context, PieceType piece, IPen halo)
+    {
+        using var scale = context.PushTransform(ArtToCell);
+        foreach (var paint in Pieces[(int)piece - 1])
+        {
+            context.DrawGeometry(null, halo, paint.Geometry);
+        }
+    }
+
     static IEnumerable<Paint> Build(Layer layer)
     {
         var geometry = Geometry.Parse((layer.EvenOdd ? "F0 " : "F1 ") + layer.Data);
