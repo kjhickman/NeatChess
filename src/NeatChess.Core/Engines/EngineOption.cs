@@ -1,10 +1,17 @@
 using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
+using System.Text.Json.Serialization;
 
 /// <summary>
 /// An option an engine declares, in one shape for both protocols. An xboard slider is a <see cref="SpinOption"/>, save and reset are
 /// <see cref="ButtonOption"/>, and file and path are <see cref="TextOption"/> with a <see cref="TextKind"/>.
 /// </summary>
+[JsonPolymorphic(TypeDiscriminatorPropertyName = "type")]
+[JsonDerivedType(typeof(CheckOption), "check")]
+[JsonDerivedType(typeof(SpinOption), "spin")]
+[JsonDerivedType(typeof(ComboOption), "combo")]
+[JsonDerivedType(typeof(TextOption), "text")]
+[JsonDerivedType(typeof(ButtonOption), "button")]
 abstract record EngineOption(string Name)
 {
     public abstract string? DefaultText { get; }
