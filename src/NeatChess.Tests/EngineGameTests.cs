@@ -132,6 +132,30 @@ public class EngineGameTests
     }
 
     [Test]
+    public async Task Review_WhileTheEngineMoves_StaysOnTheReviewedMove()
+    {
+        using var folder = new TestFolder();
+        using var board = BoardWindow.Open(TestEngines.List(folder, ("Fake", FakeEngine.Launch("uci", "--think", "500"))));
+        board.NewGame().Choose("Black", "Fake").Start();
+        board.Play("e2e4");
+        await board.EnginesSettled();
+        board.Play("d2d4");
+
+        board.ClickMove(1);
+        var whileThinking = board.MoveRows.Length;
+        var awaitingReply = !HasBothMoves(board.MoveRows[^1]);
+        await board.EnginesSettled();
+
+        using (Assert.Multiple())
+        {
+            await Assert.That((whileThinking, awaitingReply)).IsEqualTo((2, true));
+            await Assert.That(board.MoveRows.All(HasBothMoves)).IsTrue();
+            await Assert.That(board.HighlightedPly).IsEqualTo(1);
+            await Assert.That(board.ReviewBarVisible).IsTrue();
+        }
+    }
+
+    [Test]
     public async Task PersonPlaysBlack_BoardStartsFlippedAndTheEngineOpens()
     {
         using var folder = new TestFolder();

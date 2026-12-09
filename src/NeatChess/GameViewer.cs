@@ -164,7 +164,11 @@ sealed class GameViewer
             _bottom = person;
         }
 
-        _pinned = null;
+        if (change != GameChange.Moved)
+        {
+            _pinned = null;
+        }
+
         _resultDismissed = false;
         Publish(notice: null);
     }
