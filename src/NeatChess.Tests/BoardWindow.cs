@@ -185,6 +185,8 @@ sealed class BoardWindow : IDisposable
         return Frame.From(bitmap, new Rect(board.Position * pixelsPerUnit, board.Size * pixelsPerUnit), _flipped);
     }
 
+    public T OwnedWindow<T>() where T : Window => _window.OwnedWindows.OfType<T>().Single();
+
     public void Dispose() => _window.Close();
 
     Button Tool(string name) =>

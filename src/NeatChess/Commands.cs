@@ -9,7 +9,7 @@ using Avalonia.Input.Platform;
 using Avalonia.Interactivity;
 using Avalonia.Layout;
 
-enum MenuSection : byte { None, Game, Board, Result, Clipboard }
+enum MenuSection : byte { None, Game, Board, Result, Clipboard, Engines }
 
 enum ToolbarGroup : byte { None, Board, Game }
 
@@ -83,6 +83,8 @@ static class Commands
             Always, CopyText(viewer => viewer.Game.PgnText)),
         new("Paste Position or Game", Shortcut.Platform(hotkeys => hotkeys.Paste), null, MenuSection.Clipboard, ToolbarGroup.None,
             Always, PasteFrom),
+        new("Engines…", Shortcut.None, null, MenuSection.Engines, ToolbarGroup.None,
+            Always, ShowEngines),
         First = new("First Move", Shortcut.Plain(Key.Home), Icon.ChevronsLeft, MenuSection.None, ToolbarGroup.None,
             viewer => viewer.Viewed > 0, Sync(viewer => viewer.View(0))),
         Previous = new("Previous Move", Shortcut.Plain(Key.Left), Icon.ChevronLeft, MenuSection.None, ToolbarGroup.None,
@@ -109,6 +111,9 @@ static class Commands
     static async Task PasteFrom(CommandContext context) =>
         context.Viewer.Paste(context.Clipboard is { } clipboard ? await clipboard.TryGetTextAsync() : null);
 
+    static Task ShowEngines(CommandContext context) =>
+        new EnginesWindow(new EngineListEditor(context.Engines)).ShowDialog(context.Window);
+
     static Task Nothing(CommandContext _) => Task.CompletedTask;
 }
 
@@ -117,7 +122,7 @@ sealed class CommandSet
     static readonly (string Title, MenuSection[] Sections)[] MenuBar =
     [
         ("Edit", [MenuSection.Clipboard]),
-        ("Game", [MenuSection.Game, MenuSection.Board, MenuSection.Result]),
+        ("Game", [MenuSection.Game, MenuSection.Board, MenuSection.Result, MenuSection.Engines]),
     ];
 
     readonly CommandContext _context;

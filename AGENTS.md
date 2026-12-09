@@ -17,14 +17,16 @@ The game and the code that runs engines are in `src/NeatChess.Core/`, the app is
 - `Engine.cs` is the only way to start an engine, ask it for a move, stop it, and end it. A caller never branches on the protocol. `Engine.Process.cs` is the engine process as a pipe of lines, and it puts a timeout on every wait. `Engine.Uci.cs` and `Engine.Xboard.cs` hold each protocol's conversation. All three are private to `Engine`, so no other code starts an engine process.
 - `Uci.cs` and `Xboard.cs` format the commands and parse the lines as pure functions. They hold no process and no state, so they can move into a package as files. `EngineOption.cs`, `Thinking.cs`, `SearchLimit.cs`, and `EngineNotation.cs` hold the values both protocols share.
 - `EngineLaunch.cs`, `EngineReply.cs`, and `EngineException.cs` hold what a caller passes to `Engine` and what it gets back. `EngineFailure` says why a call failed. The app turns each value into a sentence.
+- `EngineList.cs` is the saved engine list and its file, `engines.json`. Every change saves at once, and a problem reading or writing the file becomes `EngineListProblem`, never an exception. `EngineEntry.cs` is one saved engine: its launch, the options it declared at its last probe, and only the values the user changed. `EngineListJson.cs` is the source-generated JSON context for the file.
 
 `NeatChess` holds everything the user sees.
 
-- `Program.cs` installs `NeatTheme`, which adds the Fluent2 theme with NeatChess's look on top, and opens `ChessWindow`.
+- `Program.cs` installs `NeatTheme`, which adds the Fluent2 theme with NeatChess's look on top, loads the engine list from the local application data folder, and opens `ChessWindow`. It loads the list only under the desktop lifetime, so the headless tests never see the user's file.
 - `AppMenu.cs` builds the macOS app menu: Hide, Hide Others, Show All, and Quit, each named for NeatChess. `Program.cs` turns off Avalonia's default app menu items, which offer About Avalonia and an unnamed Quit. Avalonia keeps its Hide and Show All commands internal, so `AppMenu` sends them to `NSApplication` directly. These are app actions, not game commands, so they stay out of `Commands.All`.
 - `ChessWindow.cs` lays out the window: the title bar with the status line and the toolbar, the board with the result card over it, the sidebar, and the toast. Its `Chrome` record holds everything that differs by platform. macOS and Windows draw into the title bar and put a translucent backdrop behind the sidebar. Linux keeps system decorations, because Avalonia 12.2.1 draws them on X11 only behind an experimental flag. The headless tests use the Linux chrome on every OS.
 - `GameViewer.cs` is one window's view of a `ChessGame`: the viewed ply, the orientation, the notice, and the dismissed result card. It holds every sentence the window shows about the game, and its `Verdict` table is the only source of the ending's status line and result card text. Views and commands read the viewer and subscribe only to its `Changed`.
-- `Commands.cs` holds `Commands.All`, one `Command` per user action. The table drives the key handler, the toolbar, the native macOS menu, the "More" menu, and every command button. `CommandSet` binds each command to the window once as an `ICommand`, so every surface is enabled exactly while the command can run.
+- `Commands.cs` holds `Commands.All`, one `Command` per user action. The table drives the key handler, the toolbar, the native macOS menu, the "More" menu, and every command button. `CommandSet` binds each command to the window once as an `ICommand`, so every surface is enabled exactly while the command can run. A command runs with a `CommandContext`: the window's viewer, the window, and the engine list.
+- `EnginesWindow.cs` is the Engines dialog, opened modally by the Engines… command: the engine list, the launch form, and the option table. `EngineListEditor.cs` is to the dialog what `GameViewer` is to the game window. It holds the selection, the launch draft, the probe in flight, and every sentence the dialog shows.
 - `Board.cs` draws the board and handles its input: selection, drag, the promotion picker, and the veil over a finished game. It owns the inset around the board and the board-to-control mapping (`SquaresBounds`, `ToControl`) that the tests use too.
 - `Sidebar.cs` shows the players card, the draw claim, the move list from `MoveList.cs`, the review bar, and move navigation. `ResultCard.cs` is the card over a finished game.
 - `NeatTheme.cs` holds the colors for light and dark, the type sizes, the shapes, and the class styles that views opt into. It also tracks the system accent.
@@ -34,6 +36,8 @@ The game and the code that runs engines are in `src/NeatChess.Core/`, the app is
 - The root `NOTICE` holds the BSD attribution for the piece art and the ISC and MIT notices for the icons. It ships with every publish.
 
 `NeatChess.Tests` holds TUnit tests that drive a real `ChessWindow` in a headless, Skia-rendered window. `BoardWindow` sends real pointer and key input and finds controls the way a user does: by accessible name or menu header. `Frame` reads the pixels.
+
+`EnginesDialog` drives the Engines dialog the same way, after opening it from the More menu. `BoardWindow.Open` gives each window an engine list in a fresh temporary folder unless a test passes its own, so no test reads or writes the user's engine list.
 
 `EngineTests` run `Engine` against `NeatChess.FakeEngine` as a real process, which `FakeEngine.Launch` starts through the dotnet host that runs the tests. The fake plays ChessLite's first legal move, and its flags script each misbehavior a test needs. `ProtocolTests` feed the parsers lines that Stockfish and GNU Chess wrote. No test needs an installed engine.
 
@@ -45,8 +49,8 @@ NeatChess uses the [ChessLite](https://github.com/kjhickman/ChessLite) NuGet pac
 
 - Keep `Render` and the pointer handlers free of allocations. Cache brushes, pens, and geometry in `static readonly` fields, and use `stackalloc` for move lists.
 - Redraw only when state changes. Nothing should invalidate the board on a timer.
-- Add a user action as one entry in `Commands.All`. Do not wire a key, a menu item, or a button to a game or viewer method by hand.
-- Keep text the user reads out of `NeatChess.Core`. It belongs in `GameViewer` or in the view that shows it.
+- Add a user action as one entry in `Commands.All`. Do not wire a key, a menu item, or a button to a game or viewer method by hand. Buttons inside the Engines dialog act on `EngineListEditor`, not on a game, so they are not entries in `Commands.All`.
+- Keep text the user reads out of `NeatChess.Core`. It belongs in `GameViewer`, `EngineListEditor`, or the view that shows it.
 - Views add `NeatTheme` class constants and never name a theme color, type size, or resource key. A control that draws itself, such as `Board` or the sidebar's piece icons, keeps its colors next to its drawing code.
 
 ## Build and verify
