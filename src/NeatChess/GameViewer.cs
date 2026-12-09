@@ -19,6 +19,7 @@ sealed class GameViewer
         Game = game;
         Seats = seats;
         game.Changed += OnGameChanged;
+        seats.Changed += () => Publish(notice: null);
     }
 
     public ChessGame Game { get; }
@@ -46,14 +47,18 @@ sealed class GameViewer
     {
         get
         {
+            if (Seats.Trouble is { } trouble)
+            {
+                return Describe(trouble);
+            }
+
             if (Ended is { } verdict)
             {
                 return verdict.Status;
             }
 
-            var live = Game.Plies[Game.PlyCount];
-            var side = live.Position.WhiteToMove ? "White to move" : "Black to move";
-            return live.CheckedKing == Square.None ? side : side + " (check)";
+            var side = $"{PlayerName(Game.SideToMove)} to move";
+            return Game.Plies[Game.PlyCount].CheckedKing == Square.None ? side : side + " (check)";
         }
     }
 
@@ -66,6 +71,12 @@ sealed class GameViewer
     public string ShownFen => Fen.Format(Shown.Position);
 
     public Material ShownMaterial => Material.Through(Game.Plies[..(Viewed + 1)]);
+
+    public string PlayerName(PlayerColor side) => Game.Players[side] switch
+    {
+        EnginePlayer engine => engine.Entry.Name,
+        _ => side == PlayerColor.White ? "White" : "Black",
+    };
 
     public bool TryTakeTurn(out ChessGame.Turn turn)
     {
@@ -131,6 +142,20 @@ sealed class GameViewer
         { Reason: ResultReason.Agreement } => new("Draw agreed", new(Drawn, "Draw", "By agreement")),
         _ => throw new InvalidOperationException($"No verdict for {Game.Result.Reason}."),
     };
+
+    string Describe(EngineTrouble trouble)
+    {
+        var engine = PlayerName(trouble.Side);
+        return trouble.Failure switch
+        {
+            EngineFailure.CouldNotStart or EngineFailure.NoHandshake => $"Couldn't start {engine}",
+            EngineFailure.NotReady or EngineFailure.DidNotStop => $"{engine} stopped responding",
+            EngineFailure.Exited => trouble.ExitCode is { } code ? $"{engine} quit with exit code {code}" : $"{engine} quit",
+            EngineFailure.IllegalMove => $"{engine} played an illegal move, {trouble.EngineText}",
+            EngineFailure.Unsupported => $"{engine} can't play this position",
+            var failure => throw new InvalidOperationException($"No sentence for {failure}."),
+        };
+    }
 
     void OnGameChanged(GameChange change)
     {
