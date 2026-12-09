@@ -1,0 +1,301 @@
+using ChessLite;
+
+/// <summary>
+/// Plays the engine sides of one <see cref="ChessGame"/>. It only watches <see cref="ChessGame.Changed"/>, so no command calls
+/// it. Every change stops the search in flight. When an engine is then to move, its seat holds the turn, asks the engine, and
+/// plays the reply through <see cref="ChessGame.HeldTurn"/>, which drops a reply that arrives after another change.
+/// </summary>
+/// <remarks>
+/// Create it on the game's thread, which must have a <see cref="SynchronizationContext"/>: everything but
+/// <see cref="DisposeAsync"/> resumes there. <see cref="ChessGame.NewGame"/> ends the engines of the last game and starts the new
+/// ones. A failure ends that engine and stands as <see cref="Trouble"/> until the game next changes. Only that change lets the
+/// engine's next turn start a new process, so a broken engine never starts twice by itself.
+/// </remarks>
+sealed class EngineSeats : IAsyncDisposable
+{
+    public static readonly SearchLimit PerMove = SearchLimit.Time(TimeSpan.FromSeconds(1));
+
+    readonly ChessGame _game;
+    readonly EngineTimeouts _timeouts;
+    readonly List<Task> _ending = [];
+    Seat? _white;
+    Seat? _black;
+    CancellationTokenSource? _lapse;
+    int _busy;
+    TaskCompletionSource _settled = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+    public EngineSeats(ChessGame game, EngineTimeouts? timeouts = null)
+    {
+        if (SynchronizationContext.Current is null)
+        {
+            throw new InvalidOperationException("Engine seats need the game's thread to have a synchronization context.");
+        }
+
+        _game = game;
+        _timeouts = timeouts ?? EngineTimeouts.Default;
+        _settled.SetResult();
+        game.Changed += OnGameChanged;
+        SeatPlayers();
+        Reconcile();
+    }
+
+    /// <summary>Raised when <see cref="Trouble"/> changes.</summary>
+    public event Action? Changed;
+
+    public EngineTrouble? Trouble => _white?.Trouble ?? _black?.Trouble;
+
+    /// <summary>
+    /// Completes when nothing these seats began is still running: no start, no search, current or stopped, and no engine ending.
+    /// A search runs for as long as an engine is to move, so settled seats mean a person is to move, the game is over, or
+    /// <see cref="Trouble"/> stands. A new task takes its place when engine work next begins.
+    /// </summary>
+    public Task Settled => _settled.Task;
+
+    /// <summary>
+    /// Stops watching the game and ends every engine. It waits only on tasks that complete off the game's thread, so that thread
+    /// can block on it.
+    /// </summary>
+    public async ValueTask DisposeAsync()
+    {
+        _game.Changed -= OnGameChanged;
+        Lapse();
+        Retire();
+        await Task.WhenAll(_ending).ConfigureAwait(false);
+    }
+
+    void OnGameChanged(GameChange change)
+    {
+        var troubled = Trouble is not null;
+        if (change == GameChange.Started)
+        {
+            Retire();
+            SeatPlayers();
+        }
+        else
+        {
+            _white?.Retry();
+            _black?.Retry();
+        }
+
+        Reconcile();
+        if (troubled)
+        {
+            Changed?.Invoke();
+        }
+    }
+
+    void SeatPlayers()
+    {
+        _white = Seated(PlayerColor.White);
+        _black = Seated(PlayerColor.Black);
+    }
+
+    Seat? Seated(PlayerColor side)
+    {
+        if (_game.Players[side] is not EnginePlayer player)
+        {
+            return null;
+        }
+
+        var seat = new Seat(this, side, player);
+        Track(seat.WarmAsync());
+        return seat;
+    }
+
+    void Retire()
+    {
+        _white?.Retire();
+        _black?.Retire();
+        _white = _black = null;
+    }
+
+    void Reconcile()
+    {
+        Lapse();
+        if (!_game.TryHoldTurn(out var turn))
+        {
+            return;
+        }
+
+        var seat = (turn.Side == PlayerColor.White ? _white : _black)
+            ?? throw new InvalidOperationException($"{turn.Side} is an engine with no seat.");
+        _lapse = new CancellationTokenSource();
+        Track(seat.PlayAsync(turn, _lapse.Token));
+    }
+
+    void Lapse()
+    {
+        _ = _lapse?.CancelAsync();
+        _lapse = null;
+    }
+
+    void End(Task<Engine> starting)
+    {
+        _ending.RemoveAll(static ending => ending.IsCompleted);
+        var ending = Task.Run(async () =>
+        {
+            Engine engine;
+            try
+            {
+                engine = await starting.ConfigureAwait(false);
+            }
+            catch (Exception failure) when (failure is EngineException or OperationCanceledException)
+            {
+                return;
+            }
+
+            await engine.DisposeAsync().ConfigureAwait(false);
+        });
+        _ending.Add(ending);
+        Track(ending);
+    }
+
+    async void Track(Task work)
+    {
+        if (_busy++ == 0)
+        {
+            _settled = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        }
+
+        try
+        {
+            await work;
+        }
+        finally
+        {
+            if (--_busy == 0)
+            {
+                _settled.SetResult();
+            }
+        }
+    }
+
+    sealed class Seat(EngineSeats owner, PlayerColor side, EnginePlayer player)
+    {
+        readonly CancellationTokenSource _retired = new();
+        Task<Engine>? _engine;
+
+        public EngineTrouble? Trouble { get; private set; }
+
+        bool IsRetired => _retired.IsCancellationRequested;
+
+        public async Task WarmAsync()
+        {
+            await Task.Yield();
+            if (!IsRetired)
+            {
+                _ = Start();
+            }
+        }
+
+        public async Task PlayAsync(ChessGame.HeldTurn turn, CancellationToken lapse)
+        {
+            await Task.Yield();
+            if (IsRetired || !turn.IsCurrent)
+            {
+                return;
+            }
+
+            var starting = Start();
+            try
+            {
+                var engine = await starting;
+                _ = await engine.SearchAsync(turn.Line, PerMove, lapse) switch
+                {
+                    EngineMove reply => turn.TryPlay(reply.Move),
+                    EngineResignation => turn.TryResign(),
+                    var reply => throw new InvalidOperationException($"No way to play {reply}."),
+                };
+            }
+            catch (OperationCanceledException)
+            {
+            }
+            catch (ObjectDisposedException)
+            {
+            }
+            catch (EngineException failure)
+            {
+                Fail(starting, failure);
+            }
+
+            if (turn.IsCurrent)
+            {
+                ShowFailure();
+            }
+        }
+
+        public void Retry()
+        {
+            Trouble = null;
+            if (_engine is { IsFaulted: true })
+            {
+                _engine = null;
+            }
+        }
+
+        public void Retire()
+        {
+            _ = _retired.CancelAsync();
+            if (_engine is { } starting)
+            {
+                owner.End(starting);
+            }
+        }
+
+        Task<Engine> Start()
+        {
+            if (_engine is null)
+            {
+                _engine = Engine.StartAsync(player.Entry.Launch, player.Entry.Overrides, owner._timeouts, _retired.Token);
+                owner.Track(WatchAsync(_engine));
+            }
+
+            return _engine;
+        }
+
+        async Task WatchAsync(Task<Engine> starting)
+        {
+            try
+            {
+                var engine = await starting;
+                engine.Exited += exit =>
+                {
+                    Fail(starting, new EngineException(EngineFailure.Exited, exit.ExitCode));
+                    ShowFailure();
+                };
+            }
+            catch (OperationCanceledException)
+            {
+            }
+            catch (EngineException failure)
+            {
+                Fail(starting, failure);
+                ShowFailure();
+            }
+        }
+
+        void Fail(Task<Engine> starting, EngineException failure)
+        {
+            if (!IsRetired && starting == _engine)
+            {
+                owner.End(starting);
+                _engine = Task.FromException<Engine>(failure);
+            }
+        }
+
+        void ShowFailure()
+        {
+            if (IsRetired || _engine is not { Exception.InnerException: EngineException failure })
+            {
+                return;
+            }
+
+            var trouble = new EngineTrouble(side, failure.Failure, failure.ExitCode, failure.EngineText);
+            if (trouble != Trouble)
+            {
+                Trouble = trouble;
+                owner.Changed?.Invoke();
+            }
+        }
+    }
+}

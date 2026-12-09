@@ -7,7 +7,7 @@ enum GameChange : byte
     /// <summary>A pasted FEN or PGN replaced the position and the moves. The players stay.</summary>
     Loaded,
 
-    /// <summary>One ply was added. Every earlier ply is unchanged.</summary>
+    /// <summary>One ply was added, by a person's <see cref="ChessGame.Turn"/> or an engine's <see cref="ChessGame.HeldTurn"/>. Every earlier ply is unchanged.</summary>
     Moved,
 
     /// <summary>Plies were undone, or a declared result was cleared, or both.</summary>

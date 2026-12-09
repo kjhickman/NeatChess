@@ -8,8 +8,9 @@ The game and the code that runs engines are in `src/NeatChess.Core/`, the app is
 
 `NeatChess.Core` has no Avalonia reference, so game code can't reach a control or a window. It holds no text the user reads.
 
-- `ChessGame.cs` owns the ChessLite `Game`, its plies, its result, and its players, and every operation that changes them. It raises `Changed` once per change, with the `GameChange` from `GameChange.cs` that says what kind of change it was. It holds no view state. Its `Turn` is the only way to play a move, and only a person to move can take one. The rules that depend on who plays live here too: Take Back returns to a person's turn, Resign resigns a person, and only a person claims a draw.
+- `ChessGame.cs` owns the ChessLite `Game`, its plies, its result, and its players, and every operation that changes them. It raises `Changed` once per change, with the `GameChange` from `GameChange.cs` that says what kind of change it was. It holds no view state. A move is played through one of two doors. `Turn` is for a person: only a person to move can take one, and it can't cross an `await`. `HeldTurn` is for an engine: only an engine to move can hold one, and it lapses the moment the game changes, so a late reply is never played. The rules that depend on who plays live here too: Take Back returns to a person's turn, Resign resigns a person, and only a person claims a draw.
 - `Player.cs` holds who plays each side. A `Player` is a `Person` or an `EnginePlayer` with its saved `EngineEntry`, and `Players` is the pair. Only `ChessGame.NewGame` replaces a game's players.
+- `EngineSeats.cs` plays the engine sides of a `ChessGame`. It only watches the game's `Changed`, so no command calls it: every change stops the search in flight, and an engine to move gets a `HeldTurn`. Each engine side has one private seat that owns its `Engine`. `NewGame` ends the old engines and starts the new ones. A failure ends that engine and stands as an `EngineTrouble`, from `EngineTrouble.cs`, until the game next changes. `Settled` completes when no engine work is in flight. It needs the game's thread to have a `SynchronizationContext`, and its `DisposeAsync` never needs that thread, so a window can block on it while closing.
 - `GameResult.cs` records how a game ended as a winner and a reason. A declared result, such as a resignation, a draw claim, or a pasted PGN result, can be taken back without undoing a move.
 - `Material.cs` counts the captured pieces and the material lead up to a ply.
 
@@ -40,7 +41,7 @@ The game and the code that runs engines are in `src/NeatChess.Core/`, the app is
 
 `EnginesDialog` drives the Engines dialog the same way, after opening it from the More menu. `BoardWindow.Open` gives each window an engine list in a fresh temporary folder unless a test passes its own, so no test reads or writes the user's engine list.
 
-`PlayerRuleTests` check the player rules on `ChessGame` alone, with no window and no engine process.
+`PlayerRuleTests` check the player rules on `ChessGame` alone, with no window and no engine process. `EngineSeatsTests` run `EngineSeats` against a `ChessGame` and real fake engines with no window, and wait on `Settled` or a `FakeEngine.Journal` line, never on a sleep.
 
 `EngineTests` run `Engine` against `NeatChess.FakeEngine` as a real process, which `FakeEngine.Launch` starts through the dotnet host that runs the tests. The fake plays ChessLite's first legal move, and its flags script each misbehavior a test needs. `ProtocolTests` feed the parsers lines that Stockfish and GNU Chess wrote. No test needs an installed engine.
 

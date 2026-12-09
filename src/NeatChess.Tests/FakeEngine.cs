@@ -32,7 +32,10 @@ static class FakeEngine
     {
         public string Path { get; } = System.IO.Path.Combine(System.IO.Path.GetTempPath(), $"neatchess-fake-{Guid.NewGuid():N}.log");
 
-        public string[] Received => Lines[1..];
+        public string[] Received => Lines is [_, .. var received] ? received : [];
+
+        /// <summary>The process that last started with this journal. A second start replaces the first one's lines.</summary>
+        public int ProcessId => int.Parse(Lines[0]);
 
         public bool EngineIsRunning
         {
@@ -40,7 +43,7 @@ static class FakeEngine
             {
                 try
                 {
-                    using var engine = Process.GetProcessById(int.Parse(Lines[0]));
+                    using var engine = Process.GetProcessById(ProcessId);
                     return !engine.HasExited;
                 }
                 catch (ArgumentException)
@@ -70,7 +73,7 @@ static class FakeEngine
 
         public void KillEngine()
         {
-            using var engine = Process.GetProcessById(int.Parse(Lines[0]));
+            using var engine = Process.GetProcessById(ProcessId);
             engine.Kill();
         }
 

@@ -7,7 +7,7 @@ sealed record Person : Player;
 
 /// <summary>
 /// An engine, as its saved entry read when the game began, so a later edit to the engine list changes the next game and not this
-/// one. With <see cref="Ponders"/>, it thinks on its opponent's time.
+/// one. It moves through <see cref="ChessGame.HeldTurn"/>. With <see cref="Ponders"/>, it thinks on its opponent's time.
 /// </summary>
 sealed record EnginePlayer(EngineEntry Entry, bool Ponders) : Player;
 

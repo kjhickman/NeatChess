@@ -1,4 +1,5 @@
 using ChessLite;
+using ChessLite.Movement;
 using TUnit.Assertions.Enums;
 
 namespace NeatChess.Tests;
@@ -27,6 +28,11 @@ public class PlayerRuleTests
         return game;
     }
 
+    static Move MoveIn(ChessGame.HeldTurn turn, string uci) =>
+        new Game(turn.Line[^1].Position).TryParseUciMove(uci, out var move)
+            ? move
+            : throw new ArgumentException($"{uci} is not legal at the end of the line.", nameof(uci));
+
     [Test]
     public async Task TryTakeTurn_EngineToMove_Refuses()
     {
@@ -39,6 +45,106 @@ public class PlayerRuleTests
         {
             await Assert.That(onPersonsTurn).IsTrue();
             await Assert.That(game.PersonCanMove()).IsFalse();
+        }
+    }
+
+    [Test]
+    public async Task TryHoldTurn_PersonToMove_Refuses()
+    {
+        var game = Seated(PersonAsWhite);
+
+        await Assert.That(game.TryHoldTurn(out _)).IsFalse();
+    }
+
+    [Test]
+    public async Task TryHoldTurn_EngineToMove_HoldsTheLineToMoveIn()
+    {
+        var game = Seated(PersonAsWhite);
+        game.Play("e2e4");
+
+        var held = game.TryHoldTurn(out var turn);
+
+        using (Assert.Multiple())
+        {
+            await Assert.That(held).IsTrue();
+            await Assert.That(turn!.Side).IsEqualTo(PlayerColor.Black);
+            await Assert.That(turn.Line.Length).IsEqualTo(2);
+            await Assert.That(turn.IsCurrent).IsTrue();
+        }
+    }
+
+    [Test]
+    public async Task HeldTurn_WhileCurrent_PlaysTheMove()
+    {
+        var game = Seated(PersonAsWhite);
+        game.Play("e2e4");
+        game.TryHoldTurn(out var turn);
+
+        var played = turn!.TryPlay(MoveIn(turn, "e7e5"));
+
+        using (Assert.Multiple())
+        {
+            await Assert.That(played).IsTrue();
+            await Assert.That(game.PlyCount).IsEqualTo(2);
+            await Assert.That(game.PersonCanMove()).IsTrue();
+        }
+    }
+
+    [Test]
+    public async Task HeldTurn_WhileCurrent_ResignsItsOwnSide()
+    {
+        var game = Seated(PersonAsWhite);
+        game.Play("e2e4");
+        game.TryHoldTurn(out var turn);
+
+        var resigned = turn!.TryResign();
+
+        using (Assert.Multiple())
+        {
+            await Assert.That(resigned).IsTrue();
+            await Assert.That(game.Result?.Reason).IsEqualTo(ResultReason.Resignation);
+            await Assert.That(game.Result?.Winner).IsEqualTo(PlayerColor.White);
+        }
+    }
+
+    [Test]
+    [Arguments("moved")]
+    [Arguments("took back")]
+    [Arguments("declared")]
+    [Arguments("loaded")]
+    [Arguments("started")]
+    public async Task HeldTurn_AfterAnyChange_PlaysNothing(string change)
+    {
+        var game = Seated(PersonAsWhite);
+        game.Play("e2e4");
+        game.TryHoldTurn(out var turn);
+        var reply = MoveIn(turn!, "e7e5");
+        Action make = change switch
+        {
+            "moved" => () =>
+            {
+                game.TryHoldTurn(out var other);
+                other!.TryPlay(MoveIn(other, "d7d5"));
+            },
+            "took back" => game.TakeBack,
+            "declared" => game.Resign,
+            "loaded" => () => game.TryLoad(WhiteMoved),
+            "started" => () => game.NewGame(PersonAsBlack),
+            _ => throw new ArgumentOutOfRangeException(nameof(change), change, null),
+        };
+
+        make();
+        var (plies, result) = (game.PlyCount, game.Result);
+        var played = turn!.TryPlay(reply);
+        var resigned = turn.TryResign();
+
+        using (Assert.Multiple())
+        {
+            await Assert.That(turn.IsCurrent).IsFalse();
+            await Assert.That(played).IsFalse();
+            await Assert.That(resigned).IsFalse();
+            await Assert.That(game.PlyCount).IsEqualTo(plies);
+            await Assert.That(game.Result).IsEqualTo(result);
         }
     }
 
