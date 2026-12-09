@@ -1,0 +1,232 @@
+using System.ComponentModel;
+using System.Diagnostics;
+using System.Text;
+using System.Threading.Channels;
+
+sealed partial class Engine
+{
+    sealed class EngineProcess
+    {
+        static readonly UTF8Encoding Utf8 = new(encoderShouldEmitUTF8Identifier: false);
+
+        readonly Process _process;
+        readonly Channel<string> _lines = Channel.CreateUnbounded<string>(new UnboundedChannelOptions { SingleReader = true, SingleWriter = true });
+        readonly TaskCompletionSource<ProcessEnd> _ended = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        readonly CancellationTokenSource _closing = new();
+        int _requested;
+
+        EngineProcess(Process process, EngineTimeouts timeouts)
+        {
+            _process = process;
+            Timeouts = timeouts;
+        }
+
+        public EngineTimeouts Timeouts { get; }
+
+        public Task<ProcessEnd> Ended => _ended.Task;
+
+        public bool HasEnded => _ended.Task.IsCompleted;
+
+        public int? ExitCode => HasEnded ? _ended.Task.Result.ExitCode : null;
+
+        public static EngineProcess Start(EngineLaunch launch, EngineTimeouts timeouts)
+        {
+            var info = new ProcessStartInfo(launch.Command, launch.Arguments)
+            {
+                WorkingDirectory = launch.WorkingDirectory is "" ? Path.GetDirectoryName(launch.Command) ?? "" : launch.WorkingDirectory,
+                RedirectStandardInput = true,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
+                UseShellExecute = false,
+                CreateNoWindow = true,
+                StandardInputEncoding = Utf8,
+                StandardOutputEncoding = Utf8,
+                StandardErrorEncoding = Utf8,
+            };
+            Process process;
+            try
+            {
+                process = Process.Start(info) ?? throw new EngineException(EngineFailure.CouldNotStart);
+            }
+            catch (Exception failure) when (failure is Win32Exception or IOException or InvalidOperationException)
+            {
+                throw new EngineException(EngineFailure.CouldNotStart, inner: failure);
+            }
+
+            process.StandardInput.NewLine = "\n";
+            var engine = new EngineProcess(process, timeouts);
+            process.OutputDataReceived += (_, output) => engine.Hear(output.Data);
+            process.BeginOutputReadLine();
+            process.BeginErrorReadLine();
+            return engine;
+        }
+
+        public void Send(string line)
+        {
+            Debug.Assert(!line.AsSpan().ContainsAny('\n', '\r'));
+            try
+            {
+                _process.StandardInput.WriteLine(line);
+            }
+            catch (IOException)
+            {
+            }
+        }
+
+        public EngineWait Wait(TimeSpan limit, EngineFailure onTimeout, CancellationToken cancel = default) => new(this, limit, onTimeout, cancel);
+
+        public void Close() => _closing.Cancel();
+
+        public async Task EndAsync(string? quit)
+        {
+            Volatile.Write(ref _requested, 1);
+            if (quit is not null && !HasEnded)
+            {
+                Send(quit);
+                await EndWithinAsync(Timeouts.Quit).ConfigureAwait(false);
+            }
+
+            if (!HasEnded)
+            {
+                await KillAsync().ConfigureAwait(false);
+            }
+
+            if (HasEnded)
+            {
+                _process.Dispose();
+            }
+            else
+            {
+                _ended.TrySetResult(new ProcessEnd(null, Requested: true));
+            }
+        }
+
+        void Hear(string? line)
+        {
+            if (line is not null)
+            {
+                _lines.Writer.TryWrite(line);
+                return;
+            }
+
+            _lines.Writer.Complete();
+            _ = RecordEndAsync();
+        }
+
+        async Task RecordEndAsync()
+        {
+            if (!await ExitsWithinAsync(Timeouts.Quit).ConfigureAwait(false))
+            {
+                Kill();
+                await ExitsWithinAsync(Timeouts.Quit).ConfigureAwait(false);
+            }
+
+            _ended.TrySetResult(new ProcessEnd(_process.HasExited ? _process.ExitCode : null, Volatile.Read(ref _requested) == 1));
+        }
+
+        async Task KillAsync()
+        {
+            Volatile.Write(ref _requested, 1);
+            Kill();
+            await EndWithinAsync(Timeouts.Quit).ConfigureAwait(false);
+        }
+
+        void Kill()
+        {
+            try
+            {
+                _process.Kill(entireProcessTree: true);
+            }
+            catch (Exception failure) when (failure is Win32Exception or AggregateException)
+            {
+            }
+        }
+
+        async Task<bool> ExitsWithinAsync(TimeSpan limit)
+        {
+            using var deadline = new CancellationTokenSource(limit);
+            try
+            {
+                await _process.WaitForExitAsync(deadline.Token).ConfigureAwait(false);
+                return true;
+            }
+            catch (OperationCanceledException)
+            {
+                return false;
+            }
+        }
+
+        async Task EndWithinAsync(TimeSpan limit)
+        {
+            try
+            {
+                await _ended.Task.WaitAsync(limit).ConfigureAwait(false);
+            }
+            catch (TimeoutException)
+            {
+            }
+        }
+
+        public sealed class EngineWait : IDisposable
+        {
+            readonly EngineProcess _owner;
+            readonly EngineFailure _onTimeout;
+            readonly CancellationToken _cancel;
+            readonly CancellationTokenSource _deadline;
+            readonly CancellationTokenSource _any;
+
+            public EngineWait(EngineProcess owner, TimeSpan limit, EngineFailure onTimeout, CancellationToken cancel)
+            {
+                _owner = owner;
+                _onTimeout = onTimeout;
+                _cancel = cancel;
+                _deadline = new CancellationTokenSource(limit);
+                _any = CancellationTokenSource.CreateLinkedTokenSource(cancel, owner._closing.Token, _deadline.Token);
+            }
+
+            public async Task<string> ReadLineAsync()
+            {
+                if (await TryReadLineAsync().ConfigureAwait(false) is { } line)
+                {
+                    return line;
+                }
+
+                await _owner.KillAsync().ConfigureAwait(false);
+                throw new EngineException(_onTimeout);
+            }
+
+            public async Task<string?> TryReadLineAsync()
+            {
+                try
+                {
+                    return await _owner._lines.Reader.ReadAsync(_any.Token).ConfigureAwait(false);
+                }
+                catch (ChannelClosedException)
+                {
+                    var end = await _owner.Ended.ConfigureAwait(false);
+                    throw new EngineException(EngineFailure.Exited, end.ExitCode);
+                }
+                catch (OperationCanceledException) when (_owner._closing.IsCancellationRequested)
+                {
+                    throw new ObjectDisposedException(nameof(Engine));
+                }
+                catch (OperationCanceledException) when (_cancel.IsCancellationRequested)
+                {
+                    throw new OperationCanceledException(_cancel);
+                }
+                catch (OperationCanceledException)
+                {
+                    return null;
+                }
+            }
+
+            public void Dispose()
+            {
+                _any.Dispose();
+                _deadline.Dispose();
+            }
+        }
+    }
+
+    readonly record struct ProcessEnd(int? ExitCode, bool Requested);
+}
