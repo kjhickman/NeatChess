@@ -154,6 +154,28 @@ public class EndingTests
     }
 
     [Test]
+    [Arguments("7k/5Q2/6K1/8/8/8/8/8 b - - 0 1", "Draw by stalemate", "Stalemate")]
+    [Arguments("8/8/8/4k3/8/8/8/4K3 w - - 0 1", "Draw by insufficient material", "Draw")]
+    [Arguments("4k3/8/8/8/8/8/8/R3K3 w - - 150 80", "Draw by 75-move rule", "Draw")]
+    [Arguments("1. Nf3 Nf6 2. Ng1 Ng8 3. Nf3 Nf6 4. Ng1 Ng8 5. Nf3 Nf6 6. Ng1 Ng8 7. Nf3 Nf6 8. Ng1 Ng8 *", "Draw by fivefold repetition", "Draw")]
+    public async Task Paste_AutomaticDraw_ShowsVerdict(string game, string status, string headline)
+    {
+        using var board = BoardWindow.Open();
+        await board.SetClipboard(game);
+        board.Paste();
+
+        board.Choose("Copy Game (PGN)");
+
+        using (Assert.Multiple())
+        {
+            await Assert.That(board.Status).IsEqualTo(status);
+            await Assert.That(board.ResultHeadline).IsEqualTo(headline);
+            await Assert.That((await board.ReadClipboard())?.TrimEnd()).EndsWith("1/2-1/2");
+            await Assert.That(board.CanChoose("Resign")).IsFalse();
+        }
+    }
+
+    [Test]
     public async Task NewGame_AfterResign_ClearsResultKeepsOrientation()
     {
         using var board = BoardWindow.Open();
