@@ -4,16 +4,16 @@ using Avalonia.Layout;
 
 sealed class MoveList
 {
-    readonly GameSession _session;
+    readonly GameViewer _viewer;
     readonly Grid _grid = new() { ColumnDefinitions = new ColumnDefinitions("Auto,*,*") };
     readonly ScrollViewer _scroll;
     readonly List<MoveCell> _cells = [];
     readonly List<TextBlock> _numbers = [];
     (int Viewed, int Plies) _scrolledTo;
 
-    public MoveList(GameSession session)
+    public MoveList(GameViewer viewer)
     {
-        _session = session;
+        _viewer = viewer;
         _scroll = new ScrollViewer { Name = "Moves", Content = _grid };
     }
 
@@ -21,8 +21,9 @@ sealed class MoveList
 
     public void Show()
     {
-        var plies = _session.PlyCount;
-        var skipped = _session.StartsWithBlack ? 1 : 0;
+        var game = _viewer.Game;
+        var plies = game.PlyCount;
+        var skipped = game.StartsWithBlack ? 1 : 0;
         var rows = plies == 0 ? 0 : (plies + skipped + 1) / 2;
 
         while (_grid.RowDefinitions.Count < rows)
@@ -39,7 +40,7 @@ sealed class MoveList
         for (var row = 0; row < rows; row++)
         {
             var number = _numbers[row];
-            number.Text = row == 0 && skipped == 1 ? $"{_session.FirstMoveNumber}..." : $"{_session.FirstMoveNumber + row}.";
+            number.Text = row == 0 && skipped == 1 ? $"{game.FirstMoveNumber}..." : $"{game.FirstMoveNumber + row}.";
             Grid.SetRow(number, row);
         }
 
@@ -48,33 +49,33 @@ sealed class MoveList
         {
             var cell = _cells[ply - 1];
             var slot = ply - 1 + skipped;
-            cell.Content = _session.SanAt(ply);
-            cell.IsChecked = ply == _session.Viewed;
+            cell.Content = game.Plies[ply].San;
+            cell.IsChecked = ply == _viewer.Viewed;
             Grid.SetRow(cell, slot / 2);
             Grid.SetColumn(cell, 1 + slot % 2);
         }
 
-        var view = (_session.Viewed, plies);
+        var view = (_viewer.Viewed, plies);
         if (view == _scrolledTo)
         {
             return;
         }
 
         _scrolledTo = view;
-        if (_session.Viewed == 0)
+        if (_viewer.Viewed == 0)
         {
             _scroll.ScrollToHome();
         }
         else
         {
-            _cells[_session.Viewed - 1].BringIntoView();
+            _cells[_viewer.Viewed - 1].BringIntoView();
         }
     }
 
     MoveCell NewCell(int index)
     {
         var cell = new MoveCell { HorizontalAlignment = HorizontalAlignment.Stretch, Classes = { NeatTheme.Ply } };
-        cell.Click += (_, _) => _session.View(index + 1);
+        cell.Click += (_, _) => _viewer.View(index + 1);
         return cell;
     }
 

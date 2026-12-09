@@ -48,8 +48,8 @@ sealed record Command(
     Icon? Icon,
     MenuSection Menu,
     ToolbarGroup Toolbar,
-    Func<GameSession, bool> CanRun,
-    Func<GameSession, IClipboard?, Task> Run);
+    Func<GameViewer, bool> CanRun,
+    Func<GameViewer, IClipboard?, Task> Run);
 
 static class Commands
 {
@@ -63,48 +63,48 @@ static class Commands
     public static readonly Command[] All =
     [
         NewGame = new("New Game", Shortcut.Chord(Key.N), Icon.SquarePen, MenuSection.Game, ToolbarGroup.Game,
-            session => session.CanStartNewGame, Sync(session => session.NewGame())),
+            viewer => viewer.Game.CanStartNewGame, Sync(viewer => viewer.Game.NewGame())),
         new("Take Back", Shortcut.Platform(hotkeys => hotkeys.Undo), Icon.Undo, MenuSection.Game, ToolbarGroup.Board,
-            session => session.CanTakeBack, Sync(session => session.TakeBack())),
+            viewer => viewer.Game.CanTakeBack, Sync(viewer => viewer.Game.TakeBack())),
         new("Flip Board", Shortcut.Plain(Key.F), Icon.ArrowDownUp, MenuSection.Board, ToolbarGroup.Board,
-            Always, Sync(session => session.Flip())),
+            Always, Sync(viewer => viewer.Flip())),
         ClaimDraw = new("Claim Draw", Shortcut.None, null, MenuSection.Result, ToolbarGroup.None,
-            session => session.CanClaimDraw, Sync(session => session.ClaimDraw())),
+            viewer => viewer.Game.CanClaimDraw, Sync(viewer => viewer.Game.ClaimDraw())),
         new("Resign", Shortcut.None, null, MenuSection.Result, ToolbarGroup.None,
-            session => session.CanResign, Sync(session => session.Resign())),
+            viewer => viewer.Game.CanResign, Sync(viewer => viewer.Game.Resign())),
         new("Copy Position (FEN)", Shortcut.Chord(Key.C, KeyModifiers.Alt), null, MenuSection.Clipboard, ToolbarGroup.None,
-            Always, CopyText(session => session.ShownFen)),
+            Always, CopyText(viewer => viewer.ShownFen)),
         new("Copy Game (PGN)", Shortcut.Chord(Key.C, KeyModifiers.Shift), null, MenuSection.Clipboard, ToolbarGroup.None,
-            Always, CopyText(session => session.GamePgn)),
+            Always, CopyText(viewer => viewer.Game.PgnText)),
         new("Paste Position or Game", Shortcut.Platform(hotkeys => hotkeys.Paste), null, MenuSection.Clipboard, ToolbarGroup.None,
             Always, PasteFrom),
         First = new("First Move", Shortcut.Plain(Key.Home), Icon.ChevronsLeft, MenuSection.None, ToolbarGroup.None,
-            session => session.Viewed > 0, Sync(session => session.View(0))),
+            viewer => viewer.Viewed > 0, Sync(viewer => viewer.View(0))),
         Previous = new("Previous Move", Shortcut.Plain(Key.Left), Icon.ChevronLeft, MenuSection.None, ToolbarGroup.None,
-            session => session.Viewed > 0, Sync(session => session.View(session.Viewed - 1))),
+            viewer => viewer.Viewed > 0, Sync(viewer => viewer.View(viewer.Viewed - 1))),
         Next = new("Next Move", Shortcut.Plain(Key.Right), Icon.ChevronRight, MenuSection.None, ToolbarGroup.None,
-            session => session.IsReviewing, Sync(session => session.View(session.Viewed + 1))),
+            viewer => viewer.IsReviewing, Sync(viewer => viewer.View(viewer.Viewed + 1))),
         Last = new("Last Move", Shortcut.Plain(Key.End), Icon.ChevronsRight, MenuSection.None, ToolbarGroup.None,
-            session => session.IsReviewing, Sync(session => session.View(session.PlyCount))),
+            viewer => viewer.IsReviewing, Sync(viewer => viewer.View(viewer.Game.PlyCount))),
         new("Cancel Selection", Shortcut.Plain(Key.Escape), null, MenuSection.None, ToolbarGroup.None,
             Always, Nothing),
     ];
 
-    static bool Always(GameSession _) => true;
+    static bool Always(GameViewer _) => true;
 
-    static Func<GameSession, IClipboard?, Task> Sync(Action<GameSession> run) => (session, _) =>
+    static Func<GameViewer, IClipboard?, Task> Sync(Action<GameViewer> run) => (viewer, _) =>
     {
-        run(session);
+        run(viewer);
         return Task.CompletedTask;
     };
 
-    static Func<GameSession, IClipboard?, Task> CopyText(Func<GameSession, string> text) =>
-        (session, clipboard) => clipboard?.SetTextAsync(text(session)) ?? Task.CompletedTask;
+    static Func<GameViewer, IClipboard?, Task> CopyText(Func<GameViewer, string> text) =>
+        (viewer, clipboard) => clipboard?.SetTextAsync(text(viewer)) ?? Task.CompletedTask;
 
-    static async Task PasteFrom(GameSession session, IClipboard? clipboard) =>
-        session.Paste(clipboard is null ? null : await clipboard.TryGetTextAsync());
+    static async Task PasteFrom(GameViewer viewer, IClipboard? clipboard) =>
+        viewer.Paste(clipboard is null ? null : await clipboard.TryGetTextAsync());
 
-    static Task Nothing(GameSession _, IClipboard? __) => Task.CompletedTask;
+    static Task Nothing(GameViewer _, IClipboard? __) => Task.CompletedTask;
 }
 
 sealed class CommandSet
@@ -116,16 +116,16 @@ sealed class CommandSet
     ];
 
     readonly Window _window;
-    readonly GameSession _session;
+    readonly GameViewer _viewer;
     readonly Board _board;
     readonly PlatformHotkeyConfiguration _hotkeys;
     readonly Bound[] _bound;
     readonly Button _more;
 
-    public CommandSet(Window window, GameSession session, Board board)
+    public CommandSet(Window window, GameViewer viewer, Board board)
     {
         _window = window;
-        _session = session;
+        _viewer = viewer;
         _board = board;
         _hotkeys = Application.Current?.PlatformSettings?.HotkeyConfiguration
             ?? throw new InvalidOperationException("The platform has no hotkey configuration.");
@@ -256,9 +256,9 @@ sealed class CommandSet
     async void Run(Command command)
     {
         _board.Cancel();
-        if (command.CanRun(_session))
+        if (command.CanRun(_viewer))
         {
-            await command.Run(_session, _window.Clipboard);
+            await command.Run(_viewer, _window.Clipboard);
         }
     }
 
@@ -272,7 +272,7 @@ sealed class CommandSet
             Command = command;
             Gesture = command.Shortcut.Display(owner._hotkeys);
             NativeGesture = command.Shortcut.Native(owner._hotkeys);
-            owner._session.Changed += () => CanExecuteChanged?.Invoke(this, EventArgs.Empty);
+            owner._viewer.Changed += () => CanExecuteChanged?.Invoke(this, EventArgs.Empty);
         }
 
         public Command Command { get; }
@@ -283,7 +283,7 @@ sealed class CommandSet
 
         public event EventHandler? CanExecuteChanged;
 
-        public bool CanExecute(object? parameter) => Command.CanRun(_owner._session);
+        public bool CanExecute(object? parameter) => Command.CanRun(_owner._viewer);
 
         public void Execute(object? parameter) => _owner.Run(Command);
     }

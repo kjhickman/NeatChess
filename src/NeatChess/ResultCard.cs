@@ -7,14 +7,14 @@ sealed class ResultCard : Border
 {
     const double BoardShare = 0.64;
 
-    readonly GameSession _session;
+    readonly GameViewer _viewer;
     readonly TextBlock _score = new() { Classes = { NeatTheme.Kicker } };
     readonly TextBlock _headline = new() { Name = "ResultHeadline", Classes = { NeatTheme.Headline } };
     readonly TextBlock _detail = new() { Classes = { NeatTheme.Detail } };
 
-    public ResultCard(GameSession session, CommandSet commands, Board board)
+    public ResultCard(GameViewer viewer, CommandSet commands, Board board)
     {
-        _session = session;
+        _viewer = viewer;
         Name = "Result";
         Classes.Add(NeatTheme.Popover);
         HorizontalAlignment = HorizontalAlignment.Center;
@@ -22,7 +22,7 @@ sealed class ResultCard : Border
 
         var review = new Button { Content = Icons.WithLabel(Icon.History, "Review"), Classes = { NeatTheme.Secondary } };
         AutomationProperties.SetName(review, "Review");
-        review.Click += (_, _) => session.DismissResult();
+        review.Click += (_, _) => viewer.DismissResult();
         var newGame = commands.Button(Commands.NewGame, "New game");
         newGame.Classes.Add(NeatTheme.Primary);
         Grid.SetColumn(newGame, 1);
@@ -40,7 +40,7 @@ sealed class ResultCard : Border
         Child = content;
 
         board.SizeChanged += (_, _) => Width = board.SquaresBounds.Width * BoardShare;
-        session.Changed += Refresh;
+        viewer.Changed += Refresh;
         Refresh();
     }
 
@@ -48,8 +48,8 @@ sealed class ResultCard : Border
 
     void Refresh()
     {
-        IsVisible = _session.ShowsResult;
-        if (_session.ResultText is { } text)
+        IsVisible = _viewer.ShowsResult;
+        if (_viewer.ResultText is { } text)
         {
             (_score.Text, _headline.Text, _detail.Text) = (text.Score, text.Headline, text.Detail);
         }

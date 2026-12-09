@@ -11,7 +11,7 @@ sealed class ChessWindow : Window
 {
     static readonly TimeSpan ToastLifetime = TimeSpan.FromSeconds(4);
 
-    readonly GameSession _session = new();
+    readonly GameViewer _viewer = new(new ChessGame());
     readonly TextBlock _status = new() { Name = "Status", Classes = { NeatTheme.Subtitle } };
     readonly TextBlock _notice = new() { Name = "Notice" };
     readonly Border _toast = new() { Name = "Toast", Classes = { NeatTheme.Toast }, IsHitTestVisible = false };
@@ -31,12 +31,12 @@ sealed class ChessWindow : Window
         TransparencyLevelHint = chrome.Backdrops;
         Background = Brushes.Transparent;
 
-        var board = new Board(_session);
-        var commands = new CommandSet(this, _session, board);
+        var board = new Board(_viewer);
+        var commands = new CommandSet(this, _viewer, board);
         var canvas = new Border { Classes = { NeatTheme.Canvas } };
-        var sidebar = new Sidebar(_session, commands) { Padding = new Thickness(14, chrome.TitleBarHeight, 14, 14) };
+        var sidebar = new Sidebar(_viewer, commands) { Padding = new Thickness(14, chrome.TitleBarHeight, 14, 14) };
         var titleBar = TitleBar(chrome, commands.Toolbar);
-        var result = new ResultCard(_session, commands, board);
+        var result = new ResultCard(_viewer, commands, board);
         _toast.Child = _notice;
         _toast.HorizontalAlignment = HorizontalAlignment.Center;
         _toast.VerticalAlignment = VerticalAlignment.Bottom;
@@ -59,7 +59,7 @@ sealed class ChessWindow : Window
         layout.Children.AddRange([canvas, sidebar, board, result, titleBar, _toast]);
         Content = layout;
 
-        _session.Changed += Refresh;
+        _viewer.Changed += Refresh;
         Refresh();
     }
 
@@ -89,8 +89,8 @@ sealed class ChessWindow : Window
 
     void Refresh()
     {
-        _status.Text = _session.Status;
-        ShowToast(_session.Notice);
+        _status.Text = _viewer.Status;
+        ShowToast(_viewer.Notice);
     }
 
     void ShowToast(string? notice)

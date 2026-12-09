@@ -14,7 +14,7 @@ sealed class Sidebar : Border
     const double Gap = 10;
     const double CardGap = 8;
 
-    readonly GameSession _session;
+    readonly GameViewer _viewer;
     readonly PlayerRow _white = new(PlayerColor.White);
     readonly PlayerRow _black = new(PlayerColor.Black);
     readonly MoveList _moves;
@@ -28,10 +28,10 @@ sealed class Sidebar : Border
         TextTrimming = TextTrimming.CharacterEllipsis,
     };
 
-    public Sidebar(GameSession session, CommandSet commands)
+    public Sidebar(GameViewer viewer, CommandSet commands)
     {
-        _session = session;
-        _moves = new MoveList(session);
+        _viewer = viewer;
+        _moves = new MoveList(viewer);
         Width = NeatTheme.SidebarWidth;
         Classes.Add(NeatTheme.Sidebar);
 
@@ -65,7 +65,7 @@ sealed class Sidebar : Border
         layout.Children.AddRange([playersCard, _claim, heading, navigation, _review, _moves.View]);
         Child = layout;
 
-        session.Changed += Refresh;
+        viewer.Changed += Refresh;
         Refresh();
     }
 
@@ -90,20 +90,20 @@ sealed class Sidebar : Border
 
     void Refresh()
     {
-        var material = _session.ShownMaterial;
-        var whiteToMove = _session.Shown.Position.WhiteToMove;
-        var live = !_session.IsReviewing && !_session.IsOver;
+        var material = _viewer.ShownMaterial;
+        var whiteToMove = _viewer.Shown.Position.WhiteToMove;
+        var live = !_viewer.IsReviewing && !_viewer.Game.IsOver;
         _white.Show(material, toMove: live && whiteToMove);
         _black.Show(material, toMove: live && !whiteToMove);
-        var whiteOnTop = _session.Bottom == PlayerColor.Black;
+        var whiteOnTop = _viewer.Bottom == PlayerColor.Black;
         Grid.SetRow(_white, whiteOnTop ? 0 : 2);
         Grid.SetRow(_black, whiteOnTop ? 2 : 0);
 
-        var reason = _session.DrawClaimReason;
+        var reason = _viewer.DrawClaimReason;
         _claim.IsVisible = reason is not null;
         _claimReason.Text = reason;
-        _review.IsVisible = _session.IsReviewing;
-        _reviewing.Text = _session.Viewed == 0 ? "Viewing the start" : $"Viewing move {_session.MoveNumberAt(_session.Viewed)}";
+        _review.IsVisible = _viewer.IsReviewing;
+        _reviewing.Text = _viewer.Viewed == 0 ? "Viewing the start" : $"Viewing move {_viewer.Game.MoveNumberAt(_viewer.Viewed)}";
         _moves.Show();
     }
 

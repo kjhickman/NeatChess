@@ -70,7 +70,7 @@ sealed class Board : Control
         "abcdefgh",
         text => new Point(Cell - LabelInsetX - text.Width, Cell - LabelInsetY - text.Height));
 
-    readonly GameSession _session;
+    readonly GameViewer _viewer;
     Interaction _interaction;
     IImmutableBrush _selection;
     IImmutableBrush _queenTint;
@@ -78,10 +78,10 @@ sealed class Board : Control
 
     static Board() => AffectsRender<Board>(AccentProperty);
 
-    public Board(GameSession session)
+    public Board(GameViewer viewer)
     {
-        _session = session;
-        _session.Changed += OnSessionChanged;
+        _viewer = viewer;
+        _viewer.Changed += OnViewerChanged;
         Focusable = true;
         IsTabStop = false;
         Restyle();
@@ -129,7 +129,7 @@ sealed class Board : Control
         using var boardTransform = context.PushTransform(BoardTransform());
         context.DrawImage(BoardShadow, new Rect(-ShadowReach, -ShadowReach, UnitsPerSide + 2 * ShadowReach, UnitsPerSide + 2 * ShadowReach));
 
-        var shown = _session.Shown;
+        var shown = _viewer.Shown;
         var lifted = _interaction.Lifted;
         var pointer = _interaction.Dragging is { } drag ? drag.Pointer : default;
         var promoting = _interaction.TryGetPromotion(out _, out var promotion);
@@ -159,7 +159,7 @@ sealed class Board : Control
             DrawLabels(context);
             DrawPieces(context, shown.Position, lifted);
 
-            if (_session.ShowsResult)
+            if (_viewer.ShowsResult)
             {
                 context.FillRectangle(ResultVeil, new Rect(0, 0, UnitsPerSide, UnitsPerSide));
             }
@@ -188,7 +188,7 @@ sealed class Board : Control
     void DrawTargets(DrawingContext context, Position position, Square hover)
     {
         var selected = _interaction.Selected;
-        if (selected == Square.None || !_session.TryTakeTurn(out var turn))
+        if (selected == Square.None || !_viewer.TryTakeTurn(out var turn))
         {
             return;
         }
@@ -229,7 +229,7 @@ sealed class Board : Control
 
     void DrawLabels(DrawingContext context)
     {
-        var whiteBottom = _session.Bottom == PlayerColor.White;
+        var whiteBottom = _viewer.Bottom == PlayerColor.White;
         for (var row = 0; row < 8; row++)
         {
             using var cell = context.PushTransform(Matrix.CreateTranslation(0, row * Cell));
@@ -297,7 +297,7 @@ sealed class Board : Control
     {
         var press = e.GetCurrentPoint(this);
         if (press.Properties.PointerUpdateKind != PointerUpdateKind.LeftButtonPressed
-            || !_session.TryTakeTurn(out var turn))
+            || !_viewer.TryTakeTurn(out var turn))
         {
             return;
         }
@@ -364,7 +364,7 @@ sealed class Board : Control
     {
         if (e.InitialPressMouseButton != MouseButton.Left
             || _interaction.Dragging is not { } current
-            || !_session.TryTakeTurn(out var turn))
+            || !_viewer.TryTakeTurn(out var turn))
         {
             return;
         }
@@ -412,13 +412,13 @@ sealed class Board : Control
         InvalidateVisual();
     }
 
-    void OnSessionChanged()
+    void OnViewerChanged()
     {
         _interaction = Interaction.Idle;
         InvalidateVisual();
     }
 
-    bool TryMove(GameSession.Turn turn, Square from, Square to)
+    bool TryMove(ChessGame.Turn turn, Square from, Square to)
     {
         if (turn.TryGetLegalMove(from, to, PromotedPieceType.None, out var move))
         {
@@ -447,7 +447,7 @@ sealed class Board : Control
         }
 
         var (column, row) = ((int)(point.X / Cell), (int)(point.Y / Cell));
-        return _session.Bottom == PlayerColor.White
+        return _viewer.Bottom == PlayerColor.White
             ? SquareExtensions.FromRankFile(7 - row, column)
             : SquareExtensions.FromRankFile(row, 7 - column);
     }
@@ -461,7 +461,7 @@ sealed class Board : Control
 
     Rect CellRect(Square square)
     {
-        var (column, row) = _session.Bottom == PlayerColor.White
+        var (column, row) = _viewer.Bottom == PlayerColor.White
             ? (square.GetFile(), 7 - square.GetRank())
             : (7 - square.GetFile(), square.GetRank());
         return new(column * Cell, row * Cell, Cell, Cell);
