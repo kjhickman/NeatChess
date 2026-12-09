@@ -10,6 +10,7 @@
   <ItemGroup>
     <PackageReference Include="ChessLite" Version="1.0.0-alpha.17" />
     <InternalsVisibleTo Include="NeatChess" />
+    <InternalsVisibleTo Include="NeatChess.Tests" />
   </ItemGroup>
 
 </Project>
