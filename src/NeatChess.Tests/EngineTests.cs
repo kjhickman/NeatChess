@@ -1,5 +1,7 @@
+using ChessLite;
 using ChessLite.Movement;
 using ChessLite.Primitives;
+using TUnit.Assertions.Enums;
 
 namespace NeatChess.Tests;
 
@@ -423,8 +425,302 @@ public class EngineTests
         await Assert.That(() => engine.SearchAsync(game.Plies, Quick)).Throws<ArgumentException>();
     }
 
+    [Test]
+    [Arguments("uci", "setoption name Ponder value true")]
+    [Arguments("xboard", "hard")]
+    public async Task Start_ToPonder_TurnsPonderingOn(string protocol, string pondering)
+    {
+        using var journal = new FakeEngine.Journal();
+        var values = new Dictionary<string, string> { ["Ponder"] = "false" };
+
+        await using var engine = await Engine.StartAsync(FakeEngine.Launch(protocol, "--log", journal.Path), values, FakeEngine.Timeouts, ponder: true);
+
+        await Assert.That(journal.Received.Where(IsAboutPondering)).IsEquivalentTo([pondering]);
+    }
+
+    [Test]
+    [Arguments("uci", "")]
+    [Arguments("xboard", "easy")]
+    public async Task Probe_LeavesPonderingOff(string protocol, string notPondering)
+    {
+        using var journal = new FakeEngine.Journal();
+
+        await Engine.ProbeAsync(FakeEngine.Launch(protocol, "--log", journal.Path), FakeEngine.Timeouts);
+
+        await Assert.That(string.Concat(journal.Received.Where(IsAboutPondering))).IsEqualTo(notPondering);
+    }
+
+    [Test]
+    public async Task Search_OnTheLinePondered_SendsOnlyPonderhit()
+    {
+        using var journal = new FakeEngine.Journal();
+        await using var engine = await Engine.StartAsync(FakeEngine.Launch("uci", "--log", journal.Path), timeouts: FakeEngine.Timeouts, ponder: true);
+        var game = new ChessGame();
+        var first = (EngineMove)await engine.SearchAsync(game.Plies, Quick);
+        Play(game, first.Move.ToString());
+        var guess = FirstLegalMove(game);
+        var before = journal.Received.Length;
+
+        await engine.PonderAsync(Quick);
+        Play(game, guess);
+        var reply = (EngineMove)await engine.SearchAsync(game.Plies, Quick);
+
+        using (Assert.Multiple())
+        {
+            await Assert.That(journal.Received[before..]).IsEquivalentTo(
+                [$"position startpos moves {first.Move} {guess}", "isready", "go ponder movetime 50", "ponderhit"],
+                CollectionOrdering.Matching);
+            await Assert.That(IsLegal(game, reply.Move)).IsTrue();
+        }
+    }
+
+    [Test]
+    public async Task Search_OnAnotherLineThanPondered_StopsAndStartsOver()
+    {
+        using var journal = new FakeEngine.Journal();
+        await using var engine = await Engine.StartAsync(FakeEngine.Launch("uci", "--log", journal.Path), timeouts: FakeEngine.Timeouts, ponder: true);
+        var game = new ChessGame();
+        var first = (EngineMove)await engine.SearchAsync(game.Plies, Quick);
+        Play(game, first.Move.ToString());
+        var guess = FirstLegalMove(game);
+        var played = guess == "e7e5" ? "d7d5" : "e7e5";
+        var before = journal.Received.Length;
+        await engine.PonderAsync(Quick);
+        Play(game, played);
+
+        var reply = (EngineMove)await engine.SearchAsync(game.Plies, Quick);
+
+        using (Assert.Multiple())
+        {
+            await Assert.That(journal.Received[before..]).IsEquivalentTo(
+                [
+                    $"position startpos moves {first.Move} {guess}",
+                    "isready",
+                    "go ponder movetime 50",
+                    "stop",
+                    $"position startpos moves {first.Move} {played}",
+                    "isready",
+                    "go movetime 50",
+                ],
+                CollectionOrdering.Matching);
+            await Assert.That(IsLegal(game, reply.Move)).IsTrue();
+        }
+    }
+
+    [Test]
+    [Arguments("uci", "stop", "position startpos moves")]
+    [Arguments("xboard", "force", "new")]
+    public async Task StopPondering_WhilePondering_StopsTheEngineAndForgetsTheLine(string protocol, string stop, string startOver)
+    {
+        using var journal = new FakeEngine.Journal();
+        await using var engine = await Engine.StartAsync(FakeEngine.Launch(protocol, "--log", journal.Path), timeouts: FakeEngine.Timeouts, ponder: true);
+        var game = new ChessGame();
+        Play(game, ((EngineMove)await engine.SearchAsync(game.Plies, Quick)).Move.ToString());
+        var before = journal.Received.Length;
+        await engine.PonderAsync(Quick);
+
+        await engine.StopPonderingAsync();
+        var stopping = journal.Received[before..];
+        Play(game, FirstLegalMove(game));
+        before = journal.Received.Length;
+        await engine.SearchAsync(game.Plies, Quick);
+
+        using (Assert.Multiple())
+        {
+            await Assert.That(stopping).Contains(stop);
+            await Assert.That(journal.Received[before]).StartsWith(startOver);
+        }
+    }
+
+    [Test]
+    [Arguments("uci")]
+    [Arguments("xboard")]
+    public async Task StopPondering_Idle_SendsNothing(string protocol)
+    {
+        using var journal = new FakeEngine.Journal();
+        await using var engine = await Engine.StartAsync(FakeEngine.Launch(protocol, "--log", journal.Path), timeouts: FakeEngine.Timeouts, ponder: true);
+        var before = journal.Received.Length;
+
+        await engine.StopPonderingAsync();
+
+        await Assert.That(journal.Received.Length).IsEqualTo(before);
+    }
+
+    [Test]
+    public async Task StopPondering_BeforePonderingOnTheGuess_SendsNothingAndForgetsIt()
+    {
+        using var journal = new FakeEngine.Journal();
+        await using var engine = await Engine.StartAsync(FakeEngine.Launch("uci", "--log", journal.Path), timeouts: FakeEngine.Timeouts, ponder: true);
+        var game = new ChessGame();
+        Play(game, ((EngineMove)await engine.SearchAsync(game.Plies, Quick)).Move.ToString());
+        var before = journal.Received.Length;
+
+        await engine.StopPonderingAsync();
+        await engine.PonderAsync(Quick);
+
+        await Assert.That(journal.Received.Length).IsEqualTo(before);
+    }
+
+    [Test]
+    [Arguments("uci", "stop")]
+    [Arguments("xboard", "force")]
+    public async Task NewGame_WhilePondering_StopsPonderingFirst(string protocol, string stop)
+    {
+        using var journal = new FakeEngine.Journal();
+        await using var engine = await Engine.StartAsync(FakeEngine.Launch(protocol, "--log", journal.Path), timeouts: FakeEngine.Timeouts, ponder: true);
+        var game = new ChessGame();
+        Play(game, ((EngineMove)await engine.SearchAsync(game.Plies, Quick)).Move.ToString());
+        var before = journal.Received.Length;
+        await engine.PonderAsync(Quick);
+
+        await engine.NewGameAsync();
+
+        await Assert.That(journal.Received[before..].TakeWhile(line => line != NewGameCommand(protocol))).Contains(stop);
+    }
+
+    [Test]
+    [Arguments("uci", "ponderhit", "stop")]
+    [Arguments("xboard", "usermove", "force")]
+    public async Task Search_CancelledWhileSearchingOn_StopsTheEngine(string protocol, string searchOn, string stop)
+    {
+        using var journal = new FakeEngine.Journal();
+        await using var engine = await Engine.StartAsync(
+            FakeEngine.Launch(protocol, "--think", "60000", "--log", journal.Path),
+            timeouts: ShortGrace,
+            ponder: true);
+        using var cancel = new CancellationTokenSource();
+        var game = new ChessGame();
+        Play(game, ((EngineMove)await engine.SearchAsync(game.Plies, Quick)).Move.ToString());
+        await engine.PonderAsync(Quick);
+        Play(game, FirstLegalMove(game));
+
+        var cancelled = engine.SearchAsync(game.Plies, SearchLimit.Time(TimeSpan.FromSeconds(60)), cancel.Token);
+        await journal.Heard(searchOn);
+        cancel.Cancel();
+        await Assert.ThrowsAsync<OperationCanceledException>(() => cancelled.WaitAsync(FakeEngine.Patience));
+        var heardSinceSearchingOn = journal.Received.SkipWhile(line => !line.StartsWith(searchOn, StringComparison.Ordinal)).ToArray();
+        var next = (EngineMove)await engine.SearchAsync(game.Plies, Quick);
+
+        using (Assert.Multiple())
+        {
+            await Assert.That(heardSinceSearchingOn).Contains(stop);
+            await Assert.That(IsLegal(game, next.Move)).IsTrue();
+        }
+    }
+
+    [Test]
+    public async Task Ponder_LastReplyNamedNoGuess_SendsNothing()
+    {
+        using var journal = new FakeEngine.Journal();
+        await using var engine = await Engine.StartAsync(FakeEngine.Launch("uci", "--move", "e2e4", "--log", journal.Path), timeouts: FakeEngine.Timeouts, ponder: true);
+        var game = new ChessGame();
+        await engine.SearchAsync(game.Plies, Quick);
+        Play(game, "e2e4");
+        var before = journal.Received.Length;
+
+        await engine.PonderAsync(Quick);
+
+        await Assert.That(journal.Received.Length).IsEqualTo(before);
+    }
+
+    [Test]
+    public async Task Ponder_GuessEndsTheGame_SendsNothing()
+    {
+        using var journal = new FakeEngine.Journal();
+        await using var engine = await Engine.StartAsync(FakeEngine.Launch("uci", "--log", journal.Path), timeouts: FakeEngine.Timeouts, ponder: true);
+        var game = new ChessGame();
+        game.TryLoad("8/8/8/4k3/8/8/8/R3K3 w - - 148 100");
+        Play(game, ((EngineMove)await engine.SearchAsync(game.Plies, Quick)).Move.ToString());
+        var before = journal.Received.Length;
+
+        await engine.PonderAsync(Quick);
+
+        await Assert.That(journal.Received.Length).IsEqualTo(before);
+    }
+
+    [Test]
+    public async Task Search_XboardLineAddsOneMove_SendsOnlyThatMove()
+    {
+        using var journal = new FakeEngine.Journal();
+        await using var engine = await Engine.StartAsync(FakeEngine.Launch("xboard", "--log", journal.Path), timeouts: FakeEngine.Timeouts, ponder: true);
+        var game = new ChessGame();
+        Play(game, ((EngineMove)await engine.SearchAsync(game.Plies, Quick)).Move.ToString());
+        var opponent = FirstLegalMove(game);
+        Play(game, opponent);
+        var before = journal.Received.Length;
+
+        Play(game, ((EngineMove)await engine.SearchAsync(game.Plies, Quick)).Move.ToString());
+        var sameLimit = journal.Received[before..];
+        var nextOpponent = FirstLegalMove(game);
+        Play(game, nextOpponent);
+        before = journal.Received.Length;
+        var reply = (EngineMove)await engine.SearchAsync(game.Plies, SearchLimit.Time(TimeSpan.FromSeconds(2)));
+
+        using (Assert.Multiple())
+        {
+            await Assert.That(sameLimit).IsEquivalentTo([$"usermove {opponent}"]);
+            await Assert.That(journal.Received[before..]).IsEquivalentTo(["st 2", $"usermove {nextOpponent}"], CollectionOrdering.Matching);
+            await Assert.That(IsLegal(game, reply.Move)).IsTrue();
+        }
+    }
+
+    [Test]
+    public async Task Search_XboardPonderingOnAnotherLine_LeavesItsGameAndStartsOver()
+    {
+        using var journal = new FakeEngine.Journal();
+        await using var engine = await Engine.StartAsync(FakeEngine.Launch("xboard", "--log", journal.Path), timeouts: FakeEngine.Timeouts, ponder: true);
+        var game = new ChessGame();
+        await engine.SearchAsync(game.Plies, Quick);
+        var before = journal.Received.Length;
+
+        var reply = (EngineMove)await engine.SearchAsync(game.Plies, Quick);
+        var sent = journal.Received[before..];
+
+        using (Assert.Multiple())
+        {
+            await Assert.That(sent[..3]).IsEquivalentTo(["force", "new", "force"], CollectionOrdering.Matching);
+            await Assert.That(sent[^1]).IsEqualTo("go");
+            await Assert.That(IsLegal(game, reply.Move)).IsTrue();
+        }
+    }
+
+    [Test]
+    public async Task Search_XboardNotPondering_StartsOverWhenTheLineAddsOneMove()
+    {
+        using var journal = new FakeEngine.Journal();
+        await using var engine = await Engine.StartAsync(FakeEngine.Launch("xboard", "--log", journal.Path), timeouts: FakeEngine.Timeouts);
+        var game = new ChessGame();
+        Play(game, ((EngineMove)await engine.SearchAsync(game.Plies, Quick)).Move.ToString());
+        Play(game, FirstLegalMove(game));
+        var before = journal.Received.Length;
+
+        var reply = (EngineMove)await engine.SearchAsync(game.Plies, Quick);
+        var sent = journal.Received[before..];
+
+        using (Assert.Multiple())
+        {
+            await Assert.That(sent[..2]).IsEquivalentTo(["new", "force"], CollectionOrdering.Matching);
+            await Assert.That(sent[^1]).IsEqualTo("go");
+            await Assert.That(IsLegal(game, reply.Move)).IsTrue();
+        }
+    }
+
+    static bool IsAboutPondering(string line) => line.StartsWith("setoption name Ponder ", StringComparison.Ordinal) || line is "hard" or "easy";
+
+    static string FirstLegalMove(ChessGame game)
+    {
+        var board = new Game(game.Plies[0].Position);
+        foreach (var ply in game.Plies[1..])
+        {
+            board.MakeMove(ply.Move!.Value);
+        }
+
+        Span<Move> moves = stackalloc Move[218];
+        return board.WriteLegalMoves(moves) > 0 ? moves[0].ToString() : throw new InvalidOperationException("The game holds no legal move.");
+    }
+
     static string[] OptionCommands(string protocol) =>
-        protocol == "uci" ? ["setoption name Hash value 64", "setoption name Ponder value true"] : ["option Hash=64", "option Ponder=1"];
+        protocol == "uci" ? ["setoption name Hash value 64"] : ["option Hash=64", "option Ponder=1"];
 
     static string StopCommand(string protocol) => protocol == "uci" ? "stop" : "force";
 

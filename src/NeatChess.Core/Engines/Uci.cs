@@ -37,7 +37,11 @@ static class Uci
     public const string IsReady = "isready";
     public const string NewGame = "ucinewgame";
     public const string Stop = "stop";
+    public const string PonderHit = "ponderhit";
     public const string Quit = "quit";
+
+    /// <summary>The check option that tells an engine it may be asked to ponder, so it can budget its time for it.</summary>
+    public const string PonderOption = "Ponder";
 
     const string EmptyText = "<empty>";
 
@@ -65,8 +69,13 @@ static class Uci
         return text.ToString();
     }
 
-    public static string Go(SearchLimit limit) =>
-        string.Create(CultureInfo.InvariantCulture, $"go movetime {(long)Math.Ceiling(limit.MoveTime.TotalMilliseconds)}");
+    public static string Go(SearchLimit limit) => $"go {MoveTime(limit)}";
+
+    /// <summary>
+    /// Thinks on the position it was sent, with no deadline, until <see cref="PonderHit"/> turns it into a search under
+    /// <paramref name="limit"/> or <see cref="Stop"/> ends it.
+    /// </summary>
+    public static string GoPonder(SearchLimit limit) => $"go ponder {MoveTime(limit)}";
 
     public static UciMessage Parse(string line) => line.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries) switch
     {
@@ -195,6 +204,9 @@ static class Uci
             : null;
         return thinking is not null;
     }
+
+    static string MoveTime(SearchLimit limit) =>
+        string.Create(CultureInfo.InvariantCulture, $"movetime {(long)Math.Ceiling(limit.MoveTime.TotalMilliseconds)}");
 
     static long? Number(ReadOnlySpan<string> tokens, int at) => at < tokens.Length ? Number(tokens[at]) : null;
 

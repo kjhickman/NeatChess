@@ -1,9 +1,12 @@
+using ChessLite.Movement;
+
 sealed partial class Engine
 {
-    sealed class XboardDialect(EngineProcess process) : Dialect(process)
+    sealed class XboardDialect(EngineProcess process, bool ponders) : Dialect(process)
     {
         XboardFeatures _features = XboardFeatures.Defaults;
         int _pings;
+        Continuation? _continuation;
 
         public override string Quit => Xboard.Quit;
 
@@ -13,7 +16,7 @@ sealed partial class Engine
             Process.Send(Xboard.Mode);
             Process.Send(Xboard.Version);
             await HearFeaturesAsync(handshake, cancel).ConfigureAwait(false);
-            Process.Send(Xboard.NoPondering);
+            Process.Send(ponders ? Xboard.Pondering : Xboard.NoPondering);
             Process.Send(Xboard.Post);
             await BarrierAsync(Process.Timeouts.Ready, EngineFailure.NotReady, cancel).ConfigureAwait(false);
             return new EngineIdentity(_features.MyName ?? "", Author: null, _features.Options);
@@ -36,9 +39,57 @@ sealed partial class Engine
             return BarrierAsync(Process.Timeouts.Ready, EngineFailure.NotReady);
         }
 
-        public override async Task PrepareAsync(SearchRequest request)
+        public override async Task<EngineReply> SearchAsync(SearchRequest request, CancellationToken stop)
         {
-            var standardStart = EngineNotation.IsStandardStart(request.Start);
+            var continuation = _continuation;
+            _continuation = null;
+            if (continuation?.OpponentMoveIn(request) is { } opponent)
+            {
+                if (request.Limit != continuation.Limit)
+                {
+                    Process.Send(Xboard.Limit(request.Limit));
+                }
+
+                Process.Send(Xboard.UserMove(opponent, _features.UserMove));
+            }
+            else
+            {
+                if (continuation is not null)
+                {
+                    Process.Send(Xboard.Force);
+                }
+
+                await PrepareAsync(request).ConfigureAwait(false);
+                stop.ThrowIfCancellationRequested();
+                Process.Send(Xboard.Go);
+            }
+
+            var reply = await ReadReplyAsync(request, stop).ConfigureAwait(false);
+            if (ponders)
+            {
+                Continue(request, reply);
+            }
+
+            return reply;
+        }
+
+        public override Task PonderAsync(SearchLimit limit) => Task.CompletedTask;
+
+        public override async Task StopPonderingAsync()
+        {
+            if (_continuation is null)
+            {
+                return;
+            }
+
+            _continuation = null;
+            Process.Send(Xboard.Force);
+            await BarrierAsync(Process.Timeouts.Stop, EngineFailure.DidNotStop).ConfigureAwait(false);
+        }
+
+        async Task PrepareAsync(SearchRequest request)
+        {
+            var standardStart = EngineNotation.IsStandardStart(request.Line.Start);
             if (!standardStart && !_features.SetBoard)
             {
                 throw new EngineException(EngineFailure.Unsupported);
@@ -48,10 +99,10 @@ sealed partial class Engine
             Process.Send(Xboard.Force);
             if (!standardStart)
             {
-                Process.Send(Xboard.SetBoard(request.Start));
+                Process.Send(Xboard.SetBoard(request.Line.Start));
             }
 
-            foreach (var move in request.Moves)
+            foreach (var move in request.Line.Moves)
             {
                 Process.Send(Xboard.UserMove(move, _features.UserMove));
             }
@@ -63,9 +114,20 @@ sealed partial class Engine
             }
         }
 
-        public override async Task<EngineReply> ThinkAsync(SearchRequest request, CancellationToken stop)
+        void Continue(SearchRequest request, EngineReply reply)
         {
-            Process.Send(Xboard.Go);
+            if (reply is EngineMove { Move: var move } && request.After(move).GetOutcome() is null)
+            {
+                _continuation = new Continuation(request.Line.Then(move), request.Limit);
+            }
+            else
+            {
+                Process.Send(Xboard.Force);
+            }
+        }
+
+        async Task<EngineReply> ReadReplyAsync(SearchRequest request, CancellationToken stop)
+        {
             EngineReply? reply = null;
             try
             {
@@ -167,5 +229,11 @@ sealed partial class Engine
             XboardMessage.Move move => throw new EngineException(EngineFailure.IllegalMove, engineText: move.Text),
             _ => null,
         };
+
+        sealed record Continuation(Line Line, SearchLimit Limit)
+        {
+            public Move? OpponentMoveIn(SearchRequest next) =>
+                next.Line.Moves is [.., var opponent] && Line.Then(opponent).Matches(next.Line) ? opponent : null;
+        }
     }
 }

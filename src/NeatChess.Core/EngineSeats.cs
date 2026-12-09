@@ -246,7 +246,7 @@ sealed class EngineSeats : IAsyncDisposable
         {
             if (_engine is null)
             {
-                _engine = Engine.StartAsync(player.Entry.Launch, player.Entry.Overrides, owner._timeouts, _retired.Token);
+                _engine = Engine.StartAsync(player.Entry.Launch, player.Entry.Overrides, owner._timeouts, cancel: _retired.Token);
                 owner.Track(WatchAsync(_engine));
             }
 
