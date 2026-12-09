@@ -10,6 +10,7 @@ public class EngineTests
 
     [Test]
     [Arguments("uci")]
+    [Arguments("xboard")]
     public async Task Search_AfterHandshake_ReturnsLegalMove(string protocol)
     {
         await using var engine = await Engine.StartAsync(FakeEngine.Launch(protocol), timeouts: FakeEngine.Timeouts);
@@ -28,6 +29,7 @@ public class EngineTests
 
     [Test]
     [Arguments("uci")]
+    [Arguments("xboard")]
     public async Task Search_EveryPlyOfAGame_FollowsTheGame(string protocol)
     {
         await using var engine = await Engine.StartAsync(FakeEngine.Launch(protocol), timeouts: FakeEngine.Timeouts);
@@ -45,6 +47,7 @@ public class EngineTests
 
     [Test]
     [Arguments("uci")]
+    [Arguments("xboard")]
     public async Task Search_FromPastedPosition_ReturnsLegalMove(string protocol)
     {
         await using var engine = await Engine.StartAsync(FakeEngine.Launch(protocol), timeouts: FakeEngine.Timeouts);
@@ -59,6 +62,7 @@ public class EngineTests
 
     [Test]
     [Arguments("uci")]
+    [Arguments("xboard")]
     public async Task Start_EngineNeverAnswers_FailsWithNoHandshake(string protocol)
     {
         var start = Engine.StartAsync(
@@ -72,6 +76,7 @@ public class EngineTests
 
     [Test]
     [Arguments("uci")]
+    [Arguments("xboard")]
     public async Task Start_Cancelled_KillsTheEngine(string protocol)
     {
         using var journal = new FakeEngine.Journal();
@@ -97,6 +102,7 @@ public class EngineTests
 
     [Test]
     [Arguments("uci")]
+    [Arguments("xboard")]
     public async Task Start_WithValues_SendsOnlyWhatTheEngineAccepts(string protocol)
     {
         using var journal = new FakeEngine.Journal();
@@ -111,12 +117,13 @@ public class EngineTests
 
         await using var engine = await Engine.StartAsync(FakeEngine.Launch(protocol, "--log", journal.Path), values, FakeEngine.Timeouts);
 
-        var sent = journal.Received.Where(line => line.Contains("option", StringComparison.Ordinal)).ToArray();
+        var sent = journal.Received.Where(line => line.StartsWith("setoption ", StringComparison.Ordinal) || line.StartsWith("option ", StringComparison.Ordinal));
         await Assert.That(sent).IsEquivalentTo(OptionCommands(protocol));
     }
 
     [Test]
     [Arguments("uci", "NeatChess")]
+    [Arguments("xboard", null)]
     public async Task Probe_ReadsNameAuthorAndOptions(string protocol, string? author)
     {
         var identity = await Engine.ProbeAsync(FakeEngine.Launch(protocol), FakeEngine.Timeouts);
@@ -138,6 +145,7 @@ public class EngineTests
 
     [Test]
     [Arguments("uci")]
+    [Arguments("xboard")]
     public async Task NewGame_TellsTheEngine(string protocol)
     {
         using var journal = new FakeEngine.Journal();
@@ -151,6 +159,7 @@ public class EngineTests
 
     [Test]
     [Arguments("uci")]
+    [Arguments("xboard")]
     public async Task Search_EngineExits_FailsAndRaisesExited(string protocol)
     {
         await using var engine = await Engine.StartAsync(FakeEngine.Launch(protocol, "--exit-on-go", "3"), timeouts: FakeEngine.Timeouts);
@@ -172,6 +181,24 @@ public class EngineTests
 
     [Test]
     [Arguments("uci")]
+    [Arguments("xboard")]
+    public async Task Exited_SubscribedAfterTheEngineExited_IsStillRaised(string protocol)
+    {
+        using var journal = new FakeEngine.Journal();
+        await using var engine = await Engine.StartAsync(FakeEngine.Launch(protocol, "--log", journal.Path), timeouts: FakeEngine.Timeouts);
+        journal.KillEngine();
+        await Assert.ThrowsAsync<EngineException>(() => engine.SearchAsync(new ChessGame().Plies, Quick));
+        await Task.Delay(200);
+        var exited = new TaskCompletionSource<EngineExit>();
+
+        engine.Exited += exit => exited.TrySetResult(exit);
+
+        await Assert.That(exited.Task.WaitAsync(FakeEngine.Patience)).ThrowsNothing();
+    }
+
+    [Test]
+    [Arguments("uci")]
+    [Arguments("xboard")]
     public async Task Exited_EngineKilledWhileIdle_IsRaised(string protocol)
     {
         using var journal = new FakeEngine.Journal();
@@ -188,6 +215,7 @@ public class EngineTests
 
     [Test]
     [Arguments("uci")]
+    [Arguments("xboard")]
     public async Task Dispose_EngineIgnoresQuit_KillsItWithoutRaisingExited(string protocol)
     {
         using var journal = new FakeEngine.Journal();
@@ -208,6 +236,7 @@ public class EngineTests
 
     [Test]
     [Arguments("uci")]
+    [Arguments("xboard")]
     public async Task Dispose_DuringSearch_EndsTheSearch(string protocol)
     {
         using var journal = new FakeEngine.Journal();
@@ -224,6 +253,7 @@ public class EngineTests
 
     [Test]
     [Arguments("uci")]
+    [Arguments("xboard")]
     public async Task Search_Cancelled_LeavesTheEngineUsable(string protocol)
     {
         using var journal = new FakeEngine.Journal();
@@ -235,19 +265,20 @@ public class EngineTests
         await journal.Heard("go");
         stop.Cancel();
         await Assert.ThrowsAsync<OperationCanceledException>(() => cancelled.WaitAsync(FakeEngine.Patience));
-        var heard = journal.Received;
+        var heardSinceGo = journal.Received.SkipWhile(line => !line.StartsWith("go", StringComparison.Ordinal)).ToArray();
         Play(game, "e2e4");
         var next = (EngineMove)await engine.SearchAsync(game.Plies, Quick);
 
         using (Assert.Multiple())
         {
-            await Assert.That(heard).Contains(StopCommand(protocol));
+            await Assert.That(heardSinceGo).Contains(StopCommand(protocol));
             await Assert.That(IsLegal(game, next.Move)).IsTrue();
         }
     }
 
     [Test]
     [Arguments("uci")]
+    [Arguments("xboard")]
     public async Task Search_PastItsTime_IsToldToMoveNow(string protocol)
     {
         await using var engine = await Engine.StartAsync(FakeEngine.Launch(protocol, "--think", "60000"), timeouts: ShortGrace);
@@ -260,6 +291,7 @@ public class EngineTests
 
     [Test]
     [Arguments("uci")]
+    [Arguments("xboard")]
     public async Task Search_EngineIgnoresStop_FailsWithDidNotStop(string protocol)
     {
         using var journal = new FakeEngine.Journal();
@@ -278,6 +310,7 @@ public class EngineTests
 
     [Test]
     [Arguments("uci")]
+    [Arguments("xboard")]
     public async Task Search_EngineAnswersIllegalMove_FailsWithIllegalMove(string protocol)
     {
         await using var engine = await Engine.StartAsync(FakeEngine.Launch(protocol, "--move", "e2e5"), timeouts: FakeEngine.Timeouts);
@@ -292,6 +325,95 @@ public class EngineTests
     }
 
     [Test]
+    public async Task Search_EngineTalksLikeGnuChess_ReadsItsMoves()
+    {
+        await using var engine = await Engine.StartAsync(FakeEngine.Launch("xboard", "--gnuchess"), timeouts: FakeEngine.Timeouts);
+        var game = new ChessGame();
+
+        for (var ply = 0; ply < 4; ply++)
+        {
+            var reply = (EngineMove)await engine.SearchAsync(game.Plies, Quick);
+            Play(game, reply.Move.ToString());
+        }
+
+        await Assert.That(game.PlyCount).IsEqualTo(4);
+    }
+
+    [Test]
+    public async Task Search_EngineResigns_ReturnsResignation()
+    {
+        await using var engine = await Engine.StartAsync(FakeEngine.Launch("xboard", "--resign"), timeouts: FakeEngine.Timeouts);
+
+        var reply = await engine.SearchAsync(new ChessGame().Plies, Quick);
+
+        await Assert.That(reply).IsTypeOf<EngineResignation>();
+    }
+
+    [Test]
+    public async Task Start_FeaturesWithoutDone_FinishesTheHandshake()
+    {
+        await using var engine = await Engine.StartAsync(
+            FakeEngine.Launch("xboard", "--no-done"),
+            timeouts: FakeEngine.Timeouts with { Features = TimeSpan.FromMilliseconds(200) });
+        var game = new ChessGame();
+
+        var reply = (EngineMove)await engine.SearchAsync(game.Plies, Quick);
+
+        using (Assert.Multiple())
+        {
+            await Assert.That(engine.Identity.Name).IsEqualTo("Fake");
+            await Assert.That(engine.Identity.Options.Count).IsEqualTo(5);
+            await Assert.That(IsLegal(game, reply.Move)).IsTrue();
+        }
+    }
+
+    [Test]
+    public async Task Search_FromPastedPosition_EngineWithoutSetboard_IsUnsupported()
+    {
+        await using var engine = await Engine.StartAsync(FakeEngine.Launch("xboard", "--no-setboard"), timeouts: FakeEngine.Timeouts);
+        var pasted = new ChessGame();
+        pasted.TryLoad("4k3/8/8/8/8/8/4P3/4K3 b - - 0 12");
+        var standard = new ChessGame();
+
+        var failure = await Assert.ThrowsAsync<EngineException>(() => engine.SearchAsync(pasted.Plies, Quick));
+        var reply = (EngineMove)await engine.SearchAsync(standard.Plies, Quick);
+
+        using (Assert.Multiple())
+        {
+            await Assert.That(failure!.Failure).IsEqualTo(EngineFailure.Unsupported);
+            await Assert.That(IsLegal(standard, reply.Move)).IsTrue();
+        }
+    }
+
+    [Test]
+    public async Task Search_EngineRefusesAMove_IsUnsupported()
+    {
+        await using var engine = await Engine.StartAsync(FakeEngine.Launch("xboard", "--refuse-moves"), timeouts: FakeEngine.Timeouts);
+        var game = new ChessGame();
+        Play(game, "e2e4");
+
+        var failure = await Assert.ThrowsAsync<EngineException>(() => engine.SearchAsync(game.Plies, Quick));
+
+        using (Assert.Multiple())
+        {
+            await Assert.That(failure!.Failure).IsEqualTo(EngineFailure.Unsupported);
+            await Assert.That(failure.EngineText).IsEqualTo("Illegal move: e2e4");
+        }
+    }
+
+    [Test]
+    public async Task Search_AfterDuplicatePongs_StillHearsARefusal()
+    {
+        await using var engine = await Engine.StartAsync(FakeEngine.Launch("xboard", "--gnuchess", "--refuse-moves"), timeouts: FakeEngine.Timeouts);
+        var game = new ChessGame();
+        Play(game, "e2e4");
+
+        var failure = await Assert.ThrowsAsync<EngineException>(() => engine.SearchAsync(game.Plies, Quick));
+
+        await Assert.That(failure!.Failure).IsEqualTo(EngineFailure.Unsupported);
+    }
+
+    [Test]
     public async Task Search_FinishedGame_IsRefused()
     {
         await using var engine = await Engine.StartAsync(FakeEngine.Launch("uci"), timeouts: FakeEngine.Timeouts);
@@ -301,23 +423,12 @@ public class EngineTests
         await Assert.That(() => engine.SearchAsync(game.Plies, Quick)).Throws<ArgumentException>();
     }
 
-    static string[] OptionCommands(string protocol) => protocol switch
-    {
-        "uci" => ["setoption name Hash value 64", "setoption name Ponder value true"],
-        _ => throw new ArgumentOutOfRangeException(nameof(protocol), protocol, null),
-    };
+    static string[] OptionCommands(string protocol) =>
+        protocol == "uci" ? ["setoption name Hash value 64", "setoption name Ponder value true"] : ["option Hash=64", "option Ponder=1"];
 
-    static string StopCommand(string protocol) => protocol switch
-    {
-        "uci" => "stop",
-        _ => throw new ArgumentOutOfRangeException(nameof(protocol), protocol, null),
-    };
+    static string StopCommand(string protocol) => protocol == "uci" ? "stop" : "force";
 
-    static string NewGameCommand(string protocol) => protocol switch
-    {
-        "uci" => "ucinewgame",
-        _ => throw new ArgumentOutOfRangeException(nameof(protocol), protocol, null),
-    };
+    static string NewGameCommand(string protocol) => protocol == "uci" ? "ucinewgame" : "new";
 
     static void Play(ChessGame game, params string[] moves)
     {

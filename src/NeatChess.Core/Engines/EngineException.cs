@@ -20,6 +20,9 @@ enum EngineFailure : byte
 
     /// <summary>The engine answered with text that is not a legal move in the searched position.</summary>
     IllegalMove,
+
+    /// <summary>The engine can't take the search: it has no way to set up the start position, or it refused a move of the line.</summary>
+    Unsupported,
 }
 
 /// <summary><see cref="EngineText"/> is what the engine wrote, when that is the reason, such as its illegal move.</summary>

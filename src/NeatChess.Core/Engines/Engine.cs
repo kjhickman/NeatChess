@@ -65,6 +65,7 @@ sealed partial class Engine : IAsyncDisposable
             Dialect dialect = launch.Protocol switch
             {
                 EngineProtocol.Uci => new UciDialect(process),
+                EngineProtocol.Xboard => new XboardDialect(process),
                 var protocol => throw new ArgumentOutOfRangeException(nameof(launch), protocol, null),
             };
             var identity = await dialect.HandshakeAsync(cancel).ConfigureAwait(false);
@@ -113,7 +114,7 @@ sealed partial class Engine : IAsyncDisposable
     /// <exception cref="ArgumentException">The line is empty, or its last position has no legal move.</exception>
     /// <exception cref="EngineException">
     /// <see cref="EngineFailure.Exited"/>, <see cref="EngineFailure.IllegalMove"/>, <see cref="EngineFailure.DidNotStop"/>,
-    /// or <see cref="EngineFailure.NotReady"/>.
+    /// <see cref="EngineFailure.NotReady"/>, or <see cref="EngineFailure.Unsupported"/>.
     /// </exception>
     public Task<EngineReply> SearchAsync(ReadOnlySpan<Ply> line, SearchLimit limit, CancellationToken cancel = default)
     {

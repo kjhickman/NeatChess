@@ -1,0 +1,171 @@
+sealed partial class Engine
+{
+    sealed class XboardDialect(EngineProcess process) : Dialect(process)
+    {
+        XboardFeatures _features = XboardFeatures.Defaults;
+        int _pings;
+
+        public override string Quit => Xboard.Quit;
+
+        public override async Task<EngineIdentity> HandshakeAsync(CancellationToken cancel)
+        {
+            using var handshake = Process.Wait(Process.Timeouts.Handshake, EngineFailure.NoHandshake, cancel);
+            Process.Send(Xboard.Mode);
+            Process.Send(Xboard.Version);
+            await HearFeaturesAsync(handshake, cancel).ConfigureAwait(false);
+            Process.Send(Xboard.NoPondering);
+            Process.Send(Xboard.Post);
+            await BarrierAsync(Process.Timeouts.Ready, EngineFailure.NotReady, cancel).ConfigureAwait(false);
+            return new EngineIdentity(_features.MyName ?? "", Author: null, _features.Options);
+        }
+
+        public override Task ConfigureAsync(IReadOnlyList<(EngineOption Option, string Value)> values, CancellationToken cancel)
+        {
+            foreach (var (option, value) in values)
+            {
+                Process.Send(Xboard.Option(option, value));
+            }
+
+            return BarrierAsync(Process.Timeouts.Ready, EngineFailure.NotReady, cancel);
+        }
+
+        public override Task NewGameAsync()
+        {
+            Process.Send(Xboard.New);
+            Process.Send(Xboard.Force);
+            return BarrierAsync(Process.Timeouts.Ready, EngineFailure.NotReady);
+        }
+
+        public override async Task PrepareAsync(SearchRequest request)
+        {
+            var standardStart = EngineNotation.IsStandardStart(request.Start);
+            if (!standardStart && !_features.SetBoard)
+            {
+                throw new EngineException(EngineFailure.Unsupported);
+            }
+
+            Process.Send(Xboard.New);
+            Process.Send(Xboard.Force);
+            if (!standardStart)
+            {
+                Process.Send(Xboard.SetBoard(request.Start));
+            }
+
+            foreach (var move in request.Moves)
+            {
+                Process.Send(Xboard.UserMove(move, _features.UserMove));
+            }
+
+            Process.Send(Xboard.Limit(request.Limit));
+            if (await BarrierAsync(Process.Timeouts.Ready, EngineFailure.NotReady).ConfigureAwait(false) is { } refusal)
+            {
+                throw new EngineException(EngineFailure.Unsupported, engineText: refusal);
+            }
+        }
+
+        public override async Task<EngineReply> ThinkAsync(SearchRequest request, CancellationToken stop)
+        {
+            Process.Send(Xboard.Go);
+            EngineReply? reply = null;
+            try
+            {
+                using var thinking = Process.Wait(request.Limit.MoveTime + Process.Timeouts.SearchGrace, EngineFailure.DidNotStop, stop);
+                while (reply is null && await thinking.TryReadLineAsync().ConfigureAwait(false) is { } line)
+                {
+                    reply = Reply(request, line);
+                }
+            }
+            catch (OperationCanceledException) when (stop.IsCancellationRequested)
+            {
+                Process.Send(Xboard.Force);
+                await BarrierAsync(Process.Timeouts.Stop, EngineFailure.DidNotStop).ConfigureAwait(false);
+                throw;
+            }
+
+            return reply ?? await MoveNowAsync(request).ConfigureAwait(false);
+        }
+
+        async Task HearFeaturesAsync(EngineProcess.EngineWait handshake, CancellationToken cancel)
+        {
+            Answer(await NextFeaturesAsync(handshake).ConfigureAwait(false));
+            using var quiet = Process.Wait(Process.Timeouts.Features, EngineFailure.NoHandshake, cancel);
+            while (_features.Done is null && await quiet.TryReadLineAsync().ConfigureAwait(false) is { } line)
+            {
+                if (Xboard.Parse(line) is XboardMessage.Features named)
+                {
+                    Answer(named);
+                }
+            }
+
+            while (_features.Done is false)
+            {
+                Answer(await NextFeaturesAsync(handshake).ConfigureAwait(false));
+            }
+        }
+
+        static async Task<XboardMessage.Features> NextFeaturesAsync(EngineProcess.EngineWait wait)
+        {
+            while (true)
+            {
+                if (Xboard.Parse(await wait.ReadLineAsync().ConfigureAwait(false)) is XboardMessage.Features named)
+                {
+                    return named;
+                }
+            }
+        }
+
+        void Answer(XboardMessage.Features named)
+        {
+            foreach (var pair in named.Pairs)
+            {
+                (_features, var accepted) = _features.With(pair);
+                Process.Send(accepted ? Xboard.Accepted(pair.Key) : Xboard.Rejected(pair.Key));
+            }
+        }
+
+        async Task<string?> BarrierAsync(TimeSpan limit, EngineFailure onTimeout, CancellationToken cancel = default)
+        {
+            if (!_features.Ping)
+            {
+                return null;
+            }
+
+            using var wait = Process.Wait(limit, onTimeout, cancel);
+            var number = ++_pings;
+            Process.Send(Xboard.Ping(number));
+            string? refusal = null;
+            while (true)
+            {
+                switch (Xboard.Parse(await wait.ReadLineAsync().ConfigureAwait(false)))
+                {
+                    case XboardMessage.Refused refused:
+                        refusal ??= refused.Line;
+                        break;
+                    case XboardMessage.Pong pong when pong.Number == number:
+                        return refusal;
+                }
+            }
+        }
+
+        async Task<EngineReply> MoveNowAsync(SearchRequest request)
+        {
+            using var wait = Process.Wait(Process.Timeouts.Stop, EngineFailure.DidNotStop);
+            Process.Send(Xboard.MoveNow);
+            while (true)
+            {
+                if (Reply(request, await wait.ReadLineAsync().ConfigureAwait(false)) is { } reply)
+                {
+                    return reply;
+                }
+            }
+        }
+
+        static EngineReply? Reply(SearchRequest request, string line) => Xboard.Parse(line) switch
+        {
+            XboardMessage.Resign => new EngineResignation(),
+            XboardMessage.Move move when request.Searched.TryParseUciMove(move.Text, out var legal) => new EngineMove(legal),
+            XboardMessage.Move move => throw new EngineException(EngineFailure.IllegalMove, engineText: move.Text),
+            _ => null,
+        };
+    }
+}
