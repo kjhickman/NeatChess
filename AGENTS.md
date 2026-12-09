@@ -44,7 +44,7 @@ The game and the code that runs engines are in `src/NeatChess.Core/`, the app is
 
 `PlayerRuleTests` check the player rules on `ChessGame` alone, with no window and no engine process. `EngineSeatsTests` run `EngineSeats` against a `ChessGame` and real fake engines with no window, and wait on `Settled` or a `FakeEngine.Journal` line, never on a sleep.
 
-`EngineTests` run `Engine` against `NeatChess.FakeEngine` as a real process, which `FakeEngine.Launch` starts through the dotnet host that runs the tests. The fake plays ChessLite's first legal move, and its flags script each misbehavior a test needs. `ProtocolTests` feed the parsers lines that Stockfish and GNU Chess wrote. No test needs an installed engine.
+`EngineTests` run `Engine` against `NeatChess.FakeEngine` as a real process, which `FakeEngine.Launch` starts through the dotnet host that runs the tests. The fake plays ChessLite's first legal move, and its flags script each misbehavior a test needs. It ponders the way each protocol asks, and as a UCI engine it guesses ChessLite's first legal reply. `ProtocolTests` feed the parsers lines that Stockfish and GNU Chess wrote. No test needs an installed engine.
 
 ## ChessLite
 

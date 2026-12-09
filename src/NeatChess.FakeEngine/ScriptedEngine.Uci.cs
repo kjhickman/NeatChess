@@ -5,6 +5,8 @@ public static partial class ScriptedEngine
 {
     sealed class UciConversation(Script script) : Conversation(script)
     {
+        bool _ponder;
+
         protected override int? Hear(string[] words)
         {
             switch (words)
@@ -19,6 +21,9 @@ public static partial class ScriptedEngine
                     Say("option name Book type string default <empty>");
                     Say("uciok");
                     break;
+                case ["setoption", "name", "Ponder", "value", var value] when bool.TryParse(value, out var on):
+                    _ponder = on;
+                    break;
                 case ["isready"]:
                     Say("readyok");
                     break;
@@ -31,7 +36,13 @@ public static partial class ScriptedEngine
                     break;
                 case ["go", ..] when Script.ExitOnGo is { } exitCode:
                     return exitCode;
+                case ["go", "ponder", ..]:
+                    StartPondering();
+                    break;
                 case ["go", ..]:
+                    StartThinking();
+                    break;
+                case ["ponderhit"] when IsPondering:
                     StartThinking();
                     break;
                 case ["stop"] when !Script.IgnoreStop:
@@ -47,7 +58,19 @@ public static partial class ScriptedEngine
         protected override void Move(string move)
         {
             Say($"info depth 1 score cp 0 nodes 1 time 1 pv {move}");
-            Say($"bestmove {move}");
+            Say(Guess(move) is { } reply ? $"bestmove {move} ponder {reply}" : $"bestmove {move}");
+        }
+
+        string? Guess(string move)
+        {
+            if (!_ponder || Script.Move is not null || !Game.TryParseUciMove(move, out var played))
+            {
+                return null;
+            }
+
+            var after = Game.Clone();
+            after.MakeMove(played);
+            return FirstLegalMove(after);
         }
 
         bool TrySetUp(string[] setup)

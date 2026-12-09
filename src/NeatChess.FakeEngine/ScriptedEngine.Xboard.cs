@@ -7,6 +7,7 @@ public static partial class ScriptedEngine
     {
         readonly List<string> _unansweredPings = [];
         bool _san;
+        bool _force;
 
         protected override int? Hear(string[] words)
         {
@@ -20,17 +21,23 @@ public static partial class ScriptedEngine
                     break;
                 case ["new"]:
                     Game = new Game();
-                    break;
-                case ["force"] when !Script.IgnoreStop:
+                    _force = false;
                     StopThinking();
-                    AnswerPings();
+                    break;
+                case ["force"]:
+                    _force = true;
+                    if (!Script.IgnoreStop)
+                    {
+                        StopThinking();
+                        AnswerPings();
+                    }
+
                     break;
                 case ["setboard", .. var fen] when Fen.TryParse(string.Join(' ', fen), out var position):
                     Game = new Game(position!);
                     break;
                 case ["usermove", var text]:
-                    HearMove(text);
-                    break;
+                    return HearMove(text);
                 case ["ping", var number]:
                     _unansweredPings.Add(number);
                     if (!IsThinking)
@@ -42,6 +49,7 @@ public static partial class ScriptedEngine
                 case ["go"] when Script.ExitOnGo is { } exitCode:
                     return exitCode;
                 case ["go"]:
+                    _force = false;
                     StartThinking();
                     break;
                 case ["?"] when !Script.IgnoreStop:
@@ -101,12 +109,12 @@ public static partial class ScriptedEngine
             }
         }
 
-        void HearMove(string text)
+        int? HearMove(string text)
         {
             if (Script.RefuseMoves || !Game.TryParseUciMove(text, out var move))
             {
                 Say($"Illegal move: {text}");
-                return;
+                return null;
             }
 
             if (Script.GnuChess)
@@ -115,6 +123,18 @@ public static partial class ScriptedEngine
             }
 
             Game.MakeMove(move);
+            if (_force)
+            {
+                return null;
+            }
+
+            if (Script.ExitOnGo is { } exitCode)
+            {
+                return exitCode;
+            }
+
+            StartThinking();
+            return null;
         }
 
         void AnswerPings()
