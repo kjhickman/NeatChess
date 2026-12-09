@@ -93,8 +93,8 @@ sealed class Sidebar : Border
         var material = _viewer.ShownMaterial;
         var whiteToMove = _viewer.Shown.Position.WhiteToMove;
         var live = !_viewer.IsReviewing && !_viewer.Game.IsOver;
-        _white.Show(material, toMove: live && whiteToMove);
-        _black.Show(material, toMove: live && !whiteToMove);
+        _white.Show(_viewer.PlayerName(PlayerColor.White), material, toMove: live && whiteToMove);
+        _black.Show(_viewer.PlayerName(PlayerColor.Black), material, toMove: live && !whiteToMove);
         var whiteOnTop = _viewer.Bottom == PlayerColor.Black;
         Grid.SetRow(_white, whiteOnTop ? 0 : 2);
         Grid.SetRow(_black, whiteOnTop ? 2 : 0);
@@ -114,6 +114,7 @@ sealed class Sidebar : Border
         const double OverlapBetweenKinds = 5;
 
         readonly PlayerColor _side;
+        readonly TextBlock _name = new() { Name = "PlayerName", Classes = { NeatTheme.PlayerName }, TextTrimming = TextTrimming.CharacterEllipsis };
         readonly StackPanel _captured = new() { Orientation = Orientation.Horizontal };
         readonly List<PieceIcon> _icons = [];
         readonly TextBlock _lead = new() { Name = "Lead", Classes = { NeatTheme.Lead }, Margin = new Thickness(6, 0, 0, 0) };
@@ -137,7 +138,7 @@ sealed class Sidebar : Border
             var detail = new StackPanel { Orientation = Orientation.Horizontal, MinHeight = CapturedSize };
             detail.Children.AddRange([_captured, _lead]);
             var identity = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
-            identity.Children.AddRange([new TextBlock { Text = Name, Classes = { NeatTheme.PlayerName } }, detail]);
+            identity.Children.AddRange([_name, detail]);
 
             _toMove.Children.AddRange([new Ellipse { Classes = { NeatTheme.Accent } }, new TextBlock { Text = "To move", Classes = { NeatTheme.ToMove } }]);
             SetColumn(identity, 1);
@@ -145,8 +146,9 @@ sealed class Sidebar : Border
             Children.AddRange([avatar, identity, _toMove]);
         }
 
-        public void Show(Material material, bool toMove)
+        public void Show(string name, Material material, bool toMove)
         {
+            _name.Text = name;
             var taken = material.TakenBy(_side);
             while (_icons.Count < taken.Length)
             {

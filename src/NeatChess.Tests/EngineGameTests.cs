@@ -96,6 +96,42 @@ public class EngineGameTests
     }
 
     [Test]
+    public async Task PlayerRows_ShowTheEngineName()
+    {
+        using var folder = new TestFolder();
+        using var board = BoardWindow.Open(TestEngines.List(folder, ("Stockfish Test", FakeEngine.Launch("uci"))));
+        var (white, black) = (board.PlayerName("White"), board.PlayerName("Black"));
+
+        board.NewGame().Choose("Black", "Stockfish Test").Start();
+
+        using (Assert.Multiple())
+        {
+            await Assert.That((white, black)).IsEqualTo(("White", "Black"));
+            await Assert.That(board.PlayerName("White")).IsEqualTo("White");
+            await Assert.That(board.PlayerName("Black")).IsEqualTo("Stockfish Test");
+        }
+    }
+
+    [Test]
+    public async Task Status_WhileTheEngineThinks_NamesTheEngine()
+    {
+        using var folder = new TestFolder();
+        using var journal = new FakeEngine.Journal();
+        using var board = BoardWindow.Open(TestEngines.List(folder, ("Stockfish Test", Thinking(journal))));
+        board.NewGame().Choose("Black", "Stockfish Test").Start();
+        var before = board.Status;
+
+        board.Play("e2e4");
+        await journal.Heard("go");
+
+        using (Assert.Multiple())
+        {
+            await Assert.That(before).IsEqualTo("White to move");
+            await Assert.That(board.Status).IsEqualTo("Stockfish Test to move");
+        }
+    }
+
+    [Test]
     public async Task PersonPlaysBlack_BoardStartsFlippedAndTheEngineOpens()
     {
         using var folder = new TestFolder();
