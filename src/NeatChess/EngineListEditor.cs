@@ -46,6 +46,11 @@ sealed class EngineListEditor : IDisposable
         var problem => throw new InvalidOperationException($"No sentence for {problem}."),
     };
 
+    /// <summary>The options the option table shows: all but a UCI engine's Ponder option, which each game sets.</summary>
+    public static IEnumerable<EngineOption> ShownOptions(EngineEntry entry) =>
+        entry.Options.Where(option =>
+            entry.Launch.Protocol != EngineProtocol.Uci || !string.Equals(option.Name, Uci.PonderOption, StringComparison.OrdinalIgnoreCase));
+
     public void Select(Guid? id)
     {
         if (id == _selected)

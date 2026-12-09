@@ -11,6 +11,19 @@ public class EngineGameTests
 
     static bool HasBothMoves(string row) => row.Split(' ').Length == 3;
 
+    static BoardWindow AgainstPonderingBlack(TestFolder folder, EngineLaunch launch)
+    {
+        var board = BoardWindow.Open(TestEngines.List(folder, ("Fake", launch)));
+        board.NewGame().Choose("Black", "Fake").TogglePonder("Black").Start();
+        return board;
+    }
+
+    static string GuessedReply(FakeEngine.Journal journal) =>
+        journal.Received.Last(line => line.StartsWith("position ", StringComparison.Ordinal)).Split(' ')[^1];
+
+    static string[] HeardSincePondering(FakeEngine.Journal journal) =>
+        [.. journal.Received.SkipWhile(line => !line.StartsWith("go ponder", StringComparison.Ordinal)).Skip(1)];
+
     [Test]
     [Arguments("uci")]
     [Arguments("xboard")]
@@ -284,5 +297,143 @@ public class EngineGameTests
         board.Dispose();
 
         await Assert.That(journal.EngineIsRunning).IsFalse();
+    }
+
+    [Test]
+    public async Task Ponder_PersonPlaysTheGuess_EngineHearsPonderhitAndAnswers()
+    {
+        using var folder = new TestFolder();
+        using var journal = new FakeEngine.Journal();
+        using var board = AgainstPonderingBlack(folder, FakeEngine.Launch("uci", "--log", journal.Path));
+        board.Play("e2e4");
+        await board.EnginesSettled();
+        await journal.Heard("go ponder");
+
+        board.Play(GuessedReply(journal));
+        await journal.Heard("ponderhit");
+        await board.EnginesSettled();
+
+        using (Assert.Multiple())
+        {
+            await Assert.That(HeardSincePondering(journal)).DoesNotContain("stop");
+            await Assert.That(board.MoveRows.Length).IsEqualTo(2);
+            await Assert.That(board.MoveRows.All(HasBothMoves)).IsTrue();
+        }
+    }
+
+    [Test]
+    public async Task Ponder_PersonPlaysAnotherMove_EngineStopsAndSearchesAfresh()
+    {
+        using var folder = new TestFolder();
+        using var journal = new FakeEngine.Journal();
+        using var board = AgainstPonderingBlack(folder, FakeEngine.Launch("uci", "--log", journal.Path));
+        board.Play("e2e4");
+        await board.EnginesSettled();
+        await journal.Heard("go ponder");
+
+        board.Play(GuessedReply(journal) == "d2d4" ? "g1f3" : "d2d4");
+        await board.EnginesSettled();
+        var heard = HeardSincePondering(journal);
+        var stop = Array.IndexOf(heard, "stop");
+
+        using (Assert.Multiple())
+        {
+            await Assert.That(heard).DoesNotContain("ponderhit");
+            await Assert.That(stop).IsGreaterThanOrEqualTo(0);
+            await Assert.That(heard.Skip(stop + 1).Any(line => line.StartsWith("go movetime", StringComparison.Ordinal))).IsTrue();
+            await Assert.That(board.MoveRows.Length).IsEqualTo(2);
+            await Assert.That(board.MoveRows.All(HasBothMoves)).IsTrue();
+        }
+    }
+
+    [Test]
+    public async Task TakeBack_WhileTheEnginePonders_StopsIt()
+    {
+        using var folder = new TestFolder();
+        using var journal = new FakeEngine.Journal();
+        using var board = AgainstPonderingBlack(folder, FakeEngine.Launch("uci", "--log", journal.Path));
+        board.Play("e2e4");
+        await board.EnginesSettled();
+        await journal.Heard("go ponder");
+
+        board.Undo();
+        await board.EnginesSettled();
+
+        using (Assert.Multiple())
+        {
+            await Assert.That(HeardSincePondering(journal)).Contains("stop");
+            await Assert.That(board.MoveRows).IsEmpty();
+            await Assert.That(board.Status).IsEqualTo("White to move");
+        }
+    }
+
+    [Test]
+    public async Task Resign_WhileTheEnginePonders_StopsIt()
+    {
+        using var folder = new TestFolder();
+        using var journal = new FakeEngine.Journal();
+        using var board = AgainstPonderingBlack(folder, FakeEngine.Launch("uci", "--log", journal.Path));
+        board.Play("e2e4");
+        await board.EnginesSettled();
+        await journal.Heard("go ponder");
+
+        board.Choose("Resign");
+        await board.EnginesSettled();
+
+        using (Assert.Multiple())
+        {
+            await Assert.That(HeardSincePondering(journal)).Contains("stop");
+            await Assert.That(board.Status).IsEqualTo("White resigned, Black wins");
+        }
+    }
+
+    [Test]
+    public async Task Ponder_Unchecked_UciEngineNeverPonders()
+    {
+        using var folder = new TestFolder();
+        using var journal = new FakeEngine.Journal();
+        using var board = BoardWindow.Open(TestEngines.List(folder, ("Fake", FakeEngine.Launch("uci", "--log", journal.Path))));
+        board.NewGame().Choose("Black", "Fake").Start();
+
+        board.Play("e2e4");
+        await board.EnginesSettled();
+        board.Play("d2d4");
+        await board.EnginesSettled();
+
+        using (Assert.Multiple())
+        {
+            await Assert.That(journal.Received.Any(line => line.Contains("ponder", StringComparison.OrdinalIgnoreCase))).IsFalse();
+            await Assert.That(board.MoveRows.All(HasBothMoves)).IsTrue();
+        }
+    }
+
+    [Test]
+    [Arguments(true, "hard", "easy")]
+    [Arguments(false, "easy", "hard")]
+    public async Task Ponder_XboardEngine_StartsHardOnlyWhenChecked(bool ponders, string heard, string unheard)
+    {
+        using var folder = new TestFolder();
+        using var journal = new FakeEngine.Journal();
+        using var board = BoardWindow.Open(TestEngines.List(folder, ("Fake", FakeEngine.Launch("xboard", "--log", journal.Path))));
+        var setup = board.NewGame().Choose("Black", "Fake");
+        if (ponders)
+        {
+            setup.TogglePonder("Black");
+        }
+
+        setup.Start();
+
+        board.Play("e2e4");
+        await board.EnginesSettled();
+        board.Play("d2d4");
+        await board.EnginesSettled();
+
+        using (Assert.Multiple())
+        {
+            await Assert.That(journal.Received).Contains(heard);
+            await Assert.That(journal.Received).DoesNotContain(unheard);
+            await Assert.That(board.MoveRows.Length).IsEqualTo(2);
+            await Assert.That(board.MoveRows.All(HasBothMoves)).IsTrue();
+        }
     }
 }

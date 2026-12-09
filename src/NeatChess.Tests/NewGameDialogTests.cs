@@ -53,6 +53,61 @@ public class NewGameDialogTests
     }
 
     [Test]
+    public async Task Choose_AnEngine_OffersPonderingOffAndOnlyForThatSide()
+    {
+        using var folder = new TestFolder();
+        using var board = BoardWindow.Open(TestEngines.List(folder, ("Stockfish", FakeEngine.Launch("uci"))));
+        var dialog = board.NewGame();
+        var before = dialog.ShowsPonder("Black");
+
+        dialog.Choose("Black", "Stockfish");
+
+        using (Assert.Multiple())
+        {
+            await Assert.That(before).IsFalse();
+            await Assert.That(dialog.ShowsPonder("Black")).IsTrue();
+            await Assert.That(dialog.Ponders("Black")).IsFalse();
+            await Assert.That(dialog.ShowsPonder("White")).IsFalse();
+        }
+    }
+
+    [Test]
+    public async Task Choose_PersonAfterPondering_HidesTheBoxAndAnEngineAgainStartsOff()
+    {
+        using var folder = new TestFolder();
+        using var board = BoardWindow.Open(TestEngines.List(folder, ("Stockfish", FakeEngine.Launch("uci"))));
+        var dialog = board.NewGame().Choose("White", "Stockfish").TogglePonder("White");
+        var checkedBox = dialog.Ponders("White");
+
+        dialog.Choose("White", "Person");
+        var hidden = !dialog.ShowsPonder("White");
+        dialog.Choose("White", "Stockfish");
+
+        using (Assert.Multiple())
+        {
+            await Assert.That((checkedBox, hidden)).IsEqualTo((true, true));
+            await Assert.That(dialog.Ponders("White")).IsFalse();
+        }
+    }
+
+    [Test]
+    public async Task Rematch_AfterAPonderingEngine_KeepsTheBoxChecked()
+    {
+        using var folder = new TestFolder();
+        using var board = BoardWindow.Open(TestEngines.List(folder, ("Stockfish", FakeEngine.Launch("uci"))));
+        board.NewGame().Choose("Black", "Stockfish").TogglePonder("Black").Start();
+
+        var rematch = board.NewGame();
+
+        using (Assert.Multiple())
+        {
+            await Assert.That(rematch.Chosen("Black")).IsEqualTo("Stockfish");
+            await Assert.That(rematch.ShowsPonder("Black")).IsTrue();
+            await Assert.That(rematch.Ponders("Black")).IsTrue();
+        }
+    }
+
+    [Test]
     public async Task Cancel_AfterMoves_KeepsTheGame()
     {
         using var board = BoardWindow.Open();
