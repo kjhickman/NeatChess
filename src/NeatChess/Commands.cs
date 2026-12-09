@@ -67,8 +67,8 @@ static class Commands
 
     public static readonly Command[] All =
     [
-        NewGame = new("New Game", Shortcut.Chord(Key.N), Icon.SquarePen, MenuSection.Game, ToolbarGroup.Game,
-            viewer => viewer.Game.CanStartNewGame, Sync(viewer => viewer.Game.NewGame(Players.TwoPeople))),
+        NewGame = new("New Game…", Shortcut.Chord(Key.N), Icon.SquarePen, MenuSection.Game, ToolbarGroup.Game,
+            Always, SetUpGame),
         new("Take Back", Shortcut.Platform(hotkeys => hotkeys.Undo), Icon.Undo, MenuSection.Game, ToolbarGroup.Board,
             viewer => viewer.Game.CanTakeBack, Sync(viewer => viewer.Game.TakeBack())),
         new("Flip Board", Shortcut.Plain(Key.F), Icon.ArrowDownUp, MenuSection.Board, ToolbarGroup.Board,
@@ -110,6 +110,15 @@ static class Commands
 
     static async Task PasteFrom(CommandContext context) =>
         context.Viewer.Paste(context.Clipboard is { } clipboard ? await clipboard.TryGetTextAsync() : null);
+
+    static async Task SetUpGame(CommandContext context)
+    {
+        var setup = new GameSetup(context.Engines, context.Viewer.Game.Players);
+        if (await new NewGameWindow(setup).ShowDialog<Players?>(context.Window) is { } players)
+        {
+            context.Viewer.Game.NewGame(players);
+        }
+    }
 
     static Task ShowEngines(CommandContext context) =>
         new EnginesWindow(new EngineListEditor(context.Engines)).ShowDialog(context.Window);

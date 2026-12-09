@@ -184,11 +184,13 @@ public class EndingTests
         board.Play("e2e4");
         board.Choose("Resign");
 
-        board.ClickTool("New Game");
+        board.ClickTool("New Game…");
+        NewGameDialog.Of(board).Start();
         var frame = board.Capture();
 
         using (Assert.Multiple())
         {
+            await Assert.That(board.Flipped).IsTrue();
             await Assert.That(board.Status).IsEqualTo("White to move");
             await Assert.That(board.CanChoose("Resign")).IsTrue();
             await Assert.That(board.IsToolEnabled("Take Back")).IsFalse();

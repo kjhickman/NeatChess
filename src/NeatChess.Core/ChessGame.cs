@@ -8,7 +8,6 @@ using ChessLite.State;
 sealed class ChessGame
 {
     static readonly Position StandardStart = new Game().Position.Clone();
-    static readonly string StandardFen = Fen.Format(StandardStart);
 
     Game _game;
     Position _initial;
@@ -39,8 +38,6 @@ sealed class ChessGame
     public bool IsOver => _result is not null;
 
     public bool CanTakeBack => TakeBackTarget is not null;
-
-    public bool CanStartNewGame => _result is { IsDeclared: true } || PlyCount > 0 || Fen.Format(_initial) != StandardFen;
 
     /// <summary>
     /// The side <see cref="Resign"/> resigns: the side to move when both sides are people, the person's side when one is, and null

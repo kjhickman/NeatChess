@@ -11,7 +11,7 @@ sealed class ChessWindow : Window
 {
     static readonly TimeSpan ToastLifetime = TimeSpan.FromSeconds(4);
 
-    readonly GameViewer _viewer = new(new ChessGame());
+    readonly GameViewer _viewer;
     readonly TextBlock _status = new() { Name = "Status", Classes = { NeatTheme.Subtitle } };
     readonly TextBlock _notice = new() { Name = "Notice" };
     readonly Border _toast = new() { Name = "Toast", Classes = { NeatTheme.Toast }, IsHitTestVisible = false };
@@ -32,6 +32,9 @@ sealed class ChessWindow : Window
         TransparencyLevelHint = chrome.Backdrops;
         Background = Brushes.Transparent;
 
+        var game = new ChessGame();
+        var seats = new EngineSeats(game);
+        _viewer = new GameViewer(game, seats);
         var board = new Board(_viewer);
         var commands = new CommandSet(this, _viewer, board, engines);
         var canvas = new Border { Classes = { NeatTheme.Canvas } };
@@ -43,7 +46,11 @@ sealed class ChessWindow : Window
         _toast.VerticalAlignment = VerticalAlignment.Bottom;
         _toast.Margin = new Thickness(0, 0, 0, 26);
         _toastTimer.Tick += (_, _) => HideToast();
-        Closed += (_, _) => _toastTimer.Stop();
+        Closed += (_, _) =>
+        {
+            _toastTimer.Stop();
+            seats.DisposeAsync().AsTask().Wait();
+        };
 
         var layout = new Grid
         {
@@ -63,6 +70,8 @@ sealed class ChessWindow : Window
         _viewer.Changed += Refresh;
         Refresh();
     }
+
+    public GameViewer Viewer => _viewer;
 
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {

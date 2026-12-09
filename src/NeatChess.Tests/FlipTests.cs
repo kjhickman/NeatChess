@@ -19,6 +19,7 @@ public class FlipTests
 
         using (Assert.Multiple())
         {
+            await Assert.That(board.Flipped).IsTrue();
             await Assert.That(flipped.Piece("a1")).IsEquivalentTo(start.Piece("a1"), CollectionOrdering.Matching);
             await Assert.That(flipped.Piece("e8")).IsEquivalentTo(start.Piece("e8"), CollectionOrdering.Matching);
         }
@@ -32,7 +33,11 @@ public class FlipTests
         board.Flip();
         board.Drag("e2", "e4");
 
-        await Assert.That(board.Status).IsEqualTo("Black to move");
+        using (Assert.Multiple())
+        {
+            await Assert.That(board.Flipped).IsTrue();
+            await Assert.That(board.Status).IsEqualTo("Black to move");
+        }
     }
 
     [Test]
@@ -43,7 +48,11 @@ public class FlipTests
         board.Flip();
         board.Play("g1f3");
 
-        await Assert.That(board.Status).IsEqualTo("Black to move");
+        using (Assert.Multiple())
+        {
+            await Assert.That(board.Flipped).IsTrue();
+            await Assert.That(board.Status).IsEqualTo("Black to move");
+        }
     }
 
     [Test]
@@ -75,7 +84,11 @@ public class FlipTests
         board.Flip();
         var frame = board.Capture();
 
-        await Assert.That(frame.Piece("a1")).IsEquivalentTo(start.Piece("a1"), CollectionOrdering.Matching);
+        using (Assert.Multiple())
+        {
+            await Assert.That(board.Flipped).IsFalse();
+            await Assert.That(frame.Piece("a1")).IsEquivalentTo(start.Piece("a1"), CollectionOrdering.Matching);
+        }
     }
 
     [Test]
@@ -89,6 +102,10 @@ public class FlipTests
         board.Type(Key.F, modifiers);
         var frame = board.Capture();
 
-        await Assert.That(frame.Piece("a1")).IsEquivalentTo(start.Piece("a1"), CollectionOrdering.Matching);
+        using (Assert.Multiple())
+        {
+            await Assert.That(board.Flipped).IsFalse();
+            await Assert.That(frame.Piece("a1")).IsEquivalentTo(start.Piece("a1"), CollectionOrdering.Matching);
+        }
     }
 }

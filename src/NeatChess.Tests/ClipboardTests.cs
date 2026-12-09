@@ -281,20 +281,21 @@ public class ClipboardTests
     }
 
     [Test]
-    public async Task NewGame_AfterFenPaste_IsEnabled()
+    public async Task NewGame_AfterFenPaste_StartsFromTheStandardPosition()
     {
         using var board = await OpenWithClipboard(BlackToMove);
         board.Paste();
-        var (newGame, takeback) = (board.IsToolEnabled("New Game"), board.IsToolEnabled("Take Back"));
+        var takeback = board.IsToolEnabled("Take Back");
 
-        board.ClickTool("New Game");
+        board.ClickTool("New Game…");
+        NewGameDialog.Of(board).Start();
+        board.Choose("Copy Position (FEN)");
 
         using (Assert.Multiple())
         {
-            await Assert.That(newGame).IsTrue();
             await Assert.That(takeback).IsFalse();
             await Assert.That(board.Status).IsEqualTo("White to move");
-            await Assert.That(board.IsToolEnabled("New Game")).IsFalse();
+            await Assert.That(await board.ReadClipboard()).IsEqualTo("rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1");
         }
     }
 }

@@ -16,30 +16,26 @@ public class PanelTests
     }
 
     [Test]
-    public async Task Open_TakebackAndNewGameDisabled()
+    public async Task Open_TakebackDisabledNewGameEnabled()
     {
         using var board = BoardWindow.Open();
 
         using (Assert.Multiple())
         {
             await Assert.That(board.IsToolEnabled("Take Back")).IsFalse();
-            await Assert.That(board.IsToolEnabled("New Game")).IsFalse();
+            await Assert.That(board.IsToolEnabled("New Game…")).IsTrue();
             await Assert.That(board.IsToolEnabled("Flip Board")).IsTrue();
         }
     }
 
     [Test]
-    public async Task Play_EnablesTakebackAndNewGame()
+    public async Task Play_EnablesTakeback()
     {
         using var board = BoardWindow.Open();
 
         board.Play("e2e4");
 
-        using (Assert.Multiple())
-        {
-            await Assert.That(board.IsToolEnabled("Take Back")).IsTrue();
-            await Assert.That(board.IsToolEnabled("New Game")).IsTrue();
-        }
+        await Assert.That(board.IsToolEnabled("Take Back")).IsTrue();
     }
 
     [Test]
@@ -68,14 +64,15 @@ public class PanelTests
         var start = board.Capture();
         board.Play("e2e4");
 
-        board.ClickTool("New Game");
+        board.ClickTool("New Game…");
+        NewGameDialog.Of(board).Start();
         var frame = board.Capture();
 
         using (Assert.Multiple())
         {
             await Assert.That(board.Status).IsEqualTo("White to move");
             await Assert.That(frame.Piece("e2")).IsEquivalentTo(start.Piece("e2"), CollectionOrdering.Matching);
-            await Assert.That(board.IsToolEnabled("New Game")).IsFalse();
+            await Assert.That(board.IsToolEnabled("Take Back")).IsFalse();
         }
     }
 
@@ -90,6 +87,7 @@ public class PanelTests
 
         using (Assert.Multiple())
         {
+            await Assert.That(board.Flipped).IsTrue();
             await Assert.That(flipped.Piece("a1")).IsEquivalentTo(start.Piece("a1"), CollectionOrdering.Matching);
             await Assert.That(flipped.Piece("e8")).IsEquivalentTo(start.Piece("e8"), CollectionOrdering.Matching);
         }
@@ -105,7 +103,11 @@ public class PanelTests
         board.Flip();
         var flipped = board.Capture();
 
-        await Assert.That(flipped.Piece("a1")).IsEquivalentTo(start.Piece("a1"), CollectionOrdering.Matching);
+        using (Assert.Multiple())
+        {
+            await Assert.That(board.Flipped).IsTrue();
+            await Assert.That(flipped.Piece("a1")).IsEquivalentTo(start.Piece("a1"), CollectionOrdering.Matching);
+        }
     }
 
     [Test]

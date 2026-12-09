@@ -72,6 +72,7 @@ public class ResultTests
         board.Play(FoolsMate);
 
         board.ClickButton("New game");
+        NewGameDialog.Of(board).Start();
 
         using (Assert.Multiple())
         {

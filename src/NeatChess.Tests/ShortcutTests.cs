@@ -103,7 +103,7 @@ public class ShortcutTests
         var start = board.Capture();
         board.Play("e2e4");
 
-        board.NewGame();
+        board.NewGame().Start();
         var frame = board.Capture();
 
         using (Assert.Multiple())
@@ -122,7 +122,7 @@ public class ShortcutTests
 
         board.Press(Center("e2"));
         board.MoveTo(Center("e3"));
-        board.NewGame();
+        board.NewGame().Cancel();
         board.Release(Center("e4"));
 
         await Assert.That(board.Status).IsEqualTo("White to move");
