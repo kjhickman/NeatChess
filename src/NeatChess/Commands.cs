@@ -68,7 +68,7 @@ static class Commands
     public static readonly Command[] All =
     [
         NewGame = new("New Game", Shortcut.Chord(Key.N), Icon.SquarePen, MenuSection.Game, ToolbarGroup.Game,
-            viewer => viewer.Game.CanStartNewGame, Sync(viewer => viewer.Game.NewGame())),
+            viewer => viewer.Game.CanStartNewGame, Sync(viewer => viewer.Game.NewGame(Players.TwoPeople))),
         new("Take Back", Shortcut.Platform(hotkeys => hotkeys.Undo), Icon.Undo, MenuSection.Game, ToolbarGroup.Board,
             viewer => viewer.Game.CanTakeBack, Sync(viewer => viewer.Game.TakeBack())),
         new("Flip Board", Shortcut.Plain(Key.F), Icon.ArrowDownUp, MenuSection.Board, ToolbarGroup.Board,

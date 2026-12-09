@@ -129,7 +129,7 @@ sealed class GameViewer
         _ => throw new InvalidOperationException($"No verdict for {Game.Result.Reason}."),
     };
 
-    void OnGameChanged()
+    void OnGameChanged(GameChange change)
     {
         _pinned = null;
         _resultDismissed = false;

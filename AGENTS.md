@@ -8,7 +8,8 @@ The game and the code that runs engines are in `src/NeatChess.Core/`, the app is
 
 `NeatChess.Core` has no Avalonia reference, so game code can't reach a control or a window. It holds no text the user reads.
 
-- `ChessGame.cs` owns the ChessLite `Game`, its plies, and its result, and every operation that changes them. It raises `Changed` once per change. It holds no view state. Its `Turn` is the only way to play a move.
+- `ChessGame.cs` owns the ChessLite `Game`, its plies, its result, and its players, and every operation that changes them. It raises `Changed` once per change, with the `GameChange` from `GameChange.cs` that says what kind of change it was. It holds no view state. Its `Turn` is the only way to play a move, and only a person to move can take one. The rules that depend on who plays live here too: Take Back returns to a person's turn, Resign resigns a person, and only a person claims a draw.
+- `Player.cs` holds who plays each side. A `Player` is a `Person` or an `EnginePlayer` with its saved `EngineEntry`, and `Players` is the pair. Only `ChessGame.NewGame` replaces a game's players.
 - `GameResult.cs` records how a game ended as a winner and a reason. A declared result, such as a resignation, a draw claim, or a pasted PGN result, can be taken back without undoing a move.
 - `Material.cs` counts the captured pieces and the material lead up to a ply.
 
@@ -38,6 +39,8 @@ The game and the code that runs engines are in `src/NeatChess.Core/`, the app is
 `NeatChess.Tests` holds TUnit tests that drive a real `ChessWindow` in a headless, Skia-rendered window. `BoardWindow` sends real pointer and key input and finds controls the way a user does: by accessible name or menu header. `Frame` reads the pixels.
 
 `EnginesDialog` drives the Engines dialog the same way, after opening it from the More menu. `BoardWindow.Open` gives each window an engine list in a fresh temporary folder unless a test passes its own, so no test reads or writes the user's engine list.
+
+`PlayerRuleTests` check the player rules on `ChessGame` alone, with no window and no engine process.
 
 `EngineTests` run `Engine` against `NeatChess.FakeEngine` as a real process, which `FakeEngine.Launch` starts through the dotnet host that runs the tests. The fake plays ChessLite's first legal move, and its flags script each misbehavior a test needs. `ProtocolTests` feed the parsers lines that Stockfish and GNU Chess wrote. No test needs an installed engine.
 
