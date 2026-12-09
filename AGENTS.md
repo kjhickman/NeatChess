@@ -4,13 +4,19 @@ A cross-platform chess GUI for the desktop. Built with Avalonia.
 
 ## Where things live
 
-The game is in `src/NeatChess.Core/`, the app that shows it is in `src/NeatChess/`, and the tests are in `src/NeatChess.Tests/`. `NeatChess.slnx` at the repository root builds every project.
+The game and the code that runs engines are in `src/NeatChess.Core/`, the app is in `src/NeatChess/`, and the tests are in `src/NeatChess.Tests/`. `src/NeatChess.FakeEngine/` is a scripted engine that only the tests run. `NeatChess.slnx` at the repository root builds every project.
 
 `NeatChess.Core` has no Avalonia reference, so game code can't reach a control or a window. It holds no text the user reads.
 
 - `ChessGame.cs` owns the ChessLite `Game`, its plies, and its result, and every operation that changes them. It raises `Changed` once per change. It holds no view state. Its `Turn` is the only way to play a move.
 - `GameResult.cs` records how a game ended as a winner and a reason. A declared result, such as a resignation, a draw claim, or a pasted PGN result, can be taken back without undoing a move.
 - `Material.cs` counts the captured pieces and the material lead up to a ply.
+
+`NeatChess.Core/Engines/` runs UCI and xboard engines.
+
+- `Engine.cs` is the only way to start an engine, ask it for a move, stop it, and end it. A caller never branches on the protocol. `Engine.Process.cs` is the engine process as a pipe of lines, and it puts a timeout on every wait. `Engine.Uci.cs` and `Engine.Xboard.cs` hold each protocol's conversation. All three are private to `Engine`, so no other code starts an engine process.
+- `Uci.cs` and `Xboard.cs` format the commands and parse the lines as pure functions. They hold no process and no state, so they can move into a package as files. `EngineOption.cs`, `Thinking.cs`, `SearchLimit.cs`, and `EngineNotation.cs` hold the values both protocols share.
+- `EngineLaunch.cs`, `EngineReply.cs`, and `EngineException.cs` hold what a caller passes to `Engine` and what it gets back. `EngineFailure` says why a call failed. The app turns each value into a sentence.
 
 `NeatChess` holds everything the user sees.
 
@@ -28,6 +34,8 @@ The game is in `src/NeatChess.Core/`, the app that shows it is in `src/NeatChess
 - The root `NOTICE` holds the BSD attribution for the piece art and the ISC and MIT notices for the icons. It ships with every publish.
 
 `NeatChess.Tests` holds TUnit tests that drive a real `ChessWindow` in a headless, Skia-rendered window. `BoardWindow` sends real pointer and key input and finds controls the way a user does: by accessible name or menu header. `Frame` reads the pixels.
+
+`EngineTests` run `Engine` against `NeatChess.FakeEngine` as a real process, which `FakeEngine.Launch` starts through the dotnet host that runs the tests. The fake plays ChessLite's first legal move, and its flags script each misbehavior a test needs. `ProtocolTests` feed the parsers lines that Stockfish and GNU Chess wrote. No test needs an installed engine.
 
 ## ChessLite
 

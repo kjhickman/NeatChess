@@ -30,6 +30,32 @@ public class FakeEngineTests
         }
     }
 
+    [Test]
+    public async Task Xboard_MovesAndGo_AnswersWithTheFirstLegalMove()
+    {
+        using var fake = Start(FakeEngine.Launch("xboard"));
+        var game = new Game();
+        game.MakeUciMove("e2e4");
+
+        fake.StandardInput.WriteLine("xboard");
+        fake.StandardInput.WriteLine("protover 2");
+        var declared = await ReadThrough(fake, line => line == "feature done=1");
+        fake.StandardInput.WriteLine("new");
+        fake.StandardInput.WriteLine("force");
+        fake.StandardInput.WriteLine("usermove e2e4");
+        fake.StandardInput.WriteLine("go");
+        var answer = await ReadThrough(fake, line => line.StartsWith("move"));
+        fake.StandardInput.WriteLine("quit");
+        await fake.WaitForExitAsync().WaitAsync(FakeEngine.Patience);
+
+        using (Assert.Multiple())
+        {
+            await Assert.That(declared).Contains("feature option=\"Hash -spin 16 1 1024\"");
+            await Assert.That(answer[^1]).IsEqualTo($"move {FirstLegalMove(game)}");
+            await Assert.That(fake.ExitCode).IsEqualTo(0);
+        }
+    }
+
     static Process Start(EngineLaunch launch) =>
         Process.Start(new ProcessStartInfo(launch.Command, launch.Arguments)
         {
