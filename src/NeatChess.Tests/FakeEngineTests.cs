@@ -1,0 +1,60 @@
+using System.Diagnostics;
+using ChessLite;
+using ChessLite.Movement;
+
+namespace NeatChess.Tests;
+
+public class FakeEngineTests
+{
+    [Test]
+    public async Task Uci_PositionAndGo_AnswersWithTheFirstLegalMove()
+    {
+        using var fake = Start(FakeEngine.Launch("uci"));
+        var game = new Game();
+        game.MakeUciMove("e2e4");
+
+        fake.StandardInput.WriteLine("uci");
+        var declared = await ReadThrough(fake, line => line == "uciok");
+        fake.StandardInput.WriteLine("position startpos moves e2e4");
+        fake.StandardInput.WriteLine("go movetime 50");
+        var answer = await ReadThrough(fake, line => line.StartsWith("bestmove"));
+        fake.StandardInput.WriteLine("quit");
+        await fake.WaitForExitAsync().WaitAsync(FakeEngine.Patience);
+
+        using (Assert.Multiple())
+        {
+            await Assert.That(declared).Contains("id name Fake");
+            await Assert.That(declared).Contains("option name Hash type spin default 16 min 1 max 1024");
+            await Assert.That(answer[^1]).IsEqualTo($"bestmove {FirstLegalMove(game)}");
+            await Assert.That(fake.ExitCode).IsEqualTo(0);
+        }
+    }
+
+    static Process Start(EngineLaunch launch) =>
+        Process.Start(new ProcessStartInfo(launch.Command, launch.Arguments)
+        {
+            WorkingDirectory = launch.WorkingDirectory,
+            RedirectStandardInput = true,
+            RedirectStandardOutput = true,
+            UseShellExecute = false,
+        })!;
+
+    static async Task<List<string>> ReadThrough(Process fake, Func<string, bool> last)
+    {
+        var lines = new List<string>();
+        do
+        {
+            lines.Add(await fake.StandardOutput.ReadLineAsync().WaitAsync(FakeEngine.Patience) ?? throw new EndOfStreamException());
+        }
+        while (!last(lines[^1]));
+
+        return lines;
+    }
+
+    static Move FirstLegalMove(Game game)
+    {
+        Span<Move> moves = stackalloc Move[218];
+        game.WriteLegalMoves(moves);
+        return moves[0];
+    }
+}
