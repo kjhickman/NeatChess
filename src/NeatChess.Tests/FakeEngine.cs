@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Runtime.InteropServices;
 
 namespace NeatChess.Tests;
@@ -5,6 +6,8 @@ namespace NeatChess.Tests;
 static class FakeEngine
 {
     public static readonly TimeSpan Patience = TimeSpan.FromSeconds(10);
+
+    public static readonly EngineTimeouts Timeouts = EngineTimeouts.Default with { Quit = TimeSpan.FromMilliseconds(500) };
 
     static readonly string Host = Path.GetFullPath(Path.Combine(
         RuntimeEnvironment.GetRuntimeDirectory(), "..", "..", "..", OperatingSystem.IsWindows() ? "dotnet.exe" : "dotnet"));
@@ -21,4 +24,67 @@ static class FakeEngine
             string.Join(' ', ((string[])[Program, "--protocol", protocol, .. script]).Select(argument => $"\"{argument}\"")),
             AppContext.BaseDirectory,
             Enum.Parse<EngineProtocol>(protocol, ignoreCase: true));
+
+    /// <summary>
+    /// The file a fake started with <c>--log</c> writes while it runs: its process id, then every line it receives.
+    /// </summary>
+    public sealed class Journal : IDisposable
+    {
+        public string Path { get; } = System.IO.Path.Combine(System.IO.Path.GetTempPath(), $"neatchess-fake-{Guid.NewGuid():N}.log");
+
+        public string[] Received => Lines[1..];
+
+        public bool EngineIsRunning
+        {
+            get
+            {
+                try
+                {
+                    using var engine = Process.GetProcessById(int.Parse(Lines[0]));
+                    return !engine.HasExited;
+                }
+                catch (ArgumentException)
+                {
+                    return false;
+                }
+            }
+        }
+
+        string[] Lines
+        {
+            get
+            {
+                if (!File.Exists(Path))
+                {
+                    return [];
+                }
+
+                using var file = new FileStream(Path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+                using var reader = new StreamReader(file);
+                var text = reader.ReadToEnd();
+                return [.. text[..(text.LastIndexOf('\n') + 1)].Split('\n', StringSplitOptions.RemoveEmptyEntries).Select(line => line.TrimEnd('\r'))];
+            }
+        }
+
+        public Task EngineStarted() => Until(() => Lines.Length > 0);
+
+        public void KillEngine()
+        {
+            using var engine = Process.GetProcessById(int.Parse(Lines[0]));
+            engine.Kill();
+        }
+
+        public Task Heard(string command) => Until(() => Received.Any(line => line.StartsWith(command, StringComparison.Ordinal)));
+
+        public void Dispose() => File.Delete(Path);
+
+        static async Task Until(Func<bool> seen)
+        {
+            using var patience = new CancellationTokenSource(Patience);
+            while (!seen())
+            {
+                await Task.Delay(10, patience.Token);
+            }
+        }
+    }
 }

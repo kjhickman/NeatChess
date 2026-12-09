@@ -8,3 +8,20 @@ enum EngineProtocol : byte
 /// <see cref="WorkingDirectory"/> means the folder that holds <see cref="Command"/>, because engines load nets and books relative to it.
 /// </summary>
 sealed record EngineLaunch(string Command, string Arguments, string WorkingDirectory, EngineProtocol Protocol);
+
+sealed record EngineIdentity(string Name, string? Author, IReadOnlyList<EngineOption> Options);
+
+/// <summary>
+/// Bounds on every wait inside <see cref="Engine"/>. A wait that reaches its bound kills the engine and fails with the matching
+/// <see cref="EngineFailure"/>. <see cref="SearchGrace"/> is the exception: a search that runs that far past its move time is told
+/// to move now, and <see cref="Stop"/> then bounds its answer.
+/// </summary>
+sealed record EngineTimeouts(TimeSpan Handshake, TimeSpan Ready, TimeSpan Stop, TimeSpan Quit, TimeSpan SearchGrace)
+{
+    public static readonly EngineTimeouts Default = new(
+        Handshake: TimeSpan.FromSeconds(10),
+        Ready: TimeSpan.FromSeconds(30),
+        Stop: TimeSpan.FromSeconds(5),
+        Quit: TimeSpan.FromSeconds(2),
+        SearchGrace: TimeSpan.FromSeconds(5));
+}
