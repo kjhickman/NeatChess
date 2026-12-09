@@ -15,6 +15,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\NeatChess\NeatChess.csproj" />
+    <ProjectReference Include="..\NeatChess.FakeEngine\NeatChess.FakeEngine.csproj" />
   </ItemGroup>
 
 </Project>
