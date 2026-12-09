@@ -17,7 +17,7 @@ sealed class ChessWindow : Window
     readonly Border _toast = new() { Name = "Toast", Classes = { NeatTheme.Toast }, IsHitTestVisible = false };
     readonly DispatcherTimer _toastTimer = new() { Interval = ToastLifetime };
 
-    public ChessWindow()
+    public ChessWindow(EngineList engines)
     {
         Title = "NeatChess";
         Width = 1000;
@@ -32,7 +32,7 @@ sealed class ChessWindow : Window
         Background = Brushes.Transparent;
 
         var board = new Board(_viewer);
-        var commands = new CommandSet(this, _viewer, board);
+        var commands = new CommandSet(this, _viewer, board, engines);
         var canvas = new Border { Classes = { NeatTheme.Canvas } };
         var sidebar = new Sidebar(_viewer, commands) { Padding = new Thickness(14, chrome.TitleBarHeight, 14, 14) };
         var titleBar = TitleBar(chrome, commands.Toolbar);

@@ -50,13 +50,16 @@ sealed class BoardWindow : IDisposable
 
     public int HighlightedPly => Array.FindIndex(MoveCells, cell => cell.IsChecked == true) + 1;
 
-    public static BoardWindow Open()
+    public static BoardWindow Open(EngineList? engines = null)
     {
-        var window = new ChessWindow();
+        var window = new ChessWindow(engines ?? ThrowawayEngineList());
         window.Show();
         Dispatcher.UIThread.RunJobs();
         return new BoardWindow(window);
     }
+
+    static EngineList ThrowawayEngineList() =>
+        EngineList.Load(Path.Combine(Path.GetTempPath(), "NeatChess.Tests", Guid.NewGuid().ToString("N"), "engines.json"));
 
     public static Point Center(string square, bool flipped = false) => flipped
         ? new(('h' - square[0] + 0.5) * Cell, (square[1] - '1' + 0.5) * Cell)

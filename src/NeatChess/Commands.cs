@@ -42,6 +42,11 @@ readonly struct Shortcut
     IReadOnlyList<KeyGesture> Gestures(PlatformHotkeyConfiguration hotkeys) => _gestures?.Invoke(hotkeys) ?? [];
 }
 
+readonly record struct CommandContext(GameViewer Viewer, Window Window, EngineList Engines)
+{
+    public IClipboard? Clipboard => Window.Clipboard;
+}
+
 sealed record Command(
     string Title,
     Shortcut Shortcut,
@@ -49,7 +54,7 @@ sealed record Command(
     MenuSection Menu,
     ToolbarGroup Toolbar,
     Func<GameViewer, bool> CanRun,
-    Func<GameViewer, IClipboard?, Task> Run);
+    Func<CommandContext, Task> Run);
 
 static class Commands
 {
@@ -92,19 +97,19 @@ static class Commands
 
     static bool Always(GameViewer _) => true;
 
-    static Func<GameViewer, IClipboard?, Task> Sync(Action<GameViewer> run) => (viewer, _) =>
+    static Func<CommandContext, Task> Sync(Action<GameViewer> run) => context =>
     {
-        run(viewer);
+        run(context.Viewer);
         return Task.CompletedTask;
     };
 
-    static Func<GameViewer, IClipboard?, Task> CopyText(Func<GameViewer, string> text) =>
-        (viewer, clipboard) => clipboard?.SetTextAsync(text(viewer)) ?? Task.CompletedTask;
+    static Func<CommandContext, Task> CopyText(Func<GameViewer, string> text) =>
+        context => context.Clipboard?.SetTextAsync(text(context.Viewer)) ?? Task.CompletedTask;
 
-    static async Task PasteFrom(GameViewer viewer, IClipboard? clipboard) =>
-        viewer.Paste(clipboard is null ? null : await clipboard.TryGetTextAsync());
+    static async Task PasteFrom(CommandContext context) =>
+        context.Viewer.Paste(context.Clipboard is { } clipboard ? await clipboard.TryGetTextAsync() : null);
 
-    static Task Nothing(GameViewer _, IClipboard? __) => Task.CompletedTask;
+    static Task Nothing(CommandContext _) => Task.CompletedTask;
 }
 
 sealed class CommandSet
@@ -115,17 +120,15 @@ sealed class CommandSet
         ("Game", [MenuSection.Game, MenuSection.Board, MenuSection.Result]),
     ];
 
-    readonly Window _window;
-    readonly GameViewer _viewer;
+    readonly CommandContext _context;
     readonly Board _board;
     readonly PlatformHotkeyConfiguration _hotkeys;
     readonly Bound[] _bound;
     readonly Button _more;
 
-    public CommandSet(Window window, GameViewer viewer, Board board)
+    public CommandSet(Window window, GameViewer viewer, Board board, EngineList engines)
     {
-        _window = window;
-        _viewer = viewer;
+        _context = new CommandContext(viewer, window, engines);
         _board = board;
         _hotkeys = Application.Current?.PlatformSettings?.HotkeyConfiguration
             ?? throw new InvalidOperationException("The platform has no hotkey configuration.");
@@ -164,7 +167,7 @@ sealed class CommandSet
         }
 
         var more = new Border { Classes = { NeatTheme.Capsule }, Child = _more };
-        more.Bind(Visual.IsVisibleProperty, _window.GetObservable(NativeMenu.IsNativeMenuExportedProperty, exported => !exported));
+        more.Bind(Visual.IsVisibleProperty, _context.Window.GetObservable(NativeMenu.IsNativeMenuExportedProperty, exported => !exported));
         toolbar.Children.Add(more);
         return toolbar;
     }
@@ -256,9 +259,9 @@ sealed class CommandSet
     async void Run(Command command)
     {
         _board.Cancel();
-        if (command.CanRun(_viewer))
+        if (command.CanRun(_context.Viewer))
         {
-            await command.Run(_viewer, _window.Clipboard);
+            await command.Run(_context);
         }
     }
 
@@ -272,7 +275,7 @@ sealed class CommandSet
             Command = command;
             Gesture = command.Shortcut.Display(owner._hotkeys);
             NativeGesture = command.Shortcut.Native(owner._hotkeys);
-            owner._viewer.Changed += () => CanExecuteChanged?.Invoke(this, EventArgs.Empty);
+            owner._context.Viewer.Changed += () => CanExecuteChanged?.Invoke(this, EventArgs.Empty);
         }
 
         public Command Command { get; }
@@ -283,7 +286,7 @@ sealed class CommandSet
 
         public event EventHandler? CanExecuteChanged;
 
-        public bool CanExecute(object? parameter) => Command.CanRun(_owner._viewer);
+        public bool CanExecute(object? parameter) => Command.CanRun(_owner._context.Viewer);
 
         public void Execute(object? parameter) => _owner.Run(Command);
     }
