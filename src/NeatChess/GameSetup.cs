@@ -3,21 +3,27 @@ using ChessLite;
 
 /// <summary>
 /// The New Game dialog's model, as <see cref="EngineListEditor"/> is to the Engines dialog: what each side's picker offers, what
-/// it shows, and every sentence the dialog shows. It never touches a game. <see cref="Players"/> is what Start hands back.
+/// it shows, whether an engine side thinks on its opponent's time, and every sentence the dialog shows. It never touches a game.
+/// <see cref="Players"/> is what Start hands back.
 /// </summary>
 sealed class GameSetup
 {
+    public const string PonderLabel = "Think on the opponent's time";
+
     Players _players;
 
     /// <summary>
-    /// Starts on <paramref name="current"/>, so starting at once is a rematch. An engine shows as the list saves it now, so edits
-    /// made since the last game apply. An engine that left the list becomes a person.
+    /// Starts on <paramref name="current"/>, so starting at once is a rematch, pondering included. An engine shows as the list
+    /// saves it now, so edits made since the last game apply. An engine that left the list becomes a person.
     /// </summary>
     public GameSetup(EngineList engines, Players current)
     {
         Choices = [new Person(), .. engines.Entries.Select(entry => new EnginePlayer(entry, Ponders: false))];
         _players = new Players(Offered(current.White), Offered(current.Black));
     }
+
+    /// <summary>Raised when a side's player or its pondering changes.</summary>
+    public event Action? Changed;
 
     /// <summary>A person, then every saved engine in list order. Both sides pick from the same choices.</summary>
     public ImmutableArray<Player> Choices { get; }
@@ -33,11 +39,38 @@ sealed class GameSetup
         _ => throw new ArgumentOutOfRangeException(nameof(choice), choice, null),
     };
 
-    public void Choose(PlayerColor side, Player choice) =>
-        _players = side == PlayerColor.White ? _players with { White = choice } : _players with { Black = choice };
+    public int ChoiceIndex(PlayerColor side) => Choices.IndexOf(Choice(_players[side]));
 
-    Player Offered(Player current) =>
-        current is EnginePlayer playing
+    public bool CanPonder(PlayerColor side) => _players[side] is EnginePlayer;
+
+    public bool Ponders(PlayerColor side) => _players[side] is EnginePlayer { Ponders: true };
+
+    /// <summary>A person who becomes an engine starts without pondering. One engine swapped for another keeps it.</summary>
+    public void Choose(PlayerColor side, Player choice) =>
+        Seat(side, choice is EnginePlayer engine ? engine with { Ponders = Ponders(side) } : choice);
+
+    public void SetPonder(PlayerColor side, bool ponders)
+    {
+        if (_players[side] is EnginePlayer engine && engine.Ponders != ponders)
+        {
+            Seat(side, engine with { Ponders = ponders });
+        }
+    }
+
+    void Seat(PlayerColor side, Player player)
+    {
+        _players = side == PlayerColor.White ? _players with { White = player } : _players with { Black = player };
+        Changed?.Invoke();
+    }
+
+    Player Offered(Player current) => (Choice(current), current) switch
+    {
+        (EnginePlayer offered, EnginePlayer playing) => offered with { Ponders = playing.Ponders },
+        var (offered, _) => offered,
+    };
+
+    Player Choice(Player player) =>
+        player is EnginePlayer playing
             && Choices.FirstOrDefault(choice => choice is EnginePlayer saved && saved.Entry.Id == playing.Entry.Id) is { } offered
             ? offered
             : Choices[0];

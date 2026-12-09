@@ -39,6 +39,9 @@ sealed class EnginesDialog : IDisposable
     public string? Text(string field) =>
         Named<Control>(field) is TextBox own ? own.Text : Named<Control>(field).GetVisualDescendants().OfType<TextBox>().First().Text;
 
+    public bool Shows(string field) =>
+        _window.GetVisualDescendants().OfType<Control>().Any(control => AutomationProperties.GetName(control) == field && control.IsEffectivelyVisible);
+
     public bool IsChosen(string name) => Named<RadioButton>(name).IsChecked == true;
 
     public void ClickButton(string name) => ClickAt(Named<Button>(name));

@@ -3,7 +3,9 @@ using ChessLite;
 /// <summary>
 /// Plays the engine sides of one <see cref="ChessGame"/>. It only watches <see cref="ChessGame.Changed"/>, so no command calls
 /// it. Every change stops the search in flight. When an engine is then to move, its seat holds the turn, asks the engine, and
-/// plays the reply through <see cref="ChessGame.HeldTurn"/>, which drops a reply that arrives after another change.
+/// plays the reply through <see cref="ChessGame.HeldTurn"/>, which drops a reply that arrives after another change. An engine
+/// whose player <see cref="EnginePlayer.Ponders"/> then thinks on its opponent's time. A move lets the engine's next search
+/// resolve that, and any other change, or the end of the game, stops it.
 /// </summary>
 /// <remarks>
 /// Create it on the game's thread, which must have a <see cref="SynchronizationContext"/>: everything but
@@ -75,6 +77,11 @@ sealed class EngineSeats : IAsyncDisposable
         {
             _white?.Retry();
             _black?.Retry();
+            if (change != GameChange.Moved || _game.IsOver)
+            {
+                _white?.StopPondering();
+                _black?.StopPondering();
+            }
         }
 
         Reconcile();
@@ -197,15 +204,26 @@ sealed class EngineSeats : IAsyncDisposable
             }
 
             var starting = Start();
+            var pondering = false;
             try
             {
                 var engine = await starting;
-                _ = await engine.SearchAsync(turn.Line, PerMove, lapse) switch
+                switch (await engine.SearchAsync(turn.Line, PerMove, lapse))
                 {
-                    EngineMove reply => turn.TryPlay(reply.Move),
-                    EngineResignation => turn.TryResign(),
-                    var reply => throw new InvalidOperationException($"No way to play {reply}."),
-                };
+                    case EngineMove reply:
+                        pondering = turn.TryPlay(reply.Move) && player.Ponders && !owner._game.IsOver;
+                        break;
+                    case EngineResignation:
+                        turn.TryResign();
+                        break;
+                    case var reply:
+                        throw new InvalidOperationException($"No way to play {reply}.");
+                }
+
+                if (pondering)
+                {
+                    await engine.PonderAsync(PerMove);
+                }
             }
             catch (OperationCanceledException)
             {
@@ -218,9 +236,38 @@ sealed class EngineSeats : IAsyncDisposable
                 Fail(starting, failure);
             }
 
-            if (turn.IsCurrent)
+            if (turn.IsCurrent || pondering)
             {
                 ShowFailure();
+            }
+        }
+
+        public void StopPondering()
+        {
+            if (_engine is { IsCompletedSuccessfully: true } running)
+            {
+                owner.Track(StopPonderingAsync(running));
+            }
+        }
+
+        async Task StopPonderingAsync(Task<Engine> running)
+        {
+            await Task.Yield();
+            if (IsRetired || running != _engine)
+            {
+                return;
+            }
+
+            try
+            {
+                await running.Result.StopPonderingAsync();
+            }
+            catch (ObjectDisposedException)
+            {
+            }
+            catch (EngineException failure)
+            {
+                Fail(running, failure);
             }
         }
 
@@ -246,7 +293,7 @@ sealed class EngineSeats : IAsyncDisposable
         {
             if (_engine is null)
             {
-                _engine = Engine.StartAsync(player.Entry.Launch, player.Entry.Overrides, owner._timeouts, cancel: _retired.Token);
+                _engine = Engine.StartAsync(player.Entry.Launch, player.Entry.Overrides, owner._timeouts, player.Ponders, _retired.Token);
                 owner.Track(WatchAsync(_engine));
             }
 

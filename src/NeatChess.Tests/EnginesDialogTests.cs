@@ -63,6 +63,22 @@ public class EnginesDialogTests
         }
     }
 
+    [Test]
+    public async Task Options_UciEngine_LeavesPonderToTheGame()
+    {
+        using var folder = new TestFolder();
+        using var board = BoardWindow.Open(EngineList.Load(folder.EnginesFile));
+        using var dialog = EnginesDialog.Open(board);
+
+        await Add(dialog, FakeEngine.Launch("uci"));
+
+        using (Assert.Multiple())
+        {
+            await Assert.That(dialog.Shows("Option Hash")).IsTrue();
+            await Assert.That(dialog.Shows("Option Ponder")).IsFalse();
+        }
+    }
+
     static async Task Add(EnginesDialog dialog, EngineLaunch launch)
     {
         dialog.Type("Command", launch.Command);

@@ -37,6 +37,16 @@ sealed class NewGameDialog
         return this;
     }
 
+    public bool ShowsPonder(string side) => PonderBox(side).IsEffectivelyVisible;
+
+    public bool Ponders(string side) => PonderBox(side).IsChecked == true;
+
+    public NewGameDialog TogglePonder(string side)
+    {
+        ClickAt(PonderBox(side));
+        return this;
+    }
+
     public void Start() => ClickAt(Named<Button>("Start"));
 
     public void Cancel() => ClickAt(Named<Button>("Cancel"));
@@ -52,6 +62,8 @@ sealed class NewGameDialog
     }
 
     ComboBox Picker(string side) => Named<ComboBox>($"{side} player");
+
+    CheckBox PonderBox(string side) => Named<CheckBox>($"{side} thinks on the opponent's time");
 
     static IEnumerable<ComboBoxItem> Items(ComboBox picker) =>
         picker.GetRealizedContainers().OfType<ComboBoxItem>().Where(item => item.IsEffectivelyVisible);

@@ -6,8 +6,9 @@ using Avalonia.Media;
 using ChessLite;
 
 /// <summary>
-/// The New Game dialog, opened modally by the New Game… command: a picker for each side, then Cancel and Start. Start closes
-/// with <see cref="GameSetup.Players"/>. Cancel, Escape, and the close button close with null. Its controls act only on the setup.
+/// The New Game dialog, opened modally by the New Game… command: a picker for each side, with a check box under an engine side
+/// that lets it think on its opponent's time, then Cancel and Start. Start closes with <see cref="GameSetup.Players"/>. Cancel,
+/// Escape, and the close button close with null. Its controls act only on the setup.
 /// </summary>
 sealed class NewGameWindow : Window
 {
@@ -20,8 +21,8 @@ sealed class NewGameWindow : Window
         CanResize = false;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
 
-        var sides = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,Auto"), RowDefinitions = new RowDefinitions("Auto,Auto"), ColumnSpacing = 16, RowSpacing = 10 };
-        sides.Children.AddRange([.. Side(setup, PlayerColor.White, "White", row: 0), .. Side(setup, PlayerColor.Black, "Black", row: 1)]);
+        var sides = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,Auto"), RowDefinitions = new RowDefinitions("Auto,Auto,Auto,Auto"), ColumnSpacing = 16 };
+        sides.Children.AddRange([.. Side(setup, PlayerColor.White, "White", row: 0), .. Side(setup, PlayerColor.Black, "Black", row: 2)]);
 
         var hint = new TextBlock
         {
@@ -49,19 +50,36 @@ sealed class NewGameWindow : Window
 
     static Control[] Side(GameSetup setup, PlayerColor side, string name, int row)
     {
-        var label = new TextBlock { Text = name, Classes = { NeatTheme.Emphasis }, VerticalAlignment = VerticalAlignment.Center };
+        var above = new Thickness(0, row == 0 ? 0 : 10, 0, 0);
+        var label = new TextBlock { Text = name, Classes = { NeatTheme.Emphasis }, VerticalAlignment = VerticalAlignment.Center, Margin = above };
         var picker = new ComboBox
         {
             ItemsSource = setup.Choices.Select(GameSetup.Label).ToArray(),
-            SelectedIndex = setup.Choices.IndexOf(setup.Players[side]),
+            SelectedIndex = setup.ChoiceIndex(side),
             Width = PickerWidth,
+            Margin = above,
         };
         AutomationProperties.SetName(picker, $"{name} player");
         picker.SelectionChanged += (_, _) => setup.Choose(side, setup.Choices[picker.SelectedIndex]);
+
+        var ponder = new CheckBox { Content = GameSetup.PonderLabel, Margin = new Thickness(0, 6, 0, 0) };
+        AutomationProperties.SetName(ponder, $"{name} thinks on the opponent's time");
+        ponder.IsCheckedChanged += (_, _) => setup.SetPonder(side, ponder.IsChecked == true);
+        void Show()
+        {
+            ponder.IsVisible = setup.CanPonder(side);
+            ponder.IsChecked = setup.Ponders(side);
+        }
+
+        Show();
+        setup.Changed += Show;
+
         Grid.SetRow(label, row);
         Grid.SetRow(picker, row);
         Grid.SetColumn(picker, 1);
-        return [label, picker];
+        Grid.SetRow(ponder, row + 1);
+        Grid.SetColumn(ponder, 1);
+        return [label, picker, ponder];
     }
 
     static Button Action(string name, string kind)

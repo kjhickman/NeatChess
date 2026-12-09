@@ -296,7 +296,7 @@ sealed class OptionTable : Grid
         ColumnSpacing = EnginesWindow.Gap;
         RowSpacing = 8;
         Margin = new Thickness(0, 0, 16, 0);
-        foreach (var option in entry.Options)
+        foreach (var option in EngineListEditor.ShownOptions(entry))
         {
             if (OptionEditor(editor, option) is not { } row)
             {
