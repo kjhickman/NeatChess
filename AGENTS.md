@@ -4,14 +4,19 @@ A cross-platform chess GUI for the desktop. Built with Avalonia.
 
 ## Where things live
 
-The app is in `src/NeatChess/`. `NeatChess.slnx` at the repository root builds every project.
+The game is in `src/NeatChess.Core/`, the app that shows it is in `src/NeatChess/`, and the tests are in `src/NeatChess.Tests/`. `NeatChess.slnx` at the repository root builds every project.
+
+`NeatChess.Core` has no Avalonia reference, so game code can't reach a control or a window. It holds no text the user reads.
+
+- `ChessGame.cs` owns the ChessLite `Game`, its plies, and its result, and every operation that changes them. It raises `Changed` once per change. It holds no view state. Its `Turn` is the only way to play a move.
+- `GameResult.cs` records how a game ended as a winner and a reason. A declared result, such as a resignation, a draw claim, or a pasted PGN result, can be taken back without undoing a move.
+- `Material.cs` counts the captured pieces and the material lead up to a ply.
+
+`NeatChess` holds everything the user sees.
 
 - `Program.cs` installs `NeatTheme`, which adds the Fluent2 theme with NeatChess's look on top, and opens `ChessWindow`.
 - `AppMenu.cs` builds the macOS app menu: Hide, Hide Others, Show All, and Quit, each named for NeatChess. `Program.cs` turns off Avalonia's default app menu items, which offer About Avalonia and an unnamed Quit. Avalonia keeps its Hide and Show All commands internal, so `AppMenu` sends them to `NSApplication` directly. These are app actions, not game commands, so they stay out of `Commands.All`.
 - `ChessWindow.cs` lays out the window: the title bar with the status line and the toolbar, the board with the result card over it, the sidebar, and the toast. Its `Chrome` record holds everything that differs by platform. macOS and Windows draw into the title bar and put a translucent backdrop behind the sidebar. Linux keeps system decorations, because Avalonia 12.2.1 draws them on X11 only behind an experimental flag. The headless tests use the Linux chrome on every OS.
-- `ChessGame.cs` owns the ChessLite `Game`, its plies, and its result, and every operation that changes them. It raises `Changed` once per change. It holds no view state and no text the user reads. Its `Turn` is the only way to play a move.
-- `GameResult.cs` records how a game ended as a winner and a reason. A declared result, such as a resignation, a draw claim, or a pasted PGN result, can be taken back without undoing a move.
-- `Material.cs` counts the captured pieces and the material lead up to a ply.
 - `GameViewer.cs` is one window's view of a `ChessGame`: the viewed ply, the orientation, the notice, and the dismissed result card. It holds every sentence the window shows about the game, and its `Verdict` table is the only source of the ending's status line and result card text. Views and commands read the viewer and subscribe only to its `Changed`.
 - `Commands.cs` holds `Commands.All`, one `Command` per user action. The table drives the key handler, the toolbar, the native macOS menu, the "More" menu, and every command button. `CommandSet` binds each command to the window once as an `ICommand`, so every surface is enabled exactly while the command can run.
 - `Board.cs` draws the board and handles its input: selection, drag, the promotion picker, and the veil over a finished game. It owns the inset around the board and the board-to-control mapping (`SquaresBounds`, `ToControl`) that the tests use too.
@@ -21,17 +26,19 @@ The app is in `src/NeatChess/`. `NeatChess.slnx` at the repository root builds e
 - `PieceShapes.cs` draws each piece from geometry it builds once at startup.
 - `PieceArt.cs` is generated from `pieces/cburnett/*.svg` by `tools/GeneratePieces.cs` at the repository root. Do not edit it by hand.
 - The root `NOTICE` holds the BSD attribution for the piece art and the ISC and MIT notices for the icons. It ships with every publish.
-- `src/NeatChess.Tests/` holds TUnit tests that drive a real `ChessWindow` in a headless, Skia-rendered window. `BoardWindow` sends real pointer and key input and finds controls the way a user does: by accessible name or menu header. `Frame` reads the pixels.
+
+`NeatChess.Tests` holds TUnit tests that drive a real `ChessWindow` in a headless, Skia-rendered window. `BoardWindow` sends real pointer and key input and finds controls the way a user does: by accessible name or menu header. `Frame` reads the pixels.
 
 ## ChessLite
 
-NeatChess uses the [ChessLite](https://github.com/kjhickman/ChessLite) NuGet package for every chess rule. Its API starts at `Game`. We also maintain ChessLite. If a change or new API in ChessLite would make NeatChess simpler or faster, tell the user, for example a missing query, an allocation-free overload, or a cheaper check. Don't work around a ChessLite gap silently.
+NeatChess uses the [ChessLite](https://github.com/kjhickman/ChessLite) NuGet package for every chess rule. Its API starts at `Game`. `NeatChess.Core` references the package, and the app gets it through Core. We also maintain ChessLite. If a change or new API in ChessLite would make NeatChess simpler or faster, tell the user, for example a missing query, an allocation-free overload, or a cheaper check. Don't work around a ChessLite gap silently.
 
 ## Project rules
 
 - Keep `Render` and the pointer handlers free of allocations. Cache brushes, pens, and geometry in `static readonly` fields, and use `stackalloc` for move lists.
 - Redraw only when state changes. Nothing should invalidate the board on a timer.
-- Add a user action as one entry in `Commands.All`. Do not wire a key, a menu item, or a button to a session method by hand.
+- Add a user action as one entry in `Commands.All`. Do not wire a key, a menu item, or a button to a game or viewer method by hand.
+- Keep text the user reads out of `NeatChess.Core`. It belongs in `GameViewer` or in the view that shows it.
 - Views add `NeatTheme` class constants and never name a theme color, type size, or resource key. A control that draws itself, such as `Board` or the sidebar's piece icons, keeps its colors next to its drawing code.
 
 ## Build and verify

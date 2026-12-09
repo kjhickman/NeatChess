@@ -12,7 +12,7 @@
   <ItemGroup>
     <PackageReference Include="Avalonia.Desktop" Version="12.2.1" />
     <PackageReference Include="Avalonia.Themes.Fluent2" Version="12.2.1" />
-    <PackageReference Include="ChessLite" Version="1.0.0-alpha.16" />
+    <ProjectReference Include="..\NeatChess.Core\NeatChess.Core.csproj" />
     <InternalsVisibleTo Include="NeatChess.Tests" />
   </ItemGroup>
 
