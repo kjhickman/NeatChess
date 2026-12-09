@@ -15,6 +15,7 @@ sealed class ChessGame
     Ply[] _plies;
     GameResult? _result;
     Players _players = Players.TwoPeople;
+    long _changes;
 
     public ChessGame() => Reset(new Game(), StandardStart, declared: null, GameChange.Started);
 
@@ -72,6 +73,13 @@ sealed class ChessGame
 
     /// <summary>Takes a person's turn. Fails when the game is over or an engine is to move, so board input can't move for an engine.</summary>
     public bool TryTakeTurn(out Turn turn) => Turn.TryTake(this, out turn);
+
+    /// <summary>Holds an engine's turn. Fails when the game is over or a person is to move, so an engine can't move for a person.</summary>
+    public bool TryHoldTurn([NotNullWhen(true)] out HeldTurn? turn)
+    {
+        turn = !IsOver && _players[SideToMove] is EnginePlayer ? new HeldTurn(this) : null;
+        return turn is not null;
+    }
 
     /// <summary>
     /// Clears the result and undoes every ply back to the latest one at which a person is to move, in one change. A declared
@@ -185,6 +193,7 @@ sealed class ChessGame
 
         _plies = [.. plies];
         _result = _game.GetOutcome() is { } outcome ? GameResult.From(outcome) : declared;
+        _changes++;
         Changed?.Invoke(change);
     }
 
@@ -213,6 +222,58 @@ sealed class ChessGame
             _owner._game.TryGetLegalMove(from, to, promotion, out move);
 
         public void Play(Move move) => _owner.Play(move);
+    }
+
+    /// <summary>
+    /// An engine's right to move in one exact position. Unlike <see cref="Turn"/> it can be held across an <c>await</c>. It lapses
+    /// the moment the game changes in any way, so a reply that arrives late is never played.
+    /// </summary>
+    public sealed class HeldTurn
+    {
+        readonly ChessGame _owner;
+        readonly long _change;
+        readonly Ply[] _line;
+
+        internal HeldTurn(ChessGame owner)
+        {
+            _owner = owner;
+            _change = owner._changes;
+            _line = owner._plies;
+            Side = owner.SideToMove;
+        }
+
+        public PlayerColor Side { get; }
+
+        /// <summary><see cref="ChessGame.Plies"/> as it was when the turn was held.</summary>
+        public ReadOnlySpan<Ply> Line => _line;
+
+        public bool IsCurrent => _owner._changes == _change;
+
+        /// <summary>
+        /// Plays <paramref name="move"/> while the turn is current. It trusts the move to be legal at the end of
+        /// <see cref="Line"/>, which is the live position for as long as the turn is current.
+        /// </summary>
+        public bool TryPlay(Move move)
+        {
+            if (!IsCurrent)
+            {
+                return false;
+            }
+
+            _owner.Play(move);
+            return true;
+        }
+
+        public bool TryResign()
+        {
+            if (!IsCurrent)
+            {
+                return false;
+            }
+
+            _owner.Commit(GameResult.Resigned(Side), GameChange.Declared);
+            return true;
+        }
     }
 }
 
