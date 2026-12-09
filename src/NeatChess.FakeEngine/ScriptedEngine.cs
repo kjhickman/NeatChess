@@ -23,6 +23,13 @@ using ChessLite.Movement;
 /// <c>--refuse-moves</c> answers every move it is sent with <c>Illegal move</c>.
 /// It declares Hash (spin), Ponder (check), Style (combo), Clear Hash (button), and Book (text). As an xboard engine it asks for
 /// SAN, and writes its moves in SAN if that is accepted.
+/// It ponders the way each protocol asks. As a UCI engine told <c>setoption name Ponder value true</c>, it answers
+/// <c>bestmove MOVE ponder GUESS</c>, where GUESS is the first legal move after MOVE, unless <c>--move</c> is set or no move follows
+/// MOVE. <c>go ponder</c> makes it ponder with no deadline, so it never moves on its own. <c>ponderhit</c> turns pondering into a
+/// search that <c>--think</c> times, and <c>stop</c> while pondering answers <c>bestmove</c> for the pondered position. As an xboard
+/// engine it keeps track of force mode: <c>force</c> enters it, and <c>new</c> and <c>go</c> leave it. <c>new</c> also stops
+/// thinking. A move it is sent outside force mode leaves it to move, so it thinks and moves without <c>go</c>, and
+/// <c>--exit-on-go</c> exits there too. It accepts <c>hard</c> and <c>easy</c> and answers the same either way.
 /// </remarks>
 public static partial class ScriptedEngine
 {
@@ -100,13 +107,15 @@ public static partial class ScriptedEngine
         readonly StreamWriter? _log = script.Log is { } path
             ? new StreamWriter(new FileStream(path, FileMode.Create, FileAccess.Write, FileShare.ReadWrite | FileShare.Delete)) { AutoFlush = true }
             : null;
-        DateTime? _moveDue;
+        Search? _search;
 
         protected Script Script { get; } = script;
 
         protected Game Game { get; set; } = new();
 
-        protected bool IsThinking => _moveDue is not null;
+        protected bool IsThinking => _search is not null;
+
+        protected bool IsPondering => _search is { Due: null };
 
         public int Run()
         {
@@ -114,7 +123,7 @@ public static partial class ScriptedEngine
             new Thread(Listen) { IsBackground = true }.Start();
             while (!_heard.IsCompleted)
             {
-                var patience = _moveDue is { } due ? Max(due - DateTime.UtcNow, TimeSpan.Zero) : Timeout.InfiniteTimeSpan;
+                var patience = _search?.Due is { } due ? Max(due - DateTime.UtcNow, TimeSpan.Zero) : Timeout.InfiniteTimeSpan;
                 if (_heard.TryTake(out var line, patience))
                 {
                     if (Hear(line.Split(' ', StringSplitOptions.RemoveEmptyEntries)) is { } exitCode)
@@ -139,28 +148,30 @@ public static partial class ScriptedEngine
 
         protected void StartThinking()
         {
-            _moveDue = DateTime.UtcNow + Script.Think;
+            _search = new Search(DateTime.UtcNow + Script.Think);
             if (Script.Think == TimeSpan.Zero)
             {
                 MoveNow();
             }
         }
 
-        protected void StopThinking() => _moveDue = null;
+        protected void StartPondering() => _search = new Search(Due: null);
+
+        protected void StopThinking() => _search = null;
 
         protected void MoveNow()
         {
             if (IsThinking)
             {
                 StopThinking();
-                Move(Script.Move ?? FirstLegalMove());
+                Move(Script.Move ?? FirstLegalMove(Game) ?? "0000");
             }
         }
 
-        string FirstLegalMove()
+        protected static string? FirstLegalMove(Game game)
         {
             Span<Move> moves = stackalloc Move[218];
-            return Game.WriteLegalMoves(moves) > 0 ? moves[0].ToString() : "0000";
+            return game.WriteLegalMoves(moves) > 0 ? moves[0].ToString() : null;
         }
 
         void Listen()
@@ -175,5 +186,7 @@ public static partial class ScriptedEngine
         }
 
         static TimeSpan Max(TimeSpan left, TimeSpan right) => left > right ? left : right;
+
+        readonly record struct Search(DateTime? Due);
     }
 }
