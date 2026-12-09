@@ -188,6 +188,14 @@ public class ProtocolTests
     }
 
     [Test]
+    [Arguments(300, "go ponder movetime 300")]
+    [Arguments(0.5, "go ponder movetime 1")]
+    public async Task Uci_GoPonder_SendsPonderAndMoveTimeInWholeMilliseconds(double milliseconds, string command)
+    {
+        await Assert.That(Uci.GoPonder(SearchLimit.Time(TimeSpan.FromMilliseconds(milliseconds)))).IsEqualTo(command);
+    }
+
+    [Test]
     public async Task Xboard_FeatureLine_ParsesBareAndQuotedPairs()
     {
         var message = Xboard.Parse("feature ping=1 myname=\"GNU Chess\" option=\"Style -combo Solid /// *Normal\" done=0");

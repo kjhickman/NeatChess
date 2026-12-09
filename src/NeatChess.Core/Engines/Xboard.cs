@@ -76,6 +76,7 @@ static class Xboard
     public const string Go = "go";
     public const string MoveNow = "?";
     public const string Post = "post";
+    public const string Pondering = "hard";
     public const string NoPondering = "easy";
     public const string Quit = "quit";
 
