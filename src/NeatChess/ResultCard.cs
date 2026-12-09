@@ -49,9 +49,9 @@ sealed class ResultCard : Border
     void Refresh()
     {
         IsVisible = _session.ShowsResult;
-        if (_session.Result is { } result)
+        if (_session.ResultText is { } text)
         {
-            (_score.Text, _headline.Text, _detail.Text) = (result.Score, result.Headline, result.Detail);
+            (_score.Text, _headline.Text, _detail.Text) = (text.Score, text.Headline, text.Detail);
         }
     }
 }

@@ -17,14 +17,13 @@ sealed class GameSession
     Game _game;
     Position _initial;
     Ply[] _plies;
-    GameOutcome? _outcome;
-    Ending? _ending;
+    GameResult? _result;
     int _viewed;
     string? _notice;
     bool _resultDismissed;
     PlayerColor _bottom = PlayerColor.White;
 
-    public GameSession() => Reset(new Game(), StandardStart, ending: null);
+    public GameSession() => Reset(new Game(), StandardStart, declared: null);
 
     public event Action? Changed;
 
@@ -42,20 +41,34 @@ sealed class GameSession
 
     public int FirstMoveNumber => _initial.FullmoveNumber;
 
-    public bool IsOver => _outcome is not null || _ending is not null;
+    public bool IsOver => _result is not null;
 
-    public bool CanTakeBack => _ending is not null || PlyCount > 0;
+    public bool CanTakeBack => _result is { IsDeclared: true } || PlyCount > 0;
 
     public bool CanStartNewGame => CanTakeBack || Fen.Format(_initial) != StandardFen;
 
     public bool CanResign => !IsOver;
 
-    public bool CanClaimDraw => OpenClaims != DrawClaim.None;
+    public DrawClaim AvailableClaim
+    {
+        get
+        {
+            if (IsOver)
+            {
+                return DrawClaim.None;
+            }
 
-    public string? DrawClaimReason => OpenClaims switch
+            var claims = _game.GetCurrentDrawClaims();
+            return claims.HasFlag(DrawClaim.ThreefoldRepetition) ? DrawClaim.ThreefoldRepetition : claims;
+        }
+    }
+
+    public bool CanClaimDraw => AvailableClaim != DrawClaim.None;
+
+    public string? DrawClaimReason => AvailableClaim switch
     {
         DrawClaim.None => null,
-        var claims when claims.HasFlag(DrawClaim.ThreefoldRepetition) => ThreefoldRepetition,
+        DrawClaim.ThreefoldRepetition => ThreefoldRepetition,
         _ => FiftyMoveRule,
     };
 
@@ -74,7 +87,7 @@ sealed class GameSession
         }
     }
 
-    public GameResult? Result => Ended?.Result;
+    public ResultText? ResultText => Ended?.Text;
 
     public bool ShowsResult => IsOver && !IsReviewing && !_resultDismissed;
 
@@ -82,7 +95,7 @@ sealed class GameSession
 
     public string ShownFen => Fen.Format(Shown.Position);
 
-    public string GamePgn => Pgn.Format(Pgn.FromGame(_game, EndingResult));
+    public string GamePgn => Pgn.Format(Pgn.FromGame(_game, _result?.PgnResult));
 
     public string SanAt(int ply) => _plies[ply].San;
 
@@ -99,19 +112,19 @@ sealed class GameSession
             return;
         }
 
-        if (_ending is null)
+        if (_result is not { IsDeclared: true })
         {
             _game.UndoMove();
         }
 
-        Commit(ending: null);
+        Commit(declared: null);
     }
 
     public void NewGame()
     {
         if (CanStartNewGame)
         {
-            Reset(new Game(), StandardStart, ending: null);
+            Reset(new Game(), StandardStart, declared: null);
         }
     }
 
@@ -119,7 +132,7 @@ sealed class GameSession
     {
         if (CanResign)
         {
-            Commit(_game.Position.WhiteToMove ? Ending.WhiteResigned : Ending.BlackResigned);
+            Commit(GameResult.Resigned(_game.Position.WhiteToMove ? PlayerColor.White : PlayerColor.Black));
         }
     }
 
@@ -127,7 +140,7 @@ sealed class GameSession
     {
         if (CanClaimDraw)
         {
-            Commit(OpenClaims.HasFlag(DrawClaim.ThreefoldRepetition) ? Ending.ThreefoldClaimed : Ending.FiftyMoveClaimed);
+            Commit(AvailableClaim == DrawClaim.ThreefoldRepetition ? GameResult.ThreefoldClaim : GameResult.FiftyMoveClaim);
         }
     }
 
@@ -164,11 +177,11 @@ sealed class GameSession
         }
         else if (Fen.TryParse(trimmed, out var position))
         {
-            Reset(new Game(position!), position!, ending: null);
+            Reset(new Game(position!), position!, declared: null);
         }
         else if (Pgn.TryParse(trimmed, out var record))
         {
-            Reset(record!.CreateGame(), record.InitialPosition, EndingFor(record.Result));
+            Reset(record!.CreateGame(), record.InitialPosition, GameResult.FromPgn(record.Result));
         }
         else
         {
@@ -176,59 +189,42 @@ sealed class GameSession
         }
     }
 
-    DrawClaim OpenClaims => IsOver ? DrawClaim.None : _game.GetCurrentDrawClaims();
-
-    Verdict? Ended => (_ending, _outcome) switch
-    {
-        (Ending.WhiteResigned, _) => new("White resigned, Black wins", new("0-1", "Resigned", "Black wins")),
-        (Ending.BlackResigned, _) => new("Black resigned, White wins", new("1-0", "Resigned", "White wins")),
-        (Ending.ThreefoldClaimed, _) => new("Draw by threefold repetition", new(Drawn, "Draw", ThreefoldRepetition)),
-        (Ending.FiftyMoveClaimed, _) => new("Draw by fifty-move rule", new(Drawn, "Draw", FiftyMoveRule)),
-        (Ending.DrawAgreed, _) => new("Draw agreed", new(Drawn, "Draw", "By agreement")),
-        (_, { Termination: GameTermination.Checkmate, Winner: PlayerColor.White }) =>
-            new("Checkmate, White wins", new("1-0", "Checkmate", "White wins")),
-        (_, { Termination: GameTermination.Checkmate }) => new("Checkmate, Black wins", new("0-1", "Checkmate", "Black wins")),
-        (_, { Termination: GameTermination.Stalemate }) => new("Draw by stalemate", new(Drawn, "Stalemate", "Draw")),
-        (_, { Termination: GameTermination.InsufficientMaterial }) =>
-            new("Draw by insufficient material", new(Drawn, "Draw", "Insufficient material")),
-        (_, { Termination: GameTermination.FivefoldRepetition }) => new("Draw by fivefold repetition", new(Drawn, "Draw", "Fivefold repetition")),
-        (_, { Termination: GameTermination.SeventyFiveMoveRule }) => new("Draw by 75-move rule", new(Drawn, "Draw", "75-move rule")),
-        (null, null) => null,
-        _ => throw new InvalidOperationException($"No verdict for {_ending} and {_outcome}."),
-    };
-
-    PgnResult? EndingResult => _ending switch
+    Verdict? Ended => _result switch
     {
         null => null,
-        Ending.WhiteResigned => PgnResult.BlackWins,
-        Ending.BlackResigned => PgnResult.WhiteWins,
-        _ => PgnResult.Draw,
-    };
-
-    static Ending? EndingFor(PgnResult result) => result switch
-    {
-        PgnResult.WhiteWins => Ending.BlackResigned,
-        PgnResult.BlackWins => Ending.WhiteResigned,
-        PgnResult.Draw => Ending.DrawAgreed,
-        _ => null,
+        { Reason: ResultReason.Checkmate, Winner: PlayerColor.White } =>
+            new("Checkmate, White wins", new("1-0", "Checkmate", "White wins")),
+        { Reason: ResultReason.Checkmate } => new("Checkmate, Black wins", new("0-1", "Checkmate", "Black wins")),
+        { Reason: ResultReason.Resignation, Winner: PlayerColor.White } =>
+            new("Black resigned, White wins", new("1-0", "Resigned", "White wins")),
+        { Reason: ResultReason.Resignation } => new("White resigned, Black wins", new("0-1", "Resigned", "Black wins")),
+        { Reason: ResultReason.Stalemate } => new("Draw by stalemate", new(Drawn, "Stalemate", "Draw")),
+        { Reason: ResultReason.InsufficientMaterial } =>
+            new("Draw by insufficient material", new(Drawn, "Draw", "Insufficient material")),
+        { Reason: ResultReason.FivefoldRepetition } => new("Draw by fivefold repetition", new(Drawn, "Draw", "Fivefold repetition")),
+        { Reason: ResultReason.SeventyFiveMoveRule } => new("Draw by 75-move rule", new(Drawn, "Draw", "75-move rule")),
+        { Reason: ResultReason.ThreefoldClaim } => new("Draw by threefold repetition", new(Drawn, "Draw", ThreefoldRepetition)),
+        { Reason: ResultReason.FiftyMoveClaim } => new("Draw by fifty-move rule", new(Drawn, "Draw", FiftyMoveRule)),
+        { Reason: ResultReason.Agreement } => new("Draw agreed", new(Drawn, "Draw", "By agreement")),
+        _ => throw new InvalidOperationException($"No verdict for {_result.Reason}."),
     };
 
     void Play(Move move)
     {
         _game.MakeMove(move);
-        Commit(ending: null);
+        Commit(declared: null);
     }
 
     [MemberNotNull(nameof(_game), nameof(_initial), nameof(_plies))]
-    void Reset(Game game, Position initial, Ending? ending)
+    void Reset(Game game, Position initial, GameResult? declared)
     {
         _game = game;
         _initial = initial;
-        Commit(ending);
+        Commit(declared);
     }
 
     [MemberNotNull(nameof(_plies))]
-    void Commit(Ending? ending)
+    void Commit(GameResult? declared)
     {
         var replay = new Game(_initial);
         var plies = new List<Ply> { Ply.After(replay, null, "") };
@@ -240,8 +236,7 @@ sealed class GameSession
         }
 
         _plies = [.. plies];
-        _outcome = _game.GetOutcome();
-        _ending = _outcome is null ? ending : null;
+        _result = _game.GetOutcome() is { } outcome ? GameResult.From(outcome) : declared;
         _resultDismissed = false;
         Publish(PlyCount);
     }
@@ -253,9 +248,7 @@ sealed class GameSession
         Changed?.Invoke();
     }
 
-    enum Ending : byte { WhiteResigned, BlackResigned, ThreefoldClaimed, FiftyMoveClaimed, DrawAgreed }
-
-    readonly record struct Verdict(string Status, GameResult Result);
+    readonly record struct Verdict(string Status, ResultText Text);
 
     public readonly record struct Ply(Position Position, Move? Move, string San, Square CheckedKing)
     {
@@ -295,7 +288,7 @@ sealed class GameSession
     }
 }
 
-sealed record GameResult(string Score, string Headline, string Detail);
+sealed record ResultText(string Score, string Headline, string Detail);
 
 readonly record struct Material(PieceType[] TakenByWhite, PieceType[] TakenByBlack, int WhiteLead)
 {
