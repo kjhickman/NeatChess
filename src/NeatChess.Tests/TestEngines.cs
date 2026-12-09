@@ -2,6 +2,17 @@ namespace NeatChess.Tests;
 
 static class TestEngines
 {
+    public static EngineList List(TestFolder folder, params (string Name, EngineLaunch Launch)[] engines)
+    {
+        var list = EngineList.Load(folder.EnginesFile);
+        foreach (var (name, launch) in engines)
+        {
+            list.Put(Entry(name, launch));
+        }
+
+        return list;
+    }
+
     public static EngineEntry Entry(string name, EngineLaunch launch) =>
         new(Guid.NewGuid(), name, launch, [], new Dictionary<string, string>());
 

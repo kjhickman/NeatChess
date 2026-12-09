@@ -7,6 +7,7 @@ using Avalonia.Input;
 using Avalonia.Input.Platform;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using ChessLite;
 
 namespace NeatChess.Tests;
 
@@ -16,7 +17,6 @@ sealed class BoardWindow : IDisposable
     const double Cell = Size / 8;
 
     readonly ChessWindow _window;
-    bool _flipped;
 
     BoardWindow(ChessWindow window) => _window = window;
 
@@ -25,6 +25,8 @@ sealed class BoardWindow : IDisposable
     public string? Status => Named<TextBlock>("Status").Text;
 
     public Board Board => _window.GetVisualDescendants().OfType<Board>().Single();
+
+    public bool Flipped => _window.Viewer.Bottom == PlayerColor.Black;
 
     public bool ReviewBarVisible => Named<Control>("Review").IsEffectivelyVisible;
 
@@ -73,16 +75,16 @@ sealed class BoardWindow : IDisposable
 
     public void Click(string square)
     {
-        Press(Center(square, _flipped));
-        Release(Center(square, _flipped));
+        Press(Center(square, Flipped));
+        Release(Center(square, Flipped));
     }
 
     public void Drag(string from, string to)
     {
-        Press(Center(from, _flipped));
-        MoveTo((Center(from, _flipped) + Center(to, _flipped)) / 2);
-        MoveTo(Center(to, _flipped));
-        Release(Center(to, _flipped));
+        Press(Center(from, Flipped));
+        MoveTo((Center(from, Flipped) + Center(to, Flipped)) / 2);
+        MoveTo(Center(to, Flipped));
+        Release(Center(to, Flipped));
     }
 
     public void Play(params string[] uciMoves)
@@ -100,17 +102,23 @@ sealed class BoardWindow : IDisposable
         _window.KeyRelease(key, (RawInputModifiers)modifiers, PhysicalKey.None, null);
     });
 
-    public void Flip()
-    {
-        Type(Key.F);
-        _flipped = !_flipped;
-    }
+    public void Flip() => Type(Key.F);
 
     public void Escape() => Type(Key.Escape);
 
     public void Undo() => Type(Hotkeys.Undo[0].Key, Hotkeys.Undo[0].KeyModifiers);
 
-    public void NewGame() => Type(Key.N, Hotkeys.CommandModifiers);
+    public NewGameDialog NewGame()
+    {
+        Type(Key.N, Hotkeys.CommandModifiers);
+        return NewGameDialog.Of(this);
+    }
+
+    public async Task EnginesSettled(TimeSpan? patience = null)
+    {
+        await _window.Viewer.Seats.Settled.WaitAsync(patience ?? FakeEngine.Patience);
+        Dispatcher.UIThread.RunJobs();
+    }
 
     public void Paste() => Type(Hotkeys.Paste[0].Key, Hotkeys.Paste[0].KeyModifiers);
 
@@ -118,21 +126,13 @@ sealed class BoardWindow : IDisposable
 
     public Task<string?> ReadClipboard() => Clipboard.TryGetTextAsync();
 
-    public void ClickTool(string name)
-    {
-        ClickAt(Tool(name));
-        NoteFlip(name);
-    }
+    public void ClickTool(string name) => ClickAt(Tool(name));
 
     public bool IsToolEnabled(string name) => Tool(name).IsEffectivelyEnabled;
 
     public void FocusTool(string name) => Settle(() => Tool(name).Focus(NavigationMethod.Tab));
 
-    public void Choose(string item)
-    {
-        ClickAt(OpenMenu(item));
-        NoteFlip(item);
-    }
+    public void Choose(string item) => ClickAt(OpenMenu(item));
 
     public bool CanChoose(string item)
     {
@@ -182,7 +182,7 @@ sealed class BoardWindow : IDisposable
             ?? throw new InvalidOperationException("The headless window rendered no frame.");
         var pixelsPerUnit = bitmap.PixelSize.Width / _window.ClientSize.Width;
         var board = new Rect(ToWindow(default), ToWindow(new Point(Size, Size)));
-        return Frame.From(bitmap, new Rect(board.Position * pixelsPerUnit, board.Size * pixelsPerUnit), _flipped);
+        return Frame.From(bitmap, new Rect(board.Position * pixelsPerUnit, board.Size * pixelsPerUnit), Flipped);
     }
 
     public T OwnedWindow<T>() where T : Window => _window.OwnedWindows.OfType<T>().Single();
@@ -209,14 +209,6 @@ sealed class BoardWindow : IDisposable
     {
         ClickAt(Tool("More"));
         return MenuItem(item);
-    }
-
-    void NoteFlip(string name)
-    {
-        if (name == "Flip Board")
-        {
-            _flipped = !_flipped;
-        }
     }
 
     T Named<T>(string name) where T : Control =>

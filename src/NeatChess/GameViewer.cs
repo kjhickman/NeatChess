@@ -14,13 +14,16 @@ sealed class GameViewer
     bool _resultDismissed;
     PlayerColor _bottom = PlayerColor.White;
 
-    public GameViewer(ChessGame game)
+    public GameViewer(ChessGame game, EngineSeats seats)
     {
         Game = game;
+        Seats = seats;
         game.Changed += OnGameChanged;
     }
 
     public ChessGame Game { get; }
+
+    public EngineSeats Seats { get; }
 
     public event Action? Changed;
 
@@ -131,6 +134,11 @@ sealed class GameViewer
 
     void OnGameChanged(GameChange change)
     {
+        if (change == GameChange.Started && Game.Players.LonePerson is { } person)
+        {
+            _bottom = person;
+        }
+
         _pinned = null;
         _resultDismissed = false;
         Publish(notice: null);

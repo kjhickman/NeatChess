@@ -1,0 +1,228 @@
+using Avalonia.Input;
+using TUnit.Assertions.Enums;
+
+namespace NeatChess.Tests;
+
+public class EngineGameTests
+{
+    static readonly TimeSpan WholeGame = TimeSpan.FromSeconds(60);
+
+    static EngineLaunch Thinking(FakeEngine.Journal journal) => FakeEngine.Launch("uci", "--think", "60000", "--log", journal.Path);
+
+    static bool HasBothMoves(string row) => row.Split(' ').Length == 3;
+
+    [Test]
+    [Arguments("uci")]
+    [Arguments("xboard")]
+    public async Task PersonPlaysWhite_EngineAnswersEachMove(string protocol)
+    {
+        using var folder = new TestFolder();
+        using var board = BoardWindow.Open(TestEngines.List(folder, ("Fake", FakeEngine.Launch(protocol))));
+        board.Flip();
+        board.NewGame().Choose("Black", "Fake").Start();
+
+        board.Play("e2e4");
+        await board.EnginesSettled();
+        board.Play("d2d4");
+        await board.EnginesSettled();
+
+        using (Assert.Multiple())
+        {
+            await Assert.That(board.Flipped).IsFalse();
+            await Assert.That(board.MoveRows.Length).IsEqualTo(2);
+            await Assert.That(board.MoveRows.All(HasBothMoves)).IsTrue();
+            await Assert.That(board.IsToolEnabled("Take Back")).IsTrue();
+        }
+    }
+
+    [Test]
+    public async Task TwoEngines_PlayAFullGameToAResult()
+    {
+        using var folder = new TestFolder();
+        using var board = BoardWindow.Open(TestEngines.List(folder, ("Uci Fake", FakeEngine.Launch("uci")), ("Xboard Fake", FakeEngine.Launch("xboard"))));
+
+        board.NewGame().Choose("White", "Uci Fake").Choose("Black", "Xboard Fake").Start();
+        await board.EnginesSettled(WholeGame);
+
+        using (Assert.Multiple())
+        {
+            await Assert.That(board.Status).IsEqualTo("Draw by fivefold repetition");
+            await Assert.That(board.ResultHeadline).IsEqualTo("Draw");
+            await Assert.That(board.MoveRows.Length).IsEqualTo(59);
+            await Assert.That(board.IsToolEnabled("Take Back")).IsFalse();
+            await Assert.That(board.CanChoose("Resign")).IsFalse();
+        }
+    }
+
+    [Test]
+    public async Task Click_WhileTheEngineIsToMove_DoesNothing()
+    {
+        using var folder = new TestFolder();
+        using var journal = new FakeEngine.Journal();
+        using var board = BoardWindow.Open(TestEngines.List(folder, ("Fake", Thinking(journal))));
+        board.NewGame().Choose("Black", "Fake").Start();
+        board.Play("e2e4");
+        await journal.Heard("go");
+
+        board.Play("e7e5");
+        board.Drag("d7", "d5");
+        board.Play("d2d4");
+
+        await Assert.That(board.MoveRows).IsEquivalentTo(["1. e4"], CollectionOrdering.Matching);
+    }
+
+    [Test]
+    public async Task TakeBack_WhileTheEngineThinks_StopsItAndGivesTheTurnBack()
+    {
+        using var folder = new TestFolder();
+        using var journal = new FakeEngine.Journal();
+        using var board = BoardWindow.Open(TestEngines.List(folder, ("Fake", Thinking(journal))));
+        board.NewGame().Choose("Black", "Fake").Start();
+        board.Play("e2e4");
+        await journal.Heard("go");
+
+        board.Undo();
+        await board.EnginesSettled();
+        var (rows, status) = (board.MoveRows.Length, board.Status);
+        board.Play("d2d4");
+
+        using (Assert.Multiple())
+        {
+            await Assert.That(journal.Received).Contains("stop");
+            await Assert.That(rows).IsEqualTo(0);
+            await Assert.That(status).IsEqualTo("White to move");
+            await Assert.That(board.MoveRows).IsEquivalentTo(["1. d4"], CollectionOrdering.Matching);
+        }
+    }
+
+    [Test]
+    public async Task PersonPlaysBlack_BoardStartsFlippedAndTheEngineOpens()
+    {
+        using var folder = new TestFolder();
+        using var board = BoardWindow.Open(TestEngines.List(folder, ("Fake", FakeEngine.Launch("uci"))));
+        var start = board.Capture();
+
+        board.NewGame().Choose("White", "Fake").Start();
+        await board.EnginesSettled();
+        var (opened, frame) = (board.MoveRows.Length, board.Capture());
+        board.Play("e7e5");
+        await board.EnginesSettled();
+
+        using (Assert.Multiple())
+        {
+            await Assert.That(board.Flipped).IsTrue();
+            await Assert.That(frame.Piece("e8")).IsEquivalentTo(start.Piece("e8"), CollectionOrdering.Matching);
+            await Assert.That(opened).IsEqualTo(1);
+            await Assert.That(board.MoveRows.Length).IsEqualTo(2);
+            await Assert.That(board.MoveRows[0]).EndsWith(" e5");
+        }
+    }
+
+    [Test]
+    public async Task NewGame_EnterInTheSetup_IsARematch()
+    {
+        using var folder = new TestFolder();
+        using var board = BoardWindow.Open(TestEngines.List(folder, ("Fake", FakeEngine.Launch("uci"))));
+        board.NewGame().Choose("Black", "Fake").Start();
+        board.Play("e2e4");
+        await board.EnginesSettled();
+
+        var setup = board.NewGame();
+        var offered = (setup.Chosen("White"), setup.Chosen("Black"));
+        setup.Press(Key.Enter);
+        var restarted = board.MoveRows.Length;
+        board.Play("d2d4");
+        await board.EnginesSettled();
+
+        using (Assert.Multiple())
+        {
+            await Assert.That(offered).IsEqualTo(("Person", "Fake"));
+            await Assert.That(restarted).IsEqualTo(0);
+            await Assert.That(board.MoveRows.Length).IsEqualTo(1);
+            await Assert.That(HasBothMoves(board.MoveRows[0])).IsTrue();
+        }
+    }
+
+    [Test]
+    public async Task Resign_WhileTheEngineThinks_ResignsThePersonAndStopsTheEngine()
+    {
+        using var folder = new TestFolder();
+        using var journal = new FakeEngine.Journal();
+        using var board = BoardWindow.Open(TestEngines.List(folder, ("Fake", Thinking(journal))));
+        board.NewGame().Choose("Black", "Fake").Start();
+        board.Play("e2e4");
+        await journal.Heard("go");
+
+        board.Choose("Resign");
+        await board.EnginesSettled();
+
+        using (Assert.Multiple())
+        {
+            await Assert.That(board.Status).IsEqualTo("White resigned, Black wins");
+            await Assert.That(journal.Received).Contains("stop");
+            await Assert.That(board.MoveRows).IsEquivalentTo(["1. e4"], CollectionOrdering.Matching);
+        }
+    }
+
+    [Test]
+    public async Task TakeBack_AfterResigningOnTheEnginesTurn_ReturnsToThePersonsTurn()
+    {
+        using var folder = new TestFolder();
+        using var journal = new FakeEngine.Journal();
+        using var board = BoardWindow.Open(TestEngines.List(folder, ("Fake", Thinking(journal))));
+        board.NewGame().Choose("Black", "Fake").Start();
+        board.Play("e2e4");
+        await journal.Heard("go");
+        board.Choose("Resign");
+
+        board.Undo();
+        await board.EnginesSettled();
+
+        using (Assert.Multiple())
+        {
+            await Assert.That(board.Status).IsEqualTo("White to move");
+            await Assert.That(board.ResultHeadline).IsNull();
+            await Assert.That(board.MoveRows).IsEmpty();
+        }
+    }
+
+    [Test]
+    public async Task NewGame_DuringAnEngineGame_EndsTheOldEngines()
+    {
+        using var folder = new TestFolder();
+        using var white = new FakeEngine.Journal();
+        using var black = new FakeEngine.Journal();
+        using var board = BoardWindow.Open(TestEngines.List(
+            folder,
+            ("Thinker", Thinking(white)),
+            ("Waiter", FakeEngine.Launch("xboard", "--log", black.Path))));
+        board.NewGame().Choose("White", "Thinker").Choose("Black", "Waiter").Start();
+        await white.Heard("go");
+        await black.EngineStarted();
+
+        board.NewGame().Choose("White", "Person").Choose("Black", "Person").Start();
+        await board.EnginesSettled();
+
+        using (Assert.Multiple())
+        {
+            await Assert.That(white.EngineIsRunning).IsFalse();
+            await Assert.That(black.EngineIsRunning).IsFalse();
+            await Assert.That(board.MoveRows).IsEmpty();
+        }
+    }
+
+    [Test]
+    public async Task Close_WhileTheEngineThinks_EndsItsProcess()
+    {
+        using var folder = new TestFolder();
+        using var journal = new FakeEngine.Journal();
+        var board = BoardWindow.Open(TestEngines.List(folder, ("Fake", Thinking(journal))));
+        board.NewGame().Choose("Black", "Fake").Start();
+        board.Play("e2e4");
+        await journal.Heard("go");
+
+        board.Dispose();
+
+        await Assert.That(journal.EngineIsRunning).IsFalse();
+    }
+}
