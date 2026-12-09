@@ -1,0 +1,74 @@
+namespace NeatChess.Tests;
+
+public class EnginesDialogTests
+{
+    [Test]
+    public async Task Restart_AfterAddingThroughTheDialog_KeepsEngineAndOptionValue()
+    {
+        using var folder = new TestFolder();
+        var fake = FakeEngine.Launch("xboard");
+
+        using (var board = BoardWindow.Open(EngineList.Load(folder.EnginesFile)))
+        using (var dialog = EnginesDialog.Open(board))
+        {
+            await Add(dialog, fake);
+            dialog.Type("Option Hash", "64");
+        }
+
+        using var restarted = BoardWindow.Open(EngineList.Load(folder.EnginesFile));
+        using var reopened = EnginesDialog.Open(restarted);
+
+        using (Assert.Multiple())
+        {
+            await Assert.That(reopened.EngineNames).IsEquivalentTo(["Fake"]);
+            await Assert.That(reopened.Text("Command")).IsEqualTo(fake.Command);
+            await Assert.That(reopened.IsChosen("xboard")).IsTrue();
+            await Assert.That(reopened.Text("Option Hash")).IsEqualTo("64");
+        }
+    }
+
+    [Test]
+    public async Task Add_CommandDoesNotExist_SaysWhyAndAddsNothing()
+    {
+        using var folder = new TestFolder();
+        using var board = BoardWindow.Open(EngineList.Load(folder.EnginesFile));
+        using var dialog = EnginesDialog.Open(board);
+
+        dialog.Type("Command", Path.Combine(folder.Path, "no-such-engine"));
+        dialog.ClickButton("Add");
+        await dialog.Settled();
+
+        using (Assert.Multiple())
+        {
+            await Assert.That(dialog.EngineNames).IsEmpty();
+            await Assert.That(dialog.Problem).IsEqualTo("NeatChess couldn't start no-such-engine. Check the command and the working folder.");
+            await Assert.That(File.Exists(folder.EnginesFile)).IsFalse();
+        }
+    }
+
+    [Test]
+    public async Task Remove_SavedEngine_LeavesTheListAndTheFile()
+    {
+        using var folder = new TestFolder();
+        using var board = BoardWindow.Open(EngineList.Load(folder.EnginesFile));
+        using var dialog = EnginesDialog.Open(board);
+        await Add(dialog, FakeEngine.Launch("uci"));
+
+        dialog.ClickButton("Remove Engine");
+
+        using (Assert.Multiple())
+        {
+            await Assert.That(dialog.EngineNames).IsEmpty();
+            await Assert.That(EngineList.Load(folder.EnginesFile).Entries).IsEmpty();
+        }
+    }
+
+    static async Task Add(EnginesDialog dialog, EngineLaunch launch)
+    {
+        dialog.Type("Command", launch.Command);
+        dialog.Type("Arguments", launch.Arguments);
+        dialog.ClickButton(launch.Protocol == EngineProtocol.Uci ? "UCI" : "xboard");
+        dialog.ClickButton("Add");
+        await dialog.Settled();
+    }
+}

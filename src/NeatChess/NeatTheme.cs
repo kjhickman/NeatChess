@@ -43,6 +43,8 @@ static class NeatTheme
     public const string Caption = "caption";
     public const string Emphasis = "emphasis";
     public const string Accent = "accent";
+    public const string Problem = "problem";
+    public const string EngineRoster = "engine-roster";
 
     public const double SidebarWidth = 300;
 
@@ -55,6 +57,7 @@ static class NeatTheme
     const string PopoverBrush = "NeatPopover";
     const string SecondaryText = "NeatSecondaryText";
     const string TertiaryText = "NeatTertiaryText";
+    const string ProblemText = "NeatProblemText";
     const string PrimaryText = "TextFillColorPrimaryBrush";
     const string AccentColor = "NeatAccent";
     const string AccentBrush = "NeatAccentBrush";
@@ -81,7 +84,8 @@ static class NeatTheme
             hairline: Color.FromArgb(41, 60, 60, 67),
             popover: Color.FromRgb(250, 250, 252),
             secondary: Color.FromArgb(158, 60, 60, 67),
-            tertiary: Color.FromArgb(92, 60, 60, 67));
+            tertiary: Color.FromArgb(92, 60, 60, 67),
+            problem: Color.FromRgb(0xD7, 0x00, 0x15));
         app.Resources.ThemeDictionaries[ThemeVariant.Dark] = Palette(
             canvas: Color.FromRgb(0x1E, 0x1E, 0x20),
             sidebar: Color.FromRgb(0x2E, 0x2E, 0x32),
@@ -91,7 +95,8 @@ static class NeatTheme
             hairline: Color.FromArgb(28, 255, 255, 255),
             popover: Color.FromRgb(46, 46, 50),
             secondary: Color.FromArgb(153, 235, 235, 245),
-            tertiary: Color.FromArgb(77, 235, 235, 245));
+            tertiary: Color.FromArgb(77, 235, 235, 245),
+            problem: Color.FromRgb(0xFF, 0x45, 0x3A));
         app.Styles.Add(ClassStyles());
         TrackAccent(app);
     }
@@ -105,7 +110,8 @@ static class NeatTheme
         Color hairline,
         Color popover,
         Color secondary,
-        Color tertiary) => new()
+        Color tertiary,
+        Color problem) => new()
     {
         [CanvasBrush] = new ImmutableSolidColorBrush(canvas),
         [SidebarBrush] = new ImmutableSolidColorBrush(sidebar),
@@ -116,6 +122,7 @@ static class NeatTheme
         [PopoverBrush] = new ImmutableSolidColorBrush(popover),
         [SecondaryText] = new ImmutableSolidColorBrush(secondary),
         [TertiaryText] = new ImmutableSolidColorBrush(tertiary),
+        [ProblemText] = new ImmutableSolidColorBrush(problem),
     };
 
     static Styles ClassStyles() =>
@@ -129,6 +136,16 @@ static class NeatTheme
         Style(
             x => x.OfType<Window>().Class(Translucent).Descendant().OfType<Border>().Class(Sidebar),
             (Border.BackgroundProperty, Dynamic(MaterialBrush))),
+        Style(
+            x => x.OfType<Border>().Class(EngineRoster),
+            (Border.BackgroundProperty, Dynamic(SidebarBrush)),
+            (Border.BorderBrushProperty, Dynamic(HairlineBrush)),
+            (Border.BorderThicknessProperty, new Thickness(0, 0, 0.5, 0))),
+        Style(
+            x => x.OfType<Border>().Class(EngineRoster).Descendant().OfType<ListBox>(),
+            (TemplatedControl.BackgroundProperty, Brushes.Transparent),
+            (TemplatedControl.BorderThicknessProperty, new Thickness(0)),
+            (TemplatedControl.PaddingProperty, new Thickness(6))),
         Style(
             x => x.OfType<Border>().Class(Card),
             (Border.BackgroundProperty, Dynamic(CardBrush)),
@@ -219,6 +236,13 @@ static class NeatTheme
             (ContentPresenter.ForegroundProperty, Brushes.White),
             (Visual.OpacityProperty, 0.85)),
         Style(
+            x => x.OfType<Button>().Class(Primary).Class(":disabled").Template().OfType<ContentPresenter>().Name("PART_ContentPresenter"),
+            (ContentPresenter.BackgroundProperty, Dynamic(AccentBrush)),
+            (ContentPresenter.ForegroundProperty, Brushes.White),
+            (Visual.OpacityProperty, 0.4)),
+        Style(x => x.OfType<TextBox>(), (TextBox.VerticalContentAlignmentProperty, VerticalAlignment.Center)),
+        Style(x => x.OfType<CheckBox>(), (TemplatedControl.CornerRadiusProperty, new CornerRadius(4))),
+        Style(
             x => x.OfType<Button>().Class(Secondary),
             (TemplatedControl.BackgroundProperty, Dynamic(ControlBrush)),
             (TemplatedControl.BorderBrushProperty, Dynamic(HairlineBrush)),
@@ -259,6 +283,7 @@ static class NeatTheme
             (TextBlock.ForegroundProperty, Dynamic(SecondaryText))),
         Style(x => x.OfType<TextBlock>().Class(Caption), (TextBlock.FontSizeProperty, 11.5), (TextBlock.ForegroundProperty, Dynamic(SecondaryText))),
         Style(x => x.OfType<TextBlock>().Class(Emphasis), (TextBlock.FontSizeProperty, 12.5), (TextBlock.FontWeightProperty, FontWeight.SemiBold)),
+        Style(x => x.OfType<TextBlock>().Class(Problem), (TextBlock.FontSizeProperty, 12.5), (TextBlock.ForegroundProperty, Dynamic(ProblemText))),
         Style(
             x => x.OfType<TextBlock>().Class(Kicker),
             (TextBlock.FontSizeProperty, 12.0),
