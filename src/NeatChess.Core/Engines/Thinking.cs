@@ -1,0 +1,29 @@
+enum ScoreKind : byte
+{
+    Centipawns,
+    Mate,
+}
+
+enum ScoreBound : byte
+{
+    Exact,
+    Lower,
+    Upper,
+}
+
+/// <summary>
+/// An evaluation from the side to move's point of view. For <see cref="ScoreKind.Mate"/>, <see cref="Value"/> counts moves and is
+/// negative when the side to move gets mated.
+/// </summary>
+readonly record struct Score(ScoreKind Kind, int Value, ScoreBound Bound = ScoreBound.Exact)
+{
+    public static Score Centipawns(int centipawns) => new(ScoreKind.Centipawns, centipawns);
+
+    public static Score MateIn(int moves) => new(ScoreKind.Mate, moves);
+}
+
+/// <summary>
+/// One report of an engine's thinking. <see cref="Pv"/> holds the principal variation as the engine wrote it: coordinate moves from
+/// a UCI engine, usually SAN from an xboard engine.
+/// </summary>
+sealed record Thinking(int Depth, Score Score, IReadOnlyList<string> Pv, TimeSpan? Time, long? Nodes, int? SelectiveDepth);
