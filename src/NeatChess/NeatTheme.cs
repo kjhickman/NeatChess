@@ -50,6 +50,7 @@ static class NeatTheme
     public const string Accent = "accent";
     public const string Problem = "problem";
     public const string EngineRoster = "engine-roster";
+    public const string Log = "log";
 
     public const double SidebarWidth = 300;
 
@@ -151,6 +152,18 @@ static class NeatTheme
             (TemplatedControl.BackgroundProperty, Brushes.Transparent),
             (TemplatedControl.BorderThicknessProperty, new Thickness(0)),
             (TemplatedControl.PaddingProperty, new Thickness(6))),
+        Style(
+            x => x.OfType<ListBox>().Class(Log),
+            (TemplatedControl.BackgroundProperty, Brushes.Transparent),
+            (TemplatedControl.BorderThicknessProperty, new Thickness(0)),
+            (TemplatedControl.PaddingProperty, new Thickness(0, 4, 0, 14)),
+            (ScrollViewer.HorizontalScrollBarVisibilityProperty, ScrollBarVisibility.Auto)),
+        Style(
+            x => x.OfType<ListBox>().Class(Log).Descendant().OfType<ListBoxItem>(),
+            (TemplatedControl.PaddingProperty, new Thickness(12, 1)),
+            (Layoutable.MinHeightProperty, 0.0),
+            (TemplatedControl.FontFamilyProperty, new FontFamily("Menlo, Consolas, DejaVu Sans Mono, monospace")),
+            (TemplatedControl.FontSizeProperty, 12.0)),
         Style(
             x => x.OfType<Border>().Class(Card),
             (Border.BackgroundProperty, Dynamic(CardBrush)),
