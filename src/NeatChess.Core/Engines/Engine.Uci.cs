@@ -129,7 +129,7 @@ sealed partial class Engine
             UciMessage.BestMove? best;
             try
             {
-                using var thinking = Process.Wait(limit.MoveTime + Process.Timeouts.SearchGrace, EngineFailure.DidNotStop, stop);
+                using var thinking = Process.Wait(limit.Budget + Process.Timeouts.SearchGrace, EngineFailure.DidNotStop, stop);
                 best = await ReadBestMoveAsync(thinking).ConfigureAwait(false);
             }
             catch (OperationCanceledException) when (stop.IsCancellationRequested)

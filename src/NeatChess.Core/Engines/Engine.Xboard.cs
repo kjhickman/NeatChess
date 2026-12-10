@@ -131,7 +131,7 @@ sealed partial class Engine
             EngineReply? reply = null;
             try
             {
-                using var thinking = Process.Wait(request.Limit.MoveTime + Process.Timeouts.SearchGrace, EngineFailure.DidNotStop, stop);
+                using var thinking = Process.Wait(request.Limit.Budget + Process.Timeouts.SearchGrace, EngineFailure.DidNotStop, stop);
                 while (reply is null && await thinking.TryReadLineAsync().ConfigureAwait(false) is { } line)
                 {
                     reply = Reply(request, line);
