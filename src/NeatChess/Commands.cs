@@ -42,7 +42,7 @@ readonly struct Shortcut
     IReadOnlyList<KeyGesture> Gestures(PlatformHotkeyConfiguration hotkeys) => _gestures?.Invoke(hotkeys) ?? [];
 }
 
-readonly record struct CommandContext(GameViewer Viewer, Window Window, EngineList Engines)
+readonly record struct CommandContext(GameViewer Viewer, Window Window, EngineList Engines, Random Random)
 {
     public IClipboard? Clipboard => Window.Clipboard;
 }
@@ -120,7 +120,7 @@ static class Commands
     static async Task SetUpGame(CommandContext context)
     {
         var game = context.Viewer.Game;
-        var setup = new GameSetup(context.Engines, game.Players, game.Opening);
+        var setup = new GameSetup(context.Engines, game.Players, game.Opening, context.Random);
         if (await new NewGameWindow(setup).ShowDialog<GameStart?>(context.Window) is { } start)
         {
             game.NewGame(setup.Players, start);
@@ -161,9 +161,9 @@ sealed class CommandSet
     readonly Bound[] _bound;
     readonly Button _more;
 
-    public CommandSet(Window window, GameViewer viewer, Board board, EngineList engines)
+    public CommandSet(Window window, GameViewer viewer, Board board, EngineList engines, Random random)
     {
-        _context = new CommandContext(viewer, window, engines);
+        _context = new CommandContext(viewer, window, engines, random);
         _board = board;
         _hotkeys = Application.Current?.PlatformSettings?.HotkeyConfiguration
             ?? throw new InvalidOperationException("The platform has no hotkey configuration.");
