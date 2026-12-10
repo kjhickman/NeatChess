@@ -1,3 +1,4 @@
+using System.Globalization;
 using ChessLite;
 using ChessLite.Parsing;
 using ChessLite.Primitives;
@@ -7,7 +8,14 @@ sealed class GameViewer
     const string NoGameOnClipboard = "The clipboard has no FEN or PGN.";
     const string ThreefoldRepetition = "Threefold repetition";
     const string FiftyMoveRule = "Fifty-move rule";
+    const string OutOfTime = "Out of time";
+    const string OutOfTimeDraw = "Out of time, no checkmate possible";
     const string Drawn = "½-½";
+
+    static readonly TimeSpan Tenth = TimeSpan.FromMilliseconds(100);
+    static readonly TimeSpan Second = TimeSpan.FromSeconds(1);
+    static readonly TimeSpan TenSeconds = TimeSpan.FromSeconds(10);
+    static readonly TimeSpan Hour = TimeSpan.FromHours(1);
 
     int? _pinned;
     string? _notice;
@@ -19,6 +27,7 @@ sealed class GameViewer
         Game = game;
         Seats = seats;
         game.Changed += OnGameChanged;
+        game.ClockTicked += () => ClockTicked?.Invoke();
         seats.Changed += () => Publish(notice: null);
     }
 
@@ -27,6 +36,9 @@ sealed class GameViewer
     public EngineSeats Seats { get; }
 
     public event Action? Changed;
+
+    /// <summary>A clock moved and nothing else changed.</summary>
+    public event Action? ClockTicked;
 
     public Ply Shown => Game.Plies[Viewed];
 
@@ -78,6 +90,33 @@ sealed class GameViewer
         _ => side == PlayerColor.White ? "White" : "Black",
     };
 
+    /// <summary>
+    /// The time on <paramref name="side"/>'s clock, rounded up to the unit shown: <c>1:05:09</c> from an hour, <c>4:59</c> from ten
+    /// seconds, and <c>0:09.9</c> below that. So <c>0:00.0</c> shows only once the time has run out. Null when that side plays
+    /// without a clock. It is the game's clock as it stands now, even while the board shows an earlier move.
+    /// </summary>
+    public string? ClockText(PlayerColor side)
+    {
+        if (Game.Clocks.Remaining(side) is not { } left)
+        {
+            return null;
+        }
+
+        var tenths = RoundedUp(left, Tenth);
+        if (tenths < TenSeconds)
+        {
+            return string.Create(CultureInfo.InvariantCulture, $"0:0{tenths.Seconds}.{tenths.Milliseconds / Tenth.Milliseconds}");
+        }
+
+        var seconds = RoundedUp(left, Second);
+        return seconds < Hour
+            ? string.Create(CultureInfo.InvariantCulture, $"{seconds.Minutes}:{seconds.Seconds:00}")
+            : string.Create(CultureInfo.InvariantCulture, $"{(long)seconds.TotalHours}:{seconds.Minutes:00}:{seconds.Seconds:00}");
+    }
+
+    /// <summary>Whether <paramref name="side"/>'s clock is the one running down now.</summary>
+    public bool ClockRuns(PlayerColor side) => Game.Clocks.Runs(side);
+
     public bool TryTakeTurn(out ChessGame.Turn turn)
     {
         if (IsReviewing)
@@ -100,7 +139,7 @@ sealed class GameViewer
 
     public void Flip()
     {
-        _bottom = _bottom == PlayerColor.White ? PlayerColor.Black : PlayerColor.White;
+        _bottom = _bottom.Opponent();
         Publish(notice: null);
     }
 
@@ -140,8 +179,17 @@ sealed class GameViewer
         { Reason: ResultReason.ThreefoldClaim } => new("Draw by threefold repetition", new(Drawn, "Draw", ThreefoldRepetition)),
         { Reason: ResultReason.FiftyMoveClaim } => new("Draw by fifty-move rule", new(Drawn, "Draw", FiftyMoveRule)),
         { Reason: ResultReason.Agreement } => new("Draw agreed", new(Drawn, "Draw", "By agreement")),
+        { Reason: ResultReason.OutOfTime, Winner: PlayerColor.White } =>
+            new("Black ran out of time, White wins", new("1-0", OutOfTime, "White wins")),
+        { Reason: ResultReason.OutOfTime, Winner: PlayerColor.Black } =>
+            new("White ran out of time, Black wins", new("0-1", OutOfTime, "Black wins")),
+        { Reason: ResultReason.OutOfTime } when Game.SideToMove == PlayerColor.White =>
+            new("Draw, White ran out of time and Black can't checkmate", new(Drawn, "Draw", OutOfTimeDraw)),
+        { Reason: ResultReason.OutOfTime } => new("Draw, Black ran out of time and White can't checkmate", new(Drawn, "Draw", OutOfTimeDraw)),
         _ => throw new InvalidOperationException($"No verdict for {Game.Result.Reason}."),
     };
+
+    static TimeSpan RoundedUp(TimeSpan time, TimeSpan unit) => TimeSpan.FromTicks((time.Ticks + unit.Ticks - 1) / unit.Ticks * unit.Ticks);
 
     string Describe(EngineTrouble trouble)
     {

@@ -10,15 +10,18 @@ sealed class GameSetup
 {
     public const string PonderLabel = "Think on the opponent's time";
 
+    /// <summary>The clock a side gets when it becomes an engine: one second for each move.</summary>
+    public static readonly TimeControl.Limited EnginePace = new TimeControl.PerMove(TimeSpan.FromSeconds(1));
+
     Players _players;
 
     /// <summary>
-    /// Starts on <paramref name="current"/>, so starting at once is a rematch, pondering included. An engine shows as the list
-    /// saves it now, so edits made since the last game apply. An engine that left the list becomes a person.
+    /// Starts on <paramref name="current"/>, so starting at once is a rematch, with each player's clock and pondering. An engine
+    /// shows as the list saves it now, so edits made since the last game apply. An engine that left the list becomes a person.
     /// </summary>
     public GameSetup(EngineList engines, Players current)
     {
-        Choices = [new Person(), .. engines.Entries.Select(entry => new EnginePlayer(entry, Ponders: false))];
+        Choices = [new Person(), .. engines.Entries.Select(entry => new EnginePlayer(entry, Ponders: false, EnginePace))];
         _players = new Players(Offered(current.White), Offered(current.Black));
     }
 
@@ -65,7 +68,9 @@ sealed class GameSetup
 
     Player Offered(Player current) => (Choice(current), current) switch
     {
-        (EnginePlayer offered, EnginePlayer playing) => offered with { Ponders = playing.Ponders },
+        (EnginePlayer offered, EnginePlayer playing) =>
+            playing with { Nodes = EnginePlayer.TakesNodes(offered.Entry) ? playing.Nodes : null, Entry = offered.Entry },
+        (_, Person playing) => playing,
         var (offered, _) => offered,
     };
 

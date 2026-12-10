@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Time.Testing;
 using TUnit.Assertions.Enums;
 
 namespace NeatChess.Tests;
@@ -8,7 +9,7 @@ public class EngineTroubleTests
 
     static async Task<string> ViewerStatusAfterOneMove(EngineLaunch engine, EngineTimeouts timeouts)
     {
-        var game = new ChessGame();
+        var game = new ChessGame(new FakeTimeProvider());
         await using var seats = new EngineSeats(game, timeouts);
         var viewer = new GameViewer(game, seats);
         game.NewGame(new Players(new Person(), TestEngines.Player("Fake", engine)));

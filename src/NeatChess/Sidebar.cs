@@ -66,6 +66,7 @@ sealed class Sidebar : Border
         Child = layout;
 
         viewer.Changed += Refresh;
+        viewer.ClockTicked += ShowClocks;
         Refresh();
     }
 
@@ -95,6 +96,7 @@ sealed class Sidebar : Border
         var live = !_viewer.IsReviewing && !_viewer.Game.IsOver;
         _white.Show(_viewer.PlayerName(PlayerColor.White), material, toMove: live && whiteToMove);
         _black.Show(_viewer.PlayerName(PlayerColor.Black), material, toMove: live && !whiteToMove);
+        ShowClocks();
         var whiteOnTop = _viewer.Bottom == PlayerColor.Black;
         Grid.SetRow(_white, whiteOnTop ? 0 : 2);
         Grid.SetRow(_black, whiteOnTop ? 2 : 0);
@@ -107,18 +109,27 @@ sealed class Sidebar : Border
         _moves.Show();
     }
 
+    void ShowClocks()
+    {
+        _white.ShowClock(_viewer.ClockText(PlayerColor.White), _viewer.ClockRuns(PlayerColor.White));
+        _black.ShowClock(_viewer.ClockText(PlayerColor.Black), _viewer.ClockRuns(PlayerColor.Black));
+    }
+
     sealed class PlayerRow : Grid
     {
         const double CapturedSize = 17;
         const double OverlapWithinKind = 9;
         const double OverlapBetweenKinds = 5;
+        const string ToMove = "To move";
 
         readonly PlayerColor _side;
         readonly TextBlock _name = new() { Name = "PlayerName", Classes = { NeatTheme.PlayerName }, TextTrimming = TextTrimming.CharacterEllipsis };
         readonly StackPanel _captured = new() { Orientation = Orientation.Horizontal };
         readonly List<PieceIcon> _icons = [];
         readonly TextBlock _lead = new() { Name = "Lead", Classes = { NeatTheme.Lead }, Margin = new Thickness(6, 0, 0, 0) };
-        readonly StackPanel _toMove = new() { Orientation = Orientation.Horizontal, Spacing = 5, VerticalAlignment = VerticalAlignment.Center };
+        readonly TextBlock _clock = new() { Name = "Clock", Classes = { NeatTheme.Clock }, HorizontalAlignment = HorizontalAlignment.Right };
+        readonly Ellipse _toMoveDot = new() { Classes = { NeatTheme.Accent } };
+        readonly TextBlock _toMoveText = new() { Classes = { NeatTheme.ToMove } };
 
         public PlayerRow(PlayerColor side)
         {
@@ -140,10 +151,13 @@ sealed class Sidebar : Border
             var identity = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
             identity.Children.AddRange([_name, detail]);
 
-            _toMove.Children.AddRange([new Ellipse { Classes = { NeatTheme.Accent } }, new TextBlock { Text = "To move", Classes = { NeatTheme.ToMove } }]);
+            var toMove = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 5, HorizontalAlignment = HorizontalAlignment.Right };
+            toMove.Children.AddRange([_toMoveDot, _toMoveText]);
+            var turn = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
+            turn.Children.AddRange([_clock, toMove]);
             SetColumn(identity, 1);
-            SetColumn(_toMove, 2);
-            Children.AddRange([avatar, identity, _toMove]);
+            SetColumn(turn, 2);
+            Children.AddRange([avatar, identity, turn]);
         }
 
         public void Show(string name, Material material, bool toMove)
@@ -171,7 +185,15 @@ sealed class Sidebar : Border
             var lead = material.LeadFor(_side);
             _lead.Text = lead > 0 ? $"+{lead}" : null;
             _lead.IsVisible = lead > 0;
-            _toMove.IsVisible = toMove;
+            _toMoveDot.IsVisible = toMove;
+            _toMoveText.Text = toMove ? ToMove : null;
+        }
+
+        public void ShowClock(string? time, bool running)
+        {
+            _clock.Text = time;
+            _clock.IsVisible = time is not null;
+            _clock.Classes.Set(NeatTheme.Running, running);
         }
     }
 

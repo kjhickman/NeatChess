@@ -98,6 +98,8 @@ sealed class Board : Control
         set => SetValue(AccentProperty, value);
     }
 
+    internal int Renders { get; private set; }
+
     public Rect SquaresBounds
     {
         get
@@ -125,6 +127,7 @@ sealed class Board : Control
 
     public override void Render(DrawingContext context)
     {
+        Renders++;
         context.FillRectangle(Brushes.Transparent, new Rect(Bounds.Size));
         using var boardTransform = context.PushTransform(BoardTransform());
         context.DrawImage(BoardShadow, new Rect(-ShadowReach, -ShadowReach, UnitsPerSide + 2 * ShadowReach, UnitsPerSide + 2 * ShadowReach));

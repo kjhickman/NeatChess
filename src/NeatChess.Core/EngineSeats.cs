@@ -5,7 +5,8 @@ using ChessLite;
 /// it. Every change stops the search in flight. When an engine is then to move, its seat holds the turn, asks the engine, and
 /// plays the reply through <see cref="ChessGame.HeldTurn"/>, which drops a reply that arrives after another change. An engine
 /// whose player <see cref="EnginePlayer.Ponders"/> then thinks on its opponent's time. A move lets the engine's next search
-/// resolve that, and any other change, or the end of the game, stops it.
+/// resolve that, and any other change, or the end of the game, stops it. Every search and every ponder runs on the engine's clock
+/// as <see cref="ChessGame"/> reads it. An engine's clock starts when its seat asks for a move, never while the engine starts.
 /// </summary>
 /// <remarks>
 /// Create it on the game's thread, which must have a <see cref="SynchronizationContext"/>: everything but
@@ -15,8 +16,6 @@ using ChessLite;
 /// </remarks>
 sealed class EngineSeats : IAsyncDisposable
 {
-    public static readonly SearchLimit PerMove = SearchLimit.Time(TimeSpan.FromSeconds(1));
-
     readonly ChessGame _game;
     readonly EngineTimeouts _timeouts;
     readonly List<Task> _ending = [];
@@ -204,14 +203,23 @@ sealed class EngineSeats : IAsyncDisposable
             }
 
             var starting = Start();
-            var pondering = false;
+            SearchLimit? pondered = null;
             try
             {
                 var engine = await starting;
-                switch (await engine.SearchAsync(turn.Line, PerMove, lapse))
+                if (!turn.TryBeginSearch(out var limit))
+                {
+                    return;
+                }
+
+                switch (await engine.SearchAsync(turn.Line, limit, lapse))
                 {
                     case EngineMove reply:
-                        pondering = turn.TryPlay(reply.Move) && player.Ponders && !owner._game.IsOver;
+                        if (turn.TryPlay(reply.Move) && player.Ponders && !owner._game.IsOver)
+                        {
+                            pondered = owner._game.Clocks.Limit(side);
+                        }
+
                         break;
                     case EngineResignation:
                         turn.TryResign();
@@ -220,9 +228,9 @@ sealed class EngineSeats : IAsyncDisposable
                         throw new InvalidOperationException($"No way to play {reply}.");
                 }
 
-                if (pondering)
+                if (pondered is not null)
                 {
-                    await engine.PonderAsync(PerMove);
+                    await engine.PonderAsync(pondered);
                 }
             }
             catch (OperationCanceledException)
@@ -236,7 +244,7 @@ sealed class EngineSeats : IAsyncDisposable
                 Fail(starting, failure);
             }
 
-            if (turn.IsCurrent || pondering)
+            if (turn.IsCurrent || pondered is not null)
             {
                 ShowFailure();
             }

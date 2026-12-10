@@ -1,4 +1,5 @@
 using ChessLite;
+using Microsoft.Extensions.Time.Testing;
 
 namespace NeatChess.Tests;
 
@@ -16,9 +17,11 @@ public class EngineSeatsTests
 
     static EnginePlayer Fake(string protocol, params string[] script) => TestEngines.Player("Fake", FakeEngine.Launch(protocol, script));
 
+    static ChessGame Unclocked() => new(new FakeTimeProvider());
+
     static ChessGame Seated(Player white, Player black)
     {
-        var game = new ChessGame();
+        var game = Unclocked();
         game.NewGame(new Players(white, black));
         return game;
     }
@@ -56,7 +59,7 @@ public class EngineSeatsTests
     [Test]
     public async Task NewGame_EngineAsWhite_OpensTheGame()
     {
-        var game = new ChessGame();
+        var game = Unclocked();
         await using var seats = new EngineSeats(game, FakeEngine.Timeouts);
 
         game.NewGame(new Players(Fake("uci"), new Person()));
@@ -72,7 +75,7 @@ public class EngineSeatsTests
     [Test]
     public async Task TwoEngines_PlayToFivefoldRepetition()
     {
-        var game = new ChessGame();
+        var game = Unclocked();
         await using var seats = new EngineSeats(game, FakeEngine.Timeouts);
 
         game.NewGame(new Players(Fake("uci"), Fake("xboard")));
@@ -341,7 +344,7 @@ public class EngineSeatsTests
         using var white = new FakeEngine.Journal();
         using var black = new FakeEngine.Journal();
         var players = new Players(Fake("uci", "--think", "60000", "--log", white.Path), Fake("xboard", "--log", black.Path));
-        var game = new ChessGame();
+        var game = Unclocked();
         var seats = new EngineSeats(game, FakeEngine.Timeouts);
         game.NewGame(players);
         await white.Heard("go");
