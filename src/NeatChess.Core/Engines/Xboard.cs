@@ -19,8 +19,12 @@ abstract record XboardMessage
     /// </summary>
     public sealed record Move(string Text) : XboardMessage;
 
-    /// <summary>A line of <c>ply score time nodes pv</c>. The principal variation stops at a move in parentheses, which is a ponder guess.</summary>
-    public sealed record ThinkingLine(Thinking Thinking) : XboardMessage;
+    /// <summary>
+    /// A line of <c>ply score time nodes pv</c>. The principal variation stops at a move in parentheses, which is a ponder guess.
+    /// <see cref="Guess"/> is the text after the opening parenthesis, up to the closing one or the end of the line, without a move
+    /// number, when the principal variation opens with one. That makes the line thinking on the opponent's time. It is null otherwise.
+    /// </summary>
+    public sealed record ThinkingLine(Thinking Thinking, string? Guess) : XboardMessage;
 
     public sealed record Resign : XboardMessage;
 
@@ -84,6 +88,8 @@ static class Xboard
 
     const string ChoiceSeparator = "///";
     const int MateScore = 100000;
+
+    static readonly char[] MoveNumber = [.. " .0123456789"];
 
     public static string Accepted(string key) => $"accepted {key}";
 
@@ -176,13 +182,15 @@ static class Xboard
             ["1-0" or "0-1" or "1/2-1/2", ..] tokens => new XboardMessage.Result(tokens[0], Comment(text)),
             [var ply, var score, var time, var nodes, .. var pv]
                 when Number(ply) is { } depth && Number(score) is { } value && Number(time) is { } centiseconds && Number(nodes) is { } searched =>
-                new XboardMessage.ThinkingLine(new Thinking(
-                    (int)depth,
-                    ReadScore((int)value),
-                    [.. pv.TakeWhile(move => !move.StartsWith('('))],
-                    TimeSpan.FromMilliseconds(centiseconds * 10),
-                    searched,
-                    SelectiveDepth: null)),
+                new XboardMessage.ThinkingLine(
+                    new Thinking(
+                        (int)depth,
+                        ReadScore((int)value),
+                        [.. pv.TakeWhile(move => !move.StartsWith('('))],
+                        TimeSpan.FromMilliseconds(centiseconds * 10),
+                        searched,
+                        SelectiveDepth: null),
+                    Guess(pv)),
             _ => new XboardMessage.Other(line),
         };
     }
@@ -270,6 +278,18 @@ static class Xboard
         var open = text.IndexOf('{');
         var close = text.LastIndexOf('}');
         return open >= 0 && close > open ? text[(open + 1)..close] : "";
+    }
+
+    static string? Guess(string[] pv)
+    {
+        if (pv is not [['(', ..], ..])
+        {
+            return null;
+        }
+
+        var opened = string.Join(' ', pv)[1..];
+        var close = opened.IndexOf(')');
+        return (close < 0 ? opened : opened[..close]).TrimStart(MoveNumber).TrimEnd();
     }
 
     static Score ReadScore(int value) => value switch

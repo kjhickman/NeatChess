@@ -119,7 +119,11 @@ sealed partial class Engine : IAsyncDisposable
     /// engine searches on from what it already knows. Otherwise it stops pondering and starts over. Cancelling
     /// <paramref name="cancel"/> stops the engine and discards its move. The task then throws <see cref="OperationCanceledException"/>
     /// once the engine is idle. A search that runs <see cref="EngineTimeouts.SearchGrace"/> past its <see cref="SearchLimit.Budget"/>
-    /// is told to move now, and that move is returned.
+    /// is told to move now, and that move is returned. A move carries the last thinking the engine reported for this search, never
+    /// one from an earlier search. Pondering on the line searched counts toward this search. A UCI engine's pondering on another
+    /// line never counts, and only its best line under MultiPV does. An xboard engine marks a ponder line with its guess, so such a
+    /// line counts only when the guess is the move the opponent played. An xboard engine that ponders without marking its guess
+    /// can still leak a line from pondering on another line.
     /// </summary>
     /// <exception cref="ArgumentException">
     /// The line is empty, its last position has no legal move, or the limit has a node count and the engine speaks xboard.

@@ -108,10 +108,11 @@ public class ProtocolTests
     {
         var message = Uci.Parse("info depth 3 seldepth 5 multipv 1 score cp -18 nodes 585 nps 292500 hashfull 0 tbhits 0 time 2 pv c7c5 g1f3 b8c6 f1c4");
 
-        var thinking = ((UciMessage.Info)message).Thinking;
+        var (thinking, rank) = (UciMessage.Info)message;
 
         using (Assert.Multiple())
         {
+            await Assert.That(rank).IsEqualTo(1);
             await Assert.That(thinking.Depth).IsEqualTo(3);
             await Assert.That(thinking.SelectiveDepth).IsEqualTo(5);
             await Assert.That(thinking.Score).IsEqualTo(Score.Centipawns(-18));
@@ -119,6 +120,14 @@ public class ProtocolTests
             await Assert.That(thinking.Time).IsEqualTo(TimeSpan.FromMilliseconds(2));
             await Assert.That(thinking.Pv).IsEquivalentTo(["c7c5", "g1f3", "b8c6", "f1c4"], CollectionOrdering.Matching);
         }
+    }
+
+    [Test]
+    [Arguments("info depth 20 seldepth 27 multipv 2 score cp 12 nodes 2216580 time 812 pv d7d5 e4d5 d8d5", 2)]
+    [Arguments("info depth 20 seldepth 27 score cp 12 nodes 2216580 time 812 pv d7d5 e4d5 d8d5", 1)]
+    public async Task Uci_InfoUnderMultiPv_ParsesItsRank(string line, int rank)
+    {
+        await Assert.That(((UciMessage.Info)Uci.Parse(line)).MultiPv).IsEqualTo(rank);
     }
 
     [Test]
@@ -374,10 +383,11 @@ public class ProtocolTests
     {
         var message = Xboard.Parse("10 -11 30 1003639 d5 exd5 Nf6 Nf3 Nxd5 Bc4 Nc6 O-O Na5 Bb5+ Bd7");
 
-        var thinking = ((XboardMessage.ThinkingLine)message).Thinking;
+        var (thinking, guess) = (XboardMessage.ThinkingLine)message;
 
         using (Assert.Multiple())
         {
+            await Assert.That(guess).IsNull();
             await Assert.That(thinking.Depth).IsEqualTo(10);
             await Assert.That(thinking.Score).IsEqualTo(Score.Centipawns(-11));
             await Assert.That(thinking.Time).IsEqualTo(TimeSpan.FromMilliseconds(300));
@@ -389,15 +399,27 @@ public class ProtocolTests
     }
 
     [Test]
-    public async Task Xboard_PonderLine_StopsPvAtTheGuess()
+    [Arguments("1 +55 0 2 (e5) Nc6")]
+    [Arguments("1 +55 0 2 (1... e5) Nc6")]
+    [Arguments("1 +55 0 2 (e5)Nc6")]
+    public async Task Xboard_PonderLine_StopsPvAtTheGuess(string line)
     {
-        var thinking = ((XboardMessage.ThinkingLine)Xboard.Parse("1 +55 0 2 (e5) Nc6")).Thinking;
+        var (thinking, guess) = (XboardMessage.ThinkingLine)Xboard.Parse(line);
 
         using (Assert.Multiple())
         {
             await Assert.That(thinking.Score).IsEqualTo(Score.Centipawns(55));
             await Assert.That(thinking.Pv).IsEmpty();
+            await Assert.That(guess).IsEqualTo("e5");
         }
+    }
+
+    [Test]
+    public async Task Xboard_PonderLineWithUnclosedGuess_GuessesTheRestOfTheLine()
+    {
+        var (thinking, guess) = (XboardMessage.ThinkingLine)Xboard.Parse("1 +55 0 2 (e5 Nc6");
+
+        await Assert.That((thinking.Pv.Count, guess)).IsEqualTo((0, "e5 Nc6"));
     }
 
     [Test]

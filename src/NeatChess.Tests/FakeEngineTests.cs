@@ -84,7 +84,7 @@ public class FakeEngineTests
         using (Assert.Multiple())
         {
             await Assert.That(searched[^1]).IsEqualTo($"bestmove {move} ponder {guess}");
-            await Assert.That(pondering).IsEquivalentTo(["readyok"]);
+            await Assert.That(pondering).IsEquivalentTo([$"info depth 2 score cp 7 nodes 1 time 1 pv {FirstLegalMove(game)}", "readyok"]);
             await Assert.That(hit[^1]).StartsWith($"bestmove {FirstLegalMove(game)}");
         }
     }
