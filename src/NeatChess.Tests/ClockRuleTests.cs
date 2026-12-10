@@ -43,7 +43,7 @@ public class ClockRuleTests
         var turn = Held(game);
         turn.TryBeginSearch(out _);
         _time.Pass(after);
-        turn.TryPlay(MoveIn(turn, uci));
+        turn.TryPlay(MoveIn(turn, uci), thinking: null);
     }
 
     [Test]
@@ -233,7 +233,7 @@ public class ClockRuleTests
         turn.TryBeginSearch(out _);
         _time.Advance(Milliseconds(1100));
 
-        var played = turn.TryPlay(MoveIn(turn, "e7e5"));
+        var played = turn.TryPlay(MoveIn(turn, "e7e5"), thinking: null);
 
         using (Assert.Multiple())
         {
@@ -253,7 +253,7 @@ public class ClockRuleTests
         turn.TryBeginSearch(out _);
         _time.Pass(Milliseconds(1050));
 
-        var played = turn.TryPlay(MoveIn(turn, "e7e5"));
+        var played = turn.TryPlay(MoveIn(turn, "e7e5"), thinking: null);
 
         using (Assert.Multiple())
         {

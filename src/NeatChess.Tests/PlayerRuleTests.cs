@@ -107,7 +107,7 @@ public class PlayerRuleTests
         game.Play("e2e4");
         game.TryHoldTurn(out var turn);
 
-        var played = turn!.TryPlay(MoveIn(turn, "e7e5"));
+        var played = turn!.TryPlay(MoveIn(turn, "e7e5"), thinking: null);
 
         using (Assert.Multiple())
         {
@@ -115,6 +115,46 @@ public class PlayerRuleTests
             await Assert.That(game.PlyCount).IsEqualTo(2);
             await Assert.That(game.PersonCanMove()).IsTrue();
         }
+    }
+
+    [Test]
+    public async Task Play_ByAPerson_RecordsThePersonAndTheTimeTheMoveTook()
+    {
+        var time = new FakeTimeProvider();
+        var game = new ChessGame(time);
+        game.NewGame(new Players(new Person(new TimeControl.Periods(TimeSpan.FromMinutes(5))), Fake));
+
+        time.Pass(TimeSpan.FromSeconds(3));
+        game.Play("e2e4");
+
+        await Assert.That((game.Plies[1].Origin, game.Plies[1].Spent)).IsEqualTo((new MoveOrigin.ByPerson(), TimeSpan.FromSeconds(3)));
+    }
+
+    [Test]
+    public async Task HeldTurn_Play_RecordsTheEngineWithItsThinkingAndTheTimeTheMoveTook()
+    {
+        var time = new FakeTimeProvider();
+        var game = new ChessGame(time);
+        game.NewGame(PersonAsWhite);
+        game.Play("e2e4");
+        game.TryHoldTurn(out var turn);
+        turn!.TryBeginSearch(out _);
+        time.Pass(TimeSpan.FromMilliseconds(400));
+        var thinking = new Thinking(12, Score.Centipawns(31), ["e7e5", "g1f3"], TimeSpan.FromMilliseconds(380), 50_000, SelectiveDepth: 18);
+
+        turn.TryPlay(MoveIn(turn, "e7e5"), thinking);
+
+        await Assert.That((game.Plies[2].Origin, game.Plies[2].Spent))
+            .IsEqualTo((new MoveOrigin.ByEngine(thinking), TimeSpan.FromMilliseconds(400)));
+    }
+
+    [Test]
+    public async Task Paste_RecordsEachMoveAsPastedWithNoTime()
+    {
+        var game = Seated(PersonAsWhite, OneMoveEach);
+
+        (MoveOrigin?, TimeSpan?)[] pasted = [(null, null), (new MoveOrigin.Pasted(), null), (new MoveOrigin.Pasted(), null)];
+        await Assert.That(game.Plies.ToArray().Select(ply => (ply.Origin, ply.Spent))).IsEquivalentTo(pasted, CollectionOrdering.Matching);
     }
 
     [Test]
@@ -151,7 +191,7 @@ public class PlayerRuleTests
             "moved" => () =>
             {
                 game.TryHoldTurn(out var other);
-                other!.TryPlay(MoveIn(other, "d7d5"));
+                other!.TryPlay(MoveIn(other, "d7d5"), thinking: null);
             },
             "took back" => game.TakeBack,
             "declared" => game.Resign,
@@ -162,7 +202,7 @@ public class PlayerRuleTests
 
         make();
         var (plies, result) = (game.PlyCount, game.Result);
-        var played = turn!.TryPlay(reply);
+        var played = turn!.TryPlay(reply, thinking: null);
         var resigned = turn.TryResign();
 
         using (Assert.Multiple())
@@ -237,6 +277,28 @@ public class PlayerRuleTests
         {
             await Assert.That(game.PlyCount).IsEqualTo(0);
             await Assert.That(game.PersonCanMove()).IsTrue();
+        }
+    }
+
+    [Test]
+    public async Task TakeBack_DropsTheRecordsOfTheMovesItUndoes()
+    {
+        var game = Seated(PersonAsWhite);
+        game.Play("e2e4");
+        game.TryHoldTurn(out var turn);
+        turn!.TryPlay(MoveIn(turn, "e7e5"), new Thinking(8, Score.Centipawns(-20), ["e7e5"], Time: null, Nodes: null, SelectiveDepth: null));
+
+        game.TakeBack();
+        var afterTakeBack = game.PlyCount;
+        game.Play("d2d4");
+        game.TryHoldTurn(out var next);
+        next!.TryPlay(MoveIn(next, "d7d5"), thinking: null);
+
+        MoveOrigin?[] replayed = [null, new MoveOrigin.ByPerson(), new MoveOrigin.ByEngine(Thinking: null)];
+        using (Assert.Multiple())
+        {
+            await Assert.That(afterTakeBack).IsEqualTo(0);
+            await Assert.That(game.Plies.ToArray().Select(ply => ply.Origin)).IsEquivalentTo(replayed, CollectionOrdering.Matching);
         }
     }
 

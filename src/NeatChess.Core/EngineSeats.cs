@@ -215,7 +215,7 @@ sealed class EngineSeats : IAsyncDisposable
                 switch (await engine.SearchAsync(turn.Line, limit, lapse))
                 {
                     case EngineMove reply:
-                        if (turn.TryPlay(reply.Move) && player.Ponders && !owner._game.IsOver)
+                        if (turn.TryPlay(reply.Move, reply.Thinking) && player.Ponders && !owner._game.IsOver)
                         {
                             pondered = owner._game.Clocks.Limit(side);
                         }

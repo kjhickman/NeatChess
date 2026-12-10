@@ -12,7 +12,7 @@ sealed class ChessGame : IDisposable
 
     readonly TimeProvider _time;
     readonly SynchronizationContext? _thread;
-    readonly List<TimeSpan?> _spent = [];
+    readonly List<Played> _played = [];
     Game _game;
     Position _initial;
     Ply[] _plies;
@@ -125,7 +125,7 @@ sealed class ChessGame : IDisposable
             _game.UndoMove();
         }
 
-        _spent.RemoveRange(target, _spent.Count - target);
+        _played.RemoveRange(target, _played.Count - target);
         Commit(declared: null, GameChange.TookBack, _time.GetTimestamp());
     }
 
@@ -178,7 +178,7 @@ sealed class ChessGame : IDisposable
 
     /// <summary>
     /// Loads a FEN or a PGN. Keeps <see cref="Players"/>: a paste sets up the board, not who plays it. Both clocks start over at
-    /// their controls, and the pasted moves count for neither.
+    /// their controls, and the pasted moves count for neither. Each pasted move records <see cref="MoveOrigin.Pasted"/> and no time.
     /// </summary>
     public bool TryLoad(ReadOnlySpan<char> text)
     {
@@ -223,7 +223,7 @@ sealed class ChessGame : IDisposable
 
     Clocks ClocksAt(long now) => new(_players, SideToMove, _tally, _turn.UsedBy(now, _time), _turn.IsRunning);
 
-    bool Play(Move move)
+    bool Play(Move move, MoveOrigin origin)
     {
         var now = _time.GetTimestamp();
         if (TryFlag(now))
@@ -231,8 +231,8 @@ sealed class ChessGame : IDisposable
             return false;
         }
 
-        _spent.Add(_turn.UsedBy(now, _time));
         _game.MakeMove(move);
+        _played.Add(new Played(origin, _turn.UsedBy(now, _time)));
         Commit(declared: null, GameChange.Moved, now);
         return true;
     }
@@ -308,8 +308,8 @@ sealed class ChessGame : IDisposable
     {
         _game = game;
         _initial = initial;
-        _spent.Clear();
-        _spent.AddRange(game.GetMoveHistory().Select(static _ => (TimeSpan?)null));
+        _played.Clear();
+        _played.AddRange(game.GetMoveHistory().Select(static _ => new Played(new MoveOrigin.Pasted(), Spent: null)));
         Commit(declared, change, _time.GetTimestamp());
     }
 
@@ -317,17 +317,18 @@ sealed class ChessGame : IDisposable
     void Commit(GameResult? declared, GameChange change, long now)
     {
         var replay = new Game(_initial);
-        var plies = new List<Ply> { Ply.After(replay, null, "") };
+        var plies = new List<Ply> { Ply.After(replay, null, "", origin: null, spent: null) };
         foreach (var move in _game.GetMoveHistory())
         {
             var san = San.Format(replay.Position, move);
             replay.MakeMove(move);
-            plies.Add(Ply.After(replay, move, san));
+            var (origin, spent) = _played[plies.Count - 1];
+            plies.Add(Ply.After(replay, move, san, origin, spent));
         }
 
         _plies = [.. plies];
         _result = _game.GetOutcome() is { } outcome ? GameResult.From(outcome) : declared;
-        _tally = ClockTally.Of(_spent, _plies);
+        _tally = ClockTally.Of(_plies);
         _turn = (IsOver, change) switch
         {
             (true, GameChange.Declared) => TurnClock.Stopped(_turn.UsedBy(now, _time)),
@@ -358,6 +359,8 @@ sealed class ChessGame : IDisposable
         public TimeSpan UsedBy(long now, TimeProvider time) => _since is { } since ? time.GetElapsedTime(since, now) : _used;
     }
 
+    readonly record struct Played(MoveOrigin Origin, TimeSpan? Spent);
+
     public readonly ref struct Turn
     {
         readonly ChessGame _owner;
@@ -382,8 +385,10 @@ sealed class ChessGame : IDisposable
         public bool TryGetLegalMove(Square from, Square to, PromotedPieceType promotion, out Move move) =>
             _owner._game.TryGetLegalMove(from, to, promotion, out move);
 
-        /// <summary>Plays <paramref name="move"/>, unless the person's time has run out. The game then ends on time instead.</summary>
-        public void Play(Move move) => _owner.Play(move);
+        /// <summary>
+        /// Plays <paramref name="move"/> as the person's, unless the person's time has run out. The game then ends on time instead.
+        /// </summary>
+        public void Play(Move move) => _owner.Play(move, new MoveOrigin.ByPerson());
     }
 
     /// <summary>
@@ -437,23 +442,29 @@ sealed class ChessGame : IDisposable
         }
 
         /// <summary>
-        /// Plays <paramref name="move"/> while the turn is current. It trusts the move to be legal at the end of
+        /// Plays <paramref name="move"/> while the turn is current, recorded as <see cref="MoveOrigin.ByEngine"/> with
+        /// <paramref name="thinking"/>. It trusts the move to be legal at the end of
         /// <see cref="Line"/>, which is the live position for as long as the turn is current. False when the turn has lapsed, or
         /// when the engine's time and margin ran out before the move arrived. The game then ended on time instead.
         /// </summary>
-        public bool TryPlay(Move move) => IsCurrent && _owner.Play(move);
+        public bool TryPlay(Move move, Thinking? thinking) => IsCurrent && _owner.Play(move, new MoveOrigin.ByEngine(thinking));
 
         /// <summary>Resigns this engine while the turn is current and its time hasn't run out.</summary>
         public bool TryResign() => IsCurrent && _owner.Declare(GameResult.Resigned(Side));
     }
 }
 
-readonly record struct Ply(Position Position, Move? Move, string San, Square CheckedKing)
+/// <summary>
+/// One position of a game and the move that led to it. <see cref="Origin"/> says how that move came into the game, and
+/// <see cref="Spent"/> is how long its side took over it, or null when no clock measured it, as for a pasted move. The first ply
+/// has no move, so its <see cref="Origin"/> and <see cref="Spent"/> are null.
+/// </summary>
+readonly record struct Ply(Position Position, Move? Move, string San, Square CheckedKing, MoveOrigin? Origin, TimeSpan? Spent)
 {
-    public static Ply After(Game game, Move? move, string san)
+    public static Ply After(Game game, Move? move, string san, MoveOrigin? origin, TimeSpan? spent)
     {
         var position = game.Position.Clone();
         var king = position.WhiteToMove ? position.WhiteKing : position.BlackKing;
-        return new(position, move, san, game.IsInCheck() ? king.GetFirstSquare() : Square.None);
+        return new(position, move, san, game.IsInCheck() ? king.GetFirstSquare() : Square.None, origin, spent);
     }
 }
