@@ -76,6 +76,16 @@ sealed class NewGameDialog
         return this;
     }
 
+    /// <summary>Empties a number field, such as "Book plies", and tabs out of it.</summary>
+    public NewGameDialog Clear(string field)
+    {
+        Replace(field, "");
+        Press(Key.Tab);
+        return this;
+    }
+
+    public string? Placeholder(string field) => FieldBox(field).PlaceholderText;
+
     /// <summary>Types <paramref name="text"/> into a text box, such as "FEN", in place of what it held.</summary>
     public NewGameDialog Type(string field, string text)
     {

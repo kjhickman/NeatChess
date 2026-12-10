@@ -7,8 +7,11 @@ using ChessLite;
 /// whose player <see cref="EnginePlayer.Ponders"/> then thinks on its opponent's time. A move lets the engine's next search
 /// resolve that, and any other change, or the end of the game, stops it. Every search and every ponder runs on the engine's clock
 /// as <see cref="ChessGame"/> reads it. An engine's clock starts when its seat asks for a move, never while the engine starts.
-/// Each engine side has an <see cref="EngineFeed"/> for as long as its game lasts: the lines exchanged with its engine and the
-/// engine's latest thinking.
+/// Once the engine is running, while the turn has a <see cref="ChessGame.HeldTurn.Book"/> that lists a move for the position,
+/// the seat stops the engine's pondering and then plays a listed move, picked by weight, without asking the engine for a move,
+/// starting its clock, or pondering after it. An engine that can't start plays no book move. Each engine side has an
+/// <see cref="EngineFeed"/> for as long as its game lasts: the lines exchanged with its engine and the engine's latest thinking.
+/// A seat clears that thinking before it plays a book move, so no earlier search shows beside a move its engine never searched.
 /// </summary>
 /// <remarks>
 /// Create it on the game's thread, which must have a <see cref="SynchronizationContext"/>: everything but
@@ -20,6 +23,7 @@ sealed class EngineSeats : IAsyncDisposable
 {
     readonly ChessGame _game;
     readonly EngineTimeouts _timeouts;
+    readonly Random _random;
     readonly List<Task> _ending = [];
     Seat? _white;
     Seat? _black;
@@ -27,7 +31,8 @@ sealed class EngineSeats : IAsyncDisposable
     int _busy;
     TaskCompletionSource _settled = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
-    public EngineSeats(ChessGame game, EngineTimeouts? timeouts = null)
+    /// <param name="random">Where a seat takes its chance from when it picks a move from the game's book, <see cref="Random.Shared"/> by default.</param>
+    public EngineSeats(ChessGame game, EngineTimeouts? timeouts = null, Random? random = null)
     {
         if (SynchronizationContext.Current is null)
         {
@@ -36,6 +41,7 @@ sealed class EngineSeats : IAsyncDisposable
 
         _game = game;
         _timeouts = timeouts ?? EngineTimeouts.Default;
+        _random = random ?? Random.Shared;
         _settled.SetResult();
         game.Changed += OnGameChanged;
         SeatPlayers();
@@ -46,10 +52,10 @@ sealed class EngineSeats : IAsyncDisposable
     public event Action? Changed;
 
     /// <summary>
-    /// An engine of this game reported new thinking. Raised on the thread that read the engine's line, never on the game's
-    /// thread, and up to hundreds of times a second. A handler must return at once and must not touch the game or these seats:
-    /// it only notes that there is something new, and the game's thread reads <see cref="Feed"/> when it is ready to. Only the
-    /// engines of the game now seated raise it.
+    /// An engine of this game reported new thinking, or its seat cleared it before a book move. Raised on the thread that read
+    /// the engine's line, or on a pool thread after a clear, never on the game's thread, and up to hundreds of times a second. A
+    /// handler must return at once and must not touch the game or these seats: it only notes that there is something new, and the
+    /// game's thread reads <see cref="Feed"/> when it is ready to. Only the engines of the game now seated raise it.
     /// </summary>
     public event Action? ThinkingChangedOnReadingThread;
 
@@ -237,6 +243,18 @@ sealed class EngineSeats : IAsyncDisposable
             try
             {
                 var engine = await starting;
+                if (turn.IsCurrent && turn.Book is { } book && book.TryPick(turn.Line[^1].Position, owner._random, out var move))
+                {
+                    await engine.StopPonderingAsync(lapse);
+                    if (!IsRetired && turn.IsCurrent)
+                    {
+                        Feed.Clear();
+                        turn.TryPlayFromBook(move);
+                    }
+
+                    return;
+                }
+
                 if (!turn.TryBeginSearch(out var limit))
                 {
                     return;

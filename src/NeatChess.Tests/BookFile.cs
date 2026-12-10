@@ -1,4 +1,5 @@
 using System.Buffers.Binary;
+using ChessLite;
 using ChessLite.Parsing;
 using ChessLite.Primitives;
 using ChessLite.State;
@@ -24,6 +25,26 @@ static class BookFile
         var path = Path.Combine(folder.Path, "book.bin");
         File.WriteAllBytes(path, Bytes([.. entries.OrderBy(entry => entry.Key)]));
         return path;
+    }
+
+    /// <summary>
+    /// Writes a book that lists each move of each of <paramref name="lines"/>, written in UCI from the standard position, at the
+    /// position it is played from, and returns its path. A move that several lines share weighs as many as share it.
+    /// </summary>
+    public static string WriteLines(TestFolder folder, params string[] lines)
+    {
+        var entries = new List<BookEntry>();
+        foreach (var line in lines)
+        {
+            var game = new Game();
+            foreach (var move in line.Split(' '))
+            {
+                entries.Add(BookEntry.At(game.Position, move));
+                game.MakeUciMove(move);
+            }
+        }
+
+        return Write(folder, [.. entries.GroupBy(entry => (entry.Key, entry.Move)).Select(shared => new BookEntry(shared.Key.Key, shared.Key.Move, (ushort)shared.Count()))]);
     }
 
     /// <summary>The bytes of <paramref name="entries"/> in the order given.</summary>

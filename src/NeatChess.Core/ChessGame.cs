@@ -246,7 +246,7 @@ sealed class ChessGame : IDisposable
         }
 
         _game.MakeMove(move);
-        _played.Add(new Played(origin, _turn.UsedBy(now, _time)));
+        _played.Add(new Played(origin, origin is MoveOrigin.FromBook ? null : _turn.UsedBy(now, _time)));
         Commit(declared: null, GameChange.Moved, now);
         return true;
     }
@@ -421,9 +421,16 @@ sealed class ChessGame : IDisposable
             _change = owner._changes;
             _line = owner._plies;
             Side = owner.SideToMove;
+            Book = (owner._opening as Opening.FromBook)?.At(owner.PlyCount);
         }
 
         public PlayerColor Side { get; }
+
+        /// <summary>
+        /// The book this engine plays from at the end of <see cref="Line"/>: the game's <see cref="Opening.FromBook"/> book while
+        /// the game is within its plies, and null otherwise.
+        /// </summary>
+        public PolyglotBook? Book { get; }
 
         /// <summary><see cref="ChessGame.Plies"/> as it was when the turn was held.</summary>
         public ReadOnlySpan<Ply> Line => _line;
@@ -462,6 +469,14 @@ sealed class ChessGame : IDisposable
         /// when the engine's time and margin ran out before the move arrived. The game then ended on time instead.
         /// </summary>
         public bool TryPlay(Move move, Thinking? thinking) => IsCurrent && _owner.Play(move, new MoveOrigin.ByEngine(thinking));
+
+        /// <summary>
+        /// Plays <paramref name="move"/>, taken from <see cref="Book"/>, while the turn is current, recorded as
+        /// <see cref="MoveOrigin.FromBook"/> with no time, so it counts for neither clock. It trusts the move to be legal at the end
+        /// of <see cref="Line"/>. False when the turn has lapsed, or once <see cref="TryBeginSearch"/> has started the engine's
+        /// clock, so a book move never follows a search.
+        /// </summary>
+        public bool TryPlayFromBook(Move move) => IsCurrent && !_owner._turn.IsRunning && _owner.Play(move, new MoveOrigin.FromBook());
 
         /// <summary>Resigns this engine while the turn is current and its time hasn't run out.</summary>
         public bool TryResign() => IsCurrent && _owner.Declare(GameResult.Resigned(Side));

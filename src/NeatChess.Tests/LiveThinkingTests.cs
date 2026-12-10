@@ -236,6 +236,28 @@ public class LiveThinkingTests
     }
 
     [Test]
+    public async Task Feed_Clear_ForgetsTheReportAndSaysSoOffTheCallersContext()
+    {
+        var feed = new EngineFeed();
+        feed.Report(ThinkingAt(Played("e2e4"), 1, "e7e5"));
+        var heard = new TaskCompletionSource<SynchronizationContext?>(TaskCreationOptions.RunContinuationsAsynchronously);
+        feed.ThinkingChangedOnReadingThread += () => heard.TrySetResult(SynchronizationContext.Current);
+
+        var caller = await QueuedContext.RunOn(context =>
+        {
+            feed.Clear();
+            return context;
+        });
+        var raisedUnder = await heard.Task.WaitAsync(FakeEngine.Patience);
+
+        using (Assert.Multiple())
+        {
+            await Assert.That(feed.Thinking).IsNull();
+            await Assert.That(raisedUnder).IsNotSameReferenceAs(caller);
+        }
+    }
+
+    [Test]
     public async Task Feed_EngineStartedWithoutOne_IsNeverNeeded()
     {
         await using var engine = await Engine.StartAsync(FakeEngine.Launch("uci", "--reports", "3"), timeouts: FakeEngine.Timeouts);
