@@ -18,9 +18,6 @@ public class EngineGameTests
         return board;
     }
 
-    static string GuessedReply(FakeEngine.Journal journal) =>
-        journal.Received.Last(line => line.StartsWith("position ", StringComparison.Ordinal)).Split(' ')[^1];
-
     static string[] HeardSincePondering(FakeEngine.Journal journal) =>
         [.. journal.Received.SkipWhile(line => !line.StartsWith("go ponder", StringComparison.Ordinal)).Skip(1)];
 
@@ -309,7 +306,7 @@ public class EngineGameTests
         await board.EnginesSettled();
         await journal.Heard("go ponder");
 
-        board.Play(GuessedReply(journal));
+        board.Play(journal.GuessedReply);
         await journal.Heard("ponderhit");
         await board.EnginesSettled();
 
@@ -331,7 +328,7 @@ public class EngineGameTests
         await board.EnginesSettled();
         await journal.Heard("go ponder");
 
-        board.Play(GuessedReply(journal) == "d2d4" ? "g1f3" : "d2d4");
+        board.Play(journal.GuessedReply == "d2d4" ? "g1f3" : "d2d4");
         await board.EnginesSettled();
         var heard = HeardSincePondering(journal);
         var stop = Array.IndexOf(heard, "stop");
