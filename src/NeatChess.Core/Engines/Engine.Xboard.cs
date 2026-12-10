@@ -1,4 +1,5 @@
 using ChessLite.Movement;
+using ChessLite.Parsing;
 
 sealed partial class Engine
 {
@@ -44,8 +45,10 @@ sealed partial class Engine
             var controls = Xboard.Controls(request.Limit);
             var continuation = _continuation;
             _continuation = null;
+            string[] hitGuesses = [];
             if (continuation?.OpponentMoveIn(request) is { } opponent)
             {
+                hitGuesses = Spellings(request, opponent);
                 if (!controls.SequenceEqual(continuation.Controls))
                 {
                     SendAll(controls);
@@ -67,7 +70,7 @@ sealed partial class Engine
                 Process.Send(Xboard.Go);
             }
 
-            var reply = await ReadReplyAsync(request, stop).ConfigureAwait(false);
+            var reply = await ReadReplyAsync(request, hitGuesses, stop).ConfigureAwait(false);
             if (ponders)
             {
                 Continue(request, reply, controls);
@@ -145,15 +148,22 @@ sealed partial class Engine
             }
         }
 
-        async Task<EngineReply> ReadReplyAsync(SearchRequest request, CancellationToken stop)
+        async Task<EngineReply> ReadReplyAsync(SearchRequest request, string[] hitGuesses, CancellationToken stop)
         {
-            EngineReply? reply = null;
+            Thinking? final = null;
             try
             {
                 using var thinking = Process.Wait(request.Limit.Budget + Process.Timeouts.SearchGrace, EngineFailure.DidNotStop, stop);
-                while (reply is null && await thinking.TryReadLineAsync().ConfigureAwait(false) is { } line)
+                while (await thinking.TryReadLineAsync().ConfigureAwait(false) is { } line)
                 {
-                    reply = Reply(request, line);
+                    switch (Xboard.Parse(line))
+                    {
+                        case XboardMessage.ThinkingLine searched when Counts(searched, hitGuesses):
+                            final = searched.Thinking;
+                            break;
+                        case var message when Reply(request, message, final) is { } reply:
+                            return reply;
+                    }
                 }
             }
             catch (OperationCanceledException) when (stop.IsCancellationRequested)
@@ -163,7 +173,7 @@ sealed partial class Engine
                 throw;
             }
 
-            return reply ?? await MoveNowAsync(request).ConfigureAwait(false);
+            return await MoveNowAsync(request, hitGuesses, final).ConfigureAwait(false);
         }
 
         async Task HearFeaturesAsync(EngineProcess.EngineWait handshake, CancellationToken cancel)
@@ -228,26 +238,41 @@ sealed partial class Engine
             }
         }
 
-        async Task<EngineReply> MoveNowAsync(SearchRequest request)
+        async Task<EngineReply> MoveNowAsync(SearchRequest request, string[] hitGuesses, Thinking? final)
         {
             using var wait = Process.Wait(Process.Timeouts.Stop, EngineFailure.DidNotStop);
             Process.Send(Xboard.MoveNow);
             while (true)
             {
-                if (Reply(request, await wait.ReadLineAsync().ConfigureAwait(false)) is { } reply)
+                switch (Xboard.Parse(await wait.ReadLineAsync().ConfigureAwait(false)))
                 {
-                    return reply;
+                    case XboardMessage.ThinkingLine searched when Counts(searched, hitGuesses):
+                        final = searched.Thinking;
+                        break;
+                    case var message when Reply(request, message, final) is { } reply:
+                        return reply;
                 }
             }
         }
 
-        static EngineReply? Reply(SearchRequest request, string line) => Xboard.Parse(line) switch
+        static EngineReply? Reply(SearchRequest request, XboardMessage message, Thinking? final) => message switch
         {
             XboardMessage.Resign => new EngineResignation(),
-            XboardMessage.Move move when request.Searched.TryParseUciMove(move.Text, out var legal) => new EngineMove(legal),
+            XboardMessage.Move move when request.Searched.TryParseUciMove(move.Text, out var legal) => new EngineMove(legal, final),
             XboardMessage.Move move => throw new EngineException(EngineFailure.IllegalMove, engineText: move.Text),
             _ => null,
         };
+
+        static bool Counts(XboardMessage.ThinkingLine line, string[] hitGuesses) => line.Guess is not { } guess || hitGuesses.Contains(Bare(guess));
+
+        static string[] Spellings(SearchRequest request, Move opponent)
+        {
+            var before = request.Searched.Clone();
+            before.UndoMove();
+            return [Bare(San.Format(before.Position, opponent)), opponent.ToString()];
+        }
+
+        static string Bare(string move) => move.TrimEnd('+', '#', '!', '?');
 
         sealed record Continuation(Line Line, string[] Controls)
         {

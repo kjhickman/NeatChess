@@ -22,8 +22,12 @@ abstract record UciMessage
 
     public sealed record ReadyOk : UciMessage;
 
-    /// <summary>An <c>info</c> line that carries a depth, a score, and a principal variation. Any other <c>info</c> line is <see cref="Other"/>.</summary>
-    public sealed record Info(Thinking Thinking) : UciMessage;
+    /// <summary>
+    /// An <c>info</c> line that carries a depth, a score, and a principal variation. Any other <c>info</c> line is <see cref="Other"/>.
+    /// <see cref="MultiPv"/> ranks the line among those an engine reports side by side under MultiPV, 1 for the best, and is 1 when
+    /// the line names no rank.
+    /// </summary>
+    public sealed record Info(Thinking Thinking, int MultiPv) : UciMessage;
 
     /// <summary><see cref="Move"/> is the engine's text, which may be <c>(none)</c> or <c>0000</c>.</summary>
     public sealed record BestMove(string Move, string? Ponder) : UciMessage;
@@ -104,7 +108,7 @@ static class Uci
         ["option", ..] tokens when TryParseOption(tokens.AsSpan(1), out var declared) => new UciMessage.Option(declared),
         ["uciok"] => new UciMessage.UciOk(),
         ["readyok"] => new UciMessage.ReadyOk(),
-        ["info", ..] tokens when TryParseInfo(tokens.AsSpan(1), out var thinking) => new UciMessage.Info(thinking),
+        ["info", ..] tokens when TryParseInfo(tokens.AsSpan(1), out var info) => info,
         ["bestmove", var move, "ponder", var ponder, ..] => new UciMessage.BestMove(move, ponder),
         ["bestmove", var move, ..] => new UciMessage.BestMove(move, null),
         _ => new UciMessage.Other(line),
@@ -168,10 +172,11 @@ static class Uci
         return declared is not null;
     }
 
-    static bool TryParseInfo(ReadOnlySpan<string> tokens, [NotNullWhen(true)] out Thinking? thinking)
+    static bool TryParseInfo(ReadOnlySpan<string> tokens, [NotNullWhen(true)] out UciMessage.Info? info)
     {
         int? depth = null;
         int? selectiveDepth = null;
+        int? multiPv = null;
         int? centipawns = null;
         int? mate = null;
         long? nodes = null;
@@ -187,6 +192,9 @@ static class Uci
                     break;
                 case "seldepth":
                     selectiveDepth = (int?)Number(tokens, ++at);
+                    break;
+                case "multipv":
+                    multiPv = (int?)Number(tokens, ++at);
                     break;
                 case "cp":
                     centipawns = (int?)Number(tokens, ++at);
@@ -219,10 +227,12 @@ static class Uci
         Score? score = mate is { } moves ? new Score(ScoreKind.Mate, moves, bound)
             : centipawns is { } value ? new Score(ScoreKind.Centipawns, value, bound)
             : null;
-        thinking = depth is { } plies && score is { } scored && pv is not null
-            ? new Thinking(plies, scored, pv, milliseconds is { } time ? TimeSpan.FromMilliseconds(time) : null, nodes, selectiveDepth)
+        info = depth is { } plies && score is { } scored && pv is not null
+            ? new UciMessage.Info(
+                new Thinking(plies, scored, pv, milliseconds is { } time ? TimeSpan.FromMilliseconds(time) : null, nodes, selectiveDepth),
+                multiPv ?? 1)
             : null;
-        return thinking is not null;
+        return info is not null;
     }
 
     static string Fields(SearchLimit limit, PlayerColor side)

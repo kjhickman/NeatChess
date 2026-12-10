@@ -8,6 +8,7 @@ public static partial class ScriptedEngine
         readonly List<string> _unansweredPings = [];
         bool _san;
         bool _force;
+        bool _ponder;
         TimeSpan? _moveTime;
         TimeSpan? _timeLeft;
 
@@ -20,6 +21,12 @@ public static partial class ScriptedEngine
                     break;
                 case ["accepted", "san"]:
                     _san = true;
+                    break;
+                case ["hard"]:
+                    _ponder = true;
+                    break;
+                case ["easy"]:
+                    _ponder = false;
                     break;
                 case ["new"]:
                     Game = new Game();
@@ -75,33 +82,64 @@ public static partial class ScriptedEngine
             return null;
         }
 
+        bool SanThinking => _san || Script.SanThinking;
+
+        protected override void Report(int depth, int centipawns, string move)
+        {
+            if (!Script.Resign)
+            {
+                Say($"{depth} {centipawns} 1 1 {Written(Game, move, SanThinking)}");
+            }
+        }
+
         protected override void Move(string move)
         {
             var legal = Game.TryParseUciMove(move, out var played);
-            var text = legal && _san ? San.Format(Game.Position, played) : move;
+            var text = Written(Game, move, _san);
             if (Script.Resign)
             {
                 Say("resign");
             }
-            else if (Script.GnuChess)
-            {
-                Say($"1 0 1 1 {text}");
-                Say($"{Game.Position.FullmoveNumber}. ... {text}");
-                Say($"My move is : {text}");
-            }
             else
             {
-                Say($"1 0 1 1 {text}");
-                Say($"move {text}");
+                if (Script.GnuChess)
+                {
+                    Say($"{Game.Position.FullmoveNumber}. ... {text}");
+                    Say($"My move is : {text}");
+                }
+                else
+                {
+                    Say($"move {text}");
+                }
             }
 
             if (legal)
             {
                 Game.MakeMove(played);
+                if (_ponder && !Script.Resign && PonderLine() is { } pondering)
+                {
+                    Say(pondering);
+                }
             }
 
             AnswerPings();
         }
+
+        string? PonderLine()
+        {
+            if (FirstLegalMove(Game) is not { } guess || !Game.TryParseUciMove(guess, out var guessed))
+            {
+                return null;
+            }
+
+            var written = Written(Game, guess, SanThinking);
+            var after = Game.Clone();
+            after.MakeMove(guessed);
+            return FirstLegalMove(after) is { } reply ? $"2 7 1 1 ({written}) {Written(after, reply, SanThinking)}" : $"2 7 1 1 ({written})";
+        }
+
+        static string Written(Game game, string move, bool san) =>
+            san && game.TryParseUciMove(move, out var legal) ? San.Format(game.Position, legal) : move;
 
         void DeclareFeatures()
         {

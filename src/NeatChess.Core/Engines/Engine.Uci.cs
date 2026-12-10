@@ -78,14 +78,14 @@ sealed partial class Engine
                 Process.Send(Uci.Go(request.Limit, request.Line.SideToMove));
             }
 
-            var best = await BestMoveAsync(request.Limit, stop).ConfigureAwait(false);
+            var (best, final) = await BestMoveAsync(request.Limit, stop).ConfigureAwait(false);
             if (!request.Searched.TryParseUciMove(best.Move, out var move))
             {
                 throw new EngineException(EngineFailure.IllegalMove, engineText: best.Move);
             }
 
             _ponder = ponders ? Guess(request, move, best.Ponder) : null;
-            return new EngineMove(move);
+            return new EngineMove(move, final);
         }
 
         public override async Task PonderAsync(SearchLimit limit)
@@ -124,13 +124,23 @@ sealed partial class Engine
             return after.GetOutcome() is null ? new Guessed(request.Line.Then(move, guess)) : null;
         }
 
-        async Task<UciMessage.BestMove> BestMoveAsync(SearchLimit limit, CancellationToken stop)
+        async Task<(UciMessage.BestMove Best, Thinking? Final)> BestMoveAsync(SearchLimit limit, CancellationToken stop)
         {
-            UciMessage.BestMove? best;
+            Thinking? final = null;
             try
             {
                 using var thinking = Process.Wait(limit.Budget + Process.Timeouts.SearchGrace, EngineFailure.DidNotStop, stop);
-                best = await ReadBestMoveAsync(thinking).ConfigureAwait(false);
+                while (await thinking.TryReadLineAsync().ConfigureAwait(false) is { } line)
+                {
+                    switch (Uci.Parse(line))
+                    {
+                        case UciMessage.Info { MultiPv: 1 } info:
+                            final = info.Thinking;
+                            break;
+                        case UciMessage.BestMove best:
+                            return (best, final);
+                    }
+                }
             }
             catch (OperationCanceledException) when (stop.IsCancellationRequested)
             {
@@ -138,7 +148,7 @@ sealed partial class Engine
                 throw;
             }
 
-            return best ?? await StopAsync().ConfigureAwait(false);
+            return await StopAsync(final).ConfigureAwait(false);
         }
 
         async Task BarrierAsync(CancellationToken cancel = default)
@@ -150,30 +160,21 @@ sealed partial class Engine
             }
         }
 
-        async Task<UciMessage.BestMove> StopAsync()
+        async Task<(UciMessage.BestMove Best, Thinking? Final)> StopAsync(Thinking? final = null)
         {
             using var wait = Process.Wait(Process.Timeouts.Stop, EngineFailure.DidNotStop);
             Process.Send(Uci.Stop);
             while (true)
             {
-                if (Uci.Parse(await wait.ReadLineAsync().ConfigureAwait(false)) is UciMessage.BestMove best)
+                switch (Uci.Parse(await wait.ReadLineAsync().ConfigureAwait(false)))
                 {
-                    return best;
+                    case UciMessage.Info { MultiPv: 1 } info:
+                        final = info.Thinking;
+                        break;
+                    case UciMessage.BestMove best:
+                        return (best, final);
                 }
             }
-        }
-
-        static async Task<UciMessage.BestMove?> ReadBestMoveAsync(EngineProcess.EngineWait thinking)
-        {
-            while (await thinking.TryReadLineAsync().ConfigureAwait(false) is { } line)
-            {
-                if (Uci.Parse(line) is UciMessage.BestMove best)
-                {
-                    return best;
-                }
-            }
-
-            return null;
         }
 
         abstract record Ponder(Line Line);

@@ -65,6 +65,82 @@ public class EngineTests
     }
 
     [Test]
+    [Arguments("uci", 1)]
+    [Arguments("xboard", 10)]
+    public async Task Search_EngineReportsItsThinking_MoveCarriesTheLastReport(string protocol, int milliseconds)
+    {
+        await using var engine = await Engine.StartAsync(FakeEngine.Launch(protocol, "--reports", "3"), timeouts: FakeEngine.Timeouts);
+        var game = new ChessGame();
+        Play(game, "e2e4");
+
+        var reply = (EngineMove)await engine.SearchAsync(game.Plies, Quick);
+
+        using (Assert.Multiple())
+        {
+            await Assert.That(reply.Thinking?.Depth).IsEqualTo(3);
+            await Assert.That(reply.Thinking?.Score).IsEqualTo(Score.Centipawns(20));
+            await Assert.That(reply.Thinking?.Nodes).IsEqualTo(1);
+            await Assert.That(reply.Thinking?.Time).IsEqualTo(TimeSpan.FromMilliseconds(milliseconds));
+            await Assert.That(reply.Thinking?.Pv).IsEquivalentTo([reply.Move.ToString()], CollectionOrdering.Matching);
+        }
+    }
+
+    [Test]
+    [Arguments("uci")]
+    [Arguments("xboard")]
+    public async Task Search_EngineQuietAfterItsFirstMove_NextMoveCarriesNoThinking(string protocol)
+    {
+        await using var engine = await Engine.StartAsync(FakeEngine.Launch(protocol, "--quiet-after", "1"), timeouts: FakeEngine.Timeouts);
+        var game = new ChessGame();
+        var first = (EngineMove)await engine.SearchAsync(game.Plies, Quick);
+        Play(game, first.Move.ToString());
+
+        var next = (EngineMove)await engine.SearchAsync(game.Plies, Quick);
+
+        using (Assert.Multiple())
+        {
+            await Assert.That(first.Thinking).IsNotNull();
+            await Assert.That(next.Thinking).IsNull();
+        }
+    }
+
+    [Test]
+    public async Task Search_UciReportsSeveralLines_MoveCarriesTheBestLine()
+    {
+        await using var engine = await Engine.StartAsync(FakeEngine.Launch("uci", "--multipv", "2"), timeouts: FakeEngine.Timeouts);
+
+        var reply = (EngineMove)await engine.SearchAsync(new ChessGame().Plies, Quick);
+
+        await Assert.That(reply.Thinking?.Score).IsEqualTo(Score.Centipawns(0));
+    }
+
+    [Test]
+    [Arguments("uci")]
+    [Arguments("xboard")]
+    public async Task Search_PastItsTime_MoveCarriesTheReportFromBeforeTheStop(string protocol)
+    {
+        await using var engine = await Engine.StartAsync(
+            FakeEngine.Launch(protocol, "--think", "60000", "--report-at-start", "--reports", "2"),
+            timeouts: ShortGrace);
+
+        var reply = (EngineMove)await engine.SearchAsync(new ChessGame().Plies, Quick).WaitAsync(FakeEngine.Patience);
+
+        await Assert.That((reply.Thinking?.Depth, reply.Thinking?.Score)).IsEqualTo((2, Score.Centipawns(10)));
+    }
+
+    [Test]
+    public async Task Search_UciPastItsTimeUnderMultiPv_MoveCarriesTheBestLine()
+    {
+        await using var engine = await Engine.StartAsync(
+            FakeEngine.Launch("uci", "--think", "60000", "--multipv", "2", "--reports", "2"),
+            timeouts: ShortGrace);
+
+        var reply = (EngineMove)await engine.SearchAsync(new ChessGame().Plies, Quick).WaitAsync(FakeEngine.Patience);
+
+        await Assert.That((reply.Thinking?.Depth, reply.Thinking?.Score)).IsEqualTo((2, Score.Centipawns(10)));
+    }
+
+    [Test]
     [Arguments("uci")]
     [Arguments("xboard")]
     public async Task Start_EngineNeverAnswers_FailsWithNoHandshake(string protocol)
@@ -285,12 +361,16 @@ public class EngineTests
     [Arguments("xboard")]
     public async Task Search_PastItsTime_IsToldToMoveNow(string protocol)
     {
-        await using var engine = await Engine.StartAsync(FakeEngine.Launch(protocol, "--think", "60000"), timeouts: ShortGrace);
+        await using var engine = await Engine.StartAsync(FakeEngine.Launch(protocol, "--think", "60000", "--reports", "2"), timeouts: ShortGrace);
         var game = new ChessGame();
 
         var reply = (EngineMove)await engine.SearchAsync(game.Plies, Quick).WaitAsync(FakeEngine.Patience);
 
-        await Assert.That(IsLegal(game, reply.Move)).IsTrue();
+        using (Assert.Multiple())
+        {
+            await Assert.That(IsLegal(game, reply.Move)).IsTrue();
+            await Assert.That((reply.Thinking?.Depth, reply.Thinking?.Score)).IsEqualTo((2, Score.Centipawns(10)));
+        }
     }
 
     [Test]
@@ -507,6 +587,57 @@ public class EngineTests
                 CollectionOrdering.Matching);
             await Assert.That(IsLegal(game, reply.Move)).IsTrue();
         }
+    }
+
+    [Test]
+    [Arguments("uci", "--quiet-after 1")]
+    [Arguments("xboard", "--quiet-after 1")]
+    [Arguments("xboard", "--quiet-after 1 --san-thinking")]
+    public async Task Search_OnTheLinePondered_MoveCarriesThePonderThinking(string protocol, string script)
+    {
+        await using var engine = await Engine.StartAsync(FakeEngine.Launch(protocol, script.Split(' ')), timeouts: FakeEngine.Timeouts, ponder: true);
+        var game = new ChessGame();
+        Play(game, ((EngineMove)await engine.SearchAsync(game.Plies, Quick)).Move.ToString());
+        await engine.PonderAsync(Quick);
+        Play(game, FirstLegalMove(game));
+
+        var reply = (EngineMove)await engine.SearchAsync(game.Plies, Quick);
+
+        await Assert.That((reply.Thinking?.Depth, reply.Thinking?.Score)).IsEqualTo((2, Score.Centipawns(7)));
+    }
+
+    [Test]
+    [Arguments("uci")]
+    [Arguments("xboard")]
+    public async Task Search_OnTheLinePondered_MoveCarriesTheLastReport(string protocol)
+    {
+        await using var engine = await Engine.StartAsync(FakeEngine.Launch(protocol), timeouts: FakeEngine.Timeouts, ponder: true);
+        var game = new ChessGame();
+        Play(game, ((EngineMove)await engine.SearchAsync(game.Plies, Quick)).Move.ToString());
+        await engine.PonderAsync(Quick);
+        Play(game, FirstLegalMove(game));
+
+        var reply = (EngineMove)await engine.SearchAsync(game.Plies, Quick);
+
+        await Assert.That((reply.Thinking?.Depth, reply.Thinking?.Score)).IsEqualTo((1, Score.Centipawns(0)));
+    }
+
+    [Test]
+    [Arguments("uci", "--quiet-after 1")]
+    [Arguments("xboard", "--quiet-after 1")]
+    [Arguments("xboard", "--quiet-after 1 --san-thinking")]
+    public async Task Search_OnAnotherLineThanPondered_MoveCarriesNoPonderThinking(string protocol, string script)
+    {
+        await using var engine = await Engine.StartAsync(FakeEngine.Launch(protocol, script.Split(' ')), timeouts: FakeEngine.Timeouts, ponder: true);
+        var game = new ChessGame();
+        Play(game, ((EngineMove)await engine.SearchAsync(game.Plies, Quick)).Move.ToString());
+        var guess = FirstLegalMove(game);
+        await engine.PonderAsync(Quick);
+        Play(game, guess == "e7e5" ? "d7d5" : "e7e5");
+
+        var reply = (EngineMove)await engine.SearchAsync(game.Plies, Quick);
+
+        await Assert.That(reply.Thinking).IsNull();
     }
 
     [Test]
