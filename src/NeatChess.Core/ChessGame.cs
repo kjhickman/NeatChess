@@ -7,7 +7,6 @@ using ChessLite.State;
 
 sealed class ChessGame : IDisposable
 {
-    static readonly Position StandardStart = new Game().Position.Clone();
     static readonly TimeSpan Tick = TimeSpan.FromMilliseconds(100);
 
     readonly TimeProvider _time;
@@ -18,6 +17,7 @@ sealed class ChessGame : IDisposable
     Ply[] _plies;
     GameResult? _result;
     Players _players = Players.TwoPeople;
+    Opening _opening = Opening.Standard;
     ClockTally _tally;
     TurnClock _turn;
     ITimer? _timer;
@@ -32,7 +32,7 @@ sealed class ChessGame : IDisposable
     {
         _time = time ?? TimeProvider.System;
         _thread = SynchronizationContext.Current;
-        Reset(new Game(), StandardStart, declared: null, GameChange.Started);
+        Reset(new Game(), GameStart.Standard.Initial, new MoveOrigin.Pasted(), declared: null, GameChange.Started);
     }
 
     /// <summary>
@@ -51,6 +51,9 @@ sealed class ChessGame : IDisposable
     public Clocks Clocks => ClocksAt(_time.GetTimestamp());
 
     public Players Players => _players;
+
+    /// <summary>How this game opened. Only <see cref="NewGame"/> replaces it, so a paste or a Take Back keeps it.</summary>
+    public Opening Opening => _opening;
 
     public PlayerColor SideToMove => SideToMoveAt(PlyCount);
 
@@ -130,24 +133,35 @@ sealed class ChessGame : IDisposable
     }
 
     /// <summary>
-    /// Seats <paramref name="players"/> at the standard start, in one change, and starts both clocks at their controls. Resets
-    /// even for the same players. A person to move is on the clock at once. An engine to move is on it from
-    /// <see cref="HeldTurn.TryBeginSearch"/>.
+    /// Seats <paramref name="players"/> at <paramref name="start"/>, or at <see cref="GameStart.Standard"/> when it is null, in one
+    /// change, and starts both clocks at their controls. The start's line is played in that same change, each move recorded as
+    /// <see cref="MoveOrigin.FromBook"/> with no time, so the engines first see the position after the line and the line counts
+    /// for neither clock. Keeps the start's <see cref="GameStart.Opening"/> as <see cref="Opening"/>. Resets even for the same
+    /// players. A person to move is on the clock at once. An engine to move is on it from <see cref="HeldTurn.TryBeginSearch"/>.
     /// </summary>
     /// <exception cref="InvalidOperationException">
     /// A side has a clock, and the thread that built the game had no <see cref="SynchronizationContext"/> for the clock's timer.
     /// Nothing has changed.
     /// </exception>
-    public void NewGame(Players players)
+    /// <exception cref="ArgumentException">A move of the start's line isn't legal where it is played. Nothing has changed.</exception>
+    public void NewGame(Players players, GameStart? start = null)
     {
+        start ??= GameStart.Standard;
         var clocked = players.Clock(PlayerColor.White) is TimeControl.Limited || players.Clock(PlayerColor.Black) is TimeControl.Limited;
         if (clocked && _thread is null)
         {
             throw new InvalidOperationException("A game with a clock needs the thread that built it to have a synchronization context.");
         }
 
+        var game = new Game(start.Initial);
+        foreach (var move in start.Line)
+        {
+            game.MakeMove(move);
+        }
+
         _players = players;
-        Reset(new Game(), StandardStart, declared: null, GameChange.Started);
+        _opening = start.Opening;
+        Reset(game, start.Initial, new MoveOrigin.FromBook(), declared: null, GameChange.Started);
     }
 
     /// <summary>Resigns <see cref="ResigningSide"/>, unless the side to move has run out of time. The game then ends on time instead.</summary>
@@ -190,13 +204,13 @@ sealed class ChessGame : IDisposable
 
         if (Fen.TryParse(trimmed, out var position))
         {
-            Reset(new Game(position!), position!, declared: null, GameChange.Loaded);
+            Reset(new Game(position!), position!, new MoveOrigin.Pasted(), declared: null, GameChange.Loaded);
             return true;
         }
 
         if (Pgn.TryParse(trimmed, out var record))
         {
-            Reset(record!.CreateGame(), record.InitialPosition, GameResult.FromPgn(record.Result), GameChange.Loaded);
+            Reset(record!.CreateGame(), record.InitialPosition, new MoveOrigin.Pasted(), GameResult.FromPgn(record.Result), GameChange.Loaded);
             return true;
         }
 
@@ -304,12 +318,12 @@ sealed class ChessGame : IDisposable
     }
 
     [MemberNotNull(nameof(_game), nameof(_initial), nameof(_plies))]
-    void Reset(Game game, Position initial, GameResult? declared, GameChange change)
+    void Reset(Game game, Position initial, MoveOrigin loaded, GameResult? declared, GameChange change)
     {
         _game = game;
         _initial = initial;
         _played.Clear();
-        _played.AddRange(game.GetMoveHistory().Select(static _ => new Played(new MoveOrigin.Pasted(), Spent: null)));
+        _played.AddRange(game.GetMoveHistory().Select(_ => new Played(loaded, Spent: null)));
         Commit(declared, change, _time.GetTimestamp());
     }
 
@@ -456,8 +470,8 @@ sealed class ChessGame : IDisposable
 
 /// <summary>
 /// One position of a game and the move that led to it. <see cref="Origin"/> says how that move came into the game, and
-/// <see cref="Spent"/> is how long its side took over it, or null when no clock measured it, as for a pasted move. The first ply
-/// has no move, so its <see cref="Origin"/> and <see cref="Spent"/> are null.
+/// <see cref="Spent"/> is how long its side took over it, or null when no clock measured it, as for a pasted or a book move. The
+/// first ply has no move, so its <see cref="Origin"/> and <see cref="Spent"/> are null.
 /// </summary>
 readonly record struct Ply(Position Position, Move? Move, string San, Square CheckedKing, MoveOrigin? Origin, TimeSpan? Spent)
 {

@@ -12,8 +12,7 @@ static class Evaluation
     const double CurveWidthInCentipawns = 200;
 
     /// <summary>
-    /// A point for each move an engine played with a score to show. A person's move, a pasted move, and an engine move that came
-    /// with no thinking get none.
+    /// A point for each move an engine's search played with a score to show, and none for any other move.
     /// </summary>
     public static EvaluationPoint[] Of(ReadOnlySpan<Ply> plies)
     {

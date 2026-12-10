@@ -157,6 +157,26 @@ public class EngineSeatsTests
     }
 
     [Test]
+    public async Task NewGame_WithALine_EngineFirstSearchesThePositionAfterIt()
+    {
+        using var journal = new FakeEngine.Journal();
+        var game = Unclocked();
+        await using var seats = new EngineSeats(game, FakeEngine.Timeouts);
+
+        game.NewGame(new Players(Fake("uci", "--log", journal.Path), new Person()), GameMoves.Start(Opening.Standard, "e2e4", "e7e5", "g1f3", "b8c6"));
+        await Settle(seats);
+
+        var beforeTheFirstSearch = journal.Received.TakeWhile(line => !line.StartsWith("go", StringComparison.Ordinal));
+        using (Assert.Multiple())
+        {
+            await Assert.That(beforeTheFirstSearch.Where(line => line.StartsWith("position", StringComparison.Ordinal)))
+                .IsEquivalentTo(["position startpos moves e2e4 e7e5 g1f3 b8c6"], CollectionOrdering.Matching);
+            await Assert.That(game.PlyCount).IsEqualTo(5);
+            await Assert.That(game.Plies[5].Origin).IsTypeOf<MoveOrigin.ByEngine>();
+        }
+    }
+
+    [Test]
     public async Task TwoEngines_PlayToFivefoldRepetition()
     {
         var game = Unclocked();

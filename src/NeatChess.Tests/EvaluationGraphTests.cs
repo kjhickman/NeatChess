@@ -135,6 +135,18 @@ public class EvaluationGraphTests
     }
 
     [Test]
+    public async Task Of_MovesOfTheOpeningsLine_GetNoPoints()
+    {
+        var game = new ChessGame(new FakeTimeProvider());
+        game.NewGame(new Players(Fake, Fake), Start(Opening.Standard, "e2e4", "e7e5"));
+        EnginePlays(game, "g1f3", Scored(Score.Centipawns(50)));
+
+        await Assert.That(Evaluation.Of(game.Plies)).IsEquivalentTo(
+            [new EvaluationPoint(3, PlayerColor.White, Evaluation.Height(Score.Centipawns(50)))],
+            CollectionOrdering.Matching);
+    }
+
+    [Test]
     public async Task Height_GrowsWithTheScoreAndStaysInsideTheMateBand()
     {
         var heights = new[] { -3000, -500, -100, 0, 100, 500, 3000 }.Select(centipawns => Evaluation.Height(Score.Centipawns(centipawns))).ToArray();

@@ -74,7 +74,8 @@ readonly record struct ClockTally(ClockUse White, ClockUse Black)
 
     /// <summary>
     /// Folds each ply's <see cref="Ply.Spent"/> into the use of the side that was to move at the ply before. A ply without a time
-    /// follows a pasted move that had no clock. It counts for neither side, so periods and increments count from the paste.
+    /// follows a pasted or a book move that had no clock. It counts for neither side, so periods and increments count from the
+    /// paste or from the end of the book.
     /// </summary>
     public static ClockTally Of(ReadOnlySpan<Ply> plies)
     {
