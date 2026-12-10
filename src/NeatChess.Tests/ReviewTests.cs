@@ -1,4 +1,5 @@
 using Avalonia.Input;
+using Avalonia.Media;
 using TUnit.Assertions.Enums;
 
 namespace NeatChess.Tests;
@@ -29,6 +30,29 @@ public class ReviewTests
         board.Play("e2e4", "e7e5", "g1f3");
 
         await Assert.That(board.MoveRows).IsEquivalentTo(["1. e4 e5", "2. Nf3"], CollectionOrdering.Matching);
+    }
+
+    [Test]
+    public async Task BookMoves_AreMutedAndTheMovesPlayedAfterThemAreNot()
+    {
+        using var folder = new TestFolder();
+        using var board = BoardWindow.Open();
+        board.Play("d2d4", "d7d5", "c2c4");
+        var plain = board.MoveColor(1);
+
+        board.NewGame().Opening("Opening suite").TypePath("Suite file", folder.Write("open.pgn", "1. e4 e5 *")).Start();
+        board.Play("g1f3", "b8c6");
+        var (book, played) = ((board.MoveColor(1), board.MoveColor(2)), board.MoveColor(3));
+        board.ClickMove(1);
+
+        using (Assert.Multiple())
+        {
+            await Assert.That(book.Item1).IsNotNull();
+            await Assert.That(book.Item2).IsEqualTo(book.Item1);
+            await Assert.That(book.Item1).IsNotEqualTo(plain);
+            await Assert.That(played).IsEqualTo(plain);
+            await Assert.That(board.MoveColor(1)).IsEqualTo(Colors.White);
+        }
     }
 
     [Test]

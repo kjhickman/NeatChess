@@ -100,6 +100,9 @@ sealed class BoardWindow : IDisposable
 
     public int HighlightedPly => Array.FindIndex(MoveCells, cell => cell.IsChecked == true) + 1;
 
+    public Color? MoveColor(int ply) =>
+        (MoveCells[ply - 1].GetVisualDescendants().OfType<TextBlock>().Single().Foreground as ISolidColorBrush)?.Color;
+
     /// <summary>
     /// Opens a window whose game takes the time from <paramref name="time"/>, or from a clock that never moves, so no engine runs
     /// out of time while a test waits for it. It takes its chance from <paramref name="random"/>, or from <c>new Random(0)</c>, so

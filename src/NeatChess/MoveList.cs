@@ -51,6 +51,7 @@ sealed class MoveList
             var slot = ply - 1 + skipped;
             cell.Content = game.Plies[ply].San;
             cell.IsChecked = ply == _viewer.Viewed;
+            cell.Classes.Set(NeatTheme.Book, game.Plies[ply].Origin is MoveOrigin.FromBook);
             Grid.SetRow(cell, slot / 2);
             Grid.SetColumn(cell, 1 + slot % 2);
         }
