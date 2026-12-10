@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text;
 using ChessLite;
 using ChessLite.Parsing;
 using ChessLite.Primitives;
@@ -17,18 +18,28 @@ sealed class GameViewer
     static readonly TimeSpan TenSeconds = TimeSpan.FromSeconds(10);
     static readonly TimeSpan Hour = TimeSpan.FromHours(1);
 
+    readonly FrameGate _thinkingGate;
     int? _pinned;
     string? _notice;
     bool _resultDismissed;
     PlayerColor _bottom = PlayerColor.White;
+    ThinkingText? _whiteThinking;
+    ThinkingText? _blackThinking;
 
-    public GameViewer(ChessGame game, EngineSeats seats)
+    /// <param name="nextFrame">
+    /// Runs its argument on the window's next frame, as <c>TopLevel.RequestAnimationFrame</c> does. The engines report their
+    /// thinking on their own threads, and the viewer reads it on the UI thread at most once a frame.
+    /// </param>
+    public GameViewer(ChessGame game, EngineSeats seats, Action<Action<TimeSpan>> nextFrame)
     {
         Game = game;
         Seats = seats;
+        _thinkingGate = new FrameGate(nextFrame, OnThinkingChanged);
         game.Changed += OnGameChanged;
         game.ClockTicked += () => ClockTicked?.Invoke();
         seats.Changed += () => Publish(notice: null);
+        seats.ThinkingChangedOnReadingThread += _thinkingGate.Request;
+        ReadThinking();
     }
 
     public ChessGame Game { get; }
@@ -39,6 +50,12 @@ sealed class GameViewer
 
     /// <summary>A clock moved and nothing else changed.</summary>
     public event Action? ClockTicked;
+
+    /// <summary>
+    /// An engine's thinking moved on and nothing else changed. Raised on the UI thread, at most once a frame however often the
+    /// engines report.
+    /// </summary>
+    public event Action? ThinkingChanged;
 
     public Ply Shown => Game.Plies[Viewed];
 
@@ -83,6 +100,18 @@ sealed class GameViewer
     public string ShownFen => Fen.Format(Shown.Position);
 
     public Material ShownMaterial => Material.Through(Game.Plies[..(Viewed + 1)]);
+
+    public bool HasEngine => Game.Players[PlayerColor.White] is EnginePlayer || Game.Players[PlayerColor.Black] is EnginePlayer;
+
+    internal int ThinkingUpdates => _thinkingGate.Updates;
+
+    /// <summary>
+    /// What the thinking panel says about the engine that plays <paramref name="side"/>, or null when a person does. It is the
+    /// engine's latest report, and its variation starts from the game's last position, even while the board shows an earlier
+    /// move. It is <see cref="ThinkingText.Nothing"/> before the engine reports, and after a change such as Take Back leaves the
+    /// position the engine thought about out of the game.
+    /// </summary>
+    public ThinkingText? Thinking(PlayerColor side) => side == PlayerColor.White ? _whiteThinking : _blackThinking;
 
     public string PlayerName(PlayerColor side) => Game.Players[side] switch
     {
@@ -135,6 +164,12 @@ sealed class GameViewer
             _resultDismissed = true;
             Publish(notice: null);
         }
+    }
+
+    public void StopReadingThinking()
+    {
+        Seats.ThinkingChangedOnReadingThread -= _thinkingGate.Request;
+        _thinkingGate.Stop();
     }
 
     public void Flip()
@@ -218,7 +253,54 @@ sealed class GameViewer
         }
 
         _resultDismissed = false;
+        ReadThinking();
         Publish(notice: null);
+    }
+
+    void OnThinkingChanged()
+    {
+        ReadThinking();
+        ThinkingChanged?.Invoke();
+    }
+
+    void ReadThinking()
+    {
+        _whiteThinking = ReadThinking(PlayerColor.White);
+        _blackThinking = ReadThinking(PlayerColor.Black);
+    }
+
+    ThinkingText? ReadThinking(PlayerColor side)
+    {
+        if (Seats.Feed(side) is not { } feed)
+        {
+            return null;
+        }
+
+        return feed.Thinking is { } thinking && thinking.ContinuationOf(Game.Plies) is { } line
+            ? ThinkingText.Of(thinking.Report, side, Numbered(line))
+            : ThinkingText.Nothing;
+    }
+
+    string Numbered(IReadOnlyList<LineMove> line)
+    {
+        var text = new StringBuilder();
+        for (var ahead = 0; ahead < line.Count; ahead++)
+        {
+            var ply = Game.PlyCount + 1 + ahead;
+            var whiteMoves = (Game.SideToMove == PlayerColor.White) == (ahead % 2 == 0);
+            if (whiteMoves)
+            {
+                text.Append(CultureInfo.InvariantCulture, $"{Game.MoveNumberAt(ply)}. ");
+            }
+            else if (ahead == 0)
+            {
+                text.Append(CultureInfo.InvariantCulture, $"{Game.MoveNumberAt(ply)}... ");
+            }
+
+            text.Append(line[ahead].San).Append(' ');
+        }
+
+        return text.ToString().TrimEnd();
     }
 
     void Publish(string? notice)

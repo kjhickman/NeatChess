@@ -1,0 +1,80 @@
+using ChessLite;
+
+namespace NeatChess.Tests;
+
+public class ThinkingTextTests
+{
+    static Thinking Report(Score score, int depth = 12, int? selectiveDepth = null, long? nodes = null, double? seconds = null) =>
+        new(depth, score, [], seconds is { } time ? TimeSpan.FromSeconds(time) : null, nodes, selectiveDepth);
+
+    static string ScoreOf(Score score, PlayerColor engine) => ThinkingText.Of(Report(score), engine, "").Score;
+
+    [Test]
+    [Arguments(31, PlayerColor.White, "+0.31")]
+    [Arguments(31, PlayerColor.Black, "-0.31")]
+    [Arguments(-120, PlayerColor.White, "-1.20")]
+    [Arguments(-120, PlayerColor.Black, "+1.20")]
+    [Arguments(0, PlayerColor.Black, "0.00")]
+    [Arguments(1234, PlayerColor.White, "+12.34")]
+    public async Task Score_InCentipawns_IsPawnsFromWhitesPointOfView(int centipawns, PlayerColor engine, string shown)
+    {
+        await Assert.That(ScoreOf(Score.Centipawns(centipawns), engine)).IsEqualTo(shown);
+    }
+
+    [Test]
+    [Arguments(3, PlayerColor.White, "#3")]
+    [Arguments(3, PlayerColor.Black, "#-3")]
+    [Arguments(-2, PlayerColor.White, "#-2")]
+    [Arguments(-2, PlayerColor.Black, "#2")]
+    public async Task Score_Mate_CountsMovesFromWhitesPointOfView(int moves, PlayerColor engine, string shown)
+    {
+        await Assert.That(ScoreOf(Score.MateIn(moves), engine)).IsEqualTo(shown);
+    }
+
+    [Test]
+    [Arguments(true, PlayerColor.White, "≥ +0.31")]
+    [Arguments(false, PlayerColor.White, "≤ +0.31")]
+    [Arguments(true, PlayerColor.Black, "≤ -0.31")]
+    [Arguments(false, PlayerColor.Black, "≥ -0.31")]
+    public async Task Score_Bound_SaysWhichWayFromWhitesPointOfView(bool lower, PlayerColor engine, string shown)
+    {
+        var bounded = new Score(ScoreKind.Centipawns, 31, lower ? ScoreBound.Lower : ScoreBound.Upper);
+
+        await Assert.That(ScoreOf(bounded, engine)).IsEqualTo(shown);
+    }
+
+    [Test]
+    [Arguments(20, null, "Depth 20")]
+    [Arguments(20, 37, "Depth 20/37")]
+    public async Task Depth_ShowsTheSelectiveDepthWhenTheEngineReportsIt(int depth, int? selectiveDepth, string shown)
+    {
+        var text = ThinkingText.Of(Report(Score.Centipawns(0), depth, selectiveDepth), PlayerColor.White, "");
+
+        await Assert.That(text.Depth).IsEqualTo(shown);
+    }
+
+    [Test]
+    [Arguments(308994L, 0.357, "309k nodes · 866k/s · 0.36s")]
+    [Arguments(946855L, 1.019, "947k nodes · 929k/s · 1.02s")]
+    [Arguments(12L, 0.0, "12 nodes · 0.00s")]
+    [Arguments(1500L, 12.34, "1.5k nodes · 122/s · 12.3s")]
+    [Arguments(999_600L, 1.0, "1M nodes · 1M/s · 1.00s")]
+    [Arguments(2_340_000_000L, 65.0, "2.34B nodes · 36M/s · 1:05")]
+    public async Task Effort_ShowsNodesSpeedAndTime(long nodes, double seconds, string shown)
+    {
+        var text = ThinkingText.Of(Report(Score.Centipawns(0), nodes: nodes, seconds: seconds), PlayerColor.White, "");
+
+        await Assert.That(text.Effort).IsEqualTo(shown);
+    }
+
+    [Test]
+    public async Task Effort_LeavesOutWhatTheEngineDidNotReport()
+    {
+        using (Assert.Multiple())
+        {
+            await Assert.That(ThinkingText.Of(Report(Score.Centipawns(0)), PlayerColor.White, "").Effort).IsEqualTo("");
+            await Assert.That(ThinkingText.Of(Report(Score.Centipawns(0), nodes: 4000), PlayerColor.White, "").Effort).IsEqualTo("4k nodes");
+            await Assert.That(ThinkingText.Of(Report(Score.Centipawns(0), seconds: 2), PlayerColor.White, "").Effort).IsEqualTo("2.00s");
+        }
+    }
+}
