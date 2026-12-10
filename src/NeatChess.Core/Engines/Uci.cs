@@ -1,6 +1,7 @@
 using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using System.Text;
+using ChessLite;
 using ChessLite.Movement;
 using ChessLite.Parsing;
 using ChessLite.State;
@@ -69,13 +70,32 @@ static class Uci
         return text.ToString();
     }
 
-    public static string Go(SearchLimit limit) => $"go {MoveTime(limit)}";
+    /// <summary>
+    /// A search under <paramref name="limit"/> by <paramref name="side"/>, which puts the searching side's clock in <c>wtime</c> or
+    /// <c>btime</c>.
+    /// </summary>
+    /// <remarks>
+    /// A <see cref="TimeControl.PerMove"/> control sends <c>movetime</c>, rounded up to whole milliseconds. Any other control sends
+    /// each clock's time, floored to whole milliseconds and never below 1, then each increment above zero, then <c>movestogo</c>.
+    /// An opponent without a clock sends neither. <c>depth</c> and <c>nodes</c> follow every control.
+    /// </remarks>
+    /// <example>
+    /// <code>
+    /// go movetime 1000
+    /// go wtime 58000 btime 60000 winc 1000 binc 1000
+    /// go wtime 290000 btime 300000 movestogo 12
+    /// go btime 60000
+    /// go wtime 1 btime 42000 depth 8 nodes 100000
+    /// </code>
+    /// </example>
+    public static string Go(SearchLimit limit, PlayerColor side) => $"go{Fields(limit, side)}";
 
     /// <summary>
     /// Thinks on the position it was sent, with no deadline, until <see cref="PonderHit"/> turns it into a search under
-    /// <paramref name="limit"/> or <see cref="Stop"/> ends it.
+    /// <paramref name="limit"/> or <see cref="Stop"/> ends it. <see cref="PonderHit"/> carries no clock, so
+    /// <paramref name="limit"/> holds the clocks the search will run on. The fields are those of <see cref="Go"/>.
     /// </summary>
-    public static string GoPonder(SearchLimit limit) => $"go ponder {MoveTime(limit)}";
+    public static string GoPonder(SearchLimit limit, PlayerColor side) => $"go ponder{Fields(limit, side)}";
 
     public static UciMessage Parse(string line) => line.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries) switch
     {
@@ -205,8 +225,60 @@ static class Uci
         return thinking is not null;
     }
 
-    static string MoveTime(SearchLimit limit) =>
-        string.Create(CultureInfo.InvariantCulture, $"movetime {(long)Math.Ceiling(limit.Own.Left.TotalMilliseconds)}");
+    static string Fields(SearchLimit limit, PlayerColor side)
+    {
+        var text = new StringBuilder();
+        switch (limit.Control)
+        {
+            case TimeControl.PerMove:
+                text.Append(CultureInfo.InvariantCulture, $" movetime {Math.Max(1, (long)Math.Ceiling(limit.Own.Left.TotalMilliseconds))}");
+                break;
+            case TimeControl.Periods or TimeControl.Hourglass:
+                ClockTime? white = side == PlayerColor.White ? limit.Own : limit.Opponent;
+                ClockTime? black = side == PlayerColor.White ? limit.Opponent : limit.Own;
+                AppendTime(text, "wtime", white);
+                AppendTime(text, "btime", black);
+                AppendIncrement(text, "winc", white);
+                AppendIncrement(text, "binc", black);
+                if (limit.MovesToGo is { } movesToGo)
+                {
+                    text.Append(CultureInfo.InvariantCulture, $" movestogo {movesToGo}");
+                }
+
+                break;
+            default:
+                throw new ArgumentOutOfRangeException(nameof(limit), limit.Control, null);
+        }
+
+        if (limit.Depth is { } depth)
+        {
+            text.Append(CultureInfo.InvariantCulture, $" depth {depth}");
+        }
+
+        if (limit.Nodes is { } nodes)
+        {
+            text.Append(CultureInfo.InvariantCulture, $" nodes {nodes}");
+        }
+
+        return text.ToString();
+    }
+
+    static void AppendTime(StringBuilder text, string name, ClockTime? clock)
+    {
+        if (clock is { } shown)
+        {
+            text.Append(CultureInfo.InvariantCulture, $" {name} {Math.Max(1, (long)Math.Floor(shown.Left.TotalMilliseconds))}");
+        }
+    }
+
+    static void AppendIncrement(StringBuilder text, string name, ClockTime? clock)
+    {
+        var milliseconds = (long)Math.Floor(clock?.Increment.TotalMilliseconds ?? 0);
+        if (milliseconds > 0)
+        {
+            text.Append(CultureInfo.InvariantCulture, $" {name} {milliseconds}");
+        }
+    }
 
     static long? Number(ReadOnlySpan<string> tokens, int at) => at < tokens.Length ? Number(tokens[at]) : null;
 

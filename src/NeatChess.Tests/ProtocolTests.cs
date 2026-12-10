@@ -34,6 +34,7 @@ public class ProtocolTests
     static readonly ComboOption Style = new("Style", "Normal", ["Solid", "Normal", "Risky"]);
     static readonly TextOption Book = new("Book", "", TextKind.File);
     static readonly ButtonOption ClearHash = new("Clear Hash");
+    static readonly TimeSpan Minute = TimeSpan.FromMinutes(1);
 
     [Test]
     public async Task Uci_IdLines_ParseNameAndAuthor()
@@ -180,19 +181,93 @@ public class ProtocolTests
     }
 
     [Test]
-    [Arguments(300, "go movetime 300")]
-    [Arguments(0.5, "go movetime 1")]
-    public async Task Uci_Go_SendsMoveTimeInWholeMilliseconds(double milliseconds, string command)
+    [Arguments(PlayerColor.White, "go wtime 58000 btime 60000 winc 2000 binc 1000")]
+    [Arguments(PlayerColor.Black, "go wtime 60000 btime 58000 winc 1000 binc 2000")]
+    public async Task Uci_Go_OnAClock_SendsBothTimesAndIncrements(PlayerColor side, string command)
     {
-        await Assert.That(Uci.Go(SearchLimit.Time(TimeSpan.FromMilliseconds(milliseconds)))).IsEqualTo(command);
+        var limit = new SearchLimit(new TimeControl.Periods(Minute, TimeSpan.FromSeconds(2)), Clock(58_000.7, 2_000), Clock(60_000, 1_000));
+
+        await Assert.That(Uci.Go(limit, side)).IsEqualTo(command);
     }
 
     [Test]
-    [Arguments(300, "go ponder movetime 300")]
-    [Arguments(0.5, "go ponder movetime 1")]
-    public async Task Uci_GoPonder_SendsPonderAndMoveTimeInWholeMilliseconds(double milliseconds, string command)
+    [Arguments(300, "go movetime 300")]
+    [Arguments(0.5, "go movetime 1")]
+    public async Task Uci_Go_PerMove_SendsMoveTimeInWholeMilliseconds(double milliseconds, string command)
     {
-        await Assert.That(Uci.GoPonder(SearchLimit.Time(TimeSpan.FromMilliseconds(milliseconds)))).IsEqualTo(command);
+        await Assert.That(Uci.Go(SearchLimit.Time(TimeSpan.FromMilliseconds(milliseconds)), PlayerColor.White)).IsEqualTo(command);
+    }
+
+    [Test]
+    public async Task PerMove_InsideTheMargin_SendsTheSmallestUnit()
+    {
+        var limit = new SearchLimit(new TimeControl.PerMove(TimeSpan.FromSeconds(1)), Clock(-50));
+
+        using (Assert.Multiple())
+        {
+            await Assert.That(Uci.Go(limit, PlayerColor.White)).IsEqualTo("go movetime 1");
+            await Assert.That(Xboard.Controls(limit)).IsEquivalentTo(["st 1"], CollectionOrdering.Matching);
+        }
+    }
+
+    [Test]
+    public async Task Uci_Go_PeriodEndsSoon_SendsMovesToGo()
+    {
+        var limit = new SearchLimit(new TimeControl.Periods(TimeSpan.FromMinutes(5), moves: 40), Clock(290_000), Clock(300_000), movesToGo: 12);
+
+        await Assert.That(Uci.Go(limit, PlayerColor.White)).IsEqualTo("go wtime 290000 btime 300000 movestogo 12");
+    }
+
+    [Test]
+    public async Task Uci_Go_OpponentWithoutAClock_OmitsItsTime()
+    {
+        var limit = new SearchLimit(new TimeControl.Periods(Minute, TimeSpan.FromSeconds(1)), Clock(60_000, 1_000));
+
+        await Assert.That(Uci.Go(limit, PlayerColor.Black)).IsEqualTo("go btime 60000 binc 1000");
+    }
+
+    [Test]
+    [Arguments(-50)]
+    [Arguments(0.4)]
+    public async Task Uci_Go_InsideTheMargin_SendsOneMillisecond(double left)
+    {
+        var limit = new SearchLimit(new TimeControl.Periods(Minute), Clock(left), Clock(42_000));
+
+        await Assert.That(Uci.Go(limit, PlayerColor.White)).IsEqualTo("go wtime 1 btime 42000");
+    }
+
+    [Test]
+    public async Task Uci_Go_DepthAndNodes_FollowEveryControl()
+    {
+        var perMove = new SearchLimit(new TimeControl.PerMove(TimeSpan.FromSeconds(1)), Clock(1_000), Clock(30_000), depth: 8, nodes: 100_000);
+        var periods = new SearchLimit(new TimeControl.Periods(Minute), Clock(60_000), Clock(60_000), depth: 8, nodes: 100_000);
+        var hourglass = new SearchLimit(new TimeControl.Hourglass(Minute), Clock(55_000), Clock(65_000), depth: 8, nodes: 100_000);
+
+        using (Assert.Multiple())
+        {
+            await Assert.That(Uci.Go(perMove, PlayerColor.White)).IsEqualTo("go movetime 1000 depth 8 nodes 100000");
+            await Assert.That(Uci.Go(periods, PlayerColor.White)).IsEqualTo("go wtime 60000 btime 60000 depth 8 nodes 100000");
+            await Assert.That(Uci.Go(hourglass, PlayerColor.Black)).IsEqualTo("go wtime 65000 btime 55000 depth 8 nodes 100000");
+        }
+    }
+
+    [Test]
+    public async Task Uci_GoPonder_SendsTheSameFieldsAsGo()
+    {
+        var clocked = new SearchLimit(
+            new TimeControl.Periods(Minute, TimeSpan.FromSeconds(1), moves: 40),
+            Clock(61_000, 1_000),
+            Clock(57_000, 1_000),
+            movesToGo: 3,
+            depth: 8);
+
+        using (Assert.Multiple())
+        {
+            await Assert.That(Uci.GoPonder(clocked, PlayerColor.Black))
+                .IsEqualTo("go ponder wtime 57000 btime 61000 winc 1000 binc 1000 movestogo 3 depth 8");
+            await Assert.That(Uci.GoPonder(SearchLimit.Time(TimeSpan.FromMilliseconds(300)), PlayerColor.White)).IsEqualTo("go ponder movetime 300");
+            await Assert.That(Uci.GoPonder(SearchLimit.Time(TimeSpan.FromMilliseconds(0.5)), PlayerColor.White)).IsEqualTo("go ponder movetime 1");
+        }
     }
 
     [Test]
@@ -230,8 +305,23 @@ public class ProtocolTests
             await Assert.That(features.Ping).IsTrue();
             await Assert.That(features.SetBoard).IsTrue();
             await Assert.That(features.UserMove).IsTrue();
+            await Assert.That(features.Time).IsTrue();
             await Assert.That(features.Done).IsTrue();
-            await Assert.That(accepted).IsEquivalentTo(["done", "myname", "ping", "san", "setboard", "usermove", "done"], CollectionOrdering.Matching);
+            await Assert.That(accepted).IsEquivalentTo(["done", "myname", "ping", "san", "setboard", "time", "usermove", "done"], CollectionOrdering.Matching);
+        }
+    }
+
+    [Test]
+    [Arguments("0", false)]
+    [Arguments("1", true)]
+    public async Task Xboard_FeatureTime_IsAcceptedEitherWay(string value, bool time)
+    {
+        var (features, accepted) = XboardFeatures.Defaults.With(new XboardFeature("time", value));
+
+        using (Assert.Multiple())
+        {
+            await Assert.That(accepted).IsTrue();
+            await Assert.That(features.Time).IsEqualTo(time);
         }
     }
 
@@ -379,12 +469,83 @@ public class ProtocolTests
     }
 
     [Test]
+    [Arguments(300_000, 3_000, null, "level 0 5 3")]
+    [Arguments(5_400_000, 30_000, 40, "level 40 90 30")]
+    [Arguments(30_000, 0, null, "level 0 0:30 0")]
+    [Arguments(60_000, 500, null, "level 0 1 0.5")]
+    [Arguments(64_200, 0, null, "level 0 1:05 0")]
+    public async Task Xboard_Controls_Periods_SendLevel(double milliseconds, double increment, int? moves, string command)
+    {
+        var control = new TimeControl.Periods(TimeSpan.FromMilliseconds(milliseconds), TimeSpan.FromMilliseconds(increment), moves);
+        var limit = new SearchLimit(control, Clock(12_000, increment), Clock(9_000, increment));
+
+        await Assert.That(Xboard.Controls(limit)).IsEquivalentTo([command], CollectionOrdering.Matching);
+    }
+
+    [Test]
+    public async Task Xboard_Controls_Hourglass_SendsLevelWithoutIncrement()
+    {
+        var limit = new SearchLimit(new TimeControl.Hourglass(TimeSpan.FromMinutes(3)), Clock(170_000), Clock(190_000));
+
+        await Assert.That(Xboard.Controls(limit)).IsEquivalentTo(["level 0 3 0"], CollectionOrdering.Matching);
+    }
+
+    [Test]
     [Arguments(50, "st 1")]
     [Arguments(1000, "st 1")]
     [Arguments(1001, "st 2")]
-    public async Task Xboard_Limit_RoundsMoveTimeUpToWholeSeconds(int milliseconds, string command)
+    public async Task Xboard_Controls_PerMove_SendsStInWholeSecondsRoundedUp(int milliseconds, string command)
     {
-        await Assert.That(Xboard.Limit(SearchLimit.Time(TimeSpan.FromMilliseconds(milliseconds)))).IsEqualTo(command);
+        await Assert.That(Xboard.Controls(SearchLimit.Time(TimeSpan.FromMilliseconds(milliseconds))))
+            .IsEquivalentTo([command], CollectionOrdering.Matching);
+    }
+
+    [Test]
+    public async Task Xboard_Controls_Depth_SendsSdAfterTheTimeControl()
+    {
+        var perMove = new SearchLimit(new TimeControl.PerMove(TimeSpan.FromSeconds(2)), Clock(2_000), depth: 12);
+        var periods = new SearchLimit(
+            new TimeControl.Periods(TimeSpan.FromMinutes(5), TimeSpan.FromSeconds(3)),
+            Clock(300_000, 3_000),
+            Clock(300_000, 3_000),
+            depth: 12);
+
+        using (Assert.Multiple())
+        {
+            await Assert.That(Xboard.Controls(perMove)).IsEquivalentTo(["st 2", "sd 12"], CollectionOrdering.Matching);
+            await Assert.That(Xboard.Controls(periods)).IsEquivalentTo(["level 0 5 3", "sd 12"], CollectionOrdering.Matching);
+        }
+    }
+
+    [Test]
+    public async Task Xboard_Controls_NodeLimit_Throws()
+    {
+        var limit = new SearchLimit(new TimeControl.Periods(Minute), Clock(60_000), Clock(60_000), nodes: 5_000);
+
+        await Assert.That(() => Xboard.Controls(limit)).Throws<ArgumentException>();
+    }
+
+    [Test]
+    public async Task Xboard_Times_SendTimeAndOtimInCentiseconds()
+    {
+        var clocked = new SearchLimit(new TimeControl.Periods(Minute), Clock(61_009), Clock(57_000));
+        var insideMargin = new SearchLimit(new TimeControl.Hourglass(Minute), Clock(-50), Clock(120_000));
+        var unclockedOpponent = new SearchLimit(new TimeControl.Periods(Minute), Clock(61_000));
+
+        using (Assert.Multiple())
+        {
+            await Assert.That(Xboard.Times(clocked)).IsEquivalentTo(["time 6100", "otim 5700"], CollectionOrdering.Matching);
+            await Assert.That(Xboard.Times(insideMargin)).IsEquivalentTo(["time 1", "otim 12000"], CollectionOrdering.Matching);
+            await Assert.That(Xboard.Times(unclockedOpponent)).IsEquivalentTo(["time 6100"], CollectionOrdering.Matching);
+        }
+    }
+
+    [Test]
+    public async Task Xboard_Times_PerMove_SendsNothing()
+    {
+        var limit = new SearchLimit(new TimeControl.PerMove(TimeSpan.FromSeconds(1)), Clock(1_000), Clock(30_000));
+
+        await Assert.That(Xboard.Times(limit)).IsEmpty();
     }
 
     [Test]
@@ -498,4 +659,7 @@ public class ProtocolTests
     }
 
     static string? Accepted(EngineOption option, string text) => option.TryAccept(text, out var value) ? value : null;
+
+    static ClockTime Clock(double milliseconds, double increment = 0) =>
+        new(TimeSpan.FromMilliseconds(milliseconds), TimeSpan.FromMilliseconds(increment));
 }

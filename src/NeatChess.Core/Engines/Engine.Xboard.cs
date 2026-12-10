@@ -41,15 +41,17 @@ sealed partial class Engine
 
         public override async Task<EngineReply> SearchAsync(SearchRequest request, CancellationToken stop)
         {
+            var controls = Xboard.Controls(request.Limit);
             var continuation = _continuation;
             _continuation = null;
             if (continuation?.OpponentMoveIn(request) is { } opponent)
             {
-                if (request.Limit != continuation.Limit)
+                if (!controls.SequenceEqual(continuation.Controls))
                 {
-                    Process.Send(Xboard.Limit(request.Limit));
+                    SendAll(controls);
                 }
 
+                SendTimes(request.Limit);
                 Process.Send(Xboard.UserMove(opponent, _features.UserMove));
             }
             else
@@ -59,15 +61,16 @@ sealed partial class Engine
                     Process.Send(Xboard.Force);
                 }
 
-                await PrepareAsync(request).ConfigureAwait(false);
+                await PrepareAsync(request, controls).ConfigureAwait(false);
                 stop.ThrowIfCancellationRequested();
+                SendTimes(request.Limit);
                 Process.Send(Xboard.Go);
             }
 
             var reply = await ReadReplyAsync(request, stop).ConfigureAwait(false);
             if (ponders)
             {
-                Continue(request, reply);
+                Continue(request, reply, controls);
             }
 
             return reply;
@@ -87,7 +90,7 @@ sealed partial class Engine
             await BarrierAsync(Process.Timeouts.Stop, EngineFailure.DidNotStop).ConfigureAwait(false);
         }
 
-        async Task PrepareAsync(SearchRequest request)
+        async Task PrepareAsync(SearchRequest request, string[] controls)
         {
             var standardStart = EngineNotation.IsStandardStart(request.Line.Start);
             if (!standardStart && !_features.SetBoard)
@@ -107,18 +110,34 @@ sealed partial class Engine
                 Process.Send(Xboard.UserMove(move, _features.UserMove));
             }
 
-            Process.Send(Xboard.Limit(request.Limit));
+            SendAll(controls);
             if (await BarrierAsync(Process.Timeouts.Ready, EngineFailure.NotReady).ConfigureAwait(false) is { } refusal)
             {
                 throw new EngineException(EngineFailure.Unsupported, engineText: refusal);
             }
         }
 
-        void Continue(SearchRequest request, EngineReply reply)
+        void SendTimes(SearchLimit limit)
+        {
+            if (_features.Time)
+            {
+                SendAll(Xboard.Times(limit));
+            }
+        }
+
+        void SendAll(string[] lines)
+        {
+            foreach (var line in lines)
+            {
+                Process.Send(line);
+            }
+        }
+
+        void Continue(SearchRequest request, EngineReply reply, string[] controls)
         {
             if (reply is EngineMove { Move: var move } && request.After(move).GetOutcome() is null)
             {
-                _continuation = new Continuation(request.Line.Then(move), request.Limit);
+                _continuation = new Continuation(request.Line.Then(move), controls);
             }
             else
             {
@@ -230,7 +249,7 @@ sealed partial class Engine
             _ => null,
         };
 
-        sealed record Continuation(Line Line, SearchLimit Limit)
+        sealed record Continuation(Line Line, string[] Controls)
         {
             public Move? OpponentMoveIn(SearchRequest next) =>
                 next.Line.Moves is [.., var opponent] && Line.Then(opponent).Matches(next.Line) ? opponent : null;
