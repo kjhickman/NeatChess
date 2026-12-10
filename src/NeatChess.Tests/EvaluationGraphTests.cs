@@ -1,0 +1,153 @@
+using ChessLite;
+using Microsoft.Extensions.Time.Testing;
+using TUnit.Assertions.Enums;
+using static NeatChess.Tests.GameMoves;
+
+namespace NeatChess.Tests;
+
+public class EvaluationGraphTests
+{
+    static readonly TimeSpan WholeGame = TimeSpan.FromSeconds(60);
+    static readonly EnginePlayer Fake = TestEngines.Player("Fake", FakeEngine.Launch("uci"));
+
+    static Thinking Scored(Score score) => new(1, score, [], Time: null, Nodes: null, SelectiveDepth: null);
+
+    static void EnginePlays(ChessGame game, string move, Thinking? thinking)
+    {
+        if (!game.TryHoldTurn(out var turn) || !turn.TryPlay(MoveIn(turn, move), thinking))
+        {
+            throw new InvalidOperationException($"No engine can play {move} here.");
+        }
+    }
+
+    static BoardWindow AgainstBlack(TestFolder folder)
+    {
+        var board = BoardWindow.Open(TestEngines.List(folder, ("Fake", FakeEngine.Launch("uci", FakeEngine.Reporting(2)))));
+        board.NewGame().Choose("Black", "Fake").Start();
+        return board;
+    }
+
+    [Test]
+    public async Task AfterAnEngineGame_HasOnePointForEachEngineMove()
+    {
+        using var folder = new TestFolder();
+        using var board = BoardWindow.Open(TestEngines.List(
+            folder,
+            ("Uci Fake", FakeEngine.Launch("uci", FakeEngine.Reporting(2))),
+            ("Xboard Fake", FakeEngine.Launch("xboard", FakeEngine.Reporting(2)))));
+
+        board.NewGame().Choose("White", "Uci Fake").Choose("Black", "Xboard Fake").Start();
+        await board.EnginesSettled(WholeGame);
+
+        using (Assert.Multiple())
+        {
+            await Assert.That(board.ResultHeadline).IsEqualTo("Draw");
+            await Assert.That(board.GraphPlies).IsEquivalentTo(Enumerable.Range(1, board.Viewer.Game.PlyCount), CollectionOrdering.Matching);
+            await Assert.That(board.GraphPlies.Length).IsEqualTo(117);
+        }
+    }
+
+    [Test]
+    public async Task PersonAgainstAnEngine_OnlyTheEnginesMovesGetPoints()
+    {
+        using var folder = new TestFolder();
+        using var board = AgainstBlack(folder);
+
+        board.Play("e2e4");
+        await board.EnginesSettled();
+        board.Play("d2d4");
+        await board.EnginesSettled();
+
+        await Assert.That(board.GraphPlies).IsEquivalentTo([2, 4], CollectionOrdering.Matching);
+    }
+
+    [Test]
+    public async Task ClickAPoint_ShowsThePositionAfterThatMove()
+    {
+        using var folder = new TestFolder();
+        using var board = AgainstBlack(folder);
+        board.Play("e2e4");
+        await board.EnginesSettled();
+        board.Play("d2d4");
+        await board.EnginesSettled();
+
+        board.ClickGraphPoint(0);
+
+        using (Assert.Multiple())
+        {
+            await Assert.That(board.HighlightedPly).IsEqualTo(2);
+            await Assert.That(board.ReviewBarVisible).IsTrue();
+            await Assert.That(board.Viewer.Shown).IsEqualTo(board.Viewer.Game.Plies[2]);
+        }
+    }
+
+    [Test]
+    public async Task Graph_ShowsOnlyForAGameWithAnEngine()
+    {
+        using var folder = new TestFolder();
+        using var board = BoardWindow.Open(TestEngines.List(folder, ("Fake", FakeEngine.Launch("uci", "--think", "60000"))));
+        var twoPeople = board.GraphVisible;
+
+        board.NewGame().Choose("Black", "Fake").Start();
+
+        using (Assert.Multiple())
+        {
+            await Assert.That(twoPeople).IsFalse();
+            await Assert.That(board.GraphVisible).IsTrue();
+            await Assert.That(board.GraphPlies).IsEmpty();
+        }
+    }
+
+    [Test]
+    public async Task Of_EachEngineMove_IsItsScoreFromWhitesPointOfView()
+    {
+        var game = new ChessGame(new FakeTimeProvider());
+        game.NewGame(new Players(Fake, Fake));
+        EnginePlays(game, "e2e4", Scored(Score.Centipawns(50)));
+        EnginePlays(game, "e7e5", Scored(Score.Centipawns(50)));
+        EnginePlays(game, "g1f3", Scored(Score.MateIn(3)));
+        EnginePlays(game, "b8c6", Scored(Score.MateIn(2)));
+        EnginePlays(game, "f1c4", Scored(Score.MateIn(-4)));
+        EnginePlays(game, "f8c5", thinking: null);
+
+        var points = Evaluation.Of(game.Plies);
+        var half = Evaluation.Height(Score.Centipawns(50));
+
+        await Assert.That(points).IsEquivalentTo(
+            [
+                new EvaluationPoint(1, PlayerColor.White, half),
+                new EvaluationPoint(2, PlayerColor.Black, -half),
+                new EvaluationPoint(3, PlayerColor.White, 1),
+                new EvaluationPoint(4, PlayerColor.Black, -1),
+                new EvaluationPoint(5, PlayerColor.White, -1),
+            ],
+            CollectionOrdering.Matching);
+    }
+
+    [Test]
+    public async Task Of_PastedAndPersonMoves_GetNoPoints()
+    {
+        var game = new ChessGame(new FakeTimeProvider());
+        game.TryLoad("1. e4 e5 *");
+        game.Play("g1f3");
+
+        await Assert.That(Evaluation.Of(game.Plies)).IsEmpty();
+    }
+
+    [Test]
+    public async Task Height_GrowsWithTheScoreAndStaysInsideTheMateBand()
+    {
+        var heights = new[] { -3000, -500, -100, 0, 100, 500, 3000 }.Select(centipawns => Evaluation.Height(Score.Centipawns(centipawns))).ToArray();
+
+        using (Assert.Multiple())
+        {
+            await Assert.That(heights).IsInOrder();
+            await Assert.That(heights[3]).IsEqualTo(0);
+            await Assert.That(Math.Round(heights[4], 3)).IsEqualTo(0.462);
+            await Assert.That(heights[5]).IsGreaterThan(0.95);
+            await Assert.That(Math.Abs(heights[0] + heights[6])).IsLessThan(1e-12);
+            await Assert.That(heights[6]).IsLessThan(Evaluation.Height(Score.MateIn(9)));
+            await Assert.That(Evaluation.Height(Score.MateIn(-1))).IsEqualTo(-1);
+        }
+    }
+}
