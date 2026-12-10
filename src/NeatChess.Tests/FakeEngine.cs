@@ -37,6 +37,9 @@ static class FakeEngine
         /// <summary>The process that last started with this journal. A second start replaces the first one's lines.</summary>
         public int ProcessId => int.Parse(Lines[0]);
 
+        /// <summary>The reply a pondering UCI fake guessed: the last move of the last position it was sent.</summary>
+        public string GuessedReply => Received.Last(line => line.StartsWith("position ", StringComparison.Ordinal)).Split(' ')[^1];
+
         public bool EngineIsRunning
         {
             get
