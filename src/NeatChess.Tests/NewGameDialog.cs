@@ -19,6 +19,12 @@ sealed class NewGameDialog
 
     public string? TimeProblem => Named<TextBlock>("TimeProblem") is { IsEffectivelyVisible: true } problem ? problem.Text : null;
 
+    public string? OpeningProblem => Named<TextBlock>("OpeningProblem") is { IsEffectivelyVisible: true } problem ? problem.Text : null;
+
+    public string? OpeningKind => Named<ComboBox>("Opening").SelectedItem as string;
+
+    public string[] OpeningKinds => Offered(Named<ComboBox>("Opening"));
+
     public bool CanStart => Named<Button>("Start").IsEffectivelyEnabled;
 
     public bool OwnsTimes => Named<CheckBox>("Give each side its own time").IsChecked == true;
@@ -54,15 +60,20 @@ sealed class NewGameDialog
         return this;
     }
 
+    public NewGameDialog Opening(string kind) => Pick(Named<ComboBox>("Opening"), kind);
+
     /// <summary>Types <paramref name="value"/> into a number field, such as "Time minutes" or "Black depth", and tabs out of it.</summary>
     public NewGameDialog Enter(string field, decimal value)
     {
-        ClickAt(FieldBox(field));
-        var selectAll = Application.Current?.PlatformSettings?.HotkeyConfiguration.SelectAll[0]
-            ?? throw new InvalidOperationException("The headless platform has no hotkey configuration.");
-        Press(selectAll.Key, selectAll.KeyModifiers);
-        Settle(() => _window.KeyTextInput(value.ToString(CultureInfo.CurrentCulture)));
+        Replace(field, value.ToString(CultureInfo.CurrentCulture));
         Press(Key.Tab);
+        return this;
+    }
+
+    /// <summary>Types <paramref name="text"/> into a text box, such as "FEN", in place of what it held.</summary>
+    public NewGameDialog Type(string field, string text)
+    {
+        Replace(field, text);
         return this;
     }
 
@@ -90,7 +101,24 @@ sealed class NewGameDialog
 
     CheckBox PonderBox(string side) => Named<CheckBox>($"{side} thinks on the opponent's time");
 
-    TextBox FieldBox(string field) => Named<NumericUpDown>(field).GetVisualDescendants().OfType<TextBox>().First();
+    TextBox FieldBox(string field) =>
+        Named<Control>(field) as TextBox ?? Named<Control>(field).GetVisualDescendants().OfType<TextBox>().First();
+
+    void Replace(string field, string text)
+    {
+        ClickAt(FieldBox(field));
+        var selectAll = Application.Current?.PlatformSettings?.HotkeyConfiguration.SelectAll[0]
+            ?? throw new InvalidOperationException("The headless platform has no hotkey configuration.");
+        Press(selectAll.Key, selectAll.KeyModifiers);
+        if (text.Length == 0)
+        {
+            Press(Key.Delete);
+        }
+        else
+        {
+            Settle(() => _window.KeyTextInput(text));
+        }
+    }
 
     string[] Offered(ComboBox picker)
     {

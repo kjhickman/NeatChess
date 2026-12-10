@@ -119,10 +119,11 @@ static class Commands
 
     static async Task SetUpGame(CommandContext context)
     {
-        var setup = new GameSetup(context.Engines, context.Viewer.Game.Players);
-        if (await new NewGameWindow(setup).ShowDialog<Players?>(context.Window) is { } players)
+        var game = context.Viewer.Game;
+        var setup = new GameSetup(context.Engines, game.Players, game.Opening);
+        if (await new NewGameWindow(setup).ShowDialog<GameStart?>(context.Window) is { } start)
         {
-            context.Viewer.Game.NewGame(players);
+            game.NewGame(setup.Players, start);
         }
     }
 

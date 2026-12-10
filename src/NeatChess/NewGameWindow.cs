@@ -9,12 +9,14 @@ using ChessLite;
 
 /// <summary>
 /// The New Game dialog, opened modally by the New Game… command: a picker for each side, with a check box under an engine side
-/// that lets it think on its opponent's time and a row of its limits, then the time editors, then Cancel and Start. Start closes
-/// with <see cref="GameSetup.Players"/>. Cancel, Escape, and the close button close with null. Its controls act only on the setup.
+/// that lets it think on its opponent's time and a row of its limits, then the opening editor, then the time editors, then Cancel
+/// and Start. Start closes with the <see cref="GameStart"/> from <see cref="GameSetup.TryBegin"/>. Cancel, Escape, and the close
+/// button close with null. Its controls act only on the setup.
 /// </summary>
 sealed class NewGameWindow : Window
 {
     const double PickerWidth = 230;
+    const double TextWidth = 380;
     const double SideGap = 10;
     const double SectionGap = 20;
 
@@ -35,6 +37,7 @@ sealed class NewGameWindow : Window
         [
             .. Side(setup, PlayerColor.White, "White", above: 0),
             .. Side(setup, PlayerColor.Black, "Black", above: SideGap),
+            .. OpeningEditor(setup, above: SectionGap),
             .. Editor(setup, null, above: SectionGap),
             .. Editor(setup, PlayerColor.White, above: SectionGap),
             .. Editor(setup, PlayerColor.Black, above: SideGap),
@@ -53,7 +56,13 @@ sealed class NewGameWindow : Window
 
         var start = Action("Start", NeatTheme.Primary);
         start.IsDefault = true;
-        start.Click += (_, _) => Close(setup.Players);
+        start.Click += (_, _) =>
+        {
+            if (setup.TryBegin(out var begun))
+            {
+                Close(begun);
+            }
+        };
         var cancel = Action("Cancel", NeatTheme.Secondary);
         cancel.IsCancel = true;
         cancel.Click += (_, _) => Close(null);
@@ -157,6 +166,57 @@ sealed class NewGameWindow : Window
         Show();
         setup.Changed += Show;
         return [(label, picker), (null, ponder), (null, limits)];
+    }
+
+    static (Control?, Control)[] OpeningEditor(GameSetup setup, double above)
+    {
+        var label = Label(GameSetup.OpeningLabel, above);
+        var kinds = new ComboBox
+        {
+            ItemsSource = GameSetup.OpeningKinds.Select(GameSetup.OpeningKindLabel).ToArray(),
+            Width = PickerWidth,
+            Margin = label.Margin,
+        };
+        AutomationProperties.SetName(kinds, GameSetup.OpeningLabel);
+
+        var fen = new TextBox { Width = TextWidth };
+        AutomationProperties.SetName(fen, GameSetup.FenLabel);
+        var fenRow = Group(Unit(GameSetup.FenLabel), fen);
+        fenRow.Margin = new Thickness(0, 6, 0, 0);
+
+        var problem = new TextBlock { Name = "OpeningProblem", Classes = { NeatTheme.Problem }, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 6, 0, 0) };
+
+        var showing = false;
+        kinds.SelectionChanged += (_, _) => Edit(draft => kinds.SelectedIndex >= 0 ? draft with { Kind = GameSetup.OpeningKinds[kinds.SelectedIndex] } : draft);
+        fen.TextChanged += (_, _) => Edit(draft => draft with { Fen = fen.Text ?? "" });
+
+        void Edit(Func<OpeningDraft, OpeningDraft> change)
+        {
+            if (!showing)
+            {
+                setup.EditOpening(change(setup.OpeningDraft));
+            }
+        }
+
+        void Show()
+        {
+            showing = true;
+            var draft = setup.OpeningDraft;
+            kinds.SelectedIndex = GameSetup.OpeningKinds.IndexOf(draft.Kind);
+            fenRow.IsVisible = draft.Fields.HasFlag(OpeningFields.Fen);
+            if (fen.Text != draft.Fen)
+            {
+                fen.Text = draft.Fen;
+            }
+
+            problem.Text = setup.OpeningProblem;
+            problem.IsVisible = setup.OpeningProblem is not null;
+            showing = false;
+        }
+
+        Show();
+        setup.Changed += Show;
+        return [(label, kinds), (null, fenRow), (null, problem)];
     }
 
     static (Control?, Control)[] Editor(GameSetup setup, PlayerColor? editor, double above)
