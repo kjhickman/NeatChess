@@ -1,5 +1,7 @@
 using System.Collections.Immutable;
+using System.Diagnostics.CodeAnalysis;
 using ChessLite;
+using ChessLite.Parsing;
 
 /// <summary>The kinds of time control a New Game time editor offers, in the order its picker lists them.</summary>
 enum ClockKind : byte
@@ -81,10 +83,47 @@ sealed record ClockDraft(ClockKind Kind, int Minutes, int Seconds, int Moves, de
     static TimeSpan Span(decimal seconds) => TimeSpan.FromTicks((long)(seconds * TimeSpan.TicksPerSecond));
 }
 
+enum OpeningKind : byte
+{
+    Standard,
+    Position,
+}
+
+[Flags]
+enum OpeningFields : byte
+{
+    None = 0,
+    Fen = 1,
+}
+
+/// <summary>
+/// What the opening editor shows: a kind, and every field any kind uses, so a field keeps its value while the user tries other
+/// kinds, as <see cref="ClockDraft"/> does. <see cref="Fen"/> is the text the user typed.
+/// </summary>
+sealed record OpeningDraft(OpeningKind Kind, string Fen)
+{
+    public static readonly OpeningDraft Fresh = new(OpeningKind.Standard, Fen: "");
+
+    public OpeningFields Fields => Kind switch
+    {
+        OpeningKind.Standard => OpeningFields.None,
+        OpeningKind.Position => OpeningFields.Fen,
+        _ => throw new ArgumentOutOfRangeException(nameof(Kind), Kind, null),
+    };
+
+    /// <summary>This draft showing <paramref name="opening"/>, with the fields its kind doesn't use left as they were.</summary>
+    public OpeningDraft Showing(Opening opening) => opening switch
+    {
+        Opening.FromPosition from => this with { Kind = OpeningKind.Position, Fen = ChessLite.Parsing.Fen.Format(from.Position) },
+        _ => this with { Kind = OpeningKind.Standard },
+    };
+}
+
 /// <summary>
 /// The New Game dialog's model, as <see cref="EngineListEditor"/> is to the Engines dialog: what each side's picker offers, what
-/// it shows, each side's time control and the editors that set it, an engine side's pondering and limits, and every sentence the
-/// dialog shows. It never touches a game. <see cref="Players"/> is what Start hands back, clocks and limits included.
+/// it shows, each side's time control and the editors that set it, an engine side's pondering and limits, the opening editor, and
+/// every sentence the dialog shows. It never touches a game. Start hands back the <see cref="GameStart"/> from
+/// <see cref="TryBegin"/>, and the command seats <see cref="Players"/>, clocks and limits included, at it.
 /// </summary>
 /// <remarks>
 /// One shared time editor sets both sides until <see cref="SetOwnTimes"/> splits it into one for each side. An engine side never
@@ -104,6 +143,8 @@ sealed class GameSetup
     public const string SecondsUnit = "s";
     public const string IncrementSign = "+";
     public const string MoveTimeUnit = "s a move";
+    public const string OpeningLabel = "Opening";
+    public const string FenLabel = "FEN";
 
     /// <summary>The clock a side gets when it becomes an engine with no limit: one second for each move.</summary>
     public static readonly TimeControl.Limited EnginePace = new TimeControl.PerMove(TimeSpan.FromSeconds(1));
@@ -118,13 +159,15 @@ sealed class GameSetup
     ClockDraft _shared;
     ClockDraft _white;
     ClockDraft _black;
+    OpeningDraft _opening;
 
     /// <summary>
-    /// Starts on <paramref name="current"/>, so starting at once is a rematch, with each player's clock, pondering, and limits. The
-    /// editors start split when the two clocks differ. An engine shows as the list saves it now, so edits made since the last game
-    /// apply. An engine that left the list becomes a person on its clock.
+    /// Starts on <paramref name="current"/> and <paramref name="opening"/>, the game's players and opening, so starting at once is
+    /// a rematch that opens the same way, with each player's clock, pondering, and limits. The editors start split when the two
+    /// clocks differ. An engine shows as the list saves it now, so edits made since the last game apply. An engine that left the
+    /// list becomes a person on its clock.
     /// </summary>
-    public GameSetup(EngineList engines, Players current)
+    public GameSetup(EngineList engines, Players current, Opening opening)
     {
         Choices = [new Person(), .. engines.Entries.Select(entry => new EnginePlayer(entry, Ponders: false, EnginePace))];
         _players = new Players(Offered(current.White), Offered(current.Black));
@@ -132,10 +175,14 @@ sealed class GameSetup
         _black = ClockDraft.Fresh.Showing(_players.Clock(PlayerColor.Black));
         _shared = _white;
         _ownTimes = _players.Clock(PlayerColor.White) != _players.Clock(PlayerColor.Black);
+        _opening = OpeningDraft.Fresh.Showing(opening);
     }
 
     /// <summary>Raised when a side's player, pondering, limits, or clock changes, an editor's draft changes, or the editors split or join.</summary>
     public event Action? Changed;
+
+    /// <summary>The opening kinds the opening editor offers, in the order its picker lists them.</summary>
+    public static ImmutableArray<OpeningKind> OpeningKinds { get; } = [OpeningKind.Standard, OpeningKind.Position];
 
     /// <summary>A person, then every saved engine in list order. Both sides pick from the same choices.</summary>
     public ImmutableArray<Player> Choices { get; }
@@ -147,10 +194,15 @@ sealed class GameSetup
     /// <summary>Why Start is off: a time editor shows a base time of zero. Null when the game can start.</summary>
     public string? TimeProblem => Editors.Any(editor => Draft(editor).Control is null) ? "Set a time above zero to start." : null;
 
-    public bool CanStart => TimeProblem is null;
+    /// <summary>Why the opening keeps Start off: a FEN that is empty or isn't a position. Null when the opening can start.</summary>
+    public string? OpeningProblem => Chosen.Problem;
+
+    public bool CanStart => TimeProblem is null && OpeningProblem is null;
 
     /// <summary>Whether each side has its own time editor, instead of one shared editor for both.</summary>
     public bool OwnTimes => _ownTimes;
+
+    public OpeningDraft OpeningDraft => _opening;
 
     public static string Label(Player choice) => choice switch
     {
@@ -174,6 +226,13 @@ sealed class GameSetup
         ClockKind.MovesPerPeriod => "Moves per period",
         ClockKind.PerMove => "Per move",
         ClockKind.Hourglass => "Hourglass",
+        _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, null),
+    };
+
+    public static string OpeningKindLabel(OpeningKind kind) => kind switch
+    {
+        OpeningKind.Standard => "Standard position",
+        OpeningKind.Position => "FEN",
         _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, null),
     };
 
@@ -296,6 +355,37 @@ sealed class GameSetup
 
         Changed?.Invoke();
     }
+
+    /// <summary>Shows <paramref name="draft"/> in the opening editor. <see cref="OpeningProblem"/> names what keeps it from starting.</summary>
+    public void EditOpening(OpeningDraft draft)
+    {
+        if (draft != _opening)
+        {
+            _opening = draft;
+            Changed?.Invoke();
+        }
+    }
+
+    /// <summary>The start of the game the opening editor shows. False while <see cref="OpeningProblem"/> names what's wrong.</summary>
+    public bool TryBegin([NotNullWhen(true)] out GameStart? start)
+    {
+        start = Chosen.Opening switch
+        {
+            Opening.FromPosition from => new GameStart(from.Position, [], from),
+            null => null,
+            _ => GameStart.Standard,
+        };
+        return start is not null;
+    }
+
+    (Opening? Opening, string? Problem) Chosen => _opening.Kind switch
+    {
+        OpeningKind.Standard => (Opening.Standard, null),
+        OpeningKind.Position when string.IsNullOrWhiteSpace(_opening.Fen) => (null, "Enter a FEN to start from."),
+        OpeningKind.Position when Fen.TryParse(_opening.Fen.Trim(), out var position) => (new Opening.FromPosition(position), null),
+        OpeningKind.Position => (null, "This FEN isn't a position NeatChess can set up."),
+        var kind => throw new ArgumentOutOfRangeException(nameof(OpeningDraft.Kind), kind, null),
+    };
 
     IEnumerable<PlayerColor?> Editors => _ownTimes ? [PlayerColor.White, PlayerColor.Black] : [null];
 
