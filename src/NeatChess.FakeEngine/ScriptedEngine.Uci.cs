@@ -64,7 +64,8 @@ public static partial class ScriptedEngine
 
         protected override void Report(int depth, int centipawns, string move)
         {
-            Say($"info depth {depth}{(Script.MultiPv is null ? "" : " multipv 1")} score cp {centipawns} nodes 1 time 1 pv {move}");
+            var variation = Script.Variation > 1 ? Variation(move, static (_, text) => text) : move;
+            Say($"info depth {depth}{(Script.MultiPv is null ? "" : " multipv 1")} score cp {centipawns} nodes 1 time 1 pv {variation}");
             for (var rank = 2; rank <= Script.MultiPv; rank++)
             {
                 Say($"info depth {depth} multipv {rank} score cp -50 nodes 1 time 1 pv {LegalMove(Game, rank - 1) ?? move}");

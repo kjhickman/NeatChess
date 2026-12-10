@@ -1,6 +1,7 @@
 using Avalonia.Threading;
 using ChessLite;
 using ChessLite.Movement;
+using ChessLite.Parsing;
 using ChessLite.Primitives;
 using Microsoft.Extensions.Time.Testing;
 
@@ -23,6 +24,24 @@ static class GameMoves
     }
 
     public static bool PersonCanMove(this ChessGame game) => game.TryTakeTurn(out _);
+
+    /// <summary>
+    /// The SAN of the line the fake engine expects from the game's last position: the first legal move, the first legal reply, and
+    /// so on for <paramref name="moves"/> moves.
+    /// </summary>
+    public static string[] FirstLegalLine(this ChessGame game, int moves)
+    {
+        var line = new Game(game.Plies[^1].Position);
+        var sans = new List<string>();
+        Span<Move> legal = stackalloc Move[218];
+        while (sans.Count < moves && line.WriteLegalMoves(legal) > 0)
+        {
+            sans.Add(San.Format(line.Position, legal[0]));
+            line.MakeMove(legal[0]);
+        }
+
+        return [.. sans];
+    }
 
     public static Move MoveIn(ChessGame.HeldTurn turn, string uci) =>
         new Game(turn.Line[^1].Position).TryParseUciMove(uci, out var move)

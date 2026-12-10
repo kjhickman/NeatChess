@@ -10,14 +10,17 @@ sealed partial class Engine
         static readonly UTF8Encoding Utf8 = new(encoderShouldEmitUTF8Identifier: false);
 
         readonly Process _process;
+        readonly EngineLog? _log;
+        Action<string>? _heardOnReadingThread;
         readonly Channel<string> _lines = Channel.CreateUnbounded<string>(new UnboundedChannelOptions { SingleReader = true, SingleWriter = true });
         readonly TaskCompletionSource<ProcessEnd> _ended = new(TaskCreationOptions.RunContinuationsAsynchronously);
         readonly CancellationTokenSource _closing = new();
         int _requested;
 
-        EngineProcess(Process process, EngineTimeouts timeouts)
+        EngineProcess(Process process, EngineTimeouts timeouts, EngineLog? log)
         {
             _process = process;
+            _log = log;
             Timeouts = timeouts;
         }
 
@@ -29,7 +32,7 @@ sealed partial class Engine
 
         public int? ExitCode => HasEnded ? _ended.Task.Result.ExitCode : null;
 
-        public static EngineProcess Start(EngineLaunch launch, EngineTimeouts timeouts)
+        public static EngineProcess Start(EngineLaunch launch, EngineTimeouts timeouts, EngineLog? log)
         {
             var info = new ProcessStartInfo(launch.Command, launch.Arguments)
             {
@@ -54,16 +57,21 @@ sealed partial class Engine
             }
 
             process.StandardInput.NewLine = "\n";
-            var engine = new EngineProcess(process, timeouts);
-            process.OutputDataReceived += (_, output) => engine.Hear(output.Data);
-            process.BeginOutputReadLine();
-            process.BeginErrorReadLine();
-            return engine;
+            return new EngineProcess(process, timeouts, log);
+        }
+
+        public void BeginReading(Action<string>? heardOnReadingThread)
+        {
+            _heardOnReadingThread = heardOnReadingThread;
+            _process.OutputDataReceived += (_, output) => Hear(output.Data);
+            _process.BeginOutputReadLine();
+            _process.BeginErrorReadLine();
         }
 
         public void Send(string line)
         {
             Debug.Assert(!line.AsSpan().ContainsAny('\n', '\r'));
+            _log?.Append(LineDirection.ToEngine, line);
             try
             {
                 _process.StandardInput.WriteLine(line);
@@ -105,6 +113,8 @@ sealed partial class Engine
         {
             if (line is not null)
             {
+                _log?.Append(LineDirection.FromEngine, line);
+                _heardOnReadingThread?.Invoke(line);
                 _lines.Writer.TryWrite(line);
                 return;
             }

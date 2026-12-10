@@ -26,6 +26,30 @@ static class FakeEngine
             Enum.Parse<EngineProtocol>(protocol, ignoreCase: true));
 
     /// <summary>
+    /// The flags that make a fake report <paramref name="depths"/> lines as soon as it starts to think, one for each depth, each
+    /// with a variation of three moves.
+    /// </summary>
+    public static string[] Reporting(int depths) => ["--reports", $"{depths}", "--report-at-start", "--variation", "3"];
+
+    public static Task Thought(EngineFeed feed, int depth) => Thought(feed, thinking => thinking.Report.Depth == depth);
+
+    public static Task Thought(EngineFeed feed, Func<LiveThinking, bool> isTheOne)
+    {
+        var seen = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        feed.ThinkingChangedOnReadingThread += Look;
+        Look();
+        return seen.Task.WaitAsync(Patience);
+
+        void Look()
+        {
+            if (feed.Thinking is { } thinking && isTheOne(thinking))
+            {
+                seen.TrySetResult();
+            }
+        }
+    }
+
+    /// <summary>
     /// The file a fake started with <c>--log</c> writes while it runs: its process id, then every line it receives.
     /// </summary>
     public sealed class Journal : IDisposable

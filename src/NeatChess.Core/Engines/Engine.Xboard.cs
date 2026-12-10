@@ -1,13 +1,15 @@
+using ChessLite;
 using ChessLite.Movement;
-using ChessLite.Parsing;
 
 sealed partial class Engine
 {
-    sealed class XboardDialect(EngineProcess process, bool ponders) : Dialect(process)
+    sealed class XboardDialect(EngineProcess process, bool ponders, EngineFeed? feed) : Dialect(process, feed)
     {
         XboardFeatures _features = XboardFeatures.Defaults;
         int _pings;
         Continuation? _continuation;
+        volatile Line? _watched;
+        (Line Search, string Move)? _moveSeenOnReadingThread;
 
         public override string Quit => Xboard.Quit;
 
@@ -45,16 +47,17 @@ sealed partial class Engine
             var controls = Xboard.Controls(request.Limit);
             var continuation = _continuation;
             _continuation = null;
-            string[] hitGuesses = [];
+            PonderHit? ponderHit = null;
             if (continuation?.OpponentMoveIn(request) is { } opponent)
             {
-                hitGuesses = Spellings(request, opponent);
+                ponderHit = PonderHit.On(request, opponent);
                 if (!controls.SequenceEqual(continuation.Controls))
                 {
                     SendAll(controls);
                 }
 
                 SendTimes(request.Limit);
+                _watched = request.Line;
                 Process.Send(Xboard.UserMove(opponent, _features.UserMove));
             }
             else
@@ -67,10 +70,11 @@ sealed partial class Engine
                 await PrepareAsync(request, controls).ConfigureAwait(false);
                 stop.ThrowIfCancellationRequested();
                 SendTimes(request.Limit);
+                _watched = request.Line;
                 Process.Send(Xboard.Go);
             }
 
-            var reply = await ReadReplyAsync(request, hitGuesses, stop).ConfigureAwait(false);
+            var reply = await ReadReplyAsync(request, ponderHit, stop).ConfigureAwait(false);
             if (ponders)
             {
                 Continue(request, reply, controls);
@@ -91,6 +95,28 @@ sealed partial class Engine
             _continuation = null;
             Process.Send(Xboard.Force);
             await BarrierAsync(Process.Timeouts.Stop, EngineFailure.DidNotStop).ConfigureAwait(false);
+        }
+
+        protected override LiveThinking? ThinkingHeardOnReadingThread(string line)
+        {
+            if (_watched is not { } watched)
+            {
+                return null;
+            }
+
+            switch (Xboard.Parse(line))
+            {
+                case XboardMessage.Move move:
+                    _moveSeenOnReadingThread = (watched, move.Text);
+                    return null;
+                case XboardMessage.ThinkingLine { Guess: null } searched:
+                    return watched.Thinking(searched.Thinking);
+                case XboardMessage.ThinkingLine { Guess: { } guess } pondered
+                    when _moveSeenOnReadingThread is var (search, played) && search == watched:
+                    return watched.ThinkingAfter(pondered.Thinking, played, guess);
+                default:
+                    return null;
+            }
         }
 
         async Task PrepareAsync(SearchRequest request, string[] controls)
@@ -148,7 +174,7 @@ sealed partial class Engine
             }
         }
 
-        async Task<EngineReply> ReadReplyAsync(SearchRequest request, string[] hitGuesses, CancellationToken stop)
+        async Task<EngineReply> ReadReplyAsync(SearchRequest request, PonderHit? ponderHit, CancellationToken stop)
         {
             Thinking? final = null;
             try
@@ -158,7 +184,7 @@ sealed partial class Engine
                 {
                     switch (Xboard.Parse(line))
                     {
-                        case XboardMessage.ThinkingLine searched when Counts(searched, hitGuesses):
+                        case XboardMessage.ThinkingLine searched when Counts(searched, ponderHit):
                             final = searched.Thinking;
                             break;
                         case var message when Reply(request, message, final) is { } reply:
@@ -173,7 +199,7 @@ sealed partial class Engine
                 throw;
             }
 
-            return await MoveNowAsync(request, hitGuesses, final).ConfigureAwait(false);
+            return await MoveNowAsync(request, ponderHit, final).ConfigureAwait(false);
         }
 
         async Task HearFeaturesAsync(EngineProcess.EngineWait handshake, CancellationToken cancel)
@@ -238,7 +264,7 @@ sealed partial class Engine
             }
         }
 
-        async Task<EngineReply> MoveNowAsync(SearchRequest request, string[] hitGuesses, Thinking? final)
+        async Task<EngineReply> MoveNowAsync(SearchRequest request, PonderHit? ponderHit, Thinking? final)
         {
             using var wait = Process.Wait(Process.Timeouts.Stop, EngineFailure.DidNotStop);
             Process.Send(Xboard.MoveNow);
@@ -246,7 +272,7 @@ sealed partial class Engine
             {
                 switch (Xboard.Parse(await wait.ReadLineAsync().ConfigureAwait(false)))
                 {
-                    case XboardMessage.ThinkingLine searched when Counts(searched, hitGuesses):
+                    case XboardMessage.ThinkingLine searched when Counts(searched, ponderHit):
                         final = searched.Thinking;
                         break;
                     case var message when Reply(request, message, final) is { } reply:
@@ -258,21 +284,24 @@ sealed partial class Engine
         static EngineReply? Reply(SearchRequest request, XboardMessage message, Thinking? final) => message switch
         {
             XboardMessage.Resign => new EngineResignation(),
-            XboardMessage.Move move when request.Searched.TryParseUciMove(move.Text, out var legal) => new EngineMove(legal, final),
+            XboardMessage.Move move when EngineNotation.TryParseMove(request.Searched, move.Text, out var legal) => new EngineMove(legal, final),
             XboardMessage.Move move => throw new EngineException(EngineFailure.IllegalMove, engineText: move.Text),
             _ => null,
         };
 
-        static bool Counts(XboardMessage.ThinkingLine line, string[] hitGuesses) => line.Guess is not { } guess || hitGuesses.Contains(Bare(guess));
+        static bool Counts(XboardMessage.ThinkingLine line, PonderHit? ponderHit) =>
+            line.Guess is not { } guess
+            || ponderHit is { } hit && EngineNotation.TryParseMove(hit.BeforeTheOpponentMoved, guess, out var guessed) && guessed == hit.OpponentMove;
 
-        static string[] Spellings(SearchRequest request, Move opponent)
+        sealed record PonderHit(Game BeforeTheOpponentMoved, Move OpponentMove)
         {
-            var before = request.Searched.Clone();
-            before.UndoMove();
-            return [Bare(San.Format(before.Position, opponent)), opponent.ToString()];
+            public static PonderHit On(SearchRequest request, Move opponentMove)
+            {
+                var before = request.Searched.Clone();
+                before.UndoMove();
+                return new PonderHit(before, opponentMove);
+            }
         }
-
-        static string Bare(string move) => move.TrimEnd('+', '#', '!', '?');
 
         sealed record Continuation(Line Line, string[] Controls)
         {

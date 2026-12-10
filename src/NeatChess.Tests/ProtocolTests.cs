@@ -399,18 +399,47 @@ public class ProtocolTests
     }
 
     [Test]
-    [Arguments("1 +55 0 2 (e5) Nc6")]
-    [Arguments("1 +55 0 2 (1... e5) Nc6")]
-    [Arguments("1 +55 0 2 (e5)Nc6")]
-    public async Task Xboard_PonderLine_StopsPvAtTheGuess(string line)
+    [Arguments("1 +55 0 2 (e5) Nc6 Bb5")]
+    [Arguments("1 +55 0 2 (1... e5) Nc6 Bb5")]
+    [Arguments("1 +55 0 2 (e5)Nc6 Bb5")]
+    [Arguments("1 +55 0 2 (1... e5) 2. Nc6 Bb5 (a6)")]
+    public async Task Xboard_PonderLine_KeepsTheGuessOutOfThePvAndTheMovesAfterItIn(string line)
     {
         var (thinking, guess) = (XboardMessage.ThinkingLine)Xboard.Parse(line);
 
         using (Assert.Multiple())
         {
             await Assert.That(thinking.Score).IsEqualTo(Score.Centipawns(55));
-            await Assert.That(thinking.Pv).IsEmpty();
+            await Assert.That(thinking.Pv).IsEquivalentTo(["Nc6", "Bb5"], CollectionOrdering.Matching);
             await Assert.That(guess).IsEqualTo("e5");
+        }
+    }
+
+    [Test]
+    [Arguments("5 20 10 500 1. Nf3 Nc6 2. Bb5")]
+    [Arguments("5 20 10 500 12... Nf3 13. Nc6 Bb5")]
+    [Arguments("5 20 10 500 1.Nf3 Nc6 2.Bb5")]
+    [Arguments("5 20 10 500 Nf3 Nc6 Bb5 (a6) Ba4")]
+    public async Task Xboard_ThinkingLine_LeavesMoveNumbersOutOfThePv(string line)
+    {
+        var (thinking, guess) = (XboardMessage.ThinkingLine)Xboard.Parse(line);
+
+        using (Assert.Multiple())
+        {
+            await Assert.That(thinking.Pv).IsEquivalentTo(["Nf3", "Nc6", "Bb5"], CollectionOrdering.Matching);
+            await Assert.That(guess).IsNull();
+        }
+    }
+
+    [Test]
+    public async Task Xboard_CastlingWrittenWithZeros_IsAMoveAndNotAMoveNumber()
+    {
+        var (thinking, guess) = (XboardMessage.ThinkingLine)Xboard.Parse("5 20 10 500 (0-0) 0-0-0 9. Re1");
+
+        using (Assert.Multiple())
+        {
+            await Assert.That(guess).IsEqualTo("0-0");
+            await Assert.That(thinking.Pv).IsEquivalentTo(["0-0-0", "Re1"], CollectionOrdering.Matching);
         }
     }
 

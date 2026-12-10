@@ -7,6 +7,8 @@ using ChessLite;
 /// whose player <see cref="EnginePlayer.Ponders"/> then thinks on its opponent's time. A move lets the engine's next search
 /// resolve that, and any other change, or the end of the game, stops it. Every search and every ponder runs on the engine's clock
 /// as <see cref="ChessGame"/> reads it. An engine's clock starts when its seat asks for a move, never while the engine starts.
+/// Each engine side has an <see cref="EngineFeed"/> for as long as its game lasts: the lines exchanged with its engine and the
+/// engine's latest thinking.
 /// </summary>
 /// <remarks>
 /// Create it on the game's thread, which must have a <see cref="SynchronizationContext"/>: everything but
@@ -43,6 +45,14 @@ sealed class EngineSeats : IAsyncDisposable
     /// <summary>Raised when <see cref="Trouble"/> changes.</summary>
     public event Action? Changed;
 
+    /// <summary>
+    /// An engine of this game reported new thinking. Raised on the thread that read the engine's line, never on the game's
+    /// thread, and up to hundreds of times a second. A handler must return at once and must not touch the game or these seats:
+    /// it only notes that there is something new, and the game's thread reads <see cref="Feed"/> when it is ready to. Only the
+    /// engines of the game now seated raise it.
+    /// </summary>
+    public event Action? ThinkingChangedOnReadingThread;
+
     public EngineTrouble? Trouble => _white?.Trouble ?? _black?.Trouble;
 
     /// <summary>
@@ -51,6 +61,12 @@ sealed class EngineSeats : IAsyncDisposable
     /// <see cref="Trouble"/> stands. A new task takes its place when engine work next begins.
     /// </summary>
     public Task Settled => _settled.Task;
+
+    /// <summary>
+    /// The feed of the engine that plays <paramref name="side"/> in this game, or null when a person does. Call it on the game's
+    /// thread. <see cref="ChessGame.NewGame"/> replaces every feed, and a feed outlives a restart of its engine.
+    /// </summary>
+    public EngineFeed? Feed(PlayerColor side) => (side == PlayerColor.White ? _white : _black)?.Feed;
 
     /// <summary>
     /// Stops watching the game and ends every engine. It waits only on tasks that complete off the game's thread, so that thread
@@ -104,16 +120,28 @@ sealed class EngineSeats : IAsyncDisposable
         }
 
         var seat = new Seat(this, side, player);
+        seat.Feed.ThinkingChangedOnReadingThread += ForwardThinking;
         Track(seat.WarmAsync());
         return seat;
     }
 
     void Retire()
     {
-        _white?.Retire();
-        _black?.Retire();
+        Retire(_white);
+        Retire(_black);
         _white = _black = null;
     }
+
+    void Retire(Seat? seat)
+    {
+        if (seat is not null)
+        {
+            seat.Feed.ThinkingChangedOnReadingThread -= ForwardThinking;
+            seat.Retire();
+        }
+    }
+
+    void ForwardThinking() => ThinkingChangedOnReadingThread?.Invoke();
 
     void Reconcile()
     {
@@ -182,6 +210,8 @@ sealed class EngineSeats : IAsyncDisposable
         Task<Engine>? _engine;
 
         public EngineTrouble? Trouble { get; private set; }
+
+        public EngineFeed Feed { get; } = new();
 
         bool IsRetired => _retired.IsCancellationRequested;
 
@@ -301,7 +331,7 @@ sealed class EngineSeats : IAsyncDisposable
         {
             if (_engine is null)
             {
-                _engine = Engine.StartAsync(player.Entry.Launch, player.Entry.Overrides, owner._timeouts, player.Ponders, _retired.Token);
+                _engine = Engine.StartAsync(player.Entry.Launch, player.Entry.Overrides, owner._timeouts, player.Ponders, Feed, _retired.Token);
                 owner.Track(WatchAsync(_engine));
             }
 

@@ -50,8 +50,10 @@ sealed partial class Engine : IAsyncDisposable
     /// Starts the engine, runs the handshake, sends each of <paramref name="values"/> that the engine declares and its option
     /// accepts, and waits until the engine is ready. Other values are dropped. With <paramref name="ponder"/>, the engine may think on
     /// its opponent's time. The engine owns a UCI engine's Ponder option and sets it only to turn pondering on, so a Ponder value in
-    /// <paramref name="values"/> is dropped. On any failure, and when <paramref name="cancel"/> is cancelled, the process is killed
-    /// before the task ends.
+    /// <paramref name="values"/> is dropped. With <paramref name="feed"/>, every line exchanged with the engine goes to its log from
+    /// the first one, and each report of the engine's thinking becomes its <see cref="EngineFeed.Thinking"/>, while it searches and
+    /// while it ponders. On any failure, and when <paramref name="cancel"/> is cancelled, the process is killed before the task
+    /// ends.
     /// </summary>
     /// <exception cref="EngineException">
     /// <see cref="EngineFailure.CouldNotStart"/>, <see cref="EngineFailure.NoHandshake"/>, <see cref="EngineFailure.NotReady"/>,
@@ -62,18 +64,21 @@ sealed partial class Engine : IAsyncDisposable
         IReadOnlyDictionary<string, string>? values = null,
         EngineTimeouts? timeouts = null,
         bool ponder = false,
+        EngineFeed? feed = null,
         CancellationToken cancel = default)
     {
         var owner = SynchronizationContext.Current;
-        var process = EngineProcess.Start(launch, timeouts ?? EngineTimeouts.Default);
+        Func<EngineProcess, Dialect> dialectFor = launch.Protocol switch
+        {
+            EngineProtocol.Uci => started => new UciDialect(started, ponder, feed),
+            EngineProtocol.Xboard => started => new XboardDialect(started, ponder, feed),
+            var protocol => throw new ArgumentOutOfRangeException(nameof(launch), protocol, null),
+        };
+        var process = EngineProcess.Start(launch, timeouts ?? EngineTimeouts.Default, feed?.Log);
         try
         {
-            Dialect dialect = launch.Protocol switch
-            {
-                EngineProtocol.Uci => new UciDialect(process, ponder),
-                EngineProtocol.Xboard => new XboardDialect(process, ponder),
-                var protocol => throw new ArgumentOutOfRangeException(nameof(launch), protocol, null),
-            };
+            var dialect = dialectFor(process);
+            process.BeginReading(dialect.HeardOnReadingThread);
             var identity = await dialect.HandshakeAsync(cancel).ConfigureAwait(false);
             if (identity.Name is "")
             {
@@ -278,16 +283,40 @@ sealed partial class Engine : IAsyncDisposable
 
         public Move[] Moves => moves;
 
+        public Line WithoutLast => new(start, moves[..^1]);
+
         public PlayerColor SideToMove => start.WhiteToMove == (moves.Length % 2 == 0) ? PlayerColor.White : PlayerColor.Black;
 
         public Line Then(params ReadOnlySpan<Move> more) => new(start, [.. moves, .. more]);
 
         public bool Matches(Line other) => _startFen == other._startFen && moves.AsSpan().SequenceEqual(other.Moves);
+
+        public LiveThinking Thinking(Thinking report) => new(report, _startFen, moves);
+
+        public LiveThinking ThinkingAfter(Thinking report, params ReadOnlySpan<string> movesItsVariationLeavesOut) =>
+            new(report with { Pv = [.. movesItsVariationLeavesOut, .. report.Pv] }, _startFen, moves);
     }
 
-    abstract class Dialect(EngineProcess process)
+    abstract class Dialect
     {
-        protected EngineProcess Process { get; } = process;
+        protected Dialect(EngineProcess process, EngineFeed? feed)
+        {
+            Process = process;
+            if (feed is not null)
+            {
+                HeardOnReadingThread = line =>
+                {
+                    if (ThinkingHeardOnReadingThread(line) is { } thinking)
+                    {
+                        feed.Report(thinking);
+                    }
+                };
+            }
+        }
+
+        public Action<string>? HeardOnReadingThread { get; }
+
+        protected EngineProcess Process { get; }
 
         public abstract string Quit { get; }
 
@@ -304,5 +333,7 @@ sealed partial class Engine : IAsyncDisposable
         public abstract Task PonderAsync(SearchLimit limit);
 
         public abstract Task StopPonderingAsync();
+
+        protected abstract LiveThinking? ThinkingHeardOnReadingThread(string line);
     }
 }

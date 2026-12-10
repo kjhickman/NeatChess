@@ -79,6 +79,68 @@ public class EngineSeatsTests
     }
 
     [Test]
+    public async Task Feed_EngineSide_HoldsItsLinesAndItsLatestThinking()
+    {
+        var game = Seated(new Person(), Fake("uci"));
+        await using var seats = new EngineSeats(game, FakeEngine.Timeouts);
+        var reports = 0;
+        seats.ThinkingChangedOnReadingThread += () => Interlocked.Increment(ref reports);
+
+        game.Play("e2e4");
+        await Settle(seats);
+        var feed = seats.Feed(PlayerColor.Black);
+
+        using (Assert.Multiple())
+        {
+            await Assert.That(seats.Feed(PlayerColor.White)).IsNull();
+            await Assert.That(feed?.Thinking?.Report.Pv).IsEquivalentTo([game.Plies[2].Move.ToString()], CollectionOrdering.Matching);
+            await Assert.That(feed?.Thinking?.Moves.Count).IsEqualTo(1);
+            await Assert.That(reports).IsEqualTo(1);
+            await Assert.That(feed?.Log.TotalAppended > 0).IsTrue();
+        }
+    }
+
+    [Test]
+    public async Task Feed_NewGame_StartsOverWithTheNewEngines()
+    {
+        var game = Seated(new Person(), Fake("uci"));
+        await using var seats = new EngineSeats(game, FakeEngine.Timeouts);
+        game.Play("e2e4");
+        await Settle(seats);
+        var last = seats.Feed(PlayerColor.Black);
+
+        game.NewGame(new Players(Fake("uci"), new Person()));
+        var next = seats.Feed(PlayerColor.White);
+        await Settle(seats);
+
+        using (Assert.Multiple())
+        {
+            await Assert.That(seats.Feed(PlayerColor.Black)).IsNull();
+            await Assert.That(next).IsNotNull();
+            await Assert.That(next).IsNotSameReferenceAs(last);
+            await Assert.That(next?.Thinking?.Moves.Count).IsEqualTo(0);
+        }
+    }
+
+    [Test]
+    public async Task Feed_OfAnEngineFromTheLastGame_NoLongerRaisesThinkingChanged()
+    {
+        var game = Seated(new Person(), Fake("uci"));
+        await using var seats = new EngineSeats(game, FakeEngine.Timeouts);
+        game.Play("e2e4");
+        await Settle(seats);
+        var last = seats.Feed(PlayerColor.Black)!;
+        var reports = 0;
+        seats.ThinkingChangedOnReadingThread += () => Interlocked.Increment(ref reports);
+
+        game.NewGame(Players.TwoPeople);
+        await Settle(seats);
+        last.Report(last.Thinking!);
+
+        await Assert.That(reports).IsEqualTo(0);
+    }
+
+    [Test]
     public async Task NewGame_EngineAsWhite_OpensTheGame()
     {
         var game = Unclocked();

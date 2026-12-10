@@ -2,9 +2,10 @@ using ChessLite.Movement;
 
 sealed partial class Engine
 {
-    sealed class UciDialect(EngineProcess process, bool ponders) : Dialect(process)
+    sealed class UciDialect(EngineProcess process, bool ponders, EngineFeed? feed) : Dialect(process, feed)
     {
         Ponder? _ponder;
+        volatile Watched? _watched;
 
         public override string Quit => Uci.Quit;
 
@@ -75,6 +76,7 @@ sealed partial class Engine
                 Process.Send(Uci.Position(request.Line.Start, request.Line.Moves));
                 await BarrierAsync().ConfigureAwait(false);
                 stop.ThrowIfCancellationRequested();
+                _watched = new Watched(request.Line, ExpectedReply: null);
                 Process.Send(Uci.Go(request.Limit, request.Line.SideToMove));
             }
 
@@ -98,6 +100,7 @@ sealed partial class Engine
             _ponder = null;
             Process.Send(Uci.Position(guessed.Start, guessed.Moves));
             await BarrierAsync().ConfigureAwait(false);
+            _watched = new Watched(guessed.WithoutLast, guessed.Moves[^1].ToString());
             Process.Send(Uci.GoPonder(limit, guessed.SideToMove));
             _ponder = new Pondering(guessed);
         }
@@ -111,6 +114,11 @@ sealed partial class Engine
                 await StopAsync().ConfigureAwait(false);
             }
         }
+
+        protected override LiveThinking? ThinkingHeardOnReadingThread(string line) =>
+            _watched is not { } watched || Uci.Parse(line) is not UciMessage.Info { MultiPv: 1 } info ? null
+                : watched.ExpectedReply is { } expected ? watched.Line.ThinkingAfter(info.Thinking, expected)
+                : watched.Line.Thinking(info.Thinking);
 
         static Guessed? Guess(SearchRequest request, Move move, string? reply)
         {
@@ -176,6 +184,8 @@ sealed partial class Engine
                 }
             }
         }
+
+        sealed record Watched(Line Line, string? ExpectedReply);
 
         abstract record Ponder(Line Line);
 

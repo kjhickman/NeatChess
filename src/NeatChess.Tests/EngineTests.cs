@@ -409,6 +409,21 @@ public class EngineTests
     }
 
     [Test]
+    [Arguments("0-0", "e1g1")]
+    [Arguments("O-O-O", "e1c1")]
+    [Arguments("Rb1", "a1b1")]
+    public async Task Search_XboardEngineWritesItsMoveAsSan_ReadsIt(string written, string coordinates)
+    {
+        await using var engine = await Engine.StartAsync(FakeEngine.Launch("xboard", "--move", written), timeouts: FakeEngine.Timeouts);
+        using var game = new ChessGame();
+        game.TryLoad("r3k2r/8/8/8/8/8/8/R3K2R w KQkq - 0 1");
+
+        var reply = (EngineMove)await engine.SearchAsync(game.Plies, Quick);
+
+        await Assert.That(reply.Move.ToString()).IsEqualTo(coordinates);
+    }
+
+    [Test]
     public async Task Search_EngineTalksLikeGnuChess_ReadsItsMoves()
     {
         await using var engine = await Engine.StartAsync(FakeEngine.Launch("xboard", "--gnuchess"), timeouts: FakeEngine.Timeouts);
@@ -505,6 +520,15 @@ public class EngineTests
         Play(game, "f2f3", "e7e5", "g2g4", "d8h4");
 
         await Assert.That(() => engine.SearchAsync(game.Plies, Quick)).Throws<ArgumentException>();
+    }
+
+    [Test]
+    public async Task Start_UnknownProtocol_FailsBeforeTheEngineStarts()
+    {
+        using var folder = new TestFolder();
+        var nowhere = new EngineLaunch(Path.Combine(folder.Path, "missing-engine"), "", "", (EngineProtocol)7);
+
+        await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => Engine.StartAsync(nowhere, timeouts: FakeEngine.Timeouts));
     }
 
     [Test]

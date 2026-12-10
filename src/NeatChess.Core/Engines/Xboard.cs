@@ -20,9 +20,11 @@ abstract record XboardMessage
     public sealed record Move(string Text) : XboardMessage;
 
     /// <summary>
-    /// A line of <c>ply score time nodes pv</c>. The principal variation stops at a move in parentheses, which is a ponder guess.
-    /// <see cref="Guess"/> is the text after the opening parenthesis, up to the closing one or the end of the line, without a move
-    /// number, when the principal variation opens with one. That makes the line thinking on the opponent's time. It is null otherwise.
+    /// A line of <c>ply score time nodes pv</c>. A move in parentheses is a ponder guess, and it is never part of the principal
+    /// variation. When the line opens with one, the line is thinking on the opponent's time: <see cref="Guess"/> is the text after
+    /// the opening parenthesis, up to the closing one or the end of the line, without a move number, and the principal variation
+    /// is the moves after the closing parenthesis. Otherwise <see cref="Guess"/> is null, and the principal variation stops at a
+    /// move in parentheses. Move numbers such as <c>12.</c> and <c>12...</c> are left out of the variation.
     /// </summary>
     public sealed record ThinkingLine(Thinking Thinking, string? Guess) : XboardMessage;
 
@@ -88,8 +90,6 @@ static class Xboard
 
     const string ChoiceSeparator = "///";
     const int MateScore = 100000;
-
-    static readonly char[] MoveNumber = [.. " .0123456789"];
 
     public static string Accepted(string key) => $"accepted {key}";
 
@@ -180,17 +180,9 @@ static class Xboard
             [var number, "...", var move] when IsMoveNumber(number) => new XboardMessage.Move(move),
             ["resign"] => new XboardMessage.Resign(),
             ["1-0" or "0-1" or "1/2-1/2", ..] tokens => new XboardMessage.Result(tokens[0], Comment(text)),
-            [var ply, var score, var time, var nodes, .. var pv]
+            [var ply, var score, var time, var nodes, .. var rest]
                 when Number(ply) is { } depth && Number(score) is { } value && Number(time) is { } centiseconds && Number(nodes) is { } searched =>
-                new XboardMessage.ThinkingLine(
-                    new Thinking(
-                        (int)depth,
-                        ReadScore((int)value),
-                        [.. pv.TakeWhile(move => !move.StartsWith('('))],
-                        TimeSpan.FromMilliseconds(centiseconds * 10),
-                        searched,
-                        SelectiveDepth: null),
-                    Guess(pv)),
+                ThinkingLine((int)depth, ReadScore((int)value), TimeSpan.FromMilliseconds(centiseconds * 10), searched, rest),
             _ => new XboardMessage.Other(line),
         };
     }
@@ -280,16 +272,28 @@ static class Xboard
         return open >= 0 && close > open ? text[(open + 1)..close] : "";
     }
 
-    static string? Guess(string[] pv)
+    static XboardMessage.ThinkingLine ThinkingLine(int depth, Score score, TimeSpan time, long nodes, string[] variation)
     {
-        if (pv is not [['(', ..], ..])
+        if (variation is not [['(', ..], ..])
         {
-            return null;
+            return new(new Thinking(depth, score, Moves(variation), time, nodes, SelectiveDepth: null), Guess: null);
         }
 
-        var opened = string.Join(' ', pv)[1..];
+        var opened = string.Join(' ', variation)[1..];
         var close = opened.IndexOf(')');
-        return (close < 0 ? opened : opened[..close]).TrimStart(MoveNumber).TrimEnd();
+        var (guess, afterTheGuess) = close < 0 ? (opened, "") : (opened[..close], opened[(close + 1)..]);
+        var pv = Moves(afterTheGuess.Split(' ', StringSplitOptions.RemoveEmptyEntries));
+        return new(new Thinking(depth, score, pv, time, nodes, SelectiveDepth: null), WithoutMoveNumber(guess));
+    }
+
+    static string[] Moves(string[] tokens) =>
+        [.. tokens.TakeWhile(token => !token.StartsWith('(')).Select(WithoutMoveNumber).Where(move => move.Length > 0)];
+
+    static string WithoutMoveNumber(string text)
+    {
+        var move = text.AsSpan().Trim();
+        var digits = move.IndexOfAnyExceptInRange('0', '9');
+        return (digits > 0 && move[digits] == '.' ? move[digits..].TrimStart('.').TrimStart() : move).ToString();
     }
 
     static Score ReadScore(int value) => value switch
