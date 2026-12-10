@@ -16,7 +16,7 @@ public class NewGameOpeningTests
         using (Assert.Multiple())
         {
             await Assert.That(dialog.OpeningKind).IsEqualTo("Standard position");
-            await Assert.That(dialog.OpeningKinds).IsEquivalentTo(["Standard position", "FEN", "Opening suite"], CollectionOrdering.Matching);
+            await Assert.That(dialog.OpeningKinds).IsEquivalentTo(["Standard position", "FEN", "Opening suite", "Polyglot book"], CollectionOrdering.Matching);
             await Assert.That(dialog.Shows("FEN")).IsFalse();
             await Assert.That(dialog.OpeningProblem).IsNull();
             await Assert.That(dialog.CanStart).IsTrue();

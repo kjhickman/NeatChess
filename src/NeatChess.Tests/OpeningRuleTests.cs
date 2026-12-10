@@ -24,6 +24,14 @@ public class OpeningRuleTests
 
     ChessGame TwoPeopleOn(TimeControl clock, GameStart start) => Started(new Players(new Person(clock), new Person(clock)), start);
 
+    static GameStart FromBook(TestFolder folder, params string[] lines) =>
+        PolyglotBook.TryRead(BookFile.WriteLines(folder, lines), out var book, out var problem)
+            ? Start(new Opening.FromBook(book, plies: null))
+            : throw new InvalidOperationException($"The test's book could not be read: {problem}.");
+
+    static ChessGame.HeldTurn Held(ChessGame game) =>
+        game.TryHoldTurn(out var turn) ? turn : throw new InvalidOperationException("No engine is to move.");
+
     [Test]
     public async Task NewGame_WithALine_PlaysItInOneStartedChange()
     {
@@ -145,6 +153,47 @@ public class OpeningRuleTests
             await Assert.That(game.Players).IsEqualTo(Players.TwoPeople);
             await Assert.That(game.Opening).IsSameReferenceAs(SomePosition);
             await Assert.That(game.Plies.ToArray().Select(ply => ply.San)).IsEquivalentTo(["", "e4"], CollectionOrdering.Matching);
+        }
+    }
+
+    [Test]
+    public async Task TryPlayFromBook_BeforeTheSearch_PlaysAMoveThatCountsForNeitherClock()
+    {
+        using var folder = new TestFolder();
+        var clock = new TimeControl.Periods(Minute, increment: TimeSpan.FromSeconds(1));
+        var engine = TestEngines.Player("Fake", FakeEngine.Launch("uci")) with { Clock = clock };
+        var game = Started(new Players(engine, new Person(clock)), FromBook(folder, "e2e4"));
+        var turn = Held(game);
+
+        _time.Pass(TimeSpan.FromSeconds(3));
+        var played = turn.TryPlayFromBook(MoveIn(turn, "e2e4"));
+
+        using (Assert.Multiple())
+        {
+            await Assert.That(turn.Book).IsNotNull();
+            await Assert.That(played).IsTrue();
+            await Assert.That(game.Plies[1].Origin).IsTypeOf<MoveOrigin.FromBook>();
+            await Assert.That(game.Plies[1].Spent).IsNull();
+            await Assert.That(game.Clocks.Remaining(PlayerColor.White)).IsEqualTo(Minute);
+            await Assert.That(game.Clocks.Runs(PlayerColor.Black)).IsTrue();
+        }
+    }
+
+    [Test]
+    public async Task TryPlayFromBook_OnceTheSearchBegan_RefusesAndPlaysNothing()
+    {
+        using var folder = new TestFolder();
+        var game = Started(new Players(TestEngines.Player("Fake", FakeEngine.Launch("uci")), new Person()), FromBook(folder, "e2e4"));
+        var turn = Held(game);
+
+        turn.TryBeginSearch(out _);
+        var played = turn.TryPlayFromBook(MoveIn(turn, "e2e4"));
+
+        using (Assert.Multiple())
+        {
+            await Assert.That(played).IsFalse();
+            await Assert.That(game.PlyCount).IsEqualTo(0);
+            await Assert.That(game.Clocks.Runs(PlayerColor.White)).IsTrue();
         }
     }
 }

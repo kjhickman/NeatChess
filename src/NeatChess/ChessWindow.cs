@@ -19,7 +19,8 @@ sealed class ChessWindow : Window
 
     /// <param name="time">Where the game's clocks take the time from, <see cref="TimeProvider.System"/> by default.</param>
     /// <param name="random">
-    /// Where the window's chance comes from, <see cref="Random.Shared"/> by default: a suite drawn at random in New Game.
+    /// Where the window's chance comes from, <see cref="Random.Shared"/> by default: a suite drawn at random in New Game, and each
+    /// move an engine takes from a book.
     /// </param>
     public ChessWindow(EngineList engines, TimeProvider? time = null, Random? random = null)
     {
@@ -36,11 +37,12 @@ sealed class ChessWindow : Window
         TransparencyLevelHint = chrome.Backdrops;
         Background = Brushes.Transparent;
 
+        var chance = random ?? Random.Shared;
         var game = new ChessGame(time);
-        var seats = new EngineSeats(game);
+        var seats = new EngineSeats(game, random: chance);
         _viewer = new GameViewer(game, seats, RequestAnimationFrame);
         var board = new Board(_viewer);
-        var commands = new CommandSet(this, _viewer, board, engines, random ?? Random.Shared);
+        var commands = new CommandSet(this, _viewer, board, engines, chance);
         var canvas = new Border { Classes = { NeatTheme.Canvas } };
         var sidebar = new Sidebar(_viewer, commands) { Padding = new Thickness(14, chrome.TitleBarHeight, 14, 14) };
         var titleBar = TitleBar(chrome, commands.Toolbar);

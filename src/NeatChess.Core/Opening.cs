@@ -88,6 +88,38 @@ abstract record Opening
         }
     }
 
+    /// <summary>
+    /// Every game starts from the standard position. While the game has fewer than <see cref="Plies"/> plies, or for as long as
+    /// the book lists a move when <see cref="Plies"/> is null, an engine to move plays a move <see cref="Book"/> lists for the
+    /// position, through <see cref="ChessGame.HeldTurn.Book"/>. A person never gets a book move.
+    /// </summary>
+    public sealed record FromBook : Opening
+    {
+        /// <exception cref="ArgumentOutOfRangeException"><paramref name="plies"/> is zero or less.</exception>
+        public FromBook(PolyglotBook book, int? plies)
+        {
+            if (plies <= 0)
+            {
+                throw new ArgumentOutOfRangeException(nameof(plies), plies, null);
+            }
+
+            (Book, Plies) = (book, plies);
+        }
+
+        public PolyglotBook Book { get; }
+
+        public int? Plies { get; }
+
+        /// <summary>The book for a game that has played <paramref name="played"/> plies, or null once it has played <see cref="Plies"/>.</summary>
+        public PolyglotBook? At(int played) => Plies is null || played < Plies ? Book : null;
+
+        public override bool TryDraw(Random random, [NotNullWhen(true)] out GameStart? start, out OpeningFileProblem problem)
+        {
+            (start, problem) = (new GameStart(GameStart.Standard.Initial, [], this), default);
+            return true;
+        }
+    }
+
     sealed record StandardPosition : Opening
     {
         public override bool TryDraw(Random random, [NotNullWhen(true)] out GameStart? start, out OpeningFileProblem problem)

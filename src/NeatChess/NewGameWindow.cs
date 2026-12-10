@@ -204,6 +204,21 @@ sealed class NewGameWindow : Window
         var suiteOptions = Row(Group(Unit(GameSetup.SuiteOrderLabel), orders), pliesGroup);
         suiteOptions.Margin = new Thickness(0, 6, 0, 0);
 
+        var bookPath = new TextBox { Width = TextWidth };
+        AutomationProperties.SetName(bookPath, GameSetup.BookFileLabel);
+        var browseBook = EnginesWindow.Browse(
+            TextKind.File,
+            path => Browsed(setup.OpeningDraft with { BookPath = path }),
+            [new FilePickerFileType(GameSetup.BookFilesLabel) { Patterns = ["*.bin"] }, FilePickerFileTypes.All]);
+        AutomationProperties.SetName(browseBook, GameSetup.BrowseBookLabel);
+        var bookRow = Group(Unit(GameSetup.BookFileLabel), bookPath, browseBook);
+        bookRow.Margin = new Thickness(0, 6, 0, 0);
+
+        var bookPlies = Number(GameSetup.BookPliesLabel, minimum: 1, maximum: 999, step: 1, width: 64);
+        bookPlies.PlaceholderText = GameSetup.AllPlies;
+        var bookPliesGroup = Group(bookPlies, Unit(GameSetup.PliesUnit));
+        bookPliesGroup.Margin = new Thickness(0, 6, 0, 0);
+
         var problem = new TextBlock { Name = "OpeningProblem", Classes = { NeatTheme.Problem }, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 6, 0, 0) };
 
         var showing = false;
@@ -214,6 +229,10 @@ sealed class NewGameWindow : Window
         orders.SelectionChanged += (_, _) => Edit(draft => orders.SelectedIndex >= 0 ? draft with { Order = GameSetup.SuiteOrders[orders.SelectedIndex] } : draft);
         plies.ValueChanged += (_, e) => Edit(draft => draft with { SuitePlies = e.NewValue is { } value ? (int)value : null });
         plies.LostFocus += (_, _) => Show();
+        bookPath.TextChanged += (_, _) => Edit(draft => draft with { BookPath = bookPath.Text ?? "" });
+        ReadOnLeaveOrEnter(bookPath);
+        bookPlies.ValueChanged += (_, e) => Edit(draft => draft with { BookPlies = e.NewValue is { } value ? (int)value : null });
+        bookPlies.LostFocus += (_, _) => Show();
 
         void Edit(Func<OpeningDraft, OpeningDraft> change)
         {
@@ -260,10 +279,14 @@ sealed class NewGameWindow : Window
             suiteRow.IsVisible = shown.HasFlag(OpeningFields.SuiteFile);
             suiteOptions.IsVisible = shown.HasFlag(OpeningFields.SuiteOrder);
             pliesGroup.IsVisible = shown.HasFlag(OpeningFields.SuitePlies);
+            bookRow.IsVisible = shown.HasFlag(OpeningFields.BookFile);
+            bookPliesGroup.IsVisible = shown.HasFlag(OpeningFields.BookPlies);
             ShowText(fen, draft.Fen);
             ShowText(suitePath, draft.SuitePath);
+            ShowText(bookPath, draft.BookPath);
             orders.SelectedIndex = GameSetup.SuiteOrders.IndexOf(draft.Order);
             plies.Value = draft.SuitePlies;
+            bookPlies.Value = draft.BookPlies;
             problem.Text = setup.OpeningProblem;
             problem.IsVisible = setup.OpeningProblem is not null;
             showing = false;
@@ -279,7 +302,7 @@ sealed class NewGameWindow : Window
 
         Show();
         setup.Changed += Show;
-        return [(label, kinds), (null, fenRow), (null, suiteRow), (null, suiteOptions), (null, problem)];
+        return [(label, kinds), (null, fenRow), (null, suiteRow), (null, suiteOptions), (null, bookRow), (null, bookPliesGroup), (null, problem)];
     }
 
     static (Control?, Control)[] Editor(GameSetup setup, PlayerColor? editor, double above)

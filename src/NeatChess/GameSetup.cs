@@ -88,6 +88,7 @@ enum OpeningKind : byte
     Standard,
     Position,
     Suite,
+    Book,
 }
 
 [Flags]
@@ -98,22 +99,27 @@ enum OpeningFields : byte
     SuiteFile = 2,
     SuiteOrder = 4,
     SuitePlies = 8,
+    BookFile = 16,
+    BookPlies = 32,
 }
 
 /// <summary>
 /// What the opening editor shows: a kind, and every field any kind uses, so a field keeps its value while the user tries other
-/// kinds, as <see cref="ClockDraft"/> does. <see cref="Fen"/> and <see cref="SuitePath"/> are the text the user typed or browsed
-/// to. A null <see cref="SuitePlies"/> is a blank field, which plays each suite line to its end.
+/// kinds, as <see cref="ClockDraft"/> does. <see cref="Fen"/>, <see cref="SuitePath"/>, and <see cref="BookPath"/> are the text the
+/// user typed or browsed to. A null <see cref="SuitePlies"/> is a blank field, which plays each suite line to its end, and a null
+/// <see cref="BookPlies"/> plays from the book for as long as it lists a move.
 /// </summary>
-sealed record OpeningDraft(OpeningKind Kind, string Fen, string SuitePath, SuiteOrder Order, int? SuitePlies)
+sealed record OpeningDraft(OpeningKind Kind, string Fen, string SuitePath, SuiteOrder Order, int? SuitePlies, string BookPath, int? BookPlies)
 {
-    public static readonly OpeningDraft Fresh = new(OpeningKind.Standard, Fen: "", SuitePath: "", SuiteOrder.InOrder, SuitePlies: null);
+    public static readonly OpeningDraft Fresh =
+        new(OpeningKind.Standard, Fen: "", SuitePath: "", SuiteOrder.InOrder, SuitePlies: null, BookPath: "", BookPlies: 16);
 
     public OpeningFields Fields => Kind switch
     {
         OpeningKind.Standard => OpeningFields.None,
         OpeningKind.Position => OpeningFields.Fen,
         OpeningKind.Suite => OpeningFields.SuiteFile | OpeningFields.SuiteOrder | OpeningFields.SuitePlies,
+        OpeningKind.Book => OpeningFields.BookFile | OpeningFields.BookPlies,
         _ => throw new ArgumentOutOfRangeException(nameof(Kind), Kind, null),
     };
 
@@ -122,6 +128,7 @@ sealed record OpeningDraft(OpeningKind Kind, string Fen, string SuitePath, Suite
     {
         Opening.FromPosition from => this with { Kind = OpeningKind.Position, Fen = ChessLite.Parsing.Fen.Format(from.Position) },
         Opening.FromSuite from => this with { Kind = OpeningKind.Suite, SuitePath = from.Suite.Path, Order = from.Order, SuitePlies = from.Plies },
+        Opening.FromBook from => this with { Kind = OpeningKind.Book, BookPath = from.Book.Path, BookPlies = from.Plies },
         _ => this with { Kind = OpeningKind.Standard },
     };
 }
@@ -159,6 +166,10 @@ sealed class GameSetup
     public const string PliesLabel = "Plies";
     public const string PliesUnit = "plies";
     public const string AllPlies = "All";
+    public const string BookFileLabel = "Book file";
+    public const string BrowseBookLabel = "Browse for a book file";
+    public const string BookFilesLabel = "Polyglot books";
+    public const string BookPliesLabel = "Book plies";
 
     /// <summary>The clock a side gets when it becomes an engine with no limit: one second for each move.</summary>
     public static readonly TimeControl.Limited EnginePace = new TimeControl.PerMove(TimeSpan.FromSeconds(1));
@@ -175,6 +186,7 @@ sealed class GameSetup
     ClockDraft _black;
     OpeningDraft _opening;
     SuiteRead? _suite;
+    BookRead? _book;
     readonly Opening _kept;
     readonly Random _random;
 
@@ -182,8 +194,9 @@ sealed class GameSetup
     /// Starts on <paramref name="current"/> and <paramref name="opening"/>, the game's players and opening, so starting at once is
     /// a rematch that opens the same way, with each player's clock, pondering, and limits. The editors start split when the two
     /// clocks differ. An engine shows as the list saves it now, so edits made since the last game apply. An engine that left the
-    /// list becomes a person on its clock. A suite the game's opening holds is read again only when its file changed, and an
-    /// in-order suite carries on past the game's entry.
+    /// list becomes a person on its clock. A suite the game's opening holds is read again only when its file changed. An in-order
+    /// suite then starts from its first entry, and otherwise carries on past the game's entry. A book the game's opening holds is
+    /// never read again.
     /// </summary>
     /// <param name="random">Where a suite drawn at random takes its chance from.</param>
     public GameSetup(EngineList engines, Players current, Opening opening, Random random)
@@ -198,6 +211,7 @@ sealed class GameSetup
         _ownTimes = _players.Clock(PlayerColor.White) != _players.Clock(PlayerColor.Black);
         _opening = OpeningDraft.Fresh.Showing(opening);
         ReadSuite();
+        ReadBook();
     }
 
     /// <summary>
@@ -207,7 +221,8 @@ sealed class GameSetup
     public event Action? Changed;
 
     /// <summary>The opening kinds the opening editor offers, in the order its picker lists them.</summary>
-    public static ImmutableArray<OpeningKind> OpeningKinds { get; } = [OpeningKind.Standard, OpeningKind.Position, OpeningKind.Suite];
+    public static ImmutableArray<OpeningKind> OpeningKinds { get; } =
+        [OpeningKind.Standard, OpeningKind.Position, OpeningKind.Suite, OpeningKind.Book];
 
     /// <summary>The orders the suite's order picker offers, in the order it lists them.</summary>
     public static ImmutableArray<SuiteOrder> SuiteOrders { get; } = [SuiteOrder.InOrder, SuiteOrder.AtRandom];
@@ -223,9 +238,9 @@ sealed class GameSetup
     public string? TimeProblem => Editors.Any(editor => Draft(editor).Control is null) ? "Set a time above zero to start." : null;
 
     /// <summary>
-    /// Why the opening keeps Start off: a FEN that is empty or isn't a position, no suite file chosen, or a suite file that is
-    /// missing, can't be read, or has nothing to start from. Null when the opening can start, and while a suite path waits to be
-    /// read, because Start reads it first.
+    /// Why the opening keeps Start off: a FEN that is empty or isn't a position, no suite or book file chosen, a file that is
+    /// missing, can't be read, or has nothing to start from, or a book file that isn't a Polyglot book. Null when the opening can
+    /// start, and while a suite or book path waits to be read, because Start reads it first.
     /// </summary>
     public string? OpeningProblem => Chosen.Problem;
 
@@ -270,6 +285,7 @@ sealed class GameSetup
         OpeningKind.Standard => "Standard position",
         OpeningKind.Position => "FEN",
         OpeningKind.Suite => "Opening suite",
+        OpeningKind.Book => "Polyglot book",
         _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, null),
     };
 
@@ -401,15 +417,20 @@ sealed class GameSetup
     }
 
     /// <summary>
-    /// Shows <paramref name="draft"/> in the opening editor. A suite path it changes waits for <see cref="ReadOpeningFile"/> or
-    /// <see cref="TryBegin"/> to read it. <see cref="OpeningProblem"/> names what keeps it from starting.
+    /// Shows <paramref name="draft"/> in the opening editor. A suite or book path it changes waits for <see cref="ReadOpeningFile"/>
+    /// or <see cref="TryBegin"/> to read it. <see cref="OpeningProblem"/> names what keeps it from starting.
     /// </summary>
-    /// <exception cref="ArgumentOutOfRangeException">The draft's suite plies are zero or less.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">The draft's suite plies or book plies are zero or less.</exception>
     public void EditOpening(OpeningDraft draft)
     {
         if (draft.SuitePlies <= 0)
         {
             throw new ArgumentOutOfRangeException(nameof(draft), draft.SuitePlies, "Suite plies must be above zero.");
+        }
+
+        if (draft.BookPlies <= 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(draft), draft.BookPlies, "Book plies must be above zero.");
         }
 
         if (draft != _opening)
@@ -419,21 +440,26 @@ sealed class GameSetup
         }
     }
 
-    /// <summary>Reads the suite file the opening editor shows when its path changed since it was read, or its file changed since.</summary>
+    /// <summary>
+    /// Reads the suite or book file the opening editor shows when its path changed since it was read, and a suite whose file changed
+    /// since.
+    /// </summary>
     public void ReadOpeningFile()
     {
         ReadSuite();
+        ReadBook();
         Changed?.Invoke();
     }
 
     /// <summary>
-    /// Draws the start of the game from the opening the editor shows. A suite path waiting to be read is read first, and so is a
-    /// suite whose file changed since it was read. False, with <see cref="OpeningProblem"/> naming why, when the opening can't start
-    /// or the draw fails, and the dialog stays open.
+    /// Draws the start of the game from the opening the editor shows. A suite or book path waiting to be read is read first, and so
+    /// is a suite whose file changed since it was read. False, with <see cref="OpeningProblem"/> naming why, when the opening can't
+    /// start or the draw fails, and the dialog stays open.
     /// </summary>
     public bool TryBegin([NotNullWhen(true)] out GameStart? start)
     {
         ReadSuite();
+        ReadBook();
         if (Chosen.Opening is not { } opening)
         {
             start = null;
@@ -453,7 +479,18 @@ sealed class GameSetup
 
     int KeptNext(OpeningSuite suite) => _kept is Opening.FromSuite kept && kept.Suite == suite ? kept.Next : 0;
 
+    static string FileProblem(OpeningFileProblem problem, string empty) => problem switch
+    {
+        OpeningFileProblem.Missing => "There's no file at this path.",
+        OpeningFileProblem.Unreadable => "NeatChess couldn't read this file.",
+        OpeningFileProblem.Empty => empty,
+        OpeningFileProblem.NotABook => "This file isn't a Polyglot book.",
+        _ => throw new ArgumentOutOfRangeException(nameof(problem), problem, null),
+    };
+
     string SuitePath => _opening.SuitePath.Trim();
+
+    string BookPath => _opening.BookPath.Trim();
 
     void ReadSuite()
     {
@@ -477,17 +514,29 @@ sealed class GameSetup
         OpeningKind.Position => (null, "This FEN isn't a position NeatChess can set up."),
         OpeningKind.Suite when SuitePath.Length == 0 => (null, "Choose a suite file."),
         OpeningKind.Suite when _suite?.DraftPath != SuitePath => (null, null),
-        OpeningKind.Suite when _suite.Problem is { } problem => (null, problem switch
-        {
-            OpeningFileProblem.Missing => "There's no file at this path.",
-            OpeningFileProblem.Unreadable => "NeatChess couldn't read this file.",
-            OpeningFileProblem.Empty => "This file has no games or positions NeatChess can read.",
-            _ => throw new ArgumentOutOfRangeException(nameof(problem), problem, null),
-        }),
+        OpeningKind.Suite when _suite.Problem is { } problem => (null, FileProblem(problem, empty: "This file has no games or positions NeatChess can read.")),
         OpeningKind.Suite when _suite.Suite is { } suite =>
             (new Opening.FromSuite(suite, _opening.Order, _opening.SuitePlies, KeptNext(suite)), null),
+        OpeningKind.Book when BookPath.Length == 0 => (null, "Choose a book file."),
+        OpeningKind.Book when _book?.DraftPath != BookPath => (null, null),
+        OpeningKind.Book when _book.Problem is { } problem => (null, FileProblem(problem, empty: "This book has no moves.")),
+        OpeningKind.Book when _book.Book is { } book => (new Opening.FromBook(book, _opening.BookPlies), null),
         var kind => throw new ArgumentOutOfRangeException(nameof(OpeningDraft.Kind), kind, null),
     };
+
+    void ReadBook()
+    {
+        var path = BookPath;
+        if (_opening.Kind != OpeningKind.Book || _book?.DraftPath == path)
+        {
+            return;
+        }
+
+        _book = path.Length == 0 ? null
+            : _kept is Opening.FromBook { Book: var kept } && kept.Path == path ? new BookRead(path, kept, Problem: null)
+            : PolyglotBook.TryRead(path, out var book, out var problem) ? new BookRead(path, book, Problem: null)
+            : new BookRead(path, Book: null, problem);
+    }
 
     IEnumerable<PlayerColor?> Editors => _ownTimes ? [PlayerColor.White, PlayerColor.Black] : [null];
 
@@ -563,4 +612,6 @@ sealed class GameSetup
     {
         public bool FileChanged => Suite is { IsCurrent: false };
     }
+
+    sealed record BookRead(string DraftPath, PolyglotBook? Book, OpeningFileProblem? Problem);
 }

@@ -18,8 +18,9 @@ abstract record MoveOrigin
     public sealed record Pasted : MoveOrigin;
 
     /// <summary>
-    /// It came from the game's opening: a move of the line <see cref="ChessGame.NewGame"/> played from its start. No clock measured
-    /// it, so its ply has no <see cref="Ply.Spent"/> and it counts for neither clock.
+    /// It came from the game's opening: a move of the line <see cref="ChessGame.NewGame"/> played from its start, or a move an
+    /// engine's seat took from a Polyglot book through <see cref="ChessGame.HeldTurn.TryPlayFromBook"/>. No clock measured it, so
+    /// its ply has no <see cref="Ply.Spent"/> and it counts for neither clock.
     /// </summary>
     public sealed record FromBook : MoveOrigin;
 }
