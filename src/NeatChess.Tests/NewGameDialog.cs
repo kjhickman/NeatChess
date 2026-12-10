@@ -27,6 +27,8 @@ sealed class NewGameDialog
 
     public bool CanStart => Named<Button>("Start").IsEffectivelyEnabled;
 
+    public bool IsOpen => _window.IsVisible;
+
     public bool OwnsTimes => Named<CheckBox>("Give each side its own time").IsChecked == true;
 
     public static NewGameDialog Of(BoardWindow board) => new(board.OwnedWindow<NewGameWindow>());
@@ -62,6 +64,10 @@ sealed class NewGameDialog
 
     public NewGameDialog Opening(string kind) => Pick(Named<ComboBox>("Opening"), kind);
 
+    public string? SuiteOrder => Named<ComboBox>("Order").SelectedItem as string;
+
+    public NewGameDialog Order(string order) => Pick(Named<ComboBox>("Order"), order);
+
     /// <summary>Types <paramref name="value"/> into a number field, such as "Time minutes" or "Black depth", and tabs out of it.</summary>
     public NewGameDialog Enter(string field, decimal value)
     {
@@ -74,6 +80,14 @@ sealed class NewGameDialog
     public NewGameDialog Type(string field, string text)
     {
         Replace(field, text);
+        return this;
+    }
+
+    /// <summary>Types <paramref name="path"/> into a file box, such as "Suite file", and tabs out of it, so the dialog reads the file.</summary>
+    public NewGameDialog TypePath(string field, string path)
+    {
+        Replace(field, path);
+        Press(Key.Tab);
         return this;
     }
 

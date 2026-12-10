@@ -1,3 +1,5 @@
+using System.Diagnostics;
+
 namespace NeatChess.Tests;
 
 sealed class TestFolder : IDisposable
@@ -7,6 +9,24 @@ sealed class TestFolder : IDisposable
     public string Path { get; } = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "NeatChess.Tests", Guid.NewGuid().ToString("N"));
 
     public string EnginesFile => System.IO.Path.Combine(Path, "engines.json");
+
+    public string Write(string name, string text)
+    {
+        var path = System.IO.Path.Combine(Path, name);
+        File.WriteAllText(path, text);
+        return path;
+    }
+
+    public string MakePipe(string name)
+    {
+        var path = System.IO.Path.Combine(Path, name);
+        using (var mkfifo = Process.Start("mkfifo", path))
+        {
+            mkfifo.WaitForExit();
+        }
+
+        return path;
+    }
 
     public void Dispose() => Directory.Delete(Path, recursive: true);
 }

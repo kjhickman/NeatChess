@@ -3,8 +3,10 @@ using System.Globalization;
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
+using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
+using Avalonia.Platform.Storage;
 using ChessLite;
 
 /// <summary>
@@ -184,11 +186,34 @@ sealed class NewGameWindow : Window
         var fenRow = Group(Unit(GameSetup.FenLabel), fen);
         fenRow.Margin = new Thickness(0, 6, 0, 0);
 
+        var suitePath = new TextBox { Width = TextWidth };
+        AutomationProperties.SetName(suitePath, GameSetup.SuiteFileLabel);
+        var browse = EnginesWindow.Browse(
+            TextKind.File,
+            path => Browsed(setup.OpeningDraft with { SuitePath = path }),
+            [new FilePickerFileType(GameSetup.SuiteFilesLabel) { Patterns = ["*.pgn", "*.epd"] }, FilePickerFileTypes.All]);
+        AutomationProperties.SetName(browse, GameSetup.BrowseSuiteLabel);
+        var suiteRow = Group(Unit(GameSetup.SuiteFileLabel), suitePath, browse);
+        suiteRow.Margin = new Thickness(0, 6, 0, 0);
+
+        var orders = new ComboBox { ItemsSource = GameSetup.SuiteOrders.Select(GameSetup.OrderLabel).ToArray() };
+        AutomationProperties.SetName(orders, GameSetup.SuiteOrderLabel);
+        var plies = Number(GameSetup.PliesLabel, minimum: 1, maximum: 999, step: 1, width: 64);
+        plies.PlaceholderText = GameSetup.AllPlies;
+        var pliesGroup = Group(plies, Unit(GameSetup.PliesUnit));
+        var suiteOptions = Row(Group(Unit(GameSetup.SuiteOrderLabel), orders), pliesGroup);
+        suiteOptions.Margin = new Thickness(0, 6, 0, 0);
+
         var problem = new TextBlock { Name = "OpeningProblem", Classes = { NeatTheme.Problem }, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 6, 0, 0) };
 
         var showing = false;
         kinds.SelectionChanged += (_, _) => Edit(draft => kinds.SelectedIndex >= 0 ? draft with { Kind = GameSetup.OpeningKinds[kinds.SelectedIndex] } : draft);
         fen.TextChanged += (_, _) => Edit(draft => draft with { Fen = fen.Text ?? "" });
+        suitePath.TextChanged += (_, _) => Edit(draft => draft with { SuitePath = suitePath.Text ?? "" });
+        ReadOnLeaveOrEnter(suitePath);
+        orders.SelectionChanged += (_, _) => Edit(draft => orders.SelectedIndex >= 0 ? draft with { Order = GameSetup.SuiteOrders[orders.SelectedIndex] } : draft);
+        plies.ValueChanged += (_, e) => Edit(draft => draft with { SuitePlies = e.NewValue is { } value ? (int)value : null });
+        plies.LostFocus += (_, _) => Show();
 
         void Edit(Func<OpeningDraft, OpeningDraft> change)
         {
@@ -198,25 +223,63 @@ sealed class NewGameWindow : Window
             }
         }
 
+        void Browsed(OpeningDraft draft)
+        {
+            setup.EditOpening(draft);
+            setup.ReadOpeningFile();
+        }
+
+        void ReadOnLeaveOrEnter(TextBox box)
+        {
+            box.LostFocus += (_, _) => Read();
+            box.KeyDown += (_, e) =>
+            {
+                if (e.Key == Key.Enter)
+                {
+                    Read();
+                    e.Handled = true;
+                }
+            };
+        }
+
+        void Read()
+        {
+            if (!showing)
+            {
+                setup.ReadOpeningFile();
+            }
+        }
+
         void Show()
         {
             showing = true;
             var draft = setup.OpeningDraft;
+            var shown = setup.OpeningFieldsShown;
             kinds.SelectedIndex = GameSetup.OpeningKinds.IndexOf(draft.Kind);
-            fenRow.IsVisible = draft.Fields.HasFlag(OpeningFields.Fen);
-            if (fen.Text != draft.Fen)
-            {
-                fen.Text = draft.Fen;
-            }
-
+            fenRow.IsVisible = shown.HasFlag(OpeningFields.Fen);
+            suiteRow.IsVisible = shown.HasFlag(OpeningFields.SuiteFile);
+            suiteOptions.IsVisible = shown.HasFlag(OpeningFields.SuiteOrder);
+            pliesGroup.IsVisible = shown.HasFlag(OpeningFields.SuitePlies);
+            ShowText(fen, draft.Fen);
+            ShowText(suitePath, draft.SuitePath);
+            orders.SelectedIndex = GameSetup.SuiteOrders.IndexOf(draft.Order);
+            plies.Value = draft.SuitePlies;
             problem.Text = setup.OpeningProblem;
             problem.IsVisible = setup.OpeningProblem is not null;
             showing = false;
         }
 
+        static void ShowText(TextBox box, string text)
+        {
+            if (box.Text != text)
+            {
+                box.Text = text;
+            }
+        }
+
         Show();
         setup.Changed += Show;
-        return [(label, kinds), (null, fenRow), (null, problem)];
+        return [(label, kinds), (null, fenRow), (null, suiteRow), (null, suiteOptions), (null, problem)];
     }
 
     static (Control?, Control)[] Editor(GameSetup setup, PlayerColor? editor, double above)

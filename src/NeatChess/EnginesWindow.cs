@@ -261,7 +261,8 @@ sealed class EnginesWindow : Window
         return row;
     }
 
-    public static Button Browse(TextKind kind, Action<string> choose)
+    /// <param name="types">The file types the file picker offers, or every file when null.</param>
+    public static Button Browse(TextKind kind, Action<string> choose, IReadOnlyList<FilePickerFileType>? types = null)
     {
         var button = new Button { Content = "Browse…", Classes = { NeatTheme.Secondary } };
         button.Click += async (_, _) =>
@@ -273,7 +274,7 @@ sealed class EnginesWindow : Window
 
             IReadOnlyList<IStorageItem> chosen = kind == TextKind.Folder
                 ? await storage.OpenFolderPickerAsync(new FolderPickerOpenOptions { AllowMultiple = false })
-                : await storage.OpenFilePickerAsync(new FilePickerOpenOptions { AllowMultiple = false });
+                : await storage.OpenFilePickerAsync(new FilePickerOpenOptions { AllowMultiple = false, FileTypeFilter = types });
             if (chosen is [var item] && item.TryGetLocalPath() is { } path)
             {
                 choose(path);
