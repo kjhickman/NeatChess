@@ -1,4 +1,8 @@
+using Avalonia.Threading;
+using ChessLite;
+using ChessLite.Movement;
 using ChessLite.Primitives;
+using Microsoft.Extensions.Time.Testing;
 
 namespace NeatChess.Tests;
 
@@ -19,4 +23,19 @@ static class GameMoves
     }
 
     public static bool PersonCanMove(this ChessGame game) => game.TryTakeTurn(out _);
+
+    public static Move MoveIn(ChessGame.HeldTurn turn, string uci) =>
+        new Game(turn.Line[^1].Position).TryParseUciMove(uci, out var move)
+            ? move
+            : throw new ArgumentException($"{uci} is not legal at the end of the line.", nameof(uci));
+}
+
+static class FakeTime
+{
+    /// <summary>Moves <paramref name="time"/> on, then runs what that posted to the game's thread.</summary>
+    public static void Pass(this FakeTimeProvider time, TimeSpan span)
+    {
+        time.Advance(span);
+        Dispatcher.UIThread.RunJobs();
+    }
 }

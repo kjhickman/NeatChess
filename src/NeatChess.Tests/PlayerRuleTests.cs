@@ -1,6 +1,7 @@
 using ChessLite;
-using ChessLite.Movement;
+using Microsoft.Extensions.Time.Testing;
 using TUnit.Assertions.Enums;
+using static NeatChess.Tests.GameMoves;
 
 namespace NeatChess.Tests;
 
@@ -18,7 +19,7 @@ public class PlayerRuleTests
 
     static ChessGame Seated(Players players, string? moves = null)
     {
-        var game = new ChessGame();
+        var game = new ChessGame(new FakeTimeProvider());
         game.NewGame(players);
         if (moves is not null && !game.TryLoad(moves))
         {
@@ -28,10 +29,36 @@ public class PlayerRuleTests
         return game;
     }
 
-    static Move MoveIn(ChessGame.HeldTurn turn, string uci) =>
-        new Game(turn.Line[^1].Position).TryParseUciMove(uci, out var move)
-            ? move
-            : throw new ArgumentException($"{uci} is not legal at the end of the line.", nameof(uci));
+    [Test]
+    [Arguments("depth")]
+    [Arguments("nodes")]
+    [Arguments("margin")]
+    public async Task EnginePlayer_BoundOutOfRange_IsRefused(string bound)
+    {
+        Func<EnginePlayer> bounded = bound switch
+        {
+            "depth" => () => Fake with { Depth = 0 },
+            "nodes" => () => Fake with { Nodes = 0 },
+            _ => () => Fake with { Margin = TimeSpan.FromMilliseconds(-1) },
+        };
+
+        await Assert.That(bounded).Throws<ArgumentOutOfRangeException>();
+    }
+
+    [Test]
+    public async Task EnginePlayer_NodesForAnXboardEngine_AreRefused()
+    {
+        var xboard = TestEngines.Player("Fake", FakeEngine.Launch("xboard"));
+        var bounded = Fake with { Depth = 12, Nodes = 5000, Margin = TimeSpan.Zero };
+
+        using (Assert.Multiple())
+        {
+            await Assert.That(() => xboard with { Nodes = 5000 }).Throws<ArgumentException>();
+            await Assert.That(() => bounded with { Entry = xboard.Entry }).Throws<ArgumentException>();
+            await Assert.That((bounded.Depth, bounded.Nodes, bounded.Margin)).IsEqualTo((12, 5000L, TimeSpan.Zero));
+            await Assert.That(xboard.Margin).IsEqualTo(TimeSpan.FromMilliseconds(100));
+        }
+    }
 
     [Test]
     public async Task TryTakeTurn_EngineToMove_Refuses()

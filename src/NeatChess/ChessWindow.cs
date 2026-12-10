@@ -17,7 +17,8 @@ sealed class ChessWindow : Window
     readonly Border _toast = new() { Name = "Toast", Classes = { NeatTheme.Toast }, IsHitTestVisible = false };
     readonly DispatcherTimer _toastTimer = new() { Interval = ToastLifetime };
 
-    public ChessWindow(EngineList engines)
+    /// <param name="time">Where the game's clocks take the time from, <see cref="TimeProvider.System"/> by default.</param>
+    public ChessWindow(EngineList engines, TimeProvider? time = null)
     {
         Title = "NeatChess";
         Width = 1000;
@@ -32,7 +33,7 @@ sealed class ChessWindow : Window
         TransparencyLevelHint = chrome.Backdrops;
         Background = Brushes.Transparent;
 
-        var game = new ChessGame();
+        var game = new ChessGame(time);
         var seats = new EngineSeats(game);
         _viewer = new GameViewer(game, seats);
         var board = new Board(_viewer);
@@ -49,6 +50,7 @@ sealed class ChessWindow : Window
         Closed += (_, _) =>
         {
             _toastTimer.Stop();
+            game.Dispose();
             seats.DisposeAsync().AsTask().Wait();
         };
 

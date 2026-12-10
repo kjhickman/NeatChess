@@ -27,6 +27,8 @@ static class NeatTheme
     public const string PlayerName = "player";
     public const string Lead = "lead";
     public const string ToMove = "to-move";
+    public const string Clock = "clock";
+    public const string Running = "running";
     public const string Sidebar = "sidebar";
     public const string Translucent = "translucent";
     public const string Tinted = "tinted";
@@ -307,6 +309,12 @@ static class NeatTheme
             (TextBlock.FontSizeProperty, 11.0),
             (TextBlock.FontWeightProperty, FontWeight.SemiBold),
             (TextBlock.ForegroundProperty, Dynamic(AccentBrush))),
+        Style(
+            x => x.OfType<TextBlock>().Class(Clock),
+            (TextBlock.FontSizeProperty, 17.0),
+            (TextBlock.FontWeightProperty, FontWeight.SemiBold),
+            (TextBlock.FontFeaturesProperty, FontFeatureCollection.Parse("tnum, -kern"))),
+        Style(x => x.OfType<TextBlock>().Class(Clock).Class(Running), (TextBlock.ForegroundProperty, Dynamic(AccentBrush))),
         Style(x => x.OfType<Viewbox>().Class(Accent), (TextElement.ForegroundProperty, Dynamic(AccentBrush))),
         Style(
             x => x.OfType<Ellipse>().Class(Accent),

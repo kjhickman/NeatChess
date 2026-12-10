@@ -5,9 +5,11 @@ using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.Input.Platform;
+using Avalonia.Media;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using ChessLite;
+using Microsoft.Extensions.Time.Testing;
 
 namespace NeatChess.Tests;
 
@@ -17,8 +19,18 @@ sealed class BoardWindow : IDisposable
     const double Cell = Size / 8;
 
     readonly ChessWindow _window;
+    readonly FakeTimeProvider _time;
 
-    BoardWindow(ChessWindow window) => _window = window;
+    BoardWindow(ChessWindow window, FakeTimeProvider time)
+    {
+        _window = window;
+        _time = time;
+        window.Viewer.Changed += () => ViewerChanges++;
+    }
+
+    public GameViewer Viewer => _window.Viewer;
+
+    public int ViewerChanges { get; private set; }
 
     public string? WindowTitle => _window.Title;
 
@@ -40,6 +52,10 @@ sealed class BoardWindow : IDisposable
             ? lead.Text
             : null;
 
+    public string? Clock(string side) => ClockFace(side) is { IsEffectivelyVisible: true } clock ? clock.Text : null;
+
+    public IBrush? ClockColor(string side) => ClockFace(side).Foreground;
+
     public string? Notice => Named<Control>("Toast").IsEffectivelyVisible ? Named<TextBlock>("Notice").Text : null;
 
     public string? ResultHeadline =>
@@ -55,12 +71,17 @@ sealed class BoardWindow : IDisposable
 
     public int HighlightedPly => Array.FindIndex(MoveCells, cell => cell.IsChecked == true) + 1;
 
-    public static BoardWindow Open(EngineList? engines = null)
+    /// <summary>
+    /// Opens a window whose game takes the time from <paramref name="time"/>, or from a clock that never moves, so no engine runs
+    /// out of time while a test waits for it.
+    /// </summary>
+    public static BoardWindow Open(EngineList? engines = null, FakeTimeProvider? time = null)
     {
-        var window = new ChessWindow(engines ?? ThrowawayEngineList());
+        time ??= new FakeTimeProvider();
+        var window = new ChessWindow(engines ?? ThrowawayEngineList(), time);
         window.Show();
         Dispatcher.UIThread.RunJobs();
-        return new BoardWindow(window);
+        return new BoardWindow(window, time);
     }
 
     static EngineList ThrowawayEngineList() =>
@@ -104,6 +125,8 @@ sealed class BoardWindow : IDisposable
         _window.KeyPress(key, (RawInputModifiers)modifiers, PhysicalKey.None, null);
         _window.KeyRelease(key, (RawInputModifiers)modifiers, PhysicalKey.None, null);
     });
+
+    public void Advance(TimeSpan span) => _time.Pass(span);
 
     public void Flip() => Type(Key.F);
 
@@ -216,6 +239,9 @@ sealed class BoardWindow : IDisposable
 
     T Named<T>(string name) where T : Control =>
         _window.GetVisualDescendants().OfType<T>().Single(control => control.Name == name);
+
+    TextBlock ClockFace(string side) =>
+        Named<Control>(side).GetVisualDescendants().OfType<TextBlock>().Single(text => text.Name == "Clock");
 
     ScrollViewer Moves => Named<ScrollViewer>("Moves");
 

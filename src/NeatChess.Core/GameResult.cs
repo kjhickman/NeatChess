@@ -12,6 +12,11 @@ enum ResultReason : byte
     ThreefoldClaim,
     FiftyMoveClaim,
     Agreement,
+
+    /// <summary>
+    /// The side to move ran out of time. Its opponent wins, or the game is drawn when its opponent can't checkmate.
+    /// </summary>
+    OutOfTime,
 }
 
 sealed record GameResult
@@ -46,8 +51,14 @@ sealed record GameResult
         var termination => throw new ArgumentOutOfRangeException(nameof(outcome), termination, null),
     });
 
-    public static GameResult Resigned(PlayerColor loser) =>
-        new(loser == PlayerColor.White ? PlayerColor.Black : PlayerColor.White, ResultReason.Resignation);
+    public static GameResult Resigned(PlayerColor loser) => new(loser.Opponent(), ResultReason.Resignation);
+
+    /// <summary>
+    /// <paramref name="flagged"/> ran out of time. Its opponent wins when <paramref name="opponentCanMate"/>, and the game is drawn
+    /// otherwise.
+    /// </summary>
+    public static GameResult OutOfTime(PlayerColor flagged, bool opponentCanMate) =>
+        new(opponentCanMate ? flagged.Opponent() : null, ResultReason.OutOfTime);
 
     public static GameResult? FromPgn(PgnResult result) => result switch
     {

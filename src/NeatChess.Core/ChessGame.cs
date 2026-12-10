@@ -5,21 +5,50 @@ using ChessLite.Parsing;
 using ChessLite.Primitives;
 using ChessLite.State;
 
-sealed class ChessGame
+sealed class ChessGame : IDisposable
 {
     static readonly Position StandardStart = new Game().Position.Clone();
+    static readonly TimeSpan Tick = TimeSpan.FromMilliseconds(100);
 
+    readonly TimeProvider _time;
+    readonly SynchronizationContext? _thread;
+    readonly List<TimeSpan?> _spent = [];
     Game _game;
     Position _initial;
     Ply[] _plies;
     GameResult? _result;
     Players _players = Players.TwoPeople;
+    ClockTally _tally;
+    TurnClock _turn;
+    ITimer? _timer;
+    bool _disposed;
     long _changes;
 
-    public ChessGame() => Reset(new Game(), StandardStart, declared: null, GameChange.Started);
+    /// <param name="time">
+    /// Where the clocks take the time from, <see cref="TimeProvider.System"/> by default. The game keeps the calling thread's
+    /// <see cref="SynchronizationContext"/>, and its clock's timer posts every wake there.
+    /// </param>
+    public ChessGame(TimeProvider? time = null)
+    {
+        _time = time ?? TimeProvider.System;
+        _thread = SynchronizationContext.Current;
+        Reset(new Game(), StandardStart, declared: null, GameChange.Started);
+    }
 
-    /// <summary>Raised once per change, after it, on the thread that made it.</summary>
+    /// <summary>
+    /// Raised once per change, after it, on the thread that made it. A side that runs out of time is a
+    /// <see cref="GameChange.Declared"/>.
+    /// </summary>
     public event Action<GameChange>? Changed;
+
+    /// <summary>
+    /// Raised on the game's thread about ten times a second while a clock runs down, and when an engine's clock starts. Nothing
+    /// about the game changed but the time, so it never comes with <see cref="Changed"/>.
+    /// </summary>
+    public event Action? ClockTicked;
+
+    /// <summary>Both clocks as they stand now. Each read takes the time again.</summary>
+    public Clocks Clocks => ClocksAt(_time.GetTimestamp());
 
     public Players Players => _players;
 
@@ -81,6 +110,8 @@ sealed class ChessGame
     /// <summary>
     /// Clears the result and undoes every ply back to the latest one at which a person is to move, in one change. A declared
     /// result counts the last ply too, so with two people it is cleared alone. Does nothing when no person can get the turn back.
+    /// Both clocks then read as they stood when that ply was reached, and the person's clock runs from now. So a person who ran
+    /// out of time gets that whole turn back.
     /// </summary>
     public void TakeBack()
     {
@@ -94,33 +125,61 @@ sealed class ChessGame
             _game.UndoMove();
         }
 
-        Commit(declared: null, GameChange.TookBack);
+        _spent.RemoveRange(target, _spent.Count - target);
+        Commit(declared: null, GameChange.TookBack, _time.GetTimestamp());
     }
 
-    /// <summary>Seats <paramref name="players"/> at the standard start, in one change. Resets even for the same players.</summary>
+    /// <summary>
+    /// Seats <paramref name="players"/> at the standard start, in one change, and starts both clocks at their controls. Resets
+    /// even for the same players. A person to move is on the clock at once. An engine to move is on it from
+    /// <see cref="HeldTurn.TryBeginSearch"/>.
+    /// </summary>
+    /// <exception cref="InvalidOperationException">
+    /// A side has a clock, and the thread that built the game had no <see cref="SynchronizationContext"/> for the clock's timer.
+    /// Nothing has changed.
+    /// </exception>
     public void NewGame(Players players)
     {
+        var clocked = players.Clock(PlayerColor.White) is TimeControl.Limited || players.Clock(PlayerColor.Black) is TimeControl.Limited;
+        if (clocked && _thread is null)
+        {
+            throw new InvalidOperationException("A game with a clock needs the thread that built it to have a synchronization context.");
+        }
+
         _players = players;
         Reset(new Game(), StandardStart, declared: null, GameChange.Started);
     }
 
+    /// <summary>Resigns <see cref="ResigningSide"/>, unless the side to move has run out of time. The game then ends on time instead.</summary>
     public void Resign()
     {
         if (!IsOver && ResigningSide is { } side)
         {
-            Commit(GameResult.Resigned(side), GameChange.Declared);
+            Declare(GameResult.Resigned(side));
         }
     }
 
+    /// <summary>Claims <see cref="AvailableClaim"/>, unless the side to move has run out of time. The game then ends on time instead.</summary>
     public void ClaimDraw()
     {
         if (CanClaimDraw)
         {
-            Commit(AvailableClaim == DrawClaim.ThreefoldRepetition ? GameResult.ThreefoldClaim : GameResult.FiftyMoveClaim, GameChange.Declared);
+            Declare(AvailableClaim == DrawClaim.ThreefoldRepetition ? GameResult.ThreefoldClaim : GameResult.FiftyMoveClaim);
         }
     }
 
-    /// <summary>Loads a FEN or a PGN. Keeps <see cref="Players"/>: a paste sets up the board, not who plays it.</summary>
+    /// <summary>Stops the clock's timer, so no side runs out of time later. The game itself stays as it is.</summary>
+    public void Dispose()
+    {
+        _disposed = true;
+        _timer?.Dispose();
+        _timer = null;
+    }
+
+    /// <summary>
+    /// Loads a FEN or a PGN. Keeps <see cref="Players"/>: a paste sets up the board, not who plays it. Both clocks start over at
+    /// their controls, and the pasted moves count for neither.
+    /// </summary>
     public bool TryLoad(ReadOnlySpan<char> text)
     {
         var trimmed = text.Trim();
@@ -162,10 +221,86 @@ sealed class ChessGame
 
     PlayerColor SideToMoveAt(int ply) => _plies[ply].Position.WhiteToMove ? PlayerColor.White : PlayerColor.Black;
 
-    void Play(Move move)
+    Clocks ClocksAt(long now) => new(_players, SideToMove, _tally, _turn.UsedBy(now, _time), _turn.IsRunning);
+
+    bool Play(Move move)
     {
+        var now = _time.GetTimestamp();
+        if (TryFlag(now))
+        {
+            return false;
+        }
+
+        _spent.Add(_turn.UsedBy(now, _time));
         _game.MakeMove(move);
-        Commit(declared: null, GameChange.Moved);
+        Commit(declared: null, GameChange.Moved, now);
+        return true;
+    }
+
+    bool Declare(GameResult result)
+    {
+        var now = _time.GetTimestamp();
+        if (TryFlag(now))
+        {
+            return false;
+        }
+
+        Commit(result, GameChange.Declared, now);
+        return true;
+    }
+
+    bool TryFlag(long now)
+    {
+        if (ClocksAt(now).UntilFlag is not { } untilFlag || untilFlag > TimeSpan.Zero)
+        {
+            return false;
+        }
+
+        var flagged = SideToMove;
+        var usedWhenTheFlagFell = _turn.UsedBy(now, _time) + untilFlag;
+        _turn = TurnClock.Stopped(usedWhenTheFlagFell);
+        Commit(
+            GameResult.OutOfTime(flagged, opponentCanMate: !_game.HasInsufficientMaterial(flagged.Opponent())),
+            GameChange.Declared,
+            now);
+        return true;
+    }
+
+    void Schedule(long now)
+    {
+        var clocks = ClocksAt(now);
+        if (_disposed || !clocks.Moving)
+        {
+            _timer?.Change(Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
+            return;
+        }
+
+        var untilFlagOrTick = TimeSpan.FromTicks(Math.Clamp((clocks.UntilFlag ?? Tick).Ticks, 0, Tick.Ticks));
+        _timer ??= _time.CreateTimer(static game => ((ChessGame)game!).PostWake(), this, Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
+        _timer.Change(untilFlagOrTick, Timeout.InfiniteTimeSpan);
+    }
+
+    void PostWake() => _thread!.Post(static game => ((ChessGame)game!).Wake(), this);
+
+    void Wake()
+    {
+        if (_disposed)
+        {
+            return;
+        }
+
+        var now = _time.GetTimestamp();
+        if (TryFlag(now))
+        {
+            return;
+        }
+
+        if (ClocksAt(now).Moving)
+        {
+            ClockTicked?.Invoke();
+        }
+
+        Schedule(now);
     }
 
     [MemberNotNull(nameof(_game), nameof(_initial), nameof(_plies))]
@@ -173,11 +308,13 @@ sealed class ChessGame
     {
         _game = game;
         _initial = initial;
-        Commit(declared, change);
+        _spent.Clear();
+        _spent.AddRange(game.GetMoveHistory().Select(static _ => (TimeSpan?)null));
+        Commit(declared, change, _time.GetTimestamp());
     }
 
     [MemberNotNull(nameof(_plies))]
-    void Commit(GameResult? declared, GameChange change)
+    void Commit(GameResult? declared, GameChange change, long now)
     {
         var replay = new Game(_initial);
         var plies = new List<Ply> { Ply.After(replay, null, "") };
@@ -190,8 +327,35 @@ sealed class ChessGame
 
         _plies = [.. plies];
         _result = _game.GetOutcome() is { } outcome ? GameResult.From(outcome) : declared;
+        _tally = ClockTally.Of(_spent, _plies);
+        _turn = (IsOver, change) switch
+        {
+            (true, GameChange.Declared) => TurnClock.Stopped(_turn.UsedBy(now, _time)),
+            (true, _) => TurnClock.Stopped(TimeSpan.Zero),
+            _ when _players[SideToMove] is Person => TurnClock.RunningFrom(now),
+            _ => TurnClock.Waiting,
+        };
         _changes++;
+        Schedule(now);
         Changed?.Invoke(change);
+    }
+
+    readonly struct TurnClock
+    {
+        readonly long? _since;
+        readonly TimeSpan _used;
+
+        TurnClock(long? since, TimeSpan used) => (_since, _used) = (since, used);
+
+        public static TurnClock Waiting => default;
+
+        public bool IsRunning => _since is not null;
+
+        public static TurnClock RunningFrom(long timestamp) => new(timestamp, TimeSpan.Zero);
+
+        public static TurnClock Stopped(TimeSpan used) => new(null, used);
+
+        public TimeSpan UsedBy(long now, TimeProvider time) => _since is { } since ? time.GetElapsedTime(since, now) : _used;
     }
 
     public readonly ref struct Turn
@@ -218,6 +382,7 @@ sealed class ChessGame
         public bool TryGetLegalMove(Square from, Square to, PromotedPieceType promotion, out Move move) =>
             _owner._game.TryGetLegalMove(from, to, promotion, out move);
 
+        /// <summary>Plays <paramref name="move"/>, unless the person's time has run out. The game then ends on time instead.</summary>
         public void Play(Move move) => _owner.Play(move);
     }
 
@@ -247,30 +412,39 @@ sealed class ChessGame
         public bool IsCurrent => _owner._changes == _change;
 
         /// <summary>
-        /// Plays <paramref name="move"/> while the turn is current. It trusts the move to be legal at the end of
-        /// <see cref="Line"/>, which is the live position for as long as the turn is current.
+        /// Puts this engine on the clock and gives the <paramref name="limit"/> for its search. Its seat calls this once the engine
+        /// is running, right before it asks for a move, so starting the engine is never charged to its clock. False once the turn
+        /// has lapsed. A second call leaves the clock running and gives the limit as the clock then stands.
         /// </summary>
-        public bool TryPlay(Move move)
+        public bool TryBeginSearch([NotNullWhen(true)] out SearchLimit? limit)
         {
             if (!IsCurrent)
             {
+                limit = null;
                 return false;
             }
 
-            _owner.Play(move);
-            return true;
-        }
-
-        public bool TryResign()
-        {
-            if (!IsCurrent)
+            var now = _owner._time.GetTimestamp();
+            if (!_owner._turn.IsRunning)
             {
-                return false;
+                _owner._turn = TurnClock.RunningFrom(now);
+                _owner.Schedule(now);
+                _owner.ClockTicked?.Invoke();
             }
 
-            _owner.Commit(GameResult.Resigned(Side), GameChange.Declared);
+            limit = _owner.ClocksAt(now).Limit(Side);
             return true;
         }
+
+        /// <summary>
+        /// Plays <paramref name="move"/> while the turn is current. It trusts the move to be legal at the end of
+        /// <see cref="Line"/>, which is the live position for as long as the turn is current. False when the turn has lapsed, or
+        /// when the engine's time and margin ran out before the move arrived. The game then ended on time instead.
+        /// </summary>
+        public bool TryPlay(Move move) => IsCurrent && _owner.Play(move);
+
+        /// <summary>Resigns this engine while the turn is current and its time hasn't run out.</summary>
+        public bool TryResign() => IsCurrent && _owner.Declare(GameResult.Resigned(Side));
     }
 }
 
