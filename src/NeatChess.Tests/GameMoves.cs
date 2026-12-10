@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using Avalonia.Threading;
 using ChessLite;
 using ChessLite.Movement;
@@ -47,6 +48,25 @@ static class GameMoves
         new Game(turn.Line[^1].Position).TryParseUciMove(uci, out var move)
             ? move
             : throw new ArgumentException($"{uci} is not legal at the end of the line.", nameof(uci));
+
+    /// <summary>A start at the standard position whose line is <paramref name="uciMoves"/>, keeping <paramref name="opening"/>.</summary>
+    public static GameStart Start(Opening opening, params string[] uciMoves)
+    {
+        var game = new Game();
+        var line = ImmutableArray.CreateBuilder<Move>();
+        foreach (var uci in uciMoves)
+        {
+            if (!game.TryParseUciMove(uci, out var move))
+            {
+                throw new ArgumentException($"{uci} is not legal after {string.Join(' ', line)}.", nameof(uciMoves));
+            }
+
+            game.MakeMove(move);
+            line.Add(move);
+        }
+
+        return new GameStart(GameStart.Standard.Initial, line.ToImmutable(), opening);
+    }
 }
 
 static class FakeTime

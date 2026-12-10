@@ -16,4 +16,10 @@ abstract record MoveOrigin
 
     /// <summary>It came in with a pasted PGN, so nothing is known about how it was played.</summary>
     public sealed record Pasted : MoveOrigin;
+
+    /// <summary>
+    /// It came from the game's opening: a move of the line <see cref="ChessGame.NewGame"/> played from its start. No clock measured
+    /// it, so its ply has no <see cref="Ply.Spent"/> and it counts for neither clock.
+    /// </summary>
+    public sealed record FromBook : MoveOrigin;
 }
