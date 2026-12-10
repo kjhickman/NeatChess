@@ -141,6 +141,33 @@ public class RenderAllocationTests
     }
 
     [Test]
+    [Arguments(false, false)]
+    [Arguments(false, true)]
+    [Arguments(true, false)]
+    [Arguments(true, true)]
+    public async Task Render_BothBestMoveArrowsShown_AllocatesNothing(bool agree, bool flipped)
+    {
+        using var folder = new TestFolder();
+        using var board = await BestMoveArrowTests.WhiteEngineWaitsWhileBlackEngineThinks(folder, agree ? null : "g8f6");
+        if (flipped)
+        {
+            board.Flip();
+        }
+
+        var allocated = BytesAllocatedAfterFirstRender(board.Board);
+        var (white, black) = (board.Viewer.BestMove(ChessLite.PlayerColor.White), board.Viewer.BestMove(ChessLite.PlayerColor.Black));
+
+        using (Assert.Multiple())
+        {
+            await Assert.That(white).IsNotNull();
+            await Assert.That(black).IsNotNull();
+            await Assert.That(white == black).IsEqualTo(agree);
+            await Assert.That(board.Flipped).IsEqualTo(flipped);
+            await Assert.That(allocated).IsEqualTo(0);
+        }
+    }
+
+    [Test]
     public async Task Render_PickerOpen_AllocatesNothing()
     {
         using var board = BoardWindow.Open();
