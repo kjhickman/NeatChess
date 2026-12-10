@@ -1,5 +1,6 @@
 using ChessLite;
 using Microsoft.Extensions.Time.Testing;
+using TUnit.Assertions.Enums;
 
 namespace NeatChess.Tests;
 
@@ -53,6 +54,27 @@ public class EngineSeatsTests
             await Assert.That(game.PlyCount).IsEqualTo(4);
             await Assert.That(game.PersonCanMove()).IsTrue();
             await Assert.That(seats.Trouble).IsNull();
+        }
+    }
+
+    [Test]
+    [Arguments("uci")]
+    [Arguments("xboard")]
+    public async Task EngineMoves_LandWithTheEnginesLastThinking(string protocol)
+    {
+        var game = Seated(new Person(), Fake(protocol, "--reports", "3"));
+        await using var seats = new EngineSeats(game, FakeEngine.Timeouts);
+
+        game.Play("e2e4");
+        await Settle(seats);
+
+        var reply = game.Plies[2];
+        var thinking = (reply.Origin as MoveOrigin.ByEngine)?.Thinking;
+        using (Assert.Multiple())
+        {
+            await Assert.That(reply.Origin).IsTypeOf<MoveOrigin.ByEngine>();
+            await Assert.That((thinking?.Depth, thinking?.Score)).IsEqualTo((3, Score.Centipawns(20)));
+            await Assert.That(thinking?.Pv).IsEquivalentTo([reply.Move.ToString()], CollectionOrdering.Matching);
         }
     }
 

@@ -73,21 +73,20 @@ readonly record struct ClockTally(ClockUse White, ClockUse Black)
     public ClockUse this[PlayerColor side] => side == PlayerColor.White ? White : Black;
 
     /// <summary>
-    /// Folds <paramref name="spent"/>, one entry for each move that led to the next of <paramref name="plies"/>, into each side's
-    /// use. A null entry is a pasted move that had no clock. It counts for neither side, so periods and increments count from the
-    /// paste.
+    /// Folds each ply's <see cref="Ply.Spent"/> into the use of the side that was to move at the ply before. A ply without a time
+    /// follows a pasted move that had no clock. It counts for neither side, so periods and increments count from the paste.
     /// </summary>
-    public static ClockTally Of(IReadOnlyList<TimeSpan?> spent, ReadOnlySpan<Ply> plies)
+    public static ClockTally Of(ReadOnlySpan<Ply> plies)
     {
         var (white, black) = (default(ClockUse), default(ClockUse));
-        for (var move = 0; move < spent.Count; move++)
+        for (var ply = 1; ply < plies.Length; ply++)
         {
-            if (spent[move] is not { } took)
+            if (plies[ply].Spent is not { } took)
             {
                 continue;
             }
 
-            if (plies[move].Position.WhiteToMove)
+            if (plies[ply - 1].Position.WhiteToMove)
             {
                 white = white.After(took);
             }
