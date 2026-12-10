@@ -105,7 +105,7 @@ static class Xboard
 
     /// <summary><c>st</c> takes whole seconds, so the move time rounds up.</summary>
     public static string Limit(SearchLimit limit) =>
-        string.Create(CultureInfo.InvariantCulture, $"st {(long)Math.Ceiling(limit.MoveTime.TotalSeconds)}");
+        string.Create(CultureInfo.InvariantCulture, $"st {(long)Math.Ceiling(limit.Own.Left.TotalSeconds)}");
 
     public static XboardMessage Parse(string line)
     {

@@ -206,7 +206,7 @@ static class Uci
     }
 
     static string MoveTime(SearchLimit limit) =>
-        string.Create(CultureInfo.InvariantCulture, $"movetime {(long)Math.Ceiling(limit.MoveTime.TotalMilliseconds)}");
+        string.Create(CultureInfo.InvariantCulture, $"movetime {(long)Math.Ceiling(limit.Own.Left.TotalMilliseconds)}");
 
     static long? Number(ReadOnlySpan<string> tokens, int at) => at < tokens.Length ? Number(tokens[at]) : null;
 

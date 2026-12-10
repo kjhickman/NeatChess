@@ -461,5 +461,41 @@ public class ProtocolTests
         await Assert.That(() => SearchLimit.Time(TimeSpan.Zero)).Throws<ArgumentOutOfRangeException>();
     }
 
+    [Test]
+    [Arguments(0, 1, 1, 1, 0, 0)]
+    [Arguments(1, 0, 1, 1, 0, 0)]
+    [Arguments(1, 1, 0, 1, 0, 0)]
+    [Arguments(1, 1, 1, -1, 0, 0)]
+    [Arguments(1, 1, 1, 0, -1, 0)]
+    [Arguments(1, 1, 1, 0, 0, -1)]
+    public async Task SearchLimit_InvalidBound_IsRefused(
+        int movesToGo, int depth, long nodes, double ownIncrement, double opponentIncrement, double margin)
+    {
+        var minute = TimeSpan.FromMinutes(1);
+
+        await Assert.That(() => new SearchLimit(
+                new TimeControl.Periods(minute),
+                new ClockTime(minute, TimeSpan.FromSeconds(ownIncrement)),
+                new ClockTime(minute, TimeSpan.FromSeconds(opponentIncrement)),
+                movesToGo,
+                depth,
+                nodes,
+                TimeSpan.FromMilliseconds(margin)))
+            .Throws<ArgumentOutOfRangeException>();
+    }
+
+    [Test]
+    [Arguments(2000, 2100)]
+    [Arguments(-50, 100)]
+    public async Task SearchLimit_Budget_IsTimeLeftNeverBelowZeroPlusMargin(int leftMilliseconds, int budgetMilliseconds)
+    {
+        var limit = new SearchLimit(
+            new TimeControl.Periods(TimeSpan.FromMinutes(1)),
+            new ClockTime(TimeSpan.FromMilliseconds(leftMilliseconds), TimeSpan.Zero),
+            margin: TimeSpan.FromMilliseconds(100));
+
+        await Assert.That(limit.Budget).IsEqualTo(TimeSpan.FromMilliseconds(budgetMilliseconds));
+    }
+
     static string? Accepted(EngineOption option, string text) => option.TryAccept(text, out var value) ? value : null;
 }
