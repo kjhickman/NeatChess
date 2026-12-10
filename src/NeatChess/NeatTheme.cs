@@ -28,6 +28,9 @@ static class NeatTheme
     public const string Lead = "lead";
     public const string ToMove = "to-move";
     public const string Clock = "clock";
+    public const string Evaluation = "evaluation";
+    public const string Variation = "variation";
+    public const string Rule = "rule";
     public const string Running = "running";
     public const string Sidebar = "sidebar";
     public const string Translucent = "translucent";
@@ -315,6 +318,19 @@ static class NeatTheme
             (TextBlock.FontWeightProperty, FontWeight.SemiBold),
             (TextBlock.FontFeaturesProperty, FontFeatureCollection.Parse("tnum, -kern"))),
         Style(x => x.OfType<TextBlock>().Class(Clock).Class(Running), (TextBlock.ForegroundProperty, Dynamic(AccentBrush))),
+        Style(
+            x => x.OfType<TextBlock>().Class(Evaluation),
+            (TextBlock.FontSizeProperty, 13.0),
+            (TextBlock.FontWeightProperty, FontWeight.SemiBold),
+            (TextBlock.FontFeaturesProperty, FontFeatureCollection.Parse("tnum"))),
+        Style(
+            x => x.OfType<TextBlock>().Class(Variation),
+            (TextBlock.FontSizeProperty, 12.0),
+            (TextBlock.TextTrimmingProperty, TextTrimming.CharacterEllipsis)),
+        Style(
+            x => x.OfType<Border>().Class(Rule),
+            (Border.BackgroundProperty, Dynamic(HairlineBrush)),
+            (Layoutable.HeightProperty, 0.5)),
         Style(x => x.OfType<Viewbox>().Class(Accent), (TextElement.ForegroundProperty, Dynamic(AccentBrush))),
         Style(
             x => x.OfType<Ellipse>().Class(Accent),

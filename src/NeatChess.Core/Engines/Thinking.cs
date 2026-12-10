@@ -1,3 +1,5 @@
+using ChessLite;
+
 enum ScoreKind : byte
 {
     Centipawns,
@@ -20,6 +22,20 @@ readonly record struct Score(ScoreKind Kind, int Value, ScoreBound Bound = Score
     public static Score Centipawns(int centipawns) => new(ScoreKind.Centipawns, centipawns);
 
     public static Score MateIn(int moves) => new(ScoreKind.Mate, moves);
+
+    /// <summary>
+    /// This evaluation, reported by an engine that plays <paramref name="engine"/>, from White's point of view. An engine reports
+    /// from its own side's point of view, while it searches and while it ponders. A bound on Black's score bounds White's from the
+    /// other side.
+    /// </summary>
+    public Score ForWhite(PlayerColor engine) => engine == PlayerColor.White
+        ? this
+        : new(Kind, -Value, Bound switch
+        {
+            ScoreBound.Lower => ScoreBound.Upper,
+            ScoreBound.Upper => ScoreBound.Lower,
+            _ => ScoreBound.Exact,
+        });
 }
 
 /// <summary>

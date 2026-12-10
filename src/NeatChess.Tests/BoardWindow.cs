@@ -58,6 +58,28 @@ sealed class BoardWindow : IDisposable
 
     public string? Notice => Named<Control>("Toast").IsEffectivelyVisible ? Named<TextBlock>("Notice").Text : null;
 
+    public bool ThinkingPanelVisible => Named<Control>("Thinking").IsEffectivelyVisible;
+
+    /// <summary>How many times an engine's new thinking has made the window read it. The window does that at most once a frame.</summary>
+    public int ThinkingUpdates => _window.Viewer.ThinkingUpdates;
+
+    /// <summary>What the thinking panel shows for <paramref name="side"/>, "White" or "Black", or null when it shows no block for it.</summary>
+    public ThinkingText? Thinking(string side) => Named<Control>($"{side}Thinking") is { IsEffectivelyVisible: true } block
+        ? new ThinkingText(Shown(block, "Score"), Shown(block, "Depth"), Shown(block, "Effort"), Shown(block, "Line"))
+        : null;
+
+    public string? ThinkingEngine(string side) =>
+        Named<Control>($"{side}Thinking") is { IsEffectivelyVisible: true } block ? Shown(block, "Engine") : null;
+
+    public string? ThinkingLineTip(string side) => ToolTip.GetTip(ThinkingPart(side, "Line")) as string;
+
+    public Rect ThinkingPartBounds(string side, string part)
+    {
+        var text = ThinkingPart(side, part);
+        var origin = text.TranslatePoint(default, _window) ?? throw new InvalidOperationException($"{part} is not in the window.");
+        return new Rect(origin, text.Bounds.Size);
+    }
+
     public string? ResultHeadline =>
         Named<Control>("Result").IsEffectivelyVisible ? Named<TextBlock>("ResultHeadline").Text : null;
 
@@ -143,8 +165,29 @@ sealed class BoardWindow : IDisposable
     public async Task EnginesSettled(TimeSpan? patience = null)
     {
         await _window.Viewer.Seats.Settled.WaitAsync(patience ?? FakeEngine.Patience);
+        RunFrame();
+    }
+
+    /// <summary>
+    /// Runs what is posted to the UI thread, then the window's next frame. The window reads the engines' thinking once a frame, and
+    /// a frame that follows one that drew waits for the render timer, which a headless window ticks only when told.
+    /// </summary>
+    public static void RunFrame()
+    {
+        Dispatcher.UIThread.RunJobs();
+        AvaloniaHeadlessPlatform.ForceRenderTimerTick();
         Dispatcher.UIThread.RunJobs();
     }
+
+    /// <summary>Waits until the engine that plays <paramref name="side"/> has reported <paramref name="depth"/>, then lets the window show it.</summary>
+    public async Task Thought(string side, int depth)
+    {
+        await FakeEngine.Thought(Feed(side), depth);
+        RunFrame();
+    }
+
+    public EngineFeed Feed(string side) => _window.Viewer.Seats.Feed(Enum.Parse<PlayerColor>(side))
+        ?? throw new InvalidOperationException($"No engine plays {side}.");
 
     public void Paste() => Type(Hotkeys.Paste[0].Key, Hotkeys.Paste[0].KeyModifiers);
 
@@ -249,6 +292,12 @@ sealed class BoardWindow : IDisposable
 
     ToggleButton[] MoveCells =>
         [.. MoveGrid.Children.OfType<ToggleButton>().OrderBy(Grid.GetRow).ThenBy(Grid.GetColumn)];
+
+    TextBlock ThinkingPart(string side, string name) =>
+        Named<Control>($"{side}Thinking").GetVisualDescendants().OfType<TextBlock>().Single(text => text.Name == name);
+
+    static string Shown(Control within, string name) =>
+        within.GetVisualDescendants().OfType<TextBlock>().Single(text => text.Name == name).Text ?? "";
 
     static string? Text(Control control) =>
         control is TextBlock text ? text.Text : (string?)((ContentControl)control).Content;

@@ -17,6 +17,10 @@ sealed class Sidebar : Border
     readonly GameViewer _viewer;
     readonly PlayerRow _white = new(PlayerColor.White);
     readonly PlayerRow _black = new(PlayerColor.Black);
+    readonly ThinkingBlock _whiteThinking = new(PlayerColor.White);
+    readonly ThinkingBlock _blackThinking = new(PlayerColor.Black);
+    readonly Border _thinkingRule = new() { Classes = { NeatTheme.Rule }, UseLayoutRounding = false };
+    readonly Border _thinking;
     readonly MoveList _moves;
     readonly Border _claim;
     readonly TextBlock _claimReason = new() { Classes = { NeatTheme.Caption } };
@@ -41,6 +45,11 @@ sealed class Sidebar : Border
         players.Children.AddRange([_white, divider, _black]);
         var playersCard = new Border { Classes = { NeatTheme.Card }, Child = players };
 
+        Grid.SetRow(_thinkingRule, 1);
+        var thinking = new Grid { RowDefinitions = new RowDefinitions("Auto,Auto,Auto") };
+        thinking.Children.AddRange([_whiteThinking, _thinkingRule, _blackThinking]);
+        _thinking = new Border { Name = "Thinking", Classes = { NeatTheme.Card }, Child = thinking };
+
         var claimText = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
         claimText.Children.AddRange([new TextBlock { Text = "Draw available", Classes = { NeatTheme.Title } }, _claimReason]);
         _claim = Card("Claim", Icon.Handshake, claimText, Primary(commands.Button(Commands.ClaimDraw, "Claim")));
@@ -58,15 +67,17 @@ sealed class Sidebar : Border
         var heading = new TextBlock { Text = "Moves", Classes = { NeatTheme.Section }, Margin = new Thickness(6, 4, 0, 0) };
         var layout = new DockPanel { VerticalSpacing = Gap };
         DockPanel.SetDock(playersCard, Dock.Top);
+        DockPanel.SetDock(_thinking, Dock.Top);
         DockPanel.SetDock(_claim, Dock.Top);
         DockPanel.SetDock(heading, Dock.Top);
         DockPanel.SetDock(navigation, Dock.Bottom);
         DockPanel.SetDock(_review, Dock.Bottom);
-        layout.Children.AddRange([playersCard, _claim, heading, navigation, _review, _moves.View]);
+        layout.Children.AddRange([playersCard, _thinking, _claim, heading, navigation, _review, _moves.View]);
         Child = layout;
 
         viewer.Changed += Refresh;
         viewer.ClockTicked += ShowClocks;
+        viewer.ThinkingChanged += ShowThinking;
         Refresh();
     }
 
@@ -100,6 +111,9 @@ sealed class Sidebar : Border
         var whiteOnTop = _viewer.Bottom == PlayerColor.Black;
         Grid.SetRow(_white, whiteOnTop ? 0 : 2);
         Grid.SetRow(_black, whiteOnTop ? 2 : 0);
+        Grid.SetRow(_whiteThinking, whiteOnTop ? 0 : 2);
+        Grid.SetRow(_blackThinking, whiteOnTop ? 2 : 0);
+        ShowThinking();
 
         var reason = _viewer.DrawClaimReason;
         _claim.IsVisible = reason is not null;
@@ -107,6 +121,16 @@ sealed class Sidebar : Border
         _review.IsVisible = _viewer.IsReviewing;
         _reviewing.Text = _viewer.Viewed == 0 ? "Viewing the start" : $"Viewing move {_viewer.Game.MoveNumberAt(_viewer.Viewed)}";
         _moves.Show();
+    }
+
+    void ShowThinking()
+    {
+        var white = _viewer.Thinking(PlayerColor.White);
+        var black = _viewer.Thinking(PlayerColor.Black);
+        _whiteThinking.Show(_viewer.PlayerName(PlayerColor.White), white);
+        _blackThinking.Show(_viewer.PlayerName(PlayerColor.Black), black);
+        _thinkingRule.IsVisible = white is not null && black is not null;
+        _thinking.IsVisible = _viewer.HasEngine;
     }
 
     void ShowClocks()
@@ -194,6 +218,56 @@ sealed class Sidebar : Border
             _clock.Text = time;
             _clock.IsVisible = time is not null;
             _clock.Classes.Set(NeatTheme.Running, running);
+        }
+    }
+
+    sealed class ThinkingBlock : Grid
+    {
+        const double SideSize = 16;
+
+        readonly TextBlock _engine = new() { Name = "Engine", Classes = { NeatTheme.Emphasis }, TextTrimming = TextTrimming.CharacterEllipsis };
+        readonly TextBlock _score = new() { Name = "Score", Classes = { NeatTheme.Evaluation } };
+        readonly TextBlock _depth = new() { Name = "Depth", Classes = { NeatTheme.Caption } };
+        readonly TextBlock _effort = new()
+        {
+            Name = "Effort",
+            Classes = { NeatTheme.Caption },
+            HorizontalAlignment = HorizontalAlignment.Right,
+            TextTrimming = TextTrimming.CharacterEllipsis,
+        };
+        readonly TextBlock _line = new() { Name = "Line", Classes = { NeatTheme.Variation } };
+
+        public ThinkingBlock(PlayerColor side)
+        {
+            var white = side == PlayerColor.White;
+            Name = white ? "WhiteThinking" : "BlackThinking";
+            ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto");
+            RowDefinitions = new RowDefinitions("Auto,Auto,Auto");
+            ColumnSpacing = 6;
+            RowSpacing = 2;
+            Margin = new Thickness(10, 8);
+
+            var piece = new PieceIcon(SideSize) { Piece = white ? PieceType.WhiteKing : PieceType.BlackKing };
+            var search = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*"), ColumnSpacing = 8 };
+            SetColumn(_effort, 1);
+            search.Children.AddRange([_depth, _effort]);
+            SetColumn(_engine, 1);
+            SetColumn(_score, 2);
+            SetRow(search, 1);
+            SetColumnSpan(search, 3);
+            SetRow(_line, 2);
+            SetColumnSpan(_line, 3);
+            Children.AddRange([piece, _engine, _score, search, _line]);
+        }
+
+        public void Show(string engine, ThinkingText? thinking)
+        {
+            IsVisible = thinking is not null;
+            _engine.Text = engine;
+            (_score.Text, _depth.Text, _effort.Text, _line.Text) = thinking is null
+                ? (null, null, null, null)
+                : (thinking.Score, thinking.Depth, thinking.Effort, thinking.Line);
+            ToolTip.SetTip(_line, string.IsNullOrEmpty(_line.Text) ? null : _line.Text);
         }
     }
 

@@ -35,7 +35,7 @@ sealed class ChessWindow : Window
 
         var game = new ChessGame(time);
         var seats = new EngineSeats(game);
-        _viewer = new GameViewer(game, seats);
+        _viewer = new GameViewer(game, seats, RequestAnimationFrame);
         var board = new Board(_viewer);
         var commands = new CommandSet(this, _viewer, board, engines);
         var canvas = new Border { Classes = { NeatTheme.Canvas } };
@@ -50,6 +50,7 @@ sealed class ChessWindow : Window
         Closed += (_, _) =>
         {
             _toastTimer.Stop();
+            _viewer.StopReadingThinking();
             game.Dispose();
             seats.DisposeAsync().AsTask().Wait();
         };

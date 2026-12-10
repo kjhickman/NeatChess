@@ -11,7 +11,7 @@ public class EngineTroubleTests
     {
         var game = new ChessGame(new FakeTimeProvider());
         await using var seats = new EngineSeats(game, timeouts);
-        var viewer = new GameViewer(game, seats);
+        var viewer = new GameViewer(game, seats, nextFrame: _ => { });
         game.NewGame(new Players(new Person(), TestEngines.Player("Fake", engine)));
         game.Play("e2e4");
         await seats.Settled.WaitAsync(FakeEngine.Patience);
