@@ -1,0 +1,52 @@
+using System.Buffers.Binary;
+using ChessLite.Parsing;
+using ChessLite.Primitives;
+using ChessLite.State;
+
+namespace NeatChess.Tests;
+
+/// <summary>
+/// One entry of a Polyglot book that a test writes: the key of a position, a move in UCI with castling written as the king
+/// taking its own rook, and a weight.
+/// </summary>
+readonly record struct BookEntry(ulong Key, string Move, ushort Weight)
+{
+    public static BookEntry At(Position position, string move, ushort weight = 1) => new(PolyglotBook.Key(position), move, weight);
+
+    public static BookEntry At(string fen, string move, ushort weight = 1) => At(Fen.Parse(fen), move, weight);
+}
+
+static class BookFile
+{
+    /// <summary>Writes <paramref name="entries"/>, sorted by key, to a book in <paramref name="folder"/> and returns its path.</summary>
+    public static string Write(TestFolder folder, params BookEntry[] entries)
+    {
+        var path = Path.Combine(folder.Path, "book.bin");
+        File.WriteAllBytes(path, Bytes([.. entries.OrderBy(entry => entry.Key)]));
+        return path;
+    }
+
+    /// <summary>The bytes of <paramref name="entries"/> in the order given.</summary>
+    public static byte[] Bytes(params BookEntry[] entries)
+    {
+        var bytes = new byte[16 * entries.Length];
+        for (var index = 0; index < entries.Length; index++)
+        {
+            var (key, move, weight) = entries[index];
+            var entry = bytes.AsSpan(16 * index, 16);
+            BinaryPrimitives.WriteUInt64BigEndian(entry, key);
+            BinaryPrimitives.WriteUInt16BigEndian(entry[8..], Encode(move));
+            BinaryPrimitives.WriteUInt16BigEndian(entry[10..], weight);
+        }
+
+        return bytes;
+    }
+
+    static ushort Encode(string uci)
+    {
+        var from = (int)Enum.Parse<Square>(uci[..2]);
+        var to = (int)Enum.Parse<Square>(uci[2..4]);
+        var promotion = uci.Length > 4 ? "nbrq".IndexOf(uci[4]) + 1 : 0;
+        return (ushort)(to | from << 6 | promotion << 12);
+    }
+}
