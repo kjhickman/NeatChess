@@ -41,6 +41,7 @@ static class NeatTheme
     public const string Nav = "nav";
     public const string Primary = "primary";
     public const string Ply = "ply";
+    public const string Book = "book";
     public const string MoveNumber = "number";
     public const string Title = "title";
     public const string Subtitle = "subtitle";
@@ -281,6 +282,7 @@ static class NeatTheme
                 (TemplatedControl.FontWeightProperty, FontWeight.Medium),
                 (ContentControl.HorizontalContentAlignmentProperty, HorizontalAlignment.Left),
             ]),
+        Style(x => x.OfType<ToggleButton>().Class(Ply).Class(Book), (TemplatedControl.ForegroundProperty, Dynamic(SecondaryText))),
         Style(x => x.OfType<ToggleButton>().Class(Ply).Class(":checked"), (TemplatedControl.FontWeightProperty, FontWeight.SemiBold)),
         Style(
             x => x.OfType<ToggleButton>().Class(Ply).Class(":checked").Template().OfType<ContentPresenter>().Name("PART_ContentPresenter"),
