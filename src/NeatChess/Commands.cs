@@ -85,6 +85,8 @@ static class Commands
             Always, PasteFrom),
         new("Engines…", Shortcut.None, null, MenuSection.Engines, ToolbarGroup.None,
             Always, ShowEngines),
+        new("Engine Log…", Shortcut.Chord(Key.L), null, MenuSection.Engines, ToolbarGroup.None,
+            Always, ShowEngineLog),
         First = new("First Move", Shortcut.Plain(Key.Home), Icon.ChevronsLeft, MenuSection.None, ToolbarGroup.None,
             viewer => viewer.Viewed > 0, Sync(viewer => viewer.View(0))),
         Previous = new("Previous Move", Shortcut.Plain(Key.Left), Icon.ChevronLeft, MenuSection.None, ToolbarGroup.None,
@@ -122,6 +124,20 @@ static class Commands
 
     static Task ShowEngines(CommandContext context) =>
         new EnginesWindow(new EngineListEditor(context.Engines)).ShowDialog(context.Window);
+
+    static Task ShowEngineLog(CommandContext context)
+    {
+        if (context.Window.OwnedWindows.OfType<EngineLogWindow>().FirstOrDefault() is { } open)
+        {
+            open.Activate();
+        }
+        else
+        {
+            new EngineLogWindow(context.Viewer).Show(context.Window);
+        }
+
+        return Task.CompletedTask;
+    }
 
     static Task Nothing(CommandContext _) => Task.CompletedTask;
 }
