@@ -22,6 +22,7 @@ sealed class Sidebar : Border
     readonly Border _thinkingRule = new() { Classes = { NeatTheme.Rule }, UseLayoutRounding = false };
     readonly Border _thinking;
     readonly MoveList _moves;
+    readonly EvaluationGraph _evaluation;
     readonly Border _claim;
     readonly TextBlock _claimReason = new() { Classes = { NeatTheme.Caption } };
     readonly Border _review;
@@ -36,6 +37,7 @@ sealed class Sidebar : Border
     {
         _viewer = viewer;
         _moves = new MoveList(viewer);
+        _evaluation = new EvaluationGraph(viewer);
         Width = NeatTheme.SidebarWidth;
         Classes.Add(NeatTheme.Sidebar);
 
@@ -72,7 +74,8 @@ sealed class Sidebar : Border
         DockPanel.SetDock(heading, Dock.Top);
         DockPanel.SetDock(navigation, Dock.Bottom);
         DockPanel.SetDock(_review, Dock.Bottom);
-        layout.Children.AddRange([playersCard, _thinking, _claim, heading, navigation, _review, _moves.View]);
+        DockPanel.SetDock(_evaluation, Dock.Bottom);
+        layout.Children.AddRange([playersCard, _thinking, _claim, heading, navigation, _review, _evaluation, _moves.View]);
         Child = layout;
 
         viewer.Changed += Refresh;
@@ -113,6 +116,8 @@ sealed class Sidebar : Border
         Grid.SetRow(_black, whiteOnTop ? 2 : 0);
         Grid.SetRow(_whiteThinking, whiteOnTop ? 0 : 2);
         Grid.SetRow(_blackThinking, whiteOnTop ? 2 : 0);
+        _thinking.IsVisible = _viewer.HasEngine;
+        _evaluation.IsVisible = _viewer.HasEngine;
         ShowThinking();
 
         var reason = _viewer.DrawClaimReason;
@@ -130,7 +135,6 @@ sealed class Sidebar : Border
         _whiteThinking.Show(_viewer.PlayerName(PlayerColor.White), white);
         _blackThinking.Show(_viewer.PlayerName(PlayerColor.Black), black);
         _thinkingRule.IsVisible = white is not null && black is not null;
-        _thinking.IsVisible = _viewer.HasEngine;
     }
 
     void ShowClocks()

@@ -68,6 +68,13 @@ sealed class BoardWindow : IDisposable
         ? new ThinkingText(Shown(block, "Score"), Shown(block, "Depth"), Shown(block, "Effort"), Shown(block, "Line"))
         : null;
 
+    public EvaluationGraph Graph => Named<EvaluationGraph>("Evaluation");
+
+    public bool GraphVisible => Graph.IsEffectivelyVisible;
+
+    /// <summary>The ply each point of the evaluation graph stands for, left to right.</summary>
+    public int[] GraphPlies => [.. _window.Viewer.Evaluations.ToArray().Select(point => point.Ply)];
+
     public string? ThinkingEngine(string side) =>
         Named<Control>($"{side}Thinking") is { IsEffectivelyVisible: true } block ? Shown(block, "Engine") : null;
 
@@ -217,6 +224,15 @@ sealed class BoardWindow : IDisposable
     public bool IsButtonEnabled(string name) => OutsideTitleBar(name).IsEffectivelyEnabled;
 
     public void ClickMove(int ply) => ClickAt(MoveCells[ply - 1]);
+
+    public void ClickGraphPoint(int index)
+    {
+        var graph = Graph;
+        var at = graph.TranslatePoint(graph.Center(_window.Viewer.Evaluations[index]), _window)
+            ?? throw new InvalidOperationException("The evaluation graph is not in the window.");
+        Settle(() => _window.MouseDown(at, MouseButton.Left));
+        Settle(() => _window.MouseUp(at, MouseButton.Left));
+    }
 
     public void FocusMove(int ply) => Settle(() => MoveCells[ply - 1].Focus(NavigationMethod.Tab));
 

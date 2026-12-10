@@ -25,6 +25,7 @@ sealed class GameViewer
     PlayerColor _bottom = PlayerColor.White;
     ThinkingText? _whiteThinking;
     ThinkingText? _blackThinking;
+    EvaluationPoint[] _evaluations = [];
 
     /// <param name="nextFrame">
     /// Runs its argument on the window's next frame, as <c>TopLevel.RequestAnimationFrame</c> does. The engines report their
@@ -112,6 +113,9 @@ sealed class GameViewer
     /// position the engine thought about out of the game.
     /// </summary>
     public ThinkingText? Thinking(PlayerColor side) => side == PlayerColor.White ? _whiteThinking : _blackThinking;
+
+    /// <summary>The evaluation graph's points, in ply order: one for each engine move that came with a score.</summary>
+    public ReadOnlySpan<EvaluationPoint> Evaluations => _evaluations;
 
     public string PlayerName(PlayerColor side) => Game.Players[side] switch
     {
@@ -253,6 +257,7 @@ sealed class GameViewer
         }
 
         _resultDismissed = false;
+        _evaluations = Evaluation.Of(Game.Plies);
         ReadThinking();
         Publish(notice: null);
     }

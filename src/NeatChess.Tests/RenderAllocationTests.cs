@@ -1,4 +1,5 @@
 using Avalonia;
+using Avalonia.Controls;
 using Avalonia.Media.Imaging;
 using Avalonia.Styling;
 using static NeatChess.Tests.BoardWindow;
@@ -9,17 +10,17 @@ public class RenderAllocationTests
 {
     const int MeasuredRenders = 100;
 
-    static long BytesAllocatedAfterFirstRender(Board board)
+    static long BytesAllocatedAfterFirstRender(Control drawn)
     {
         using var target = new RenderTargetBitmap(new PixelSize(512, 512));
         using var context = target.CreateDrawingContext();
-        board.Render(context);
+        drawn.Render(context);
         EmptyAllocationContext();
 
         var before = GC.GetAllocatedBytesForCurrentThread();
         for (var i = 0; i < MeasuredRenders; i++)
         {
-            board.Render(context);
+            drawn.Render(context);
         }
 
         return GC.GetAllocatedBytesForCurrentThread() - before;
@@ -149,5 +150,28 @@ public class RenderAllocationTests
         var allocated = BytesAllocatedAfterFirstRender(board.Board);
 
         await Assert.That(allocated).IsEqualTo(0);
+    }
+
+    [Test]
+    public async Task Render_EvaluationGraph_AllocatesNothing()
+    {
+        using var folder = new TestFolder();
+        using var board = BoardWindow.Open(TestEngines.List(folder, ("Fake", FakeEngine.Launch("uci", FakeEngine.Reporting(2)))));
+        board.NewGame().Choose("Black", "Fake").Start();
+        foreach (var move in (string[])["e2e4", "d2d4", "g1f3"])
+        {
+            board.Play(move);
+            await board.EnginesSettled();
+        }
+
+        board.ClickMove(2);
+        var allocated = BytesAllocatedAfterFirstRender(board.Graph);
+
+        using (Assert.Multiple())
+        {
+            await Assert.That(board.GraphPlies.Length).IsEqualTo(3);
+            await Assert.That(board.ReviewBarVisible).IsTrue();
+            await Assert.That(allocated).IsEqualTo(0);
+        }
     }
 }
