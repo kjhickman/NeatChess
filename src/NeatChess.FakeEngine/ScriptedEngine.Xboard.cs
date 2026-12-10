@@ -88,7 +88,10 @@ public static partial class ScriptedEngine
         {
             if (!Script.Resign)
             {
-                Say($"{depth} {centipawns} 1 1 {Written(Game, move, SanThinking)}");
+                var variation = Script.Variation > 1
+                    ? Variation(move, (game, text) => Written(game, text, SanThinking))
+                    : Written(Game, move, SanThinking);
+                Say($"{depth} {centipawns} 1 1 {variation}");
             }
         }
 

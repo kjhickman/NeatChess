@@ -17,9 +17,13 @@ using ChessLite.Movement;
 /// <c>--ignore-quit</c> keeps running after <c>quit</c>,
 /// <c>--move TEXT</c> answers every search with TEXT,
 /// <c>--log PATH</c> writes its process id to PATH and then every line it receives,
+/// <c>--banner TEXT</c> writes TEXT as soon as it starts, before it reads anything,
 /// <c>--quiet-after N</c> reports its thinking for its first N moves only,
 /// <c>--reports N</c> reports N lines of thinking on each move instead of one,
-/// <c>--report-at-start</c> reports its thinking as soon as it starts to think, and none when it moves.
+/// <c>--report-at-start</c> reports its thinking as soon as it starts to think, and none when it moves,
+/// <c>--variation N</c> gives each line of thinking a variation of N moves: MOVE, then the first legal reply, and so on,
+/// <c>--hold PATH</c> makes <c>--report-at-start</c> report only its first line at once, and the others when the file PATH
+/// exists. It goes on answering while it waits for the file.
 /// Before each move it reports its thinking on that move: for each DEPTH from 1 to N, <c>info depth DEPTH score cp SCORE nodes 1
 /// time 1 pv MOVE</c> as a UCI engine, <c>DEPTH SCORE 1 1 MOVE</c> as an xboard engine, where SCORE is 10 for each depth past 1.
 /// This applies to UCI only:
@@ -54,6 +58,8 @@ public static partial class ScriptedEngine
 {
     const int UnplayablePosition = 4;
 
+    static readonly TimeSpan HoldCheck = TimeSpan.FromMilliseconds(5);
+
     public static int Main(string[] args)
     {
         var script = Script.Parse(args);
@@ -84,11 +90,17 @@ public static partial class ScriptedEngine
 
         public string? Log { get; init; }
 
+        public string? Banner { get; init; }
+
         public int? QuietAfter { get; init; }
 
         public int Reports { get; init; } = 1;
 
         public bool ReportAtStart { get; init; }
+
+        public int Variation { get; init; } = 1;
+
+        public string? Hold { get; init; }
 
         public int? MultiPv { get; init; }
 
@@ -122,9 +134,12 @@ public static partial class ScriptedEngine
                     "--ignore-quit" => script with { IgnoreQuit = true },
                     "--move" => script with { Move = args[++at] },
                     "--log" => script with { Log = args[++at] },
+                    "--banner" => script with { Banner = args[++at] },
                     "--quiet-after" => script with { QuietAfter = int.Parse(args[++at]) },
                     "--reports" => script with { Reports = int.Parse(args[++at]) },
                     "--report-at-start" => script with { ReportAtStart = true },
+                    "--variation" => script with { Variation = int.Parse(args[++at]) },
+                    "--hold" => script with { Hold = args[++at] },
                     "--multipv" => script with { MultiPv = int.Parse(args[++at]) },
                     "--san-thinking" => script with { SanThinking = true },
                     "--gnuchess" => script with { GnuChess = true },
@@ -148,6 +163,7 @@ public static partial class ScriptedEngine
             ? new StreamWriter(new FileStream(path, FileMode.Create, FileAccess.Write, FileShare.ReadWrite | FileShare.Delete)) { AutoFlush = true }
             : null;
         Search? _search;
+        string? _heldMove;
         int _moves;
 
         protected Script Script { get; } = script;
@@ -163,15 +179,29 @@ public static partial class ScriptedEngine
         public int Run()
         {
             _log?.WriteLine(Environment.ProcessId);
+            if (Script.Banner is { } banner)
+            {
+                Say(banner);
+            }
+
             new Thread(Listen) { IsBackground = true }.Start();
             while (!_heard.IsCompleted)
             {
-                var patience = _search?.Due is { } due ? Max(due - DateTime.UtcNow, TimeSpan.Zero) : Timeout.InfiniteTimeSpan;
+                var untilDue = _search?.Due is { } due ? Max(due - DateTime.UtcNow, TimeSpan.Zero) : Timeout.InfiniteTimeSpan;
+                var patience = _heldMove is null || untilDue == TimeSpan.Zero ? untilDue : HoldCheck;
                 if (_heard.TryTake(out var line, patience))
                 {
                     if (Hear(line.Split(' ', StringSplitOptions.RemoveEmptyEntries)) is { } exitCode)
                     {
                         return exitCode;
+                    }
+                }
+                else if (_heldMove is { } held && untilDue != TimeSpan.Zero)
+                {
+                    if (File.Exists(Script.Hold))
+                    {
+                        _heldMove = null;
+                        ReportThinking(held, first: 2, last: Script.Reports);
                     }
                 }
                 else if (!_heard.IsCompleted)
@@ -196,7 +226,9 @@ public static partial class ScriptedEngine
             _search = new Search(DateTime.UtcNow + think);
             if (Script.ReportAtStart)
             {
-                ReportThinking(Choice);
+                var held = Script.Hold is not null;
+                ReportThinking(Choice, first: 1, last: held ? 1 : Script.Reports);
+                _heldMove = held ? Choice : null;
             }
 
             if (think == TimeSpan.Zero)
@@ -215,7 +247,7 @@ public static partial class ScriptedEngine
 
         protected void StartPondering() => _search = new Search(Due: null);
 
-        protected void StopThinking() => _search = null;
+        protected void StopThinking() => (_search, _heldMove) = (null, null);
 
         protected void MoveNow()
         {
@@ -225,7 +257,7 @@ public static partial class ScriptedEngine
                 var move = Choice;
                 if (!Script.ReportAtStart)
                 {
-                    ReportThinking(move);
+                    ReportThinking(move, first: 1, last: Script.Reports);
                 }
 
                 Move(move);
@@ -235,17 +267,35 @@ public static partial class ScriptedEngine
 
         string Choice => Script.Move ?? FirstLegalMove(Game) ?? "0000";
 
-        void ReportThinking(string move)
+        void ReportThinking(string move, int first, int last)
         {
             if (IsQuiet)
             {
                 return;
             }
 
-            for (var depth = 1; depth <= Script.Reports; depth++)
+            for (var depth = first; depth <= last; depth++)
             {
                 Report(depth, 10 * (depth - 1), move);
             }
+        }
+
+        protected string Variation(string move, Func<Game, string, string> written)
+        {
+            var line = Game.Clone();
+            var moves = new List<string>();
+            for (var next = move; next is not null && moves.Count < Script.Variation; next = FirstLegalMove(line))
+            {
+                moves.Add(written(line, next));
+                if (!line.TryParseUciMove(next, out var legal))
+                {
+                    break;
+                }
+
+                line.MakeMove(legal);
+            }
+
+            return string.Join(' ', moves);
         }
 
         protected static string? FirstLegalMove(Game game) => LegalMove(game, 0);
