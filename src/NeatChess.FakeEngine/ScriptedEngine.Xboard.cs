@@ -8,6 +8,8 @@ public static partial class ScriptedEngine
         readonly List<string> _unansweredPings = [];
         bool _san;
         bool _force;
+        TimeSpan? _moveTime;
+        TimeSpan? _timeLeft;
 
         protected override int? Hear(string[] words)
         {
@@ -22,7 +24,18 @@ public static partial class ScriptedEngine
                 case ["new"]:
                     Game = new Game();
                     _force = false;
+                    _moveTime = null;
+                    _timeLeft = null;
                     StopThinking();
+                    break;
+                case ["st", var seconds] when int.TryParse(seconds, out var moveTime):
+                    _moveTime = TimeSpan.FromSeconds(moveTime);
+                    break;
+                case ["level", ..]:
+                    _moveTime = null;
+                    break;
+                case ["time", var centiseconds] when long.TryParse(centiseconds, out var timeLeft):
+                    _timeLeft = TimeSpan.FromMilliseconds(timeLeft * 10);
                     break;
                 case ["force"]:
                     _force = true;
@@ -50,7 +63,7 @@ public static partial class ScriptedEngine
                     return exitCode;
                 case ["go"]:
                     _force = false;
-                    StartThinking();
+                    StartThinking(ThinkTime(_moveTime, _timeLeft));
                     break;
                 case ["?"] when !Script.IgnoreStop:
                     MoveNow();
@@ -97,7 +110,7 @@ public static partial class ScriptedEngine
                 Say("feature done=0");
             }
 
-            Say($"feature myname=\"Fake\" ping=1 setboard={(Script.NoSetBoard ? 0 : 1)} usermove=1 san=1 sigint=0 sigterm=0");
+            Say($"feature myname=\"Fake\" ping=1 setboard={(Script.NoSetBoard ? 0 : 1)} usermove=1 san=1 sigint=0 sigterm=0{(Script.NoTime ? " time=0" : "")}");
             Say("feature option=\"Hash -spin 16 1 1024\"");
             Say("feature option=\"Ponder -check 0\"");
             Say("feature option=\"Style -combo Solid /// *Normal /// Risky\"");
@@ -133,7 +146,7 @@ public static partial class ScriptedEngine
                 return exitCode;
             }
 
-            StartThinking();
+            StartThinking(ThinkTime(_moveTime, _timeLeft));
             return null;
         }
 

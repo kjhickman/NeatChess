@@ -75,7 +75,7 @@ sealed partial class Engine
                 Process.Send(Uci.Position(request.Line.Start, request.Line.Moves));
                 await BarrierAsync().ConfigureAwait(false);
                 stop.ThrowIfCancellationRequested();
-                Process.Send(Uci.Go(request.Limit));
+                Process.Send(Uci.Go(request.Limit, request.Line.SideToMove));
             }
 
             var best = await BestMoveAsync(request.Limit, stop).ConfigureAwait(false);
@@ -98,7 +98,7 @@ sealed partial class Engine
             _ponder = null;
             Process.Send(Uci.Position(guessed.Start, guessed.Moves));
             await BarrierAsync().ConfigureAwait(false);
-            Process.Send(Uci.GoPonder(limit));
+            Process.Send(Uci.GoPonder(limit, guessed.SideToMove));
             _ponder = new Pondering(guessed);
         }
 

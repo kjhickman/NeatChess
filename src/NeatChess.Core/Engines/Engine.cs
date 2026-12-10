@@ -118,10 +118,12 @@ sealed partial class Engine : IAsyncDisposable
     /// <c>game.Plies</c> does. When the engine is pondering on this line, or the line adds one move to the engine's own game, the
     /// engine searches on from what it already knows. Otherwise it stops pondering and starts over. Cancelling
     /// <paramref name="cancel"/> stops the engine and discards its move. The task then throws <see cref="OperationCanceledException"/>
-    /// once the engine is idle. A search that runs <see cref="EngineTimeouts.SearchGrace"/> past its move time is told to move now,
-    /// and that move is returned.
+    /// once the engine is idle. A search that runs <see cref="EngineTimeouts.SearchGrace"/> past its <see cref="SearchLimit.Budget"/>
+    /// is told to move now, and that move is returned.
     /// </summary>
-    /// <exception cref="ArgumentException">The line is empty, or its last position has no legal move.</exception>
+    /// <exception cref="ArgumentException">
+    /// The line is empty, its last position has no legal move, or the limit has a node count and the engine speaks xboard.
+    /// </exception>
     /// <exception cref="EngineException">
     /// <see cref="EngineFailure.Exited"/>, <see cref="EngineFailure.IllegalMove"/>, <see cref="EngineFailure.DidNotStop"/>,
     /// <see cref="EngineFailure.NotReady"/>, or <see cref="EngineFailure.Unsupported"/>.
@@ -271,6 +273,8 @@ sealed partial class Engine : IAsyncDisposable
         public Position Start => start;
 
         public Move[] Moves => moves;
+
+        public PlayerColor SideToMove => start.WhiteToMove == (moves.Length % 2 == 0) ? PlayerColor.White : PlayerColor.Black;
 
         public Line Then(params ReadOnlySpan<Move> more) => new(start, [.. moves, .. more]);
 

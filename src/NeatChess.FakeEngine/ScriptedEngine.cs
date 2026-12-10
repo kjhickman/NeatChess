@@ -10,6 +10,9 @@ using ChessLite.Movement;
 /// <c>--mute</c> never answers the handshake,
 /// <c>--exit-on-go CODE</c> exits with CODE when asked to search,
 /// <c>--think MS</c> waits that long before moving unless told to stop,
+/// <c>--budget N</c> thinks for 1/N of its own time left instead, read from <c>wtime</c> or <c>btime</c> for the side it moves for
+/// or from the last <c>time</c>, or for the whole <c>movetime</c> or <c>st</c> when one is sent, and as <c>--think</c> says when it
+/// is told no time,
 /// <c>--ignore-stop</c> keeps thinking when told to stop,
 /// <c>--ignore-quit</c> keeps running after <c>quit</c>,
 /// <c>--move TEXT</c> answers every search with TEXT,
@@ -20,16 +23,17 @@ using ChessLite.Movement;
 /// <c>--resign</c> resigns instead of moving,
 /// <c>--no-done</c> names its features without <c>done</c>,
 /// <c>--no-setboard</c> offers no <c>setboard</c>,
+/// <c>--no-time</c> declares <c>time=0</c>, so it asks for no <c>time</c> or <c>otim</c>,
 /// <c>--refuse-moves</c> answers every move it is sent with <c>Illegal move</c>.
 /// It declares Hash (spin), Ponder (check), Style (combo), Clear Hash (button), and Book (text). As an xboard engine it asks for
 /// SAN, and writes its moves in SAN if that is accepted.
 /// It ponders the way each protocol asks. As a UCI engine told <c>setoption name Ponder value true</c>, it answers
 /// <c>bestmove MOVE ponder GUESS</c>, where GUESS is the first legal move after MOVE, unless <c>--move</c> is set or no move follows
 /// MOVE. <c>go ponder</c> makes it ponder with no deadline, so it never moves on its own. <c>ponderhit</c> turns pondering into a
-/// search that <c>--think</c> times, and <c>stop</c> while pondering answers <c>bestmove</c> for the pondered position. As an xboard
-/// engine it keeps track of force mode: <c>force</c> enters it, and <c>new</c> and <c>go</c> leave it. <c>new</c> also stops
-/// thinking. A move it is sent outside force mode leaves it to move, so it thinks and moves without <c>go</c>, and
-/// <c>--exit-on-go</c> exits there too. It accepts <c>hard</c> and <c>easy</c> and answers the same either way.
+/// search timed as that <c>go ponder</c> says, and <c>stop</c> while pondering answers <c>bestmove</c> for the pondered position.
+/// As an xboard engine it keeps track of force mode: <c>force</c> enters it, and <c>new</c> and <c>go</c> leave it. <c>new</c> also
+/// stops thinking and forgets its time. A move it is sent outside force mode leaves it to move, so it thinks and moves without
+/// <c>go</c>, and <c>--exit-on-go</c> exits there too. It accepts <c>hard</c> and <c>easy</c> and answers the same either way.
 /// </remarks>
 public static partial class ScriptedEngine
 {
@@ -55,6 +59,8 @@ public static partial class ScriptedEngine
 
         public TimeSpan Think { get; init; }
 
+        public int? Budget { get; init; }
+
         public bool IgnoreStop { get; init; }
 
         public bool IgnoreQuit { get; init; }
@@ -71,6 +77,8 @@ public static partial class ScriptedEngine
 
         public bool NoSetBoard { get; init; }
 
+        public bool NoTime { get; init; }
+
         public bool RefuseMoves { get; init; }
 
         public static Script Parse(string[] args)
@@ -84,6 +92,7 @@ public static partial class ScriptedEngine
                     "--mute" => script with { Mute = true },
                     "--exit-on-go" => script with { ExitOnGo = int.Parse(args[++at]) },
                     "--think" => script with { Think = TimeSpan.FromMilliseconds(int.Parse(args[++at])) },
+                    "--budget" => script with { Budget = int.Parse(args[++at]) },
                     "--ignore-stop" => script with { IgnoreStop = true },
                     "--ignore-quit" => script with { IgnoreQuit = true },
                     "--move" => script with { Move = args[++at] },
@@ -92,6 +101,7 @@ public static partial class ScriptedEngine
                     "--resign" => script with { Resign = true },
                     "--no-done" => script with { NoDone = true },
                     "--no-setboard" => script with { NoSetBoard = true },
+                    "--no-time" => script with { NoTime = true },
                     "--refuse-moves" => script with { RefuseMoves = true },
                     var flag => throw new ArgumentException($"Unknown flag {flag}."),
                 };
@@ -146,14 +156,22 @@ public static partial class ScriptedEngine
 
         protected static void Say(string line) => Console.Out.WriteLine(line);
 
-        protected void StartThinking()
+        protected void StartThinking(TimeSpan think)
         {
-            _search = new Search(DateTime.UtcNow + Script.Think);
-            if (Script.Think == TimeSpan.Zero)
+            _search = new Search(DateTime.UtcNow + think);
+            if (think == TimeSpan.Zero)
             {
                 MoveNow();
             }
         }
+
+        protected TimeSpan ThinkTime(TimeSpan? moveTime, TimeSpan? timeLeft) => (Script.Budget, moveTime, timeLeft) switch
+        {
+            (null, _, _) => Script.Think,
+            (_, { } fixedTime, _) => fixedTime,
+            ({ } share, null, { } left) => left / share,
+            _ => Script.Think,
+        };
 
         protected void StartPondering() => _search = new Search(Due: null);
 

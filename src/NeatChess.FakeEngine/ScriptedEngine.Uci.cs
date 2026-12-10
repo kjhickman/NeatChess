@@ -6,6 +6,7 @@ public static partial class ScriptedEngine
     sealed class UciConversation(Script script) : Conversation(script)
     {
         bool _ponder;
+        TimeSpan _ponderhitThinks;
 
         protected override int? Hear(string[] words)
         {
@@ -36,14 +37,15 @@ public static partial class ScriptedEngine
                     break;
                 case ["go", ..] when Script.ExitOnGo is { } exitCode:
                     return exitCode;
-                case ["go", "ponder", ..]:
+                case ["go", "ponder", .. var fields]:
+                    _ponderhitThinks = ThinkTimeFor(fields);
                     StartPondering();
                     break;
-                case ["go", ..]:
-                    StartThinking();
+                case ["go", .. var fields]:
+                    StartThinking(ThinkTimeFor(fields));
                     break;
                 case ["ponderhit"] when IsPondering:
-                    StartThinking();
+                    StartThinking(_ponderhitThinks);
                     break;
                 case ["stop"] when !Script.IgnoreStop:
                     MoveNow();
@@ -60,6 +62,14 @@ public static partial class ScriptedEngine
             Say($"info depth 1 score cp 0 nodes 1 time 1 pv {move}");
             Say(Guess(move) is { } reply ? $"bestmove {move} ponder {reply}" : $"bestmove {move}");
         }
+
+        TimeSpan ThinkTimeFor(string[] fields) =>
+            ThinkTime(Milliseconds(fields, "movetime"), Milliseconds(fields, Game.Position.WhiteToMove ? "wtime" : "btime"));
+
+        static TimeSpan? Milliseconds(string[] fields, string name) =>
+            Array.IndexOf(fields, name) is >= 0 and var at && at + 1 < fields.Length && long.TryParse(fields[at + 1], out var milliseconds)
+                ? TimeSpan.FromMilliseconds(milliseconds)
+                : null;
 
         string? Guess(string move)
         {

@@ -9,6 +9,8 @@ public class EngineTests
 {
     static readonly SearchLimit Quick = SearchLimit.Time(TimeSpan.FromMilliseconds(50));
     static readonly EngineTimeouts ShortGrace = FakeEngine.Timeouts with { SearchGrace = TimeSpan.FromMilliseconds(100) };
+    static readonly TimeSpan Increment = TimeSpan.FromSeconds(3);
+    static readonly TimeControl.Periods FiveMinutesPlusThree = new(TimeSpan.FromMinutes(5), Increment);
 
     [Test]
     [Arguments("uci")]
@@ -665,6 +667,90 @@ public class EngineTests
     }
 
     [Test]
+    public async Task Search_UciOnAClock_GoCarriesTheClock()
+    {
+        using var journal = new FakeEngine.Journal();
+        await using var engine = await Engine.StartAsync(FakeEngine.Launch("uci", "--log", journal.Path), timeouts: FakeEngine.Timeouts);
+        var game = new ChessGame();
+        Play(game, "e2e4");
+
+        await engine.SearchAsync(game.Plies, Clocked(own: 59_500, opponent: 61_000));
+
+        await Assert.That(journal.Received).Contains("go wtime 61000 btime 59500 winc 3000 binc 3000");
+    }
+
+    [Test]
+    public async Task Ponder_UciOnAClock_GoPonderCarriesTheEnginesClock()
+    {
+        using var journal = new FakeEngine.Journal();
+        await using var engine = await Engine.StartAsync(FakeEngine.Launch("uci", "--log", journal.Path), timeouts: FakeEngine.Timeouts, ponder: true);
+        var game = new ChessGame();
+        Play(game, ((EngineMove)await engine.SearchAsync(game.Plies, Clocked(own: 300_000, opponent: 300_000))).Move.ToString());
+
+        await engine.PonderAsync(Clocked(own: 303_000, opponent: 300_000));
+
+        await Assert.That(journal.Received).Contains("go ponder wtime 303000 btime 300000 winc 3000 binc 3000");
+    }
+
+    [Test]
+    public async Task Search_XboardOnAClock_IsToldItsLevelThenBothClocksBeforeGo()
+    {
+        using var journal = new FakeEngine.Journal();
+        await using var engine = await Engine.StartAsync(FakeEngine.Launch("xboard", "--log", journal.Path), timeouts: FakeEngine.Timeouts);
+        var game = new ChessGame();
+        Play(game, "e2e4");
+        var limit = new SearchLimit(
+            FiveMinutesPlusThree,
+            new ClockTime(TimeSpan.FromSeconds(300), Increment),
+            new ClockTime(TimeSpan.FromSeconds(303), Increment),
+            depth: 6);
+
+        await engine.SearchAsync(game.Plies, limit);
+
+        await Assert.That(journal.Received.SkipWhile(line => line != "new").Select(line => line.StartsWith("ping ", StringComparison.Ordinal) ? "ping" : line))
+            .IsEquivalentTo(["new", "force", "usermove e2e4", "level 0 5 3", "sd 6", "ping", "time 30000", "otim 30300", "go"], CollectionOrdering.Matching);
+    }
+
+    [Test]
+    public async Task Search_XboardContinuingOnAClock_SendsBothClocksThenTheMove()
+    {
+        using var journal = new FakeEngine.Journal();
+        await using var engine = await Engine.StartAsync(FakeEngine.Launch("xboard", "--log", journal.Path), timeouts: FakeEngine.Timeouts, ponder: true);
+        var game = new ChessGame();
+        Play(game, ((EngineMove)await engine.SearchAsync(game.Plies, Clocked(own: 300_000, opponent: 300_000))).Move.ToString());
+        var opponent = FirstLegalMove(game);
+        Play(game, opponent);
+        var before = journal.Received.Length;
+
+        var reply = (EngineMove)await engine.SearchAsync(game.Plies, Clocked(own: 301_500, opponent: 297_000));
+
+        using (Assert.Multiple())
+        {
+            await Assert.That(journal.Received[before..]).IsEquivalentTo(["time 30150", "otim 29700", $"usermove {opponent}"], CollectionOrdering.Matching);
+            await Assert.That(IsLegal(game, reply.Move)).IsTrue();
+        }
+    }
+
+    [Test]
+    public async Task Search_XboardTimeFeatureOff_IsToldNoClocks()
+    {
+        using var journal = new FakeEngine.Journal();
+        await using var engine = await Engine.StartAsync(FakeEngine.Launch("xboard", "--no-time", "--log", journal.Path), timeouts: FakeEngine.Timeouts, ponder: true);
+        var game = new ChessGame();
+        Play(game, ((EngineMove)await engine.SearchAsync(game.Plies, Clocked(own: 300_000, opponent: 300_000))).Move.ToString());
+        Play(game, FirstLegalMove(game));
+
+        await engine.SearchAsync(game.Plies, Clocked(own: 301_500, opponent: 297_000));
+
+        using (Assert.Multiple())
+        {
+            await Assert.That(journal.Received).Contains("level 0 5 3");
+            await Assert.That(journal.Received.Where(line => line.StartsWith("time ", StringComparison.Ordinal) || line.StartsWith("otim ", StringComparison.Ordinal)))
+                .IsEmpty();
+        }
+    }
+
+    [Test]
     public async Task Search_XboardPonderingOnAnotherLine_LeavesItsGameAndStartsOver()
     {
         using var journal = new FakeEngine.Journal();
@@ -704,6 +790,9 @@ public class EngineTests
             await Assert.That(IsLegal(game, reply.Move)).IsTrue();
         }
     }
+
+    static SearchLimit Clocked(double own, double opponent) =>
+        new(FiveMinutesPlusThree, new ClockTime(TimeSpan.FromMilliseconds(own), Increment), new ClockTime(TimeSpan.FromMilliseconds(opponent), Increment));
 
     static bool IsAboutPondering(string line) => line.StartsWith("setoption name Ponder ", StringComparison.Ordinal) || line is "hard" or "easy";
 

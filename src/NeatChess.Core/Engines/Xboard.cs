@@ -36,11 +36,12 @@ readonly record struct XboardFeature(string Key, string Value);
 
 /// <summary>
 /// What an engine offered in its <c>feature</c> lines, with the protocol's defaults for anything it left out. <see cref="Done"/> is
-/// null until the engine mentions it, false after <c>done=0</c>, and true after <c>done=1</c>.
+/// null until the engine mentions it, false after <c>done=0</c>, and true after <c>done=1</c>. <see cref="Time"/> says whether the
+/// engine wants <c>time</c> and <c>otim</c> before it moves, which CECP turns on until the engine sends <c>time=0</c>.
 /// </summary>
-sealed record XboardFeatures(string? MyName, bool Ping, bool SetBoard, bool UserMove, IReadOnlyList<EngineOption> Options, bool? Done)
+sealed record XboardFeatures(string? MyName, bool Ping, bool SetBoard, bool UserMove, bool Time, IReadOnlyList<EngineOption> Options, bool? Done)
 {
-    public static readonly XboardFeatures Defaults = new(null, Ping: false, SetBoard: false, UserMove: false, Options: [], Done: null);
+    public static readonly XboardFeatures Defaults = new(null, Ping: false, SetBoard: false, UserMove: false, Time: true, Options: [], Done: null);
 
     /// <summary>
     /// Applies one pair and says whether to answer <c>accepted</c> or <c>rejected</c>. A feature these properties don't hold is
@@ -52,6 +53,7 @@ sealed record XboardFeatures(string? MyName, bool Ping, bool SetBoard, bool User
         "ping" when Flag(pair.Value) is { } on => (this with { Ping = on }, true),
         "setboard" when Flag(pair.Value) is { } on => (this with { SetBoard = on }, true),
         "usermove" when Flag(pair.Value) is { } on => (this with { UserMove = on }, true),
+        "time" when Flag(pair.Value) is { } on => (this with { Time = on }, true),
         "done" when Flag(pair.Value) is { } on => (this with { Done = on }, true),
         "option" when Xboard.ParseOption(pair.Value) is { } option => (this with { Options = [.. Options, option] }, true),
         "san" => (this, pair.Value == "0"),
@@ -103,9 +105,58 @@ static class Xboard
         _ => $"option {option.Name}={value}",
     };
 
-    /// <summary><c>st</c> takes whole seconds, so the move time rounds up.</summary>
-    public static string Limit(SearchLimit limit) =>
-        string.Create(CultureInfo.InvariantCulture, $"st {(long)Math.Ceiling(limit.Own.Left.TotalSeconds)}");
+    /// <summary>
+    /// The standing control an engine keeps until <see cref="New"/>: <c>level</c> or <c>st</c>, then <c>sd</c> when the limit has a
+    /// depth.
+    /// </summary>
+    /// <remarks>
+    /// <c>level</c> takes the moves per period, or 0 for the whole game, then the base time in minutes, or minutes and seconds
+    /// rounded up when it isn't whole minutes, then the increment in seconds. An hourglass has no form of its own, so it goes as a
+    /// whole-game <c>level</c> and <see cref="Times"/> carries the time that moves between the clocks. <c>st</c> takes whole
+    /// seconds, so the move time rounds up.
+    /// </remarks>
+    /// <example>
+    /// <code>
+    /// level 0 5 3
+    /// level 40 90 30
+    /// level 0 0:30 0
+    /// level 0 1 0.5
+    /// st 2
+    /// sd 12
+    /// </code>
+    /// </example>
+    /// <exception cref="ArgumentException">The limit has a node count, which CECP can't send.</exception>
+    public static string[] Controls(SearchLimit limit)
+    {
+        if (limit.Nodes is not null)
+        {
+            throw new ArgumentException("CECP has no node limit.", nameof(limit));
+        }
+
+        var control = limit.Control switch
+        {
+            TimeControl.Periods periods => Level(periods.Moves ?? 0, periods.Time, periods.Increment),
+            TimeControl.Hourglass hourglass => Level(0, hourglass.Time, TimeSpan.Zero),
+            TimeControl.PerMove => string.Create(CultureInfo.InvariantCulture, $"st {Math.Max(1, (long)Math.Ceiling(limit.Own.Left.TotalSeconds))}"),
+            var other => throw new ArgumentOutOfRangeException(nameof(limit), other, null),
+        };
+        return limit.Depth is { } depth ? [control, string.Create(CultureInfo.InvariantCulture, $"sd {depth}")] : [control];
+    }
+
+    /// <summary>
+    /// The clocks an engine is told right before it moves: <c>time</c> for its own and <c>otim</c> for its opponent's, in
+    /// centiseconds, floored and never below 1. No <c>otim</c> for an opponent without a clock, and no lines at all for a
+    /// <see cref="TimeControl.PerMove"/> control, which <c>st</c> already gives.
+    /// </summary>
+    /// <example><c>["time 6100", "otim 5700"]</c></example>
+    public static string[] Times(SearchLimit limit) => limit.Control switch
+    {
+        TimeControl.PerMove => [],
+        TimeControl.Periods or TimeControl.Hourglass => limit.Opponent is { } opponent
+            ? [Centiseconds("time", limit.Own), Centiseconds("otim", opponent)]
+            : [Centiseconds("time", limit.Own)],
+        var other => throw new ArgumentOutOfRangeException(nameof(limit), other, null),
+    };
 
     public static XboardMessage Parse(string line)
     {
@@ -174,6 +225,18 @@ static class Xboard
         var chosen = Array.FindIndex(marked, choice => choice.StartsWith('*'));
         return new ComboOption(name, choices[Math.Max(chosen, 0)], choices);
     }
+
+    static string Level(int moves, TimeSpan time, TimeSpan increment)
+    {
+        var seconds = (long)Math.Ceiling(time.TotalSeconds);
+        var basis = seconds % 60 == 0
+            ? string.Create(CultureInfo.InvariantCulture, $"{seconds / 60}")
+            : string.Create(CultureInfo.InvariantCulture, $"{seconds / 60}:{seconds % 60:00}");
+        return string.Create(CultureInfo.InvariantCulture, $"level {moves} {basis} {increment.TotalSeconds:0.###}");
+    }
+
+    static string Centiseconds(string name, ClockTime clock) =>
+        string.Create(CultureInfo.InvariantCulture, $"{name} {Math.Max(1, (long)Math.Floor(clock.Left.TotalMilliseconds / 10))}");
 
     static List<XboardFeature> ParsePairs(ReadOnlySpan<char> text)
     {
