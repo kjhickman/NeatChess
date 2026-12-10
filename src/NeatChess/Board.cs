@@ -32,6 +32,12 @@ sealed class Board : Control
     const double PickerSlotRadius = 16;
     const double PickerCrossReach = 4;
     const double ShadowReach = 48;
+    const double ArrowWidth = Cell * 0.15;
+    const double ArrowHeadLength = Cell * 0.4;
+    const double ArrowHeadWidth = Cell * 0.44;
+    const double ArrowEdge = 1.25;
+    const double ArrowRim = Cell * 0.07;
+    const double ArrowOpacity = 0.85;
 
     public static readonly StyledProperty<Color> AccentProperty =
         AvaloniaProperty.Register<Board, Color>(nameof(Accent), Color.FromRgb(0x00, 0x7A, 0xFF));
@@ -44,6 +50,8 @@ sealed class Board : Control
     static readonly ImmutablePen Edge = new(new ImmutableSolidColorBrush(Color.FromArgb(31, 0, 0, 0)), 0.5);
     static readonly ImmutableSolidColorBrush PickerDim = new(Color.FromArgb(64, 0, 0, 0));
     static readonly ImmutableSolidColorBrush ResultVeil = new(Color.FromArgb(46, 0, 0, 0));
+    static readonly Geometry ArrowHead = PointingRight(ArrowHeadLength, ArrowHeadWidth);
+    static readonly double ArrowHeadGrowthBehind = (ArrowHeadLength + 2 * ArrowRim) / ArrowHeadLength;
 
     static readonly PromotedPieceType[] PickerChoices =
         [PromotedPieceType.Queen, PromotedPieceType.Knight, PromotedPieceType.Rook, PromotedPieceType.Bishop];
@@ -71,6 +79,8 @@ sealed class Board : Control
         text => new Point(Cell - LabelInsetX - text.Width, Cell - LabelInsetY - text.Height));
 
     readonly GameViewer _viewer;
+    Move? _whiteBest;
+    Move? _blackBest;
     Interaction _interaction;
     IImmutableBrush _selection;
     IImmutableBrush _queenTint;
@@ -82,6 +92,7 @@ sealed class Board : Control
     {
         _viewer = viewer;
         _viewer.Changed += OnViewerChanged;
+        _viewer.ThinkingChanged += OnThinkingChanged;
         Focusable = true;
         IsTabStop = false;
         Restyle();
@@ -161,6 +172,7 @@ sealed class Board : Control
             DrawTargets(context, shown.Position, lifted == Square.None ? Square.None : SquareAt(pointer));
             DrawLabels(context);
             DrawPieces(context, shown.Position, lifted);
+            DrawArrows(context, whiteToMove: shown.Position.WhiteToMove);
 
             if (_viewer.ShowsResult)
             {
@@ -267,6 +279,57 @@ sealed class Board : Control
             {
                 PieceShapes.Draw(context, piece);
             }
+        }
+    }
+
+    void DrawArrows(DrawingContext context, bool whiteToMove)
+    {
+        var (expected, waiting, best, mover) = whiteToMove
+            ? (_blackBest, ArrowInk.Black, _whiteBest, ArrowInk.White)
+            : (_whiteBest, ArrowInk.White, _blackBest, ArrowInk.Black);
+        var sameSquares = best is { } chosen && expected?.From == chosen.From && expected?.To == chosen.To;
+        var expectedIsShorter = !sameSquares && expected is { } shorter && best is { } longer && Reach(shorter) < Reach(longer);
+        if (expected is { } under && !expectedIsShorter)
+        {
+            DrawArrow(context, under, waiting, behindTheSameSquares: sameSquares);
+        }
+
+        if (best is { } move)
+        {
+            DrawArrow(context, move, mover, behindTheSameSquares: false);
+        }
+
+        if (expected is { } over && expectedIsShorter)
+        {
+            DrawArrow(context, over, waiting, behindTheSameSquares: false);
+        }
+    }
+
+    void DrawArrow(DrawingContext context, Move move, ArrowInk ink, bool behindTheSameSquares)
+    {
+        var from = CellRect(move.From).Center;
+        var to = CellRect(move.To).Center;
+        var along = new Vector(to.X - from.X, to.Y - from.Y);
+        var direction = along / along.Length;
+        var (shaft, edge, growth, tip) = behindTheSameSquares
+            ? (ink.WideShaft, ink.WideShaftEdge, ArrowHeadGrowthBehind, to + direction * ArrowRim)
+            : (ink.Shaft, ink.ShaftEdge, 1, to);
+        var neck = tip - direction * (ArrowHeadLength * growth - ArrowEdge);
+        var atTheTip = Matrix.CreateScale(growth, growth)
+            * Matrix.CreateRotation(Math.Atan2(direction.Y, direction.X))
+            * Matrix.CreateTranslation(tip.X, tip.Y);
+
+        using var veil = context.PushOpacity(ArrowOpacity);
+        context.DrawLine(edge, from, neck);
+        using (context.PushTransform(atTheTip))
+        {
+            context.DrawGeometry(null, ink.HeadEdge, ArrowHead);
+        }
+
+        context.DrawLine(shaft, from, neck);
+        using (context.PushTransform(atTheTip))
+        {
+            context.DrawGeometry(ink.Fill, null, ArrowHead);
         }
     }
 
@@ -418,7 +481,18 @@ sealed class Board : Control
     void OnViewerChanged()
     {
         _interaction = Interaction.Idle;
+        (_whiteBest, _blackBest) = (_viewer.BestMove(PlayerColor.White), _viewer.BestMove(PlayerColor.Black));
         InvalidateVisual();
+    }
+
+    void OnThinkingChanged()
+    {
+        var (white, black) = (_viewer.BestMove(PlayerColor.White), _viewer.BestMove(PlayerColor.Black));
+        if (white != _whiteBest || black != _blackBest)
+        {
+            (_whiteBest, _blackBest) = (white, black);
+            InvalidateVisual();
+        }
     }
 
     bool TryMove(ChessGame.Turn turn, Square from, Square to)
@@ -519,6 +593,26 @@ sealed class Board : Control
         static double Superellipse(double unit) => Math.Sign(unit) * Math.Sqrt(Math.Abs(unit));
     }
 
+    static int Reach(Move move)
+    {
+        var (files, ranks) = (move.To.GetFile() - move.From.GetFile(), move.To.GetRank() - move.From.GetRank());
+        return files * files + ranks * ranks;
+    }
+
+    static Geometry PointingRight(double length, double width)
+    {
+        var head = new StreamGeometry();
+        using (var path = head.Open())
+        {
+            path.BeginFigure(default, isFilled: true);
+            path.LineTo(new Point(-length, -width / 2));
+            path.LineTo(new Point(-length, width / 2));
+            path.EndFigure(isClosed: true);
+        }
+
+        return head;
+    }
+
     static Geometry[] LayOutLabels(string labels, Func<FormattedText, Point> origin)
     {
         var typeface = new Typeface(FontFamily.Default, FontStyle.Normal, FontWeight.Bold);
@@ -589,6 +683,24 @@ sealed class Board : Control
 
     static PieceType Promoted(PromotedPieceType choice, bool white) =>
         (PieceType)((int)choice + (white ? 0 : PieceType.BlackPawn - PieceType.WhitePawn));
+
+    sealed record ArrowInk(IImmutableBrush Fill, IPen Shaft, IPen ShaftEdge, IPen HeadEdge, IPen WideShaft, IPen WideShaftEdge)
+    {
+        public static readonly ArrowInk White = Of(Color.FromRgb(0xFF, 0xFF, 0xFF), Color.FromRgb(0x1E, 0x1E, 0x20));
+        public static readonly ArrowInk Black = Of(Color.FromRgb(0x1E, 0x1E, 0x20), Color.FromRgb(0xFF, 0xFF, 0xFF));
+
+        static ArrowInk Of(Color fill, Color edge)
+        {
+            var (ink, outline) = (new ImmutableSolidColorBrush(fill), new ImmutableSolidColorBrush(edge));
+            return new(
+                ink,
+                new ImmutablePen(ink, ArrowWidth, lineCap: PenLineCap.Round),
+                new ImmutablePen(outline, ArrowWidth + 2 * ArrowEdge, lineCap: PenLineCap.Round),
+                new ImmutablePen(outline, 2 * ArrowEdge, lineJoin: PenLineJoin.Round),
+                new ImmutablePen(ink, ArrowWidth + 2 * ArrowRim, lineCap: PenLineCap.Round),
+                new ImmutablePen(outline, ArrowWidth + 2 * ArrowRim + 2 * ArrowEdge, lineCap: PenLineCap.Round));
+        }
+    }
 
     sealed record Popover(IImmutableBrush Fill, IPen Ring, IPen Cross)
     {

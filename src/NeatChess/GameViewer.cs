@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text;
 using ChessLite;
+using ChessLite.Movement;
 using ChessLite.Parsing;
 using ChessLite.Primitives;
 
@@ -22,9 +23,12 @@ sealed class GameViewer
     int? _pinned;
     string? _notice;
     bool _resultDismissed;
+    bool _showsBestMoves = true;
     PlayerColor _bottom = PlayerColor.White;
     ThinkingText? _whiteThinking;
     ThinkingText? _blackThinking;
+    Move? _whiteNext;
+    Move? _blackNext;
     EvaluationPoint[] _evaluations = [];
 
     /// <param name="nextFrame">
@@ -114,6 +118,18 @@ sealed class GameViewer
     /// </summary>
     public ThinkingText? Thinking(PlayerColor side) => side == PlayerColor.White ? _whiteThinking : _blackThinking;
 
+    public bool ShowsBestMoves => _showsBestMoves;
+
+    /// <summary>
+    /// The move the board draws an arrow for on behalf of the engine that plays <paramref name="engine"/>: the first move of the
+    /// line its thinking panel shows, on the game's last position. For the engine to move, that is its best move. For the engine
+    /// that waits, it is the reply it expects from the other engine. Null when a person is to move, so no arrow points at a
+    /// person's move. Null too when the engine has no line from that position, when a person plays that side, when the game is
+    /// over, while the board shows an earlier move, and when <see cref="ShowsBestMoves"/> is off.
+    /// </summary>
+    public Move? BestMove(PlayerColor engine) =>
+        !_showsBestMoves || IsReviewing ? null : engine == PlayerColor.White ? _whiteNext : _blackNext;
+
     /// <summary>The evaluation graph's points, in ply order: one for each engine move that came with a score.</summary>
     public ReadOnlySpan<EvaluationPoint> Evaluations => _evaluations;
 
@@ -174,6 +190,12 @@ sealed class GameViewer
     {
         Seats.ThinkingChangedOnReadingThread -= _thinkingGate.Request;
         _thinkingGate.Stop();
+    }
+
+    public void ToggleBestMoves()
+    {
+        _showsBestMoves = !_showsBestMoves;
+        Publish(notice: null);
     }
 
     public void Flip()
@@ -270,20 +292,25 @@ sealed class GameViewer
 
     void ReadThinking()
     {
-        _whiteThinking = ReadThinking(PlayerColor.White);
-        _blackThinking = ReadThinking(PlayerColor.Black);
+        (_whiteThinking, var whiteNext) = ReadThinking(PlayerColor.White);
+        (_blackThinking, var blackNext) = ReadThinking(PlayerColor.Black);
+        var anEngineIsToMove = !Game.IsOver && Game.Players[Game.SideToMove] is EnginePlayer;
+        (_whiteNext, _blackNext) = anEngineIsToMove ? (whiteNext, blackNext) : (null, null);
     }
 
-    ThinkingText? ReadThinking(PlayerColor side)
+    (ThinkingText? Text, Move? Next) ReadThinking(PlayerColor side)
     {
         if (Seats.Feed(side) is not { } feed)
         {
-            return null;
+            return (null, null);
         }
 
-        return feed.Thinking is { } thinking && thinking.ContinuationOf(Game.Plies) is { } line
-            ? ThinkingText.Of(thinking.Report, side, Numbered(line))
-            : ThinkingText.Nothing;
+        if (feed.Thinking is not { } thinking || thinking.ContinuationOf(Game.Plies) is not { } line)
+        {
+            return (ThinkingText.Nothing, null);
+        }
+
+        return (ThinkingText.Of(thinking.Report, side, Numbered(line)), line is [var next, ..] ? next.Move : null);
     }
 
     string Numbered(IReadOnlyList<LineMove> line)

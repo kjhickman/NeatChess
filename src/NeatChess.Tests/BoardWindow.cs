@@ -219,6 +219,13 @@ sealed class BoardWindow : IDisposable
 
     public KeyGesture? MenuShortcut(string item) => MenuItem(item).InputGesture;
 
+    public bool IsMenuChecked(string item)
+    {
+        var shown = OpenMenu(item).IsChecked;
+        Escape();
+        return shown;
+    }
+
     public void ClickButton(string name) => ClickAt(OutsideTitleBar(name));
 
     public bool IsButtonEnabled(string name) => OutsideTitleBar(name).IsEffectivelyEnabled;

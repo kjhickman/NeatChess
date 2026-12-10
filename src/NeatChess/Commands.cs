@@ -47,6 +47,7 @@ readonly record struct CommandContext(GameViewer Viewer, Window Window, EngineLi
     public IClipboard? Clipboard => Window.Clipboard;
 }
 
+/// <param name="IsOn">For a command that turns something on and off: whether it is on now, which its menu item shows as a check mark.</param>
 sealed record Command(
     string Title,
     Shortcut Shortcut,
@@ -54,7 +55,8 @@ sealed record Command(
     MenuSection Menu,
     ToolbarGroup Toolbar,
     Func<GameViewer, bool> CanRun,
-    Func<CommandContext, Task> Run);
+    Func<CommandContext, Task> Run,
+    Func<GameViewer, bool>? IsOn = null);
 
 static class Commands
 {
@@ -73,6 +75,8 @@ static class Commands
             viewer => viewer.Game.CanTakeBack, Sync(viewer => viewer.Game.TakeBack())),
         new("Flip Board", Shortcut.Plain(Key.F), Icon.ArrowDownUp, MenuSection.Board, ToolbarGroup.Board,
             Always, Sync(viewer => viewer.Flip())),
+        new("Best-Move Arrows", Shortcut.Plain(Key.A), null, MenuSection.Board, ToolbarGroup.None,
+            Always, Sync(viewer => viewer.ToggleBestMoves()), viewer => viewer.ShowsBestMoves),
         ClaimDraw = new("Claim Draw", Shortcut.None, null, MenuSection.Result, ToolbarGroup.None,
             viewer => viewer.Game.CanClaimDraw, Sync(viewer => viewer.Game.ClaimDraw())),
         new("Resign", Shortcut.None, null, MenuSection.Result, ToolbarGroup.None,
@@ -230,7 +234,15 @@ sealed class CommandSet
 
             foreach (var bound in section)
             {
-                menu.Items.Add(new MenuItem { Header = bound.Command.Title, Command = bound, InputGesture = bound.Gesture });
+                var item = new MenuItem { Header = bound.Command.Title, Command = bound, InputGesture = bound.Gesture };
+                if (bound.Command.IsOn is { } isOn)
+                {
+                    item.ToggleType = MenuItemToggleType.CheckBox;
+                    item.IsChecked = isOn(_context.Viewer);
+                    _context.Viewer.Changed += () => item.IsChecked = isOn(_context.Viewer);
+                }
+
+                menu.Items.Add(item);
             }
         }
 
@@ -252,7 +264,15 @@ sealed class CommandSet
 
                 foreach (var bound in section)
                 {
-                    menu.Items.Add(new NativeMenuItem(bound.Command.Title) { Command = bound, Gesture = bound.NativeGesture });
+                    var item = new NativeMenuItem(bound.Command.Title) { Command = bound, Gesture = bound.NativeGesture };
+                    if (bound.Command.IsOn is { } isOn)
+                    {
+                        item.ToggleType = MenuItemToggleType.CheckBox;
+                        item.IsChecked = isOn(_context.Viewer);
+                        _context.Viewer.Changed += () => item.IsChecked = isOn(_context.Viewer);
+                    }
+
+                    menu.Items.Add(item);
                 }
             }
 
