@@ -1,3 +1,4 @@
+using System.Globalization;
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
@@ -16,26 +17,19 @@ sealed class NewGameDialog
 
     public string? Hint => Named<TextBlock>("Hint") is { IsEffectivelyVisible: true } hint ? hint.Text : null;
 
+    public string? TimeProblem => Named<TextBlock>("TimeProblem") is { IsEffectivelyVisible: true } problem ? problem.Text : null;
+
+    public bool CanStart => Named<Button>("Start").IsEffectivelyEnabled;
+
+    public bool OwnsTimes => Named<CheckBox>("Give each side its own time").IsChecked == true;
+
     public static NewGameDialog Of(BoardWindow board) => new(board.OwnedWindow<NewGameWindow>());
 
     public string? Chosen(string side) => Picker(side).SelectedItem as string;
 
-    public string[] Offered(string side)
-    {
-        var picker = Picker(side);
-        ClickAt(picker);
-        string[] offered = [.. Items(picker).Select(item => (string)item.Content!)];
-        Press(Key.Escape);
-        return offered;
-    }
+    public string[] Offered(string side) => Offered(Picker(side));
 
-    public NewGameDialog Choose(string side, string player)
-    {
-        var picker = Picker(side);
-        ClickAt(picker);
-        ClickAt(Items(picker).Single(item => Equals(item.Content, player)));
-        return this;
-    }
+    public NewGameDialog Choose(string side, string player) => Pick(Picker(side), player);
 
     public bool ShowsPonder(string side) => PonderBox(side).IsEffectivelyVisible;
 
@@ -47,23 +41,71 @@ sealed class NewGameDialog
         return this;
     }
 
+    /// <summary>The kind shown by the time editor named <paramref name="editor"/>: "Time", "White's time", or "Black's time".</summary>
+    public string? TimeKind(string editor) => Named<ComboBox>(editor).SelectedItem as string;
+
+    public string[] TimeKinds(string editor) => Offered(Named<ComboBox>(editor));
+
+    public NewGameDialog Time(string editor, string kind) => Pick(Named<ComboBox>(editor), kind);
+
+    public NewGameDialog ToggleOwnTimes()
+    {
+        ClickAt(Named<CheckBox>("Give each side its own time"));
+        return this;
+    }
+
+    /// <summary>Types <paramref name="value"/> into a number field, such as "Time minutes" or "Black depth", and tabs out of it.</summary>
+    public NewGameDialog Enter(string field, decimal value)
+    {
+        ClickAt(FieldBox(field));
+        var selectAll = Application.Current?.PlatformSettings?.HotkeyConfiguration.SelectAll[0]
+            ?? throw new InvalidOperationException("The headless platform has no hotkey configuration.");
+        Press(selectAll.Key, selectAll.KeyModifiers);
+        Settle(() => _window.KeyTextInput(value.ToString(CultureInfo.CurrentCulture)));
+        Press(Key.Tab);
+        return this;
+    }
+
+    public string Text(string field) => FieldBox(field).Text ?? "";
+
+    /// <summary>Whether the control a user knows by <paramref name="name"/> is on screen.</summary>
+    public bool Shows(string name) =>
+        _window.GetVisualDescendants().OfType<Control>().Any(control => AutomationProperties.GetName(control) == name && control.IsEffectivelyVisible);
+
     public void Start() => ClickAt(Named<Button>("Start"));
 
     public void Cancel() => ClickAt(Named<Button>("Cancel"));
 
-    public void Press(Key key)
+    public void Press(Key key, KeyModifiers modifiers = KeyModifiers.None)
     {
-        Settle(() => _window.KeyPress(key, RawInputModifiers.None, PhysicalKey.None, null));
+        Settle(() => _window.KeyPress(key, (RawInputModifiers)modifiers, PhysicalKey.None, null));
         var keyClosedTheDialog = !_window.IsVisible;
         if (!keyClosedTheDialog)
         {
-            Settle(() => _window.KeyRelease(key, RawInputModifiers.None, PhysicalKey.None, null));
+            Settle(() => _window.KeyRelease(key, (RawInputModifiers)modifiers, PhysicalKey.None, null));
         }
     }
 
     ComboBox Picker(string side) => Named<ComboBox>($"{side} player");
 
     CheckBox PonderBox(string side) => Named<CheckBox>($"{side} thinks on the opponent's time");
+
+    TextBox FieldBox(string field) => Named<NumericUpDown>(field).GetVisualDescendants().OfType<TextBox>().First();
+
+    string[] Offered(ComboBox picker)
+    {
+        ClickAt(picker);
+        string[] offered = [.. Items(picker).Select(item => (string)item.Content!)];
+        Press(Key.Escape);
+        return offered;
+    }
+
+    NewGameDialog Pick(ComboBox picker, string item)
+    {
+        ClickAt(picker);
+        ClickAt(Items(picker).Single(choice => Equals(choice.Content, item)));
+        return this;
+    }
 
     static IEnumerable<ComboBoxItem> Items(ComboBox picker) =>
         picker.GetRealizedContainers().OfType<ComboBoxItem>().Where(item => item.IsEffectivelyVisible);
