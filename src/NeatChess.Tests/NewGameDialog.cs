@@ -21,6 +21,9 @@ sealed class NewGameDialog
 
     public string? OpeningProblem => Named<TextBlock>("OpeningProblem") is { IsEffectivelyVisible: true } problem ? problem.Text : null;
 
+    public string? AdjudicationProblem =>
+        Named<TextBlock>("AdjudicationProblem") is { IsEffectivelyVisible: true } problem ? problem.Text : null;
+
     public string? OpeningKind => Named<ComboBox>("Opening").SelectedItem as string;
 
     public string[] OpeningKinds => Offered(Named<ComboBox>("Opening"));
@@ -61,6 +64,17 @@ sealed class NewGameDialog
         ClickAt(Named<CheckBox>("Give each side its own time"));
         return this;
     }
+
+    /// <summary>Clicks the check box a user knows by <paramref name="name"/>, such as "Draw adjudication".</summary>
+    public NewGameDialog Toggle(string name)
+    {
+        ClickAt(Named<CheckBox>(name));
+        return this;
+    }
+
+    public bool IsChecked(string name) => Named<CheckBox>(name).IsChecked == true;
+
+    public bool IsEnabled(string name) => Named<Control>(name).IsEffectivelyEnabled;
 
     public NewGameDialog Opening(string kind) => Pick(Named<ComboBox>("Opening"), kind);
 

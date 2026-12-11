@@ -11,9 +11,9 @@ using ChessLite;
 
 /// <summary>
 /// The New Game dialog, opened modally by the New Game… command: a picker for each side, with a check box under an engine side
-/// that lets it think on its opponent's time and a row of its limits, then the opening editor, then the time editors, then Cancel
-/// and Start. Start closes with the <see cref="GameStart"/> from <see cref="GameSetup.TryBegin"/>. Cancel, Escape, and the close
-/// button close with null. Its controls act only on the setup.
+/// that lets it think on its opponent's time and a row of its limits, then the opening editor, then the time editors, then the
+/// adjudication editor while an engine plays, then Cancel and Start. Start closes with the <see cref="GameStart"/> from
+/// <see cref="GameSetup.TryBegin"/>. Cancel, Escape, and the close button close with null. Its controls act only on the setup.
 /// </summary>
 sealed class NewGameWindow : Window
 {
@@ -45,6 +45,7 @@ sealed class NewGameWindow : Window
             .. Editor(setup, PlayerColor.Black, above: SideGap),
             (null, ownTimes),
             (null, problem),
+            .. AdjudicationEditor(setup, above: SectionGap),
         ]);
 
         var hint = new TextBlock
@@ -223,12 +224,12 @@ sealed class NewGameWindow : Window
         kinds.SelectionChanged += (_, _) => Edit(draft => kinds.SelectedIndex >= 0 ? draft with { Kind = GameSetup.OpeningKinds[kinds.SelectedIndex] } : draft);
         fen.TextChanged += (_, _) => Edit(draft => draft with { Fen = fen.Text ?? "" });
         suitePath.TextChanged += (_, _) => Edit(draft => draft with { SuitePath = suitePath.Text ?? "" });
-        ReadOnLeaveOrEnter(suitePath);
+        ReadOnLeaveOrEnter(suitePath, Read);
         orders.SelectionChanged += (_, _) => Edit(draft => orders.SelectedIndex >= 0 ? draft with { Order = GameSetup.SuiteOrders[orders.SelectedIndex] } : draft);
         plies.ValueChanged += (_, e) => Edit(draft => draft with { SuitePlies = e.NewValue is { } value ? (int)value : null });
         plies.LostFocus += (_, _) => Show();
         bookPath.TextChanged += (_, _) => Edit(draft => draft with { BookPath = bookPath.Text ?? "" });
-        ReadOnLeaveOrEnter(bookPath);
+        ReadOnLeaveOrEnter(bookPath, Read);
         bookPlies.ValueChanged += (_, e) => Edit(draft => draft with { BookPlies = e.NewValue is { } value ? (int)value : null });
         bookPlies.LostFocus += (_, _) => Show();
 
@@ -244,19 +245,6 @@ sealed class NewGameWindow : Window
         {
             setup.EditOpening(draft);
             setup.ReadOpeningFile();
-        }
-
-        void ReadOnLeaveOrEnter(TextBox box)
-        {
-            box.LostFocus += (_, _) => Read();
-            box.KeyDown += (_, e) =>
-            {
-                if (e.Key == Key.Enter)
-                {
-                    Read();
-                    e.Handled = true;
-                }
-            };
         }
 
         void Read()
@@ -290,17 +278,128 @@ sealed class NewGameWindow : Window
             showing = false;
         }
 
-        static void ShowText(TextBox box, string text)
+        Show();
+        setup.Changed += Show;
+        return [(label, kinds), (null, fenRow), (null, suiteRow), (null, suiteOptions), (null, bookRow), (null, bookPliesGroup), (null, problem)];
+    }
+
+    static (Control?, Control)[] AdjudicationEditor(GameSetup setup, double above)
+    {
+        var label = Label(GameSetup.AdjudicationLabel, above);
+
+        var draws = Check(GameSetup.DrawRuleLabel, GameSetup.DrawRuleName);
+        var drawFrom = Number(GameSetup.DrawRuleLabel, minimum: 0, maximum: 999, step: 1, width: 64);
+        var drawMoves = Number(GameSetup.DrawMovesName, minimum: 1, maximum: 999, step: 1, width: 64);
+        var drawCentipawns = Number(GameSetup.DrawCentipawnsName, minimum: 0, maximum: 9999, step: 5, width: 72);
+        var drawRow = Row(
+            Group(draws, drawFrom),
+            Group(Unit(GameSetup.ForUnit), drawMoves, Unit(GameSetup.RuleMovesUnit)),
+            Group(Unit(GameSetup.WithinUnit), drawCentipawns, Unit(GameSetup.CentipawnsUnit)));
+        drawRow.Margin = label.Margin;
+
+        var resigns = Check(GameSetup.ResignRuleLabel, GameSetup.ResignRuleName);
+        var resignMoves = Number(GameSetup.ResignMovesName, minimum: 1, maximum: 999, step: 1, width: 64);
+        var resignCentipawns = Number(GameSetup.ResignCentipawnsName, minimum: 0, maximum: 99_999, step: 50, width: 80);
+        var resignRow = Row(
+            Group(resigns, resignMoves, Unit(GameSetup.RuleMovesUnit)),
+            Group(Unit(GameSetup.BehindByUnit), resignCentipawns, Unit(GameSetup.CentipawnsUnit)));
+        resignRow.Margin = new Thickness(0, 6, 0, 0);
+
+        var bothAgree = Check(GameSetup.BothAgreeLabel, GameSetup.BothAgreeLabel);
+        bothAgree.Margin = new Thickness(0, 6, 0, 0);
+
+        var limits = Check(GameSetup.MoveLimitLabel, GameSetup.MoveLimitLabel);
+        var moveLimit = Number(GameSetup.MoveLimitMovesName, minimum: 1, maximum: 9999, step: 10, width: 72);
+        var limitRow = Group(limits, moveLimit, Unit(GameSetup.RuleMovesUnit));
+        limitRow.Margin = new Thickness(0, 6, 0, 0);
+
+        var tablebasePath = new TextBox { Width = TextWidth };
+        AutomationProperties.SetName(tablebasePath, GameSetup.TablebaseFolderName);
+        var browse = EnginesWindow.Browse(EnginesWindow.PathKind.Folder, path =>
         {
-            if (box.Text != text)
+            setup.EditAdjudication(setup.AdjudicationDraft with { TablebasePath = path });
+            setup.ReadTablebaseFolder();
+        });
+        AutomationProperties.SetName(browse, GameSetup.BrowseTablebaseLabel);
+        var tablebaseRow = Group(Unit(GameSetup.TablebaseFolderLabel), tablebasePath, browse);
+        tablebaseRow.Margin = new Thickness(0, 6, 0, 0);
+
+        var problem = new TextBlock { Name = "AdjudicationProblem", Classes = { NeatTheme.Problem }, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 6, 0, 0) };
+        Control[] rows = [label, drawRow, resignRow, bothAgree, limitRow, tablebaseRow];
+
+        var showing = false;
+        draws.IsCheckedChanged += (_, _) => Edit(draft => draft with { Draws = draws.IsChecked == true });
+        Bind(drawFrom, (draft, value) => draft with { Draw = draft.Draw with { FromMove = value } });
+        Bind(drawMoves, (draft, value) => draft with { Draw = draft.Draw with { MoveCount = value } });
+        Bind(drawCentipawns, (draft, value) => draft with { Draw = draft.Draw with { Centipawns = value } });
+        resigns.IsCheckedChanged += (_, _) => Edit(draft => draft with { Resigns = resigns.IsChecked == true });
+        Bind(resignMoves, (draft, value) => draft with { Resign = draft.Resign with { MoveCount = value } });
+        Bind(resignCentipawns, (draft, value) => draft with { Resign = draft.Resign with { Centipawns = value } });
+        bothAgree.IsCheckedChanged += (_, _) => Edit(draft => draft with { Resign = draft.Resign with { BothAgree = bothAgree.IsChecked == true } });
+        limits.IsCheckedChanged += (_, _) => Edit(draft => draft with { Limits = limits.IsChecked == true });
+        Bind(moveLimit, (draft, value) => draft with { MoveLimit = value });
+        tablebasePath.TextChanged += (_, _) => Edit(draft => draft with { TablebasePath = tablebasePath.Text ?? "" });
+        ReadOnLeaveOrEnter(tablebasePath, () =>
+        {
+            if (!showing)
             {
-                box.Text = text;
+                setup.ReadTablebaseFolder();
             }
+        });
+
+        void Bind(NumericUpDown field, Func<AdjudicationDraft, int, AdjudicationDraft> change)
+        {
+            field.ValueChanged += (_, e) => Edit(draft => e.NewValue is { } value ? change(draft, (int)value) : draft);
+            field.LostFocus += (_, _) => Show();
+        }
+
+        void Edit(Func<AdjudicationDraft, AdjudicationDraft> change)
+        {
+            if (!showing)
+            {
+                setup.EditAdjudication(change(setup.AdjudicationDraft));
+            }
+        }
+
+        void Show()
+        {
+            showing = true;
+            var draft = setup.AdjudicationDraft;
+            foreach (var row in rows)
+            {
+                row.IsVisible = setup.ShowsAdjudication;
+            }
+
+            draws.IsChecked = draft.Draws;
+            drawFrom.Value = draft.Draw.FromMove;
+            drawMoves.Value = draft.Draw.MoveCount;
+            drawCentipawns.Value = draft.Draw.Centipawns;
+            resigns.IsChecked = draft.Resigns;
+            resignMoves.Value = draft.Resign.MoveCount;
+            resignCentipawns.Value = draft.Resign.Centipawns;
+            bothAgree.IsChecked = draft.Resign.BothAgree;
+            limits.IsChecked = draft.Limits;
+            moveLimit.Value = draft.MoveLimit;
+            foreach (var field in (Control[])[drawFrom, drawMoves, drawCentipawns])
+            {
+                field.IsEnabled = draft.Draws;
+            }
+
+            foreach (var field in (Control[])[resignMoves, resignCentipawns, bothAgree])
+            {
+                field.IsEnabled = draft.Resigns;
+            }
+
+            moveLimit.IsEnabled = draft.Limits;
+            ShowText(tablebasePath, draft.TablebasePath);
+            problem.Text = setup.AdjudicationProblem;
+            problem.IsVisible = setup.AdjudicationProblem is not null;
+            showing = false;
         }
 
         Show();
         setup.Changed += Show;
-        return [(label, kinds), (null, fenRow), (null, suiteRow), (null, suiteOptions), (null, bookRow), (null, bookPliesGroup), (null, problem)];
+        return [(label, drawRow), (null, resignRow), (null, bothAgree), (null, limitRow), (null, tablebaseRow), (null, problem)];
     }
 
     static (Control?, Control)[] Editor(GameSetup setup, PlayerColor? editor, double above)
@@ -403,6 +502,34 @@ sealed class NewGameWindow : Window
         };
         AutomationProperties.SetName(number, name);
         return number;
+    }
+
+    static CheckBox Check(string text, string name)
+    {
+        var check = new CheckBox { Content = text, VerticalAlignment = VerticalAlignment.Center };
+        AutomationProperties.SetName(check, name);
+        return check;
+    }
+
+    static void ShowText(TextBox box, string text)
+    {
+        if (box.Text != text)
+        {
+            box.Text = text;
+        }
+    }
+
+    static void ReadOnLeaveOrEnter(TextBox box, Action read)
+    {
+        box.LostFocus += (_, _) => read();
+        box.KeyDown += (_, e) =>
+        {
+            if (e.Key == Key.Enter)
+            {
+                read();
+                e.Handled = true;
+            }
+        };
     }
 
     static StackPanel Group(params Control[] parts)

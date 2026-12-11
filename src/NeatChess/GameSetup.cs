@@ -2,6 +2,7 @@ using System.Collections.Immutable;
 using System.Diagnostics.CodeAnalysis;
 using ChessLite;
 using ChessLite.Parsing;
+using ChessLite.Syzygy;
 
 /// <summary>The kinds of time control a New Game time editor offers, in the order its picker lists them.</summary>
 enum ClockKind : byte
@@ -134,10 +135,49 @@ sealed record OpeningDraft(OpeningKind Kind, string Fen, string SuitePath, Suite
 }
 
 /// <summary>
+/// What the adjudication editor shows: whether each rule is on, and the values of every rule, so a rule keeps its values while it
+/// is off, as <see cref="OpeningDraft"/> does. <see cref="TablebasePath"/> is the folder the user typed or browsed to, and a blank
+/// one plays without tablebases.
+/// </summary>
+sealed record AdjudicationDraft(
+    bool Draws,
+    DrawAdjudication Draw,
+    bool Resigns,
+    ResignAdjudication Resign,
+    bool Limits,
+    int MoveLimit,
+    string TablebasePath)
+{
+    public static readonly AdjudicationDraft Fresh = new(
+        Draws: false,
+        new DrawAdjudication(fromMove: 40, moveCount: 8, centipawns: 10),
+        Resigns: false,
+        new ResignAdjudication(moveCount: 3, centipawns: 1000, bothAgree: true),
+        Limits: false,
+        MoveLimit: 200,
+        TablebasePath: "");
+
+    /// <summary>This draft showing <paramref name="adjudication"/>, with the values of the rules it leaves off kept as they were.</summary>
+    public AdjudicationDraft Showing(Adjudication adjudication) => new(
+        adjudication.Draw is not null,
+        adjudication.Draw ?? Draw,
+        adjudication.Resign is not null,
+        adjudication.Resign ?? Resign,
+        adjudication.MoveLimit is not null,
+        adjudication.MoveLimit ?? MoveLimit,
+        adjudication.Tablebase?.Folder ?? "");
+
+    /// <summary>The rules this draft turns on, judging by <paramref name="tablebase"/>.</summary>
+    public Adjudication Rules(TablebaseAdjudication? tablebase) =>
+        new(Draws ? Draw : null, Resigns ? Resign : null, Limits ? MoveLimit : null, tablebase);
+}
+
+/// <summary>
 /// The New Game dialog's model, as <see cref="EngineListEditor"/> is to the Engines dialog: what each side's picker offers, what
-/// it shows, each side's time control and the editors that set it, an engine side's pondering and limits, the opening editor, and
-/// every sentence the dialog shows. It never touches a game. Start hands back the <see cref="GameStart"/> from
-/// <see cref="TryBegin"/>, and the command seats <see cref="Players"/>, clocks and limits included, at it.
+/// it shows, each side's time control and the editors that set it, an engine side's pondering and limits, the opening editor, the
+/// adjudication editor, and every sentence the dialog shows. It never touches a game. Start hands back the <see cref="GameStart"/>
+/// from <see cref="TryBegin"/>, and the command seats <see cref="Players"/>, clocks and limits included, at it with
+/// <see cref="Adjudication"/>.
 /// </summary>
 /// <remarks>
 /// One shared time editor sets both sides until <see cref="SetOwnTimes"/> splits it into one for each side. An engine side never
@@ -170,6 +210,26 @@ sealed class GameSetup
     public const string BrowseBookLabel = "Browse for a book file";
     public const string BookFilesLabel = "Polyglot books";
     public const string BookPliesLabel = "Book plies";
+    public const string AdjudicationLabel = "Adjudication";
+    public const string DrawRuleLabel = "Draw from move";
+    public const string DrawRuleName = "Draw adjudication";
+    public const string DrawMovesName = "Draw moves";
+    public const string DrawCentipawnsName = "Draw centipawns";
+    public const string ResignRuleLabel = "Resign for";
+    public const string ResignRuleName = "Resign adjudication";
+    public const string ResignMovesName = "Resign moves";
+    public const string ResignCentipawnsName = "Resign centipawns";
+    public const string BothAgreeLabel = "Both engines must agree";
+    public const string MoveLimitLabel = "Move limit";
+    public const string MoveLimitMovesName = "Move limit moves";
+    public const string ForUnit = "for";
+    public const string WithinUnit = "within";
+    public const string BehindByUnit = "behind by";
+    public const string RuleMovesUnit = "moves";
+    public const string CentipawnsUnit = "cp";
+    public const string TablebaseFolderLabel = "Tablebases";
+    public const string TablebaseFolderName = "Tablebase folder";
+    public const string BrowseTablebaseLabel = "Browse for a tablebase folder";
 
     /// <summary>The clock a side gets when it becomes an engine with no limit: one second for each move.</summary>
     public static readonly TimeControl.Limited EnginePace = new TimeControl.PerMove(TimeSpan.FromSeconds(1));
@@ -187,21 +247,25 @@ sealed class GameSetup
     OpeningDraft _opening;
     SuiteRead? _suite;
     BookRead? _book;
+    AdjudicationDraft _adjudication;
+    TablebaseRead? _tablebase;
     readonly Opening _kept;
+    readonly TablebaseAdjudication? _keptTablebase;
     readonly Random _random;
 
     /// <summary>
-    /// Starts on <paramref name="current"/> and <paramref name="opening"/>, the game's players and opening, so starting at once is
-    /// a rematch that opens the same way, with each player's clock, pondering, and limits. The editors start split when the two
-    /// clocks differ. An engine shows as the list saves it now, so edits made since the last game apply. An engine that left the
-    /// list becomes a person on its clock. A suite the game's opening holds is read again only when its file changed. An in-order
-    /// suite then starts from its first entry, and otherwise carries on past the game's entry. A book the game's opening holds is
-    /// never read again.
+    /// Starts on <paramref name="current"/>, <paramref name="opening"/>, and <paramref name="adjudication"/>, the game's players,
+    /// opening, and rules, so starting at once is a rematch that opens and ends the same way, with each player's clock, pondering,
+    /// and limits. The editors start split when the two clocks differ. An engine shows as the list saves it now, so edits made
+    /// since the last game apply. An engine that left the list becomes a person on its clock. A suite the game's opening holds is
+    /// read again only when its file changed. An in-order suite then starts from its first entry, and otherwise carries on past the
+    /// game's entry. A book the game's opening holds is never read again, and nor are the game's tablebases.
     /// </summary>
     /// <param name="random">Where a suite drawn at random takes its chance from.</param>
-    public GameSetup(EngineList engines, Players current, Opening opening, Random random)
+    public GameSetup(EngineList engines, Players current, Opening opening, Adjudication adjudication, Random random)
     {
         _kept = opening;
+        _keptTablebase = adjudication.Tablebase;
         _random = random;
         Choices = [new Person(), .. engines.Entries.Select(entry => new EnginePlayer(entry, Ponders: false, EnginePace))];
         _players = new Players(Offered(current.White), Offered(current.Black));
@@ -210,13 +274,15 @@ sealed class GameSetup
         _shared = _white;
         _ownTimes = _players.Clock(PlayerColor.White) != _players.Clock(PlayerColor.Black);
         _opening = OpeningDraft.Fresh.Showing(opening);
+        _adjudication = AdjudicationDraft.Fresh.Showing(adjudication);
         ReadSuite();
         ReadBook();
+        ReadTablebase();
     }
 
     /// <summary>
-    /// Raised when a side's player, pondering, limits, or clock changes, an editor's draft changes, the editors split or join, or the
-    /// opening editor reads its file.
+    /// Raised when a side's player, pondering, limits, or clock changes, an editor's draft changes, the editors split or join, the
+    /// opening editor reads its file, or the adjudication editor reads its folder.
     /// </summary>
     public event Action? Changed;
 
@@ -244,7 +310,27 @@ sealed class GameSetup
     /// </summary>
     public string? OpeningProblem => Chosen.Problem;
 
-    public bool CanStart => TimeProblem is null && OpeningProblem is null;
+    /// <summary>
+    /// Whether the adjudication editor shows: while an engine plays a side. A game of people has no adjudication, so its rules wait
+    /// in the editor until an engine plays.
+    /// </summary>
+    public bool ShowsAdjudication => _players.White is EnginePlayer || _players.Black is EnginePlayer;
+
+    public AdjudicationDraft AdjudicationDraft => _adjudication;
+
+    /// <summary>
+    /// Why the adjudication editor keeps Start off: a tablebase folder that isn't there or holds no Syzygy tables. Null while no
+    /// engine plays, and while the folder waits to be read, because Start reads it first.
+    /// </summary>
+    public string? AdjudicationProblem => ShowsAdjudication && _tablebase?.DraftPath == TablebasePath ? _tablebase.Problem : null;
+
+    /// <summary>
+    /// The rules the game is judged by: those the adjudication editor turns on, or <see cref="Adjudication.None"/> while no engine
+    /// plays. Read it after <see cref="TryBegin"/>, which reads a tablebase folder that waits to be read.
+    /// </summary>
+    public Adjudication Adjudication => ShowsAdjudication ? _adjudication.Rules(ChosenTablebase) : Adjudication.None;
+
+    public bool CanStart => TimeProblem is null && OpeningProblem is null && AdjudicationProblem is null;
 
     /// <summary>Whether each side has its own time editor, instead of one shared editor for both.</summary>
     public bool OwnTimes => _ownTimes;
@@ -448,15 +534,43 @@ sealed class GameSetup
     }
 
     /// <summary>
-    /// Draws the start of the game from the opening the editor shows. A suite or book path waiting to be read is read first, and so
-    /// is a suite whose file changed since it was read. False, with <see cref="OpeningProblem"/> naming why, when the opening can't
-    /// start or the draw fails, and the dialog stays open.
+    /// Shows <paramref name="draft"/> in the adjudication editor. A tablebase folder it changes waits for
+    /// <see cref="ReadTablebaseFolder"/> or <see cref="TryBegin"/> to read it.
+    /// </summary>
+    /// <exception cref="ArgumentOutOfRangeException">The draft's move limit is zero or less.</exception>
+    public void EditAdjudication(AdjudicationDraft draft)
+    {
+        if (draft.MoveLimit <= 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(draft), draft.MoveLimit, "The move limit must be above zero.");
+        }
+
+        if (draft != _adjudication)
+        {
+            _adjudication = draft;
+            Changed?.Invoke();
+        }
+    }
+
+    /// <summary>Reads the tablebase folder the adjudication editor shows when its path changed since it was read.</summary>
+    public void ReadTablebaseFolder()
+    {
+        ReadTablebase();
+        Changed?.Invoke();
+    }
+
+    /// <summary>
+    /// Draws the start of the game from the opening the editor shows. A suite, book, or tablebase path waiting to be read is read
+    /// first, and so is a suite whose file changed since it was read. False, with <see cref="OpeningProblem"/> or
+    /// <see cref="AdjudicationProblem"/> naming why, when the opening or the tablebases can't start or the draw fails, and the
+    /// dialog stays open.
     /// </summary>
     public bool TryBegin([NotNullWhen(true)] out GameStart? start)
     {
         ReadSuite();
         ReadBook();
-        if (Chosen.Opening is not { } opening)
+        ReadTablebase();
+        if (Chosen.Opening is not { } opening || AdjudicationProblem is not null)
         {
             start = null;
             Changed?.Invoke();
@@ -534,6 +648,25 @@ sealed class GameSetup
             : new BookRead(path, Book: null, problem);
     }
 
+    string TablebasePath => _adjudication.TablebasePath.Trim();
+
+    TablebaseAdjudication? ChosenTablebase => _tablebase?.DraftPath == TablebasePath ? _tablebase.Tablebase : null;
+
+    void ReadTablebase()
+    {
+        var path = TablebasePath;
+        if (_tablebase?.DraftPath == path)
+        {
+            return;
+        }
+
+        _tablebase = path.Length == 0 ? null
+            : _keptTablebase is { } kept && kept.Folder == path ? new TablebaseRead(path, kept, Problem: null)
+            : !Directory.Exists(path) ? new TablebaseRead(path, Tablebase: null, "There's no folder at this path.")
+            : SyzygyTablebases.Load(path) is { MaxPieces: > 0 } tables ? new TablebaseRead(path, new TablebaseAdjudication(path, tables), Problem: null)
+            : new TablebaseRead(path, Tablebase: null, "This folder has no Syzygy tables.");
+    }
+
     IEnumerable<PlayerColor?> Editors => _ownTimes ? [PlayerColor.White, PlayerColor.Black] : [null];
 
     static PlayerColor[] Sides(PlayerColor? editor) => editor is { } side ? [side] : [PlayerColor.White, PlayerColor.Black];
@@ -607,4 +740,6 @@ sealed class GameSetup
     }
 
     sealed record BookRead(string DraftPath, PolyglotBook? Book, OpeningFileProblem? Problem);
+
+    sealed record TablebaseRead(string DraftPath, TablebaseAdjudication? Tablebase, string? Problem);
 }
