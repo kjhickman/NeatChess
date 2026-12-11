@@ -12,6 +12,9 @@ sealed class GameViewer
     const string FiftyMoveRule = "Fifty-move rule";
     const string OutOfTime = "Out of time";
     const string OutOfTimeDraw = "Out of time, no checkmate possible";
+    const string Adjudicated = "Adjudicated";
+    const string Tablebase = "Tablebase";
+    const string ResignThreshold = "Score below resign threshold";
     const string Drawn = "½-½";
 
     static readonly TimeSpan Tenth = TimeSpan.FromMilliseconds(100);
@@ -247,6 +250,18 @@ sealed class GameViewer
         { Reason: ResultReason.OutOfTime } when Game.SideToMove == PlayerColor.White =>
             new("Draw, White ran out of time and Black can't checkmate", new(Drawn, "Draw", OutOfTimeDraw)),
         { Reason: ResultReason.OutOfTime } => new("Draw, Black ran out of time and White can't checkmate", new(Drawn, "Draw", OutOfTimeDraw)),
+        { Reason: ResultReason.TablebaseAdjudication, Winner: PlayerColor.White } =>
+            new("Adjudicated by tablebase, White wins", new("1-0", Adjudicated, Tablebase)),
+        { Reason: ResultReason.TablebaseAdjudication, Winner: PlayerColor.Black } =>
+            new("Adjudicated by tablebase, Black wins", new("0-1", Adjudicated, Tablebase)),
+        { Reason: ResultReason.TablebaseAdjudication } => new("Draw by adjudication, tablebase", new(Drawn, Adjudicated, Tablebase)),
+        { Reason: ResultReason.ResignAdjudication, Winner: PlayerColor.White } =>
+            new("Black resigned by adjudication, White wins", new("1-0", Adjudicated, ResignThreshold)),
+        { Reason: ResultReason.ResignAdjudication } =>
+            new("White resigned by adjudication, Black wins", new("0-1", Adjudicated, ResignThreshold)),
+        { Reason: ResultReason.DrawAdjudication } =>
+            new("Draw by adjudication, engines agreed", new(Drawn, Adjudicated, "Engines agreed it is drawn")),
+        { Reason: ResultReason.MoveLimit } => new("Draw by adjudication, move limit", new(Drawn, Adjudicated, "Move limit")),
         _ => throw new InvalidOperationException($"No verdict for {Game.Result.Reason}."),
     };
 
