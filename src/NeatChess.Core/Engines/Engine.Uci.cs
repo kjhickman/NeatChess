@@ -2,14 +2,35 @@ using ChessLite.Movement;
 
 sealed partial class Engine
 {
-    sealed class UciDialect(EngineProcess process, bool ponders, EngineFeed? feed) : Dialect(process, feed)
+    sealed class UciConversation
     {
+        readonly bool _ponders;
         Ponder? _ponder;
         volatile Watched? _watched;
 
-        public override string Quit => Uci.Quit;
+        public UciConversation(EngineProcess process, bool ponders, EngineFeed? feed)
+        {
+            Process = process;
+            _ponders = ponders;
+            if (feed is not null)
+            {
+                HeardOnReadingThread = line =>
+                {
+                    if (ThinkingHeardOnReadingThread(line) is { } thinking)
+                    {
+                        feed.Report(thinking);
+                    }
+                };
+            }
+        }
 
-        public override async Task<EngineIdentity> HandshakeAsync(CancellationToken cancel)
+        public Action<string>? HeardOnReadingThread { get; }
+
+        public string Quit => Uci.Quit;
+
+        EngineProcess Process { get; }
+
+        public async Task<EngineIdentity> HandshakeAsync(CancellationToken cancel)
         {
             using var wait = Process.Wait(Process.Timeouts.Handshake, EngineFailure.NoHandshake, cancel);
             Process.Send(Uci.Hello);
@@ -35,11 +56,11 @@ sealed partial class Engine
             }
         }
 
-        public override IReadOnlyDictionary<string, string> OwnOptions(IReadOnlyDictionary<string, string>? values)
+        public IReadOnlyDictionary<string, string> OwnOptions(IReadOnlyDictionary<string, string>? values)
         {
             var owned = values?.Where(pair => !string.Equals(pair.Key, Uci.PonderOption, StringComparison.OrdinalIgnoreCase)).ToDictionary()
                 ?? new Dictionary<string, string>();
-            if (ponders)
+            if (_ponders)
             {
                 owned[Uci.PonderOption] = "true";
             }
@@ -47,7 +68,7 @@ sealed partial class Engine
             return owned;
         }
 
-        public override Task ConfigureAsync(IReadOnlyList<(EngineOption Option, string Value)> values, CancellationToken cancel)
+        public Task ConfigureAsync(IReadOnlyList<(EngineOption Option, string Value)> values, CancellationToken cancel)
         {
             foreach (var (option, value) in values)
             {
@@ -57,13 +78,13 @@ sealed partial class Engine
             return BarrierAsync(cancel);
         }
 
-        public override Task NewGameAsync()
+        public Task NewGameAsync()
         {
             Process.Send(Uci.NewGame);
             return BarrierAsync();
         }
 
-        public override async Task<EngineMove> SearchAsync(SearchRequest request, CancellationToken stop)
+        public async Task<EngineMove> SearchAsync(SearchRequest request, CancellationToken stop)
         {
             if (_ponder is Pondering { Line: var pondered } && pondered.Matches(request.Line))
             {
@@ -86,11 +107,11 @@ sealed partial class Engine
                 throw new EngineException(EngineFailure.IllegalMove, engineText: best.Move);
             }
 
-            _ponder = ponders ? Guess(request, move, best.Ponder) : null;
+            _ponder = _ponders ? Guess(request, move, best.Ponder) : null;
             return new EngineMove(move, final);
         }
 
-        public override async Task PonderAsync(SearchLimit limit)
+        public async Task PonderAsync(SearchLimit limit)
         {
             if (_ponder is not Guessed { Line: var guessed })
             {
@@ -105,7 +126,7 @@ sealed partial class Engine
             _ponder = new Pondering(guessed);
         }
 
-        public override async Task StopPonderingAsync()
+        public async Task StopPonderingAsync()
         {
             var pondering = _ponder is Pondering;
             _ponder = null;
@@ -115,7 +136,7 @@ sealed partial class Engine
             }
         }
 
-        protected override LiveThinking? ThinkingHeardOnReadingThread(string line) =>
+        LiveThinking? ThinkingHeardOnReadingThread(string line) =>
             _watched is not { } watched || Uci.Parse(line) is not UciMessage.Info { MultiPv: 1 } info ? null
                 : watched.ExpectedReply is { } expected ? watched.Line.ThinkingAfter(info.Thinking, expected)
                 : watched.Line.Thinking(info.Thinking);
