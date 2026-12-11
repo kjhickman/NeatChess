@@ -10,22 +10,12 @@ abstract record TournamentFormat
     {
     }
 
-    /// <summary>Whether an encounter must end with a winner, so a tied one plays on. Only <see cref="Knockout"/> eliminates.</summary>
     internal virtual bool Eliminates => false;
 
-    /// <summary>
-    /// The encounters of the whole tournament in schedule order, between entrants numbered 0 to <paramref name="entrants"/> - 1 as
-    /// <see cref="TournamentPlan.Entrants"/> lists them.
-    /// </summary>
     internal abstract ImmutableArray<Encounter> Encounters(int entrants);
 
-    /// <summary>
-    /// Whether the format can seat <paramref name="entrants"/> entrants. Every format can, but a gauntlet needs an entrant besides
-    /// its seeds.
-    /// </summary>
     internal virtual bool CanSeat(int entrants) => true;
 
-    /// <exception cref="ArgumentOutOfRangeException">The format can't seat <paramref name="entrants"/>, as <see cref="CanSeat"/> says.</exception>
     internal void Check(int entrants)
     {
         if (!CanSeat(entrants))
@@ -56,7 +46,6 @@ abstract record TournamentFormat
             .. Enumerable.Range(1, Rounds).SelectMany(round => Pairs(entrants).Select(pair => Meeting(round, pair.One, pair.Other))),
         ];
 
-        /// <summary>The pairs of entrants that meet in one round, in schedule order.</summary>
         private protected abstract IEnumerable<(int One, int Other)> Pairs(int entrants);
 
         static Encounter Meeting(int round, int one, int other)
@@ -104,7 +93,6 @@ abstract record TournamentFormat
             init => field = value > 0 ? value : throw new ArgumentOutOfRangeException(nameof(Seeds), value, null);
         } = 1;
 
-        /// <summary>Whether <see cref="Seeds"/> leaves an entrant for the seeds to meet.</summary>
         internal override bool CanSeat(int entrants) => Seeds < entrants;
 
         private protected override IEnumerable<(int One, int Other)> Pairs(int entrants)
@@ -170,10 +158,6 @@ abstract record TournamentFormat
             return encounters.ToImmutable();
         }
 
-        /// <summary>
-        /// The places of the first round from the top of the bracket down, a power of two of them. Each pair of neighbours meets, and
-        /// a null place gives its neighbour a bye.
-        /// </summary>
         static EncounterSide?[] Bracket(int entrants)
         {
             int[] seeds = [0];

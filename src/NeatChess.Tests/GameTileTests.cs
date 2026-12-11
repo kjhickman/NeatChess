@@ -9,7 +9,6 @@ public class GameTileTests
     static readonly TimeControl OneMinute = new TimeControl.Periods(TimeSpan.FromMinutes(1));
     static readonly TimeSpan TenSeconds = TimeSpan.FromSeconds(10);
 
-    /// <summary>Completes once <paramref name="side"/>'s clock runs. An engine's clock starts only once its engine searches.</summary>
     static Task ClockRuns(IReadOnlyChessGame game, PlayerColor side)
     {
         var running = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -26,7 +25,6 @@ public class GameTileTests
         }
     }
 
-    /// <summary>Where, from the center of <paramref name="move"/>'s destination, the head of an arrow drawn for it would be.</summary>
     static Point InsideTheArrowHead(string move)
     {
         var (from, to) = (BoardWindow.Center(move[..2]), BoardWindow.Center(move[2..4]));

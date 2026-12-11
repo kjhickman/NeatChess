@@ -54,10 +54,6 @@ sealed class StandingsPanel : Border
         }
     }
 
-    /// <summary>
-    /// One entrant's line, named for its place: its rank, its name, and its points, with the rest of its record under its name. Its
-    /// rank and points line up with every other line of the table.
-    /// </summary>
     sealed class StandingLine : Grid
     {
         readonly TextBlock _rank = Cell("Rank", NeatTheme.Figure);
@@ -250,7 +246,6 @@ sealed class ResultsList : Border
         }
     }
 
-    /// <summary>One game's line, named for its number, whose columns line up with every other line of the list.</summary>
     sealed class ResultLine : Grid
     {
         readonly TextBlock[] _cells =

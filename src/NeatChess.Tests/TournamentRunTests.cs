@@ -21,7 +21,6 @@ public class TournamentRunTests
 
     static EnginePlayer Fake(string name, params string[] script) => TestEngines.Player(name, FakeEngine.Launch(script));
 
-    /// <summary>An engine that thinks for a minute on a clock of an hour, so its game lasts until the test ends it.</summary>
     static EnginePlayer Slow(string name, FakeEngine.JournalFolder journals) =>
         Fake(name, [.. journals.Flags, "--think", "60000"]) with { Clock = AnHour };
 
@@ -628,7 +627,6 @@ public class TournamentRunTests
         }
     }
 
-    /// <summary>A clock that stands still and says when a lane starts to rest: when a timer due in the plan's wait is created.</summary>
     sealed class RestWatch(TimeSpan wait) : FakeTimeProvider
     {
         readonly TaskCompletionSource _laneRests = new(TaskCreationOptions.RunContinuationsAsynchronously);

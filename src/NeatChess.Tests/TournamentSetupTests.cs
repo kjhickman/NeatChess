@@ -31,7 +31,6 @@ public class TournamentSetupTests
     static TournamentPlan Begin(TournamentSetup setup) =>
         setup.TryBegin(out var plan) ? plan : throw new InvalidOperationException("The setup can't start.");
 
-    /// <summary>A setup whose every field differs from the defaults, with C moved to the top of the list.</summary>
     static TournamentSetup Tuned(EngineList engines)
     {
         var setup = Ready(engines, "A", "B", "C");

@@ -109,7 +109,6 @@ sealed class Schedule
     /// </summary>
     public int? WinnerOf(int encounter, ReadOnlySpan<TournamentGame> games) => Winners(games)[encounter];
 
-    /// <summary>What <see cref="WinnerOf"/> gives for each encounter of <see cref="Encounters"/>, from one pass over <paramref name="games"/>.</summary>
     internal ImmutableArray<int?> Winners(ReadOnlySpan<TournamentGame> games) =>
         [.. Stages(Tallies(games)).Select(stage => (stage as Stage.Closed)?.Winner)];
 
@@ -186,26 +185,15 @@ sealed class Schedule
         return new GameSlot(games.Length + 1, Encounters[ready.Encounter].Round, ready.Encounter, white, black, ready.Tiebreak);
     }
 
-    /// <summary>How one encounter stands, given the games started so far.</summary>
     abstract record Stage
     {
-        /// <summary>Its next game can start now, between entrants <see cref="First"/> and <see cref="Second"/>.</summary>
         public sealed record Ready(int Encounter, int First, int Second, bool Tiebreak) : Stage;
 
-        /// <summary>It waits on a result: a side isn't known yet, or its own games still run and may leave it tied.</summary>
         public sealed record Waiting : Stage;
 
-        /// <summary>
-        /// It starts no more games. In a knockout its games have ended and entrant <see cref="Winner"/> leads. In every other format
-        /// its games have started and it has no winner.
-        /// </summary>
         public sealed record Closed(int? Winner) : Stage;
     }
 
-    /// <summary>
-    /// The games of one encounter: how many started, how many ended, and how many more of them its lower-numbered entrant won than
-    /// its higher-numbered one.
-    /// </summary>
     readonly record struct Tally(int Started, int Ended, int LowerLead)
     {
         public bool AllEnded => Ended == Started;
