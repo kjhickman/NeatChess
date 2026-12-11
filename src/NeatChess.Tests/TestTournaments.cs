@@ -50,7 +50,9 @@ static class TestTournaments
         return games;
     }
 
-    public static GameResult LowerNumberWins(GameSlot slot) => slot.White < slot.Black ? WhiteWins : BlackWins;
+    public static GameResult WonBy(int entrant, GameSlot slot) => slot.White == entrant ? WhiteWins : BlackWins;
 
-    public static GameResult HigherNumberWins(GameSlot slot) => slot.White > slot.Black ? WhiteWins : BlackWins;
+    public static GameResult LowerNumberWins(GameSlot slot) => WonBy(Math.Min(slot.White, slot.Black), slot);
+
+    public static GameResult HigherNumberWins(GameSlot slot) => WonBy(Math.Max(slot.White, slot.Black), slot);
 }

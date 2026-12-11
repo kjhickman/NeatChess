@@ -109,7 +109,8 @@ sealed class Schedule
     /// </summary>
     public int? WinnerOf(int encounter, ReadOnlySpan<TournamentGame> games) => Winners(games)[encounter];
 
-    ImmutableArray<int?> Winners(ReadOnlySpan<TournamentGame> games) =>
+    /// <summary>What <see cref="WinnerOf"/> gives for each encounter of <see cref="Encounters"/>, from one pass over <paramref name="games"/>.</summary>
+    internal ImmutableArray<int?> Winners(ReadOnlySpan<TournamentGame> games) =>
         [.. Stages(Tallies(games)).Select(stage => (stage as Stage.Closed)?.Winner)];
 
     Tally[] Tallies(ReadOnlySpan<TournamentGame> games)
