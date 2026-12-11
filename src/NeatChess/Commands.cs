@@ -29,6 +29,9 @@ readonly struct Shortcut
 
     public static Shortcut Platform(Func<PlatformHotkeyConfiguration, List<KeyGesture>> pick) => new(pick);
 
+    /// <summary>A key with the same modifiers on every platform, such as Control+Tab, which macOS uses to move between tabs too.</summary>
+    public static Shortcut Exact(Key key, KeyModifiers modifiers) => new(_ => [new KeyGesture(key, modifiers)]);
+
     public bool Matches(KeyEventArgs e, PlatformHotkeyConfiguration hotkeys) => Gestures(hotkeys).Any(gesture => gesture.Matches(e));
 
     public KeyGesture? Display(PlatformHotkeyConfiguration hotkeys) => Gestures(hotkeys) is [var first, ..] ? first : null;
@@ -44,50 +47,45 @@ readonly struct Shortcut
 }
 
 /// <summary>
-/// What a command runs with besides its receiver. The receiver comes from the <see cref="CommandTarget"/> when the command runs, so a
-/// command never keeps a viewer or a desk of its own.
+/// What a command runs with besides its receiver. The receiver comes from the active tab when the command runs, so a command never
+/// keeps a viewer or a desk of its own.
 /// </summary>
-readonly record struct CommandContext(Window Window, EngineList Engines, Random Random, CommandPalette Palette, IFileDialogs Files)
+readonly record struct CommandContext(Window Window, TabList Tabs, EngineList Engines, Random Random, CommandPalette Palette, IFileDialogs Files)
 {
     public IClipboard? Clipboard => Window.Clipboard;
 }
 
 /// <summary>
-/// Where each command finds its receiver: the <see cref="GameViewer"/> of the game the window shows, which the commands that view a
-/// game act on, and the <see cref="GameDesk"/> that changes it, which the commands that change a game or its file act on.
-/// </summary>
-sealed record CommandTarget(GameViewer Focus, GameDesk Desk);
-
-/// <summary>
 /// One user action. Every surface derives from <see cref="Commands.All"/>: the key handler, the toolbar, the native menu, the More
-/// menu, the command palette, and every command button. A command acts on one receiver, which it finds in a
-/// <see cref="CommandTarget"/>. It <see cref="Reaches"/> a target that has its receiver, and it <see cref="CanRun"/> when it reaches
-/// the target and its own rule allows it now.
+/// menu, the command palette, and every command button. A command acts on one receiver, which it finds in the active
+/// <see cref="Tab"/>: the tab's <see cref="Tab.Focus"/>, its <see cref="Tab.Desk"/>, or the tab itself. It <see cref="Reaches"/> a tab
+/// that has its receiver, and it <see cref="CanRun"/> when it reaches the tab and its own rule allows it now. A new kind of tab only
+/// says what it has for each receiver, and every command follows.
 /// </summary>
 abstract record Command(string Title, Shortcut Shortcut, Icon? Icon, MenuSection Menu, ToolbarGroup Toolbar, bool InPalette)
 {
     /// <summary>Whether the command turns something on and off, so its menu items show a check mark.</summary>
     public abstract bool Toggles { get; }
 
-    public abstract bool Reaches(CommandTarget target);
+    public abstract bool Reaches(Tab tab);
 
-    public abstract bool CanRun(CommandTarget target);
+    public abstract bool CanRun(Tab tab);
 
-    /// <summary>Whether a command that turns something on and off is on in <paramref name="target"/>. False for every other command.</summary>
-    public abstract bool IsOn(CommandTarget target);
+    /// <summary>Whether a command that turns something on and off is on in <paramref name="tab"/>. False for every other command.</summary>
+    public abstract bool IsOn(Tab tab);
 
-    /// <summary>Runs the command on its receiver in <paramref name="target"/>, when it can run there.</summary>
-    public abstract Task Run(CommandTarget target, CommandContext context);
+    /// <summary>Runs the command on its receiver in <paramref name="tab"/>, when it can run there.</summary>
+    public abstract Task Run(Tab tab, CommandContext context);
 }
 
-/// <summary>A command whose receiver, a <typeparamref name="T"/>, it finds in a <see cref="CommandTarget"/> through <see cref="Receiver"/>.</summary>
+/// <summary>A command whose receiver, a <typeparamref name="T"/>, it finds in a <see cref="Tab"/> through <see cref="Receiver"/>.</summary>
 sealed record Command<T>(
     string Title,
     Shortcut Shortcut,
     Icon? Icon,
     MenuSection Menu,
     ToolbarGroup Toolbar,
-    Func<CommandTarget, T?> Receiver,
+    Func<Tab, T?> Receiver,
     Func<T, bool> CanRunOn,
     Func<CommandContext, T, Task> RunOn,
     Func<T, bool>? IsOnFor = null,
@@ -96,14 +94,14 @@ sealed record Command<T>(
 {
     public override bool Toggles => IsOnFor is not null;
 
-    public override bool Reaches(CommandTarget target) => Receiver(target) is not null;
+    public override bool Reaches(Tab tab) => Receiver(tab) is not null;
 
-    public override bool CanRun(CommandTarget target) => Receiver(target) is { } receiver && CanRunOn(receiver);
+    public override bool CanRun(Tab tab) => Receiver(tab) is { } receiver && CanRunOn(receiver);
 
-    public override bool IsOn(CommandTarget target) => IsOnFor is { } isOn && Receiver(target) is { } receiver && isOn(receiver);
+    public override bool IsOn(Tab tab) => IsOnFor is { } isOn && Receiver(tab) is { } receiver && isOn(receiver);
 
-    public override Task Run(CommandTarget target, CommandContext context) =>
-        Receiver(target) is { } receiver && CanRunOn(receiver) ? RunOn(context, receiver) : Task.CompletedTask;
+    public override Task Run(Tab tab, CommandContext context) =>
+        Receiver(tab) is { } receiver && CanRunOn(receiver) ? RunOn(context, receiver) : Task.CompletedTask;
 }
 
 static class Commands
@@ -162,6 +160,12 @@ static class Commands
             Always, ShowEngines),
         OnFocus("Engine Log…", Shortcut.Chord(Key.L), null, MenuSection.Engines, ToolbarGroup.None,
             Always, ShowEngineLog),
+        OnTab("Next Tab", Shortcut.Exact(Key.Tab, KeyModifiers.Control), null, MenuSection.None, ToolbarGroup.None,
+            Always, StepTabs(1), inPalette: false),
+        OnTab("Previous Tab", Shortcut.Exact(Key.Tab, KeyModifiers.Control | KeyModifiers.Shift), null, MenuSection.None, ToolbarGroup.None,
+            Always, StepTabs(-1), inPalette: false),
+        OnTab("Close Tab", Shortcut.Chord(Key.W), null, MenuSection.None, ToolbarGroup.None,
+            tab => tab.CanClose, CloseTab),
         First = OnFocus("First Move", Shortcut.Plain(Key.Home), Icon.ChevronsLeft, MenuSection.None, ToolbarGroup.None,
             viewer => viewer.Viewed > 0, Sync<GameViewer>(viewer => viewer.View(0))),
         Previous = OnFocus("Previous Move", Shortcut.Plain(Key.Left), Icon.ChevronLeft, MenuSection.None, ToolbarGroup.None,
@@ -174,20 +178,20 @@ static class Commands
             Always, (_, _) => Task.CompletedTask, inPalette: false),
     ];
 
-    /// <summary>A command that views the game the target shows. Its receiver reads the game and can't change it.</summary>
+    /// <summary>A command that views the game the active tab shows at full size. Its receiver reads the game and can't change it.</summary>
     static Command OnFocus(string title, Shortcut shortcut, Icon? icon, MenuSection menu, ToolbarGroup toolbar,
         Func<GameViewer, bool> canRun, Func<CommandContext, GameViewer, Task> run, Func<GameViewer, bool>? isOn = null) =>
-        new Command<GameViewer>(title, shortcut, icon, menu, toolbar, target => target.Focus, canRun, run, isOn);
+        new Command<GameViewer>(title, shortcut, icon, menu, toolbar, tab => tab.Focus, canRun, run, isOn);
 
-    /// <summary>A command that changes the game the user plays, or its file.</summary>
+    /// <summary>A command that changes the game the user plays in the active tab, or its file.</summary>
     static Command OnDesk(string title, Shortcut shortcut, Icon? icon, MenuSection menu, ToolbarGroup toolbar,
         Func<GameDesk, bool> canRun, Func<CommandContext, GameDesk, Task> run, Func<GameDesk, bool>? isOn = null) =>
-        new Command<GameDesk>(title, shortcut, icon, menu, toolbar, target => target.Desk, canRun, run, isOn);
+        new Command<GameDesk>(title, shortcut, icon, menu, toolbar, tab => tab.Desk, canRun, run, isOn);
 
-    /// <summary>A command on the target itself, whatever it holds.</summary>
+    /// <summary>A command on the active tab itself, whatever its kind.</summary>
     static Command OnTab(string title, Shortcut shortcut, Icon? icon, MenuSection menu, ToolbarGroup toolbar,
-        Func<CommandTarget, bool> canRun, Func<CommandContext, CommandTarget, Task> run, bool inPalette = true) =>
-        new Command<CommandTarget>(title, shortcut, icon, menu, toolbar, target => target, canRun, run, InPalette: inPalette);
+        Func<Tab, bool> canRun, Func<CommandContext, Tab, Task> run, bool inPalette = true) =>
+        new Command<Tab>(title, shortcut, icon, menu, toolbar, tab => tab, canRun, run, InPalette: inPalette);
 
     static bool Always<T>(T _) => true;
 
@@ -266,10 +270,10 @@ static class Commands
         }
     }
 
-    static Task ShowEngines(CommandContext context, CommandTarget _) =>
+    static Task ShowEngines(CommandContext context, Tab _) =>
         new EnginesWindow(new EngineListEditor(context.Engines)).ShowDialog(context.Window);
 
-    static Task ShowEngineLog(CommandContext context, GameViewer viewer)
+    static Task ShowEngineLog(CommandContext context, GameViewer _)
     {
         if (context.Window.OwnedWindows.OfType<EngineLogWindow>().FirstOrDefault() is { } open)
         {
@@ -277,87 +281,140 @@ static class Commands
         }
         else
         {
-            new EngineLogWindow(viewer).Show(context.Window);
+            new EngineLogWindow(context.Tabs).Show(context.Window);
         }
 
         return Task.CompletedTask;
     }
 
-    static Task TogglePalette(CommandContext context, CommandTarget _)
+    static Task TogglePalette(CommandContext context, Tab _)
     {
         context.Palette.Toggle();
         return Task.CompletedTask;
     }
+
+    static Func<CommandContext, Tab, Task> StepTabs(int steps) => (context, _) =>
+    {
+        context.Tabs.Step(steps);
+        return Task.CompletedTask;
+    };
+
+    static Task CloseTab(CommandContext context, Tab tab)
+    {
+        context.Tabs.Close(tab);
+        return Task.CompletedTask;
+    }
 }
 
+/// <summary>
+/// Binds every command in <see cref="Commands.All"/> once to the window. Each bound command reads the active tab of the window's
+/// <see cref="TabList"/> whenever a surface asks, and every surface follows it on each <see cref="TabList.Changed"/>: the toolbar
+/// shows only the buttons whose command reaches the active tab, the menus grey what can't run there, the palette lists what can,
+/// and the key handler runs the first command whose key matches and that reaches it.
+/// </summary>
+/// <remarks>
+/// Nothing here reads the active tab while it is built, because the window's first tab is built with these commands and opens
+/// after them. The one exception is <see cref="MenuBar"/>, which the window builds once its first tab is open.
+/// </remarks>
 sealed class CommandSet
 {
-    static readonly (string Title, MenuSection[] Sections)[] MenuBar =
+    static readonly (string Title, MenuSection[] Sections)[] Menus =
     [
         ("File", [MenuSection.File]),
         ("Edit", [MenuSection.Clipboard]),
         ("Game", [MenuSection.Game, MenuSection.Board, MenuSection.Result, MenuSection.Engines]),
     ];
 
+    readonly TabList _tabs;
     readonly CommandContext _context;
-    readonly Board _board;
     readonly PlatformHotkeyConfiguration _hotkeys;
     readonly Bound[] _bound;
     readonly Button _more;
     readonly List<Action> _checkMarks = [];
+    readonly List<(Border Capsule, (Button Tool, Bound Bound)[] Tools)> _capsules = [];
 
-    public CommandSet(Window window, GameViewer viewer, GameDesk desk, Board board, EngineList engines, Random random, IFileDialogs files)
+    public CommandSet(Window window, TabList tabs, EngineList engines, Random random, IFileDialogs files)
     {
-        Active = new CommandTarget(viewer, desk);
-        viewer.Changed += OnActiveChanged;
-        desk.Changed += OnActiveChanged;
-        _board = board;
+        _tabs = tabs;
         _hotkeys = Application.Current?.PlatformSettings?.HotkeyConfiguration
             ?? throw new InvalidOperationException("The platform has no hotkey configuration.");
         _bound = Array.ConvertAll(Commands.All, command => new Bound(this, command));
         Palette = new CommandPalette(_bound);
-        _context = new CommandContext(window, engines, random, Palette, files);
+        _context = new CommandContext(window, tabs, engines, random, Palette, files);
         _more = new Button { Content = Icons.Create(Icon.Ellipsis), Flyout = MoreMenu(), Classes = { NeatTheme.Tool } };
         AutomationProperties.SetName(_more, "More");
         ToolTip.SetTip(_more, "More");
         WindowDecorationProperties.SetElementRole(_more, WindowDecorationsElementRole.User);
         Toolbar = BuildToolbar();
 
-        NativeMenu.SetMenu(window, BuildNativeMenu());
+        tabs.Changed += OnTabsChanged;
         window.AddHandler(InputElement.KeyDownEvent, OnKeyDown, RoutingStrategies.Tunnel);
     }
-
-    event Action? ActiveChanged;
 
     public Control Toolbar { get; }
 
     public CommandPalette Palette { get; }
 
-    /// <summary>
-    /// Where every command finds its receiver, read each time a surface asks. The window shows one game, so it is always that game's
-    /// viewer and desk, and <see cref="ActiveChanged"/> is raised when either changes.
-    /// </summary>
-    CommandTarget Active { get; }
-
     public Button IconButton(Command command) => CommandButton(Find(command), label: null);
 
     public Button Button(Command command, string label) => CommandButton(Find(command), label);
 
+    /// <summary>
+    /// The native menu bar for the window. A native menu item asks its command whether it can run as soon as it is built, so the
+    /// window builds this once its first tab is open.
+    /// </summary>
+    public NativeMenu MenuBar()
+    {
+        var bar = new NativeMenu();
+        foreach (var (title, sections) in Menus)
+        {
+            var menu = new NativeMenu();
+            foreach (var section in Sections(sections))
+            {
+                if (menu.Items.Count > 0)
+                {
+                    menu.Items.Add(new NativeMenuItemSeparator());
+                }
+
+                foreach (var bound in section)
+                {
+                    var item = new NativeMenuItem(bound.Command.Title) { Command = bound, Gesture = bound.NativeGesture };
+                    if (bound.Command.Toggles)
+                    {
+                        item.ToggleType = MenuItemToggleType.CheckBox;
+                        ShowCheckMark(bound, on => item.IsChecked = on);
+                    }
+
+                    menu.Items.Add(item);
+                }
+            }
+
+            bar.Items.Add(new NativeMenuItem(title) { Menu = menu });
+        }
+
+        ShowCheckMarks();
+        return bar;
+    }
+
     Control BuildToolbar()
     {
-        var toolbar = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
+        var toolbar = new StackPanel { Name = "Toolbar", Orientation = Orientation.Horizontal, Spacing = 8 };
         foreach (var group in _bound.Where(bound => bound.Command.Toolbar != ToolbarGroup.None).GroupBy(bound => bound.Command.Toolbar).OrderBy(group => group.Key))
         {
             var tools = new StackPanel { Orientation = Orientation.Horizontal };
+            var buttons = new List<(Button Tool, Bound Bound)>();
             foreach (var bound in group)
             {
                 var tool = CommandButton(bound, label: null);
                 tool.Classes.Add(NeatTheme.Tool);
                 WindowDecorationProperties.SetElementRole(tool, WindowDecorationsElementRole.User);
                 tools.Children.Add(tool);
+                buttons.Add((tool, bound));
             }
 
-            toolbar.Children.Add(new Border { Classes = { NeatTheme.Capsule }, Child = tools });
+            var capsule = new Border { Classes = { NeatTheme.Capsule }, Child = tools };
+            _capsules.Add((capsule, [.. buttons]));
+            toolbar.Children.Add(capsule);
         }
 
         var more = new Border { Classes = { NeatTheme.Capsule }, Child = _more };
@@ -408,50 +465,26 @@ sealed class CommandSet
         return menu;
     }
 
-    NativeMenu BuildNativeMenu()
-    {
-        var bar = new NativeMenu();
-        foreach (var (title, sections) in MenuBar)
-        {
-            var menu = new NativeMenu();
-            foreach (var section in Sections(sections))
-            {
-                if (menu.Items.Count > 0)
-                {
-                    menu.Items.Add(new NativeMenuItemSeparator());
-                }
-
-                foreach (var bound in section)
-                {
-                    var item = new NativeMenuItem(bound.Command.Title) { Command = bound, Gesture = bound.NativeGesture };
-                    if (bound.Command.Toggles)
-                    {
-                        item.ToggleType = MenuItemToggleType.CheckBox;
-                        ShowCheckMark(bound, on => item.IsChecked = on);
-                    }
-
-                    menu.Items.Add(item);
-                }
-            }
-
-            bar.Items.Add(new NativeMenuItem(title) { Menu = menu });
-        }
-
-        return bar;
-    }
-
-    void ShowCheckMark(Bound bound, Action<bool> show)
-    {
-        void Show() => show(bound.IsOn);
-        Show();
-        _checkMarks.Add(Show);
-    }
+    void ShowCheckMark(Bound bound, Action<bool> show) => _checkMarks.Add(() => show(bound.IsOn));
 
     void ShowCheckMarks()
     {
         foreach (var show in _checkMarks)
         {
             show();
+        }
+    }
+
+    void ShowReachableTools()
+    {
+        foreach (var (capsule, tools) in _capsules)
+        {
+            foreach (var (tool, bound) in tools)
+            {
+                tool.IsVisible = bound.Reaches;
+            }
+
+            capsule.IsVisible = Array.Exists(tools, tool => tool.Tool.IsVisible);
         }
     }
 
@@ -479,30 +512,33 @@ sealed class CommandSet
         }
     }
 
-    void OnActiveChanged()
+    void OnTabsChanged()
     {
+        ShowReachableTools();
         ShowCheckMarks();
-        ActiveChanged?.Invoke();
     }
 
     async void Run(Command command)
     {
-        _board.Cancel();
-        await command.Run(Active, _context);
+        var tab = _tabs.Active;
+        tab.CancelInput();
+        await command.Run(tab, _context);
         ShowCheckMarks();
     }
 
     public sealed class Bound : ICommand
     {
+        readonly TabList _tabs;
         readonly CommandSet _owner;
 
         public Bound(CommandSet owner, Command command)
         {
             _owner = owner;
+            _tabs = owner._tabs;
             Command = command;
             Gesture = command.Shortcut.Display(owner._hotkeys);
             NativeGesture = command.Shortcut.Native(owner._hotkeys);
-            owner.ActiveChanged += () => CanExecuteChanged?.Invoke(this, EventArgs.Empty);
+            _tabs.Changed += () => CanExecuteChanged?.Invoke(this, EventArgs.Empty);
         }
 
         public Command Command { get; }
@@ -511,14 +547,14 @@ sealed class CommandSet
 
         public KeyGesture? NativeGesture { get; }
 
-        /// <summary>Whether the command's receiver is in the active target, even when the command can't run on it now.</summary>
-        public bool Reaches => Command.Reaches(_owner.Active);
+        /// <summary>Whether the command's receiver is in the active tab, even when the command can't run on it now.</summary>
+        public bool Reaches => Command.Reaches(_tabs.Active);
 
-        public bool IsOn => Command.IsOn(_owner.Active);
+        public bool IsOn => Command.IsOn(_tabs.Active);
 
         public event EventHandler? CanExecuteChanged;
 
-        public bool CanExecute(object? parameter) => Command.CanRun(_owner.Active);
+        public bool CanExecute(object? parameter) => Command.CanRun(_tabs.Active);
 
         public void Execute(object? parameter) => _owner.Run(Command);
     }

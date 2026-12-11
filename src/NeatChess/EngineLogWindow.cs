@@ -7,10 +7,10 @@ using Avalonia.Layout;
 using ChessLite;
 
 /// <summary>
-/// Shows the lines exchanged with each engine of the window's game, a tab for each engine. A line NeatChess sent opens with
-/// <c>&gt;</c>, and a line the engine wrote opens with <c>&lt;</c>. The rest of the row is the line as it crossed the pipe. Each
-/// tab holds what its engine's <see cref="EngineLog"/> holds, and follows a new game to its engines. A tab keeps its newest line
-/// in view until the user scrolls away from it.
+/// Shows the lines exchanged with each engine of the game the window's active tab shows, a tab for each engine. A line NeatChess
+/// sent opens with <c>&gt;</c>, and a line the engine wrote opens with <c>&lt;</c>. The rest of the row is the line as it crossed
+/// the pipe. Each tab holds what its engine's <see cref="EngineLog"/> holds, and follows a new game, or another tab of the window,
+/// to its engines. A tab keeps its newest line in view until the user scrolls away from it.
 /// </summary>
 /// <remarks>
 /// The engines append lines on their own threads. The window reads them through a <see cref="FrameGate"/>, so it adds rows on
@@ -19,18 +19,18 @@ using ChessLite;
 sealed class EngineLogWindow : Window
 {
     const string NoEngine = "This game has no engine.";
+    const string NoGame = "No game is open.";
     const string SentMark = "> ";
     const string ReceivedMark = "< ";
 
     static readonly PlayerColor[] Sides = [PlayerColor.White, PlayerColor.Black];
 
-    readonly GameViewer _viewer;
+    readonly TabList _windowTabs;
     readonly FrameGate _gate;
     readonly TabControl _tabs = new() { Name = "Engines" };
     readonly TextBlock _empty = new()
     {
         Name = "Empty",
-        Text = NoEngine,
         Classes = { NeatTheme.Caption },
         HorizontalAlignment = HorizontalAlignment.Center,
         VerticalAlignment = VerticalAlignment.Center,
@@ -39,9 +39,9 @@ sealed class EngineLogWindow : Window
     readonly Button _copy = new() { Content = "Copy", Classes = { NeatTheme.Secondary }, HorizontalAlignment = HorizontalAlignment.Right };
     Page[] _pages = [];
 
-    public EngineLogWindow(GameViewer viewer)
+    public EngineLogWindow(TabList tabs)
     {
-        _viewer = viewer;
+        _windowTabs = tabs;
         _gate = new FrameGate(RequestAnimationFrame, ShowNewLines);
         Title = "Engine Log";
         Width = 760;
@@ -66,10 +66,10 @@ sealed class EngineLogWindow : Window
         layout.Children.AddRange([_copy, lines]);
         Content = new Border { Classes = { NeatTheme.Canvas }, Child = layout };
 
-        viewer.Changed += ShowEngines;
+        tabs.Changed += ShowEngines;
         Closed += (_, _) =>
         {
-            viewer.Changed -= ShowEngines;
+            tabs.Changed -= ShowEngines;
             _gate.Stop();
             Forget(_pages);
         };
@@ -80,19 +80,20 @@ sealed class EngineLogWindow : Window
 
     void ShowEngines()
     {
-        var engines = new List<(PlayerColor Side, EngineFeed Feed)>();
+        var viewer = _windowTabs.Active.Focus;
+        var engines = new List<(string Title, EngineFeed Feed)>();
         foreach (var side in Sides)
         {
-            if (_viewer.Seats.Feed(side) is { } feed)
+            if (viewer?.Seats.Feed(side) is { } feed)
             {
-                engines.Add((side, feed));
+                engines.Add((TabTitle(viewer, side), feed));
             }
         }
 
         if (!_pages.Select(page => page.Feed).SequenceEqual(engines.Select(engine => engine.Feed)))
         {
             Forget(_pages);
-            _pages = [.. engines.Select(engine => new Page(TabTitle(engine.Side), engine.Feed, _gate))];
+            _pages = [.. engines.Select(engine => new Page(engine.Title, engine.Feed, _gate))];
             _tabs.ItemsSource = _pages.Select(page => new TabItem { Header = page.Title, Content = page.List }).ToArray();
             _tabs.SelectedIndex = _pages.Length > 0 ? 0 : -1;
             ShowNewLines();
@@ -100,6 +101,7 @@ sealed class EngineLogWindow : Window
 
         _tabs.IsVisible = _copy.IsVisible = _pages.Length > 0;
         _empty.IsVisible = _pages.Length == 0;
+        _empty.Text = viewer is null ? NoGame : NoEngine;
     }
 
     void ShowNewLines()
@@ -110,7 +112,7 @@ sealed class EngineLogWindow : Window
         }
     }
 
-    string TabTitle(PlayerColor side) => $"{(side == PlayerColor.White ? "White" : "Black")} · {_viewer.PlayerName(side)}";
+    static string TabTitle(GameViewer viewer, PlayerColor side) => $"{(side == PlayerColor.White ? "White" : "Black")} · {viewer.PlayerName(side)}";
 
     static void Forget(Page[] pages)
     {

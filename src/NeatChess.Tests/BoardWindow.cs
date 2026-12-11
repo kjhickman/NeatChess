@@ -25,12 +25,12 @@ sealed class BoardWindow : IDisposable
     {
         _window = window;
         _time = time;
-        window.Viewer.Changed += () => ViewerChanges++;
+        window.GameTab.Focus.Changed += () => ViewerChanges++;
     }
 
-    public GameViewer Viewer => _window.Viewer;
+    public GameViewer Viewer => _window.GameTab.Focus;
 
-    public GameDesk Desk => _window.Desk;
+    public GameDesk Desk => _window.GameTab.Desk;
 
     public int ViewerChanges { get; private set; }
 
@@ -40,7 +40,7 @@ sealed class BoardWindow : IDisposable
 
     public Board Board => _window.GetVisualDescendants().OfType<Board>().Single();
 
-    public bool Flipped => _window.Viewer.Bottom == PlayerColor.Black;
+    public bool Flipped => Viewer.Bottom == PlayerColor.Black;
 
     public bool ReviewBarVisible => Named<Control>("Review").IsEffectivelyVisible;
 
@@ -60,10 +60,34 @@ sealed class BoardWindow : IDisposable
 
     public string? Notice => Named<Control>("Toast").IsEffectivelyVisible ? Named<TextBlock>("Notice").Text : null;
 
+    public bool TabStripVisible => Named<Control>("TabStrip").IsEffectivelyVisible;
+
+    /// <summary>Each header in the tab strip, in strip order, by accessible name.</summary>
+    public string[] TabHeaders =>
+        [.. Named<Control>("TabStrip").GetVisualDescendants().OfType<ToggleButton>().Select(header => AutomationProperties.GetName(header) ?? "")];
+
+    public string ActiveTab => _window.Tabs.Active.Header;
+
+    /// <summary>The accessible name of each toolbar button the title bar shows, left to right.</summary>
+    public string[] Tools =>
+        [.. Named<Control>("Toolbar").GetVisualDescendants().OfType<Button>()
+            .Where(button => button.IsEffectivelyVisible)
+            .Select(button => AutomationProperties.GetName(button) ?? "")];
+
+    /// <summary>The More menu's items, in order, without its separators.</summary>
+    public string[] MoreMenu => [.. ((MenuFlyout)Tool("More").Flyout!).Items.OfType<MenuItem>().Select(item => (string)item.Header!)];
+
+    /// <summary>Each menu of the native menu bar as its title, then its items in order, without separators.</summary>
+    public string[] MenuBar =>
+    [
+        .. (NativeMenu.GetMenu(_window)?.Items ?? []).OfType<NativeMenuItem>().Select(menu =>
+            $"{menu.Header}: {string.Join(", ", menu.Menu!.Items.OfType<NativeMenuItem>().Where(item => item is not NativeMenuItemSeparator).Select(item => item.Header))}"),
+    ];
+
     public bool ThinkingPanelVisible => Named<Control>("Thinking").IsEffectivelyVisible;
 
     /// <summary>How many times an engine's new thinking has made the window read it. The window does that at most once a frame.</summary>
-    public int ThinkingUpdates => _window.Viewer.ThinkingUpdates;
+    public int ThinkingUpdates => Viewer.ThinkingUpdates;
 
     /// <summary>What the thinking panel shows for <paramref name="side"/>, "White" or "Black", or null when it shows no block for it.</summary>
     public ThinkingText? Thinking(string side) => Named<Control>($"{side}Thinking") is { IsEffectivelyVisible: true } block
@@ -75,7 +99,7 @@ sealed class BoardWindow : IDisposable
     public bool GraphVisible => Graph.IsEffectivelyVisible;
 
     /// <summary>The ply each point of the evaluation graph stands for, left to right.</summary>
-    public int[] GraphPlies => [.. _window.Viewer.Evaluations.ToArray().Select(point => point.Ply)];
+    public int[] GraphPlies => [.. Viewer.Evaluations.ToArray().Select(point => point.Ply)];
 
     public string? ThinkingEngine(string side) =>
         Named<Control>($"{side}Thinking") is { IsEffectivelyVisible: true } block ? Shown(block, "Engine") : null;
@@ -204,6 +228,19 @@ sealed class BoardWindow : IDisposable
 
     public void TogglePalette() => Type(Key.K, Hotkeys.CommandModifiers);
 
+    public void NextTab() => Type(Key.Tab, KeyModifiers.Control);
+
+    public void PreviousTab() => Type(Key.Tab, KeyModifiers.Control | KeyModifiers.Shift);
+
+    public void CloseTab() => Type(Key.W, Hotkeys.CommandModifiers);
+
+    /// <summary>Opens <paramref name="tab"/> beside the window's game tab, as New Tournament… will.</summary>
+    public void OpenTab(Tab tab) => Settle(() => _window.Tabs.Open(tab));
+
+    public void SwitchTo(string header) => ClickAt(Labelled<ToggleButton>(header));
+
+    public void ClickClose(string header) => ClickAt(Labelled<Button>($"Close {header}"));
+
     public bool PaletteOpen => Labelled<TextBox>("Search Commands").IsEffectivelyVisible;
 
     public bool SearchFocused => _window.FocusManager?.GetFocusedElement() == Labelled<TextBox>("Search Commands");
@@ -236,7 +273,7 @@ sealed class BoardWindow : IDisposable
 
     public async Task EnginesSettled(TimeSpan? patience = null)
     {
-        await _window.Viewer.Seats.Settled.WaitAsync(patience ?? FakeEngine.Patience);
+        await Viewer.Seats.Settled.WaitAsync(patience ?? FakeEngine.Patience);
         RunFrame();
     }
 
@@ -258,7 +295,7 @@ sealed class BoardWindow : IDisposable
         RunFrame();
     }
 
-    public EngineFeed Feed(string side) => _window.Viewer.Seats.Feed(Enum.Parse<PlayerColor>(side))
+    public EngineFeed Feed(string side) => Viewer.Seats.Feed(Enum.Parse<PlayerColor>(side))
         ?? throw new InvalidOperationException($"No engine plays {side}.");
 
     public void Paste() => Type(Hotkeys.Paste[0].Key, Hotkeys.Paste[0].KeyModifiers);
@@ -300,7 +337,7 @@ sealed class BoardWindow : IDisposable
     public void ClickGraphPoint(int index)
     {
         var graph = Graph;
-        var at = graph.TranslatePoint(graph.Center(_window.Viewer.Evaluations[index]), _window)
+        var at = graph.TranslatePoint(graph.Center(Viewer.Evaluations[index]), _window)
             ?? throw new InvalidOperationException("The evaluation graph is not in the window.");
         Settle(() => _window.MouseDown(at, MouseButton.Left));
         Settle(() => _window.MouseUp(at, MouseButton.Left));

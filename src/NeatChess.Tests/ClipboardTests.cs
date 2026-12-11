@@ -222,6 +222,22 @@ public class ClipboardTests
     }
 
     [Test]
+    public async Task Paste_Garbage_ShowsNotice_FlipClearsIt()
+    {
+        using var board = await OpenWithClipboard("hello");
+
+        board.Paste();
+        var notice = board.Notice;
+        board.Flip();
+
+        using (Assert.Multiple())
+        {
+            await Assert.That(notice).IsEqualTo(NoGame);
+            await Assert.That(board.Notice).IsNull();
+        }
+    }
+
+    [Test]
     public async Task Paste_Blank_ShowsNoticeKeepsGame()
     {
         using var board = await OpenWithClipboard(" \n\t ");

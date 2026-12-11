@@ -144,6 +144,27 @@ public class EngineLogWindowTests
     }
 
     [Test]
+    public async Task Log_FollowsTheActiveTab()
+    {
+        using var folder = new TestFolder();
+        using var board = AgainstBlack(folder, FakeEngine.Launch());
+        board.Play("e2e4");
+        await board.EnginesSettled();
+        var log = EngineLogView.Open(board);
+
+        board.OpenTab(new TestTab("Round robin"));
+        var elsewhere = (log.EmptyText, log.ShowsTabs, log.ShowsButton("Copy"));
+        board.SwitchTo("Game");
+
+        using (Assert.Multiple())
+        {
+            await Assert.That(elsewhere).IsEqualTo(("No game is open.", false, false));
+            await Assert.That(log.Tabs).IsEquivalentTo(["Black · Fake"], CollectionOrdering.Matching);
+            await Assert.That(log.Lines).Contains("> position startpos moves e2e4");
+        }
+    }
+
+    [Test]
     public async Task Log_GameWithNoEngine_ShowsOnlyThatItHasNone()
     {
         using var board = BoardWindow.Open();

@@ -7,16 +7,26 @@ using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Threading;
 
+/// <summary>
+/// The app's window: the title bar with the heading and the toolbar, the active tab's content under it, the toast, and the command
+/// palette over everything. It shows whatever its <see cref="TabList"/>'s active tab is, and its first tab, its
+/// <see cref="GameTab"/>, opens with it.
+/// </summary>
+/// <remarks>
+/// The heading has two lines. The first is the window's title while it has one tab, and the <see cref="TabStrip"/> once it has two
+/// or more. The second is the active tab's status. The toast shows the active tab's notice when that tab raises a change, and a
+/// switch to another tab hides it, so one tab's notice never shows over another.
+/// </remarks>
 sealed class ChessWindow : Window
 {
     static readonly TimeSpan ToastLifetime = TimeSpan.FromSeconds(4);
 
-    readonly GameViewer _viewer;
-    readonly GameDesk _desk;
     readonly TextBlock _status = new() { Name = "Status", Classes = { NeatTheme.Subtitle } };
     readonly TextBlock _notice = new() { Name = "Notice" };
-    readonly Border _toast = new() { Name = "Toast", Classes = { NeatTheme.Toast }, IsHitTestVisible = false };
+    readonly Border _toast = new() { Name = "Toast", Classes = { NeatTheme.Toast }, IsHitTestVisible = false, IsVisible = false };
     readonly DispatcherTimer _toastTimer = new() { Interval = ToastLifetime };
+    readonly Border _content = new();
+    Tab _shown;
 
     /// <param name="settings">The settings the window reads and sets, such as the file finished games are appended to.</param>
     /// <param name="time">Where the game's clocks take the time from, <see cref="TimeProvider.System"/> by default.</param>
@@ -41,16 +51,16 @@ sealed class ChessWindow : Window
         Background = Brushes.Transparent;
 
         var chance = random ?? Random.Shared;
-        var game = new ChessGame(time);
-        var seats = new EngineSeats(game, random: chance);
-        _viewer = new GameViewer(game, seats, RequestAnimationFrame);
-        _desk = new GameDesk(game, _viewer, settings);
-        var board = new Board(_viewer, _desk);
-        var commands = new CommandSet(this, _viewer, _desk, board, engines, chance, files ?? new FileDialogs());
-        var canvas = new Border { Classes = { NeatTheme.Canvas } };
-        var sidebar = new Sidebar(_viewer, commands) { Padding = new Thickness(14, chrome.TitleBarHeight, 14, 14) };
+        Tabs = new TabList();
+        var commands = new CommandSet(this, Tabs, engines, chance, files ?? new FileDialogs());
+        GameTab = new GameTab(new TabFrame(commands, RequestAnimationFrame, chrome.TitleBarHeight, time ?? TimeProvider.System, chance, settings));
+        Tabs.Open(GameTab);
+        NativeMenu.SetMenu(this, commands.MenuBar());
+        _shown = GameTab;
+        _shown.Changed += ShowNotice;
+        _content.Child = _shown.Content;
+
         var titleBar = TitleBar(chrome, commands.Toolbar);
-        var result = new ResultCard(_viewer, commands, board);
         _toast.Child = _notice;
         _toast.HorizontalAlignment = HorizontalAlignment.Center;
         _toast.VerticalAlignment = VerticalAlignment.Bottom;
@@ -59,9 +69,7 @@ sealed class ChessWindow : Window
         Closed += (_, _) =>
         {
             _toastTimer.Stop();
-            _viewer.Dispose();
-            game.Dispose();
-            seats.DisposeAsync().AsTask().Wait();
+            Tabs.DisposeAsync().AsTask().Wait();
         };
 
         var layout = new Grid
@@ -69,26 +77,23 @@ sealed class ChessWindow : Window
             ColumnDefinitions = { new ColumnDefinition(GridLength.Star), new ColumnDefinition(NeatTheme.SidebarWidth, GridUnitType.Pixel) },
             RowDefinitions = { new RowDefinition(chrome.TitleBarHeight, GridUnitType.Pixel), new RowDefinition(GridLength.Star) },
         };
-        Grid.SetRowSpan(canvas, 2);
-        Grid.SetColumn(sidebar, 1);
-        Grid.SetRowSpan(sidebar, 2);
-        Grid.SetRow(board, 1);
-        Grid.SetRow(result, 1);
+        Grid.SetRowSpan(_content, 2);
+        Grid.SetColumnSpan(_content, 2);
         Grid.SetColumnSpan(titleBar, 2);
         Grid.SetRowSpan(_toast, 2);
         Grid.SetRowSpan(commands.Palette, 2);
         Grid.SetColumnSpan(commands.Palette, 2);
-        layout.Children.AddRange([canvas, sidebar, board, result, titleBar, _toast, commands.Palette]);
+        layout.Children.AddRange([_content, titleBar, _toast, commands.Palette]);
         Content = layout;
 
-        _viewer.Changed += Refresh;
-        _desk.Changed += Refresh;
+        Tabs.Changed += Refresh;
         Refresh();
     }
 
-    public GameViewer Viewer => _viewer;
+    public TabList Tabs { get; }
 
-    public GameDesk Desk => _desk;
+    /// <summary>The window's first tab, which the user plays in. It can't be closed.</summary>
+    public GameTab GameTab { get; }
 
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
@@ -101,8 +106,11 @@ sealed class ChessWindow : Window
 
     Border TitleBar(Chrome chrome, Control tools)
     {
+        var strip = new TabStrip(Tabs);
+        var title = new TextBlock { Text = Title, Classes = { NeatTheme.Title } };
+        title.Bind(IsVisibleProperty, strip.GetObservable(IsVisibleProperty, stripShows => chrome.Extends && !stripShows));
         var heading = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
-        heading.Children.AddRange([new TextBlock { Text = Title, Classes = { NeatTheme.Title }, IsVisible = chrome.Extends }, _status]);
+        heading.Children.AddRange([title, strip, _status]);
         tools.HorizontalAlignment = HorizontalAlignment.Right;
         tools.VerticalAlignment = VerticalAlignment.Center;
 
@@ -116,9 +124,19 @@ sealed class ChessWindow : Window
 
     void Refresh()
     {
-        _status.Text = _viewer.Status;
-        ShowToast(_desk.Notice);
+        if (Tabs.Active != _shown)
+        {
+            _shown.Changed -= ShowNotice;
+            _shown = Tabs.Active;
+            _shown.Changed += ShowNotice;
+            _content.Child = _shown.Content;
+            HideToast();
+        }
+
+        _status.Text = _shown.Status;
     }
+
+    void ShowNotice() => ShowToast(_shown.Notice);
 
     void ShowToast(string? notice)
     {
