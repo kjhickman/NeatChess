@@ -179,7 +179,7 @@ sealed class TournamentRun : IAsyncDisposable
                         return;
                     }
 
-                    if (!TryOpen(slot, out var opening, out var problem))
+                    if (!TryDrawOpening(slot, out var opening, out var problem))
                     {
                         Finish(new TournamentEnd.OpeningNotDrawn(problem));
                         return;
@@ -202,7 +202,7 @@ sealed class TournamentRun : IAsyncDisposable
         }
     }
 
-    bool TryOpen(GameSlot slot, [NotNullWhen(true)] out OpeningDraw? opening, out OpeningFileProblem problem)
+    bool TryDrawOpening(GameSlot slot, [NotNullWhen(true)] out OpeningDraw? opening, out OpeningFileProblem problem)
     {
         problem = default;
         if (_repeated is null || (slot.Number - 1) % Plan.OpeningRepeats == 0)
@@ -229,7 +229,7 @@ sealed class TournamentRun : IAsyncDisposable
         _games = _games.Add(new(slot, Result: null));
         if (game.IsOver)
         {
-            var wrote = Record(slot, game);
+            var wrote = RecordAndAppend(slot, game);
             game.Dispose();
             Clear(lane, Task.CompletedTask);
             if (!wrote)
@@ -240,7 +240,7 @@ sealed class TournamentRun : IAsyncDisposable
         }
         else
         {
-            var table = new Table(this, lane, slot, game, new EngineSeats(game, _timeouts, new Random(opening.Seed)));
+            var table = new Table(this, lane, slot, game, new EngineSeats(game, _timeouts, new Random(opening.BookSeed)));
             _lanes[lane] = new LaneState.Playing(table);
             Lanes = Lanes.SetItem(lane, table.Live);
         }
@@ -264,7 +264,7 @@ sealed class TournamentRun : IAsyncDisposable
         }
 
         var number = table.Live.Slot.Number;
-        var wrote = Record(table.Live.Slot, table.Game);
+        var wrote = RecordAndAppend(table.Live.Slot, table.Game);
         Clear(table.Lane, Retire(table));
         if (!wrote)
         {
@@ -283,7 +283,7 @@ sealed class TournamentRun : IAsyncDisposable
 
     bool IsPlaying(Table table) => _lanes[table.Lane] is LaneState.Playing playing && playing.Table == table;
 
-    bool Record(GameSlot slot, ChessGame game)
+    bool RecordAndAppend(GameSlot slot, ChessGame game)
     {
         if (game.Result is { } result)
         {
@@ -358,7 +358,7 @@ sealed class TournamentRun : IAsyncDisposable
             switch (_lanes[lane])
             {
                 case LaneState.Playing { Table: var table }:
-                    Record(table.Live.Slot, table.Game);
+                    RecordAndAppend(table.Live.Slot, table.Game);
                     Retire(table);
                     break;
                 case LaneState.Resting { Rest: var rest }:
@@ -377,7 +377,7 @@ sealed class TournamentRun : IAsyncDisposable
         Changed?.Invoke();
     }
 
-    sealed record OpeningDraw(GameStart Start, int Seed);
+    sealed record OpeningDraw(GameStart Start, int BookSeed);
 
     abstract record LaneState
     {
