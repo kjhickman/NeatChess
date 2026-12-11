@@ -5,8 +5,6 @@ namespace NeatChess.Tests;
 
 public class EngineTroubleTests
 {
-    const string BlackToMove = "4k3/8/8/8/8/8/4P3/4K3 b - - 0 12";
-
     static async Task<string> ViewerStatusAfterOneMove(EngineLaunch engine, EngineTimeouts timeouts)
     {
         var game = new ChessGame(new FakeTimeProvider());
@@ -24,7 +22,7 @@ public class EngineTroubleTests
     public async Task EngineFailsOnItsTurn_StatusSaysWhyUntilTheGameChanges(string script, string sentence)
     {
         using var folder = new TestFolder();
-        using var board = BoardWindow.Open(TestEngines.List(folder, ("Fake", FakeEngine.Launch("uci", script.Split(' ')))));
+        using var board = BoardWindow.Open(TestEngines.List(folder, ("Fake", FakeEngine.Launch(script.Split(' ')))));
         board.NewGame().Choose("Black", "Fake").Start();
 
         board.Play("e2e4");
@@ -55,24 +53,10 @@ public class EngineTroubleTests
     }
 
     [Test]
-    public async Task EngineCannotSetUpAPastedPosition_StatusSaysSo()
-    {
-        using var folder = new TestFolder();
-        using var board = BoardWindow.Open(TestEngines.List(folder, ("Fake", FakeEngine.Launch("xboard", "--no-setboard"))));
-        board.NewGame().Choose("Black", "Fake").Start();
-        await board.SetClipboard(BlackToMove);
-
-        board.Paste();
-        await board.EnginesSettled();
-
-        await Assert.That(board.Status).IsEqualTo("Fake can't play this position");
-    }
-
-    [Test]
     public async Task EngineNeverAnswersTheHandshake_StatusSaysItCouldNotStart()
     {
         var status = await ViewerStatusAfterOneMove(
-            FakeEngine.Launch("uci", "--mute"),
+            FakeEngine.Launch("--mute"),
             FakeEngine.Timeouts with { Handshake = TimeSpan.FromMilliseconds(300) });
 
         await Assert.That(status).IsEqualTo("Couldn't start Fake");
@@ -82,7 +66,7 @@ public class EngineTroubleTests
     public async Task EngineIgnoresStopPastItsTime_StatusSaysItStoppedResponding()
     {
         var status = await ViewerStatusAfterOneMove(
-            FakeEngine.Launch("uci", "--think", "60000", "--ignore-stop"),
+            FakeEngine.Launch("--think", "60000", "--ignore-stop"),
             FakeEngine.Timeouts with { Stop = TimeSpan.FromMilliseconds(300), SearchGrace = TimeSpan.FromMilliseconds(100) });
 
         await Assert.That(status).IsEqualTo("Fake stopped responding");

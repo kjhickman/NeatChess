@@ -27,13 +27,11 @@ public class EngineLogWindowTests
     }
 
     [Test]
-    [Arguments("uci", "info depth 1 score cp 0 nodes 1 time 1 pv {0}", "bestmove {0}")]
-    [Arguments("xboard", "1 0 1 1 {0}", "move {0}")]
-    public async Task Log_ShowsEveryLineSentToTheEngineAndEveryLineItWrote(string protocol, string thinking, string moved)
+    public async Task Log_ShowsEveryLineSentToTheEngineAndEveryLineItWrote()
     {
         using var folder = new TestFolder();
         using var journal = new FakeEngine.Journal();
-        using var board = AgainstBlack(folder, FakeEngine.Launch(protocol, "--log", journal.Path));
+        using var board = AgainstBlack(folder, FakeEngine.Launch("--log", journal.Path));
         board.Play("e2e4");
         await board.EnginesSettled();
         var reply = board.Viewer.Game.Plies[2].Move.ToString();
@@ -44,7 +42,7 @@ public class EngineLogWindowTests
         {
             await Assert.That(log.Tabs).IsEquivalentTo(["Black · Fake"], CollectionOrdering.Matching);
             await Assert.That(log.Sent).IsEquivalentTo(journal.Received, CollectionOrdering.Matching);
-            await Assert.That(log.Received[^2..]).IsEquivalentTo([string.Format(thinking, reply), string.Format(moved, reply)], CollectionOrdering.Matching);
+            await Assert.That(log.Received[^2..]).IsEquivalentTo([$"info depth 1 score cp 0 nodes 1 time 1 pv {reply}", $"bestmove {reply}"], CollectionOrdering.Matching);
             await Assert.That(log.Lines).IsEquivalentTo(Shown(board.Feed("Black").Log), CollectionOrdering.Matching);
             await Assert.That(log.Lines.Length).IsEqualTo(log.Sent.Length + log.Received.Length);
         }
@@ -54,7 +52,7 @@ public class EngineLogWindowTests
     public async Task Log_WhileOpen_AddsTheLinesOfEachMoveAndKeepsTheNewestInView()
     {
         using var folder = new TestFolder();
-        using var board = AgainstBlack(folder, FakeEngine.Launch("uci", FakeEngine.Reporting(40)));
+        using var board = AgainstBlack(folder, FakeEngine.Launch(FakeEngine.Reporting(40)));
         var log = EngineLogView.Open(board);
         var atTheStart = log.Lines.Length;
 
@@ -78,7 +76,7 @@ public class EngineLogWindowTests
     public async Task Log_ScrolledAwayFromItsEnd_StaysWhereTheUserPutIt()
     {
         using var folder = new TestFolder();
-        using var board = AgainstBlack(folder, FakeEngine.Launch("uci", FakeEngine.Reporting(40)));
+        using var board = AgainstBlack(folder, FakeEngine.Launch(FakeEngine.Reporting(40)));
         board.Play("e2e4");
         await board.EnginesSettled();
         var log = EngineLogView.Open(board);
@@ -102,20 +100,21 @@ public class EngineLogWindowTests
         using var folder = new TestFolder();
         using var board = BoardWindow.Open(TestEngines.List(
             folder,
-            ("Uci Fake", FakeEngine.Launch("uci", ["--think", "60000", .. FakeEngine.Reporting(1)])),
-            ("Xboard Fake", FakeEngine.Launch("xboard"))));
-        board.NewGame().Choose("White", "Uci Fake").Choose("Black", "Xboard Fake").Start();
+            ("First Fake", FakeEngine.Launch(["--think", "60000", .. FakeEngine.Reporting(1)])),
+            ("Second Fake", FakeEngine.Launch("--banner", "Second"))));
+        board.NewGame().Choose("White", "First Fake").Choose("Black", "Second Fake").Start();
         await board.Thought("White", depth: 1);
         var log = EngineLogView.Open(board);
         var white = log.Lines;
 
-        log.ChooseTab("Black · Xboard Fake");
+        log.ChooseTab("Black · Second Fake");
 
         using (Assert.Multiple())
         {
-            await Assert.That(log.Tabs).IsEquivalentTo(["White · Uci Fake", "Black · Xboard Fake"], CollectionOrdering.Matching);
+            await Assert.That(log.Tabs).IsEquivalentTo(["White · First Fake", "Black · Second Fake"], CollectionOrdering.Matching);
             await Assert.That(white[0]).IsEqualTo("> uci");
-            await Assert.That(log.Lines[..2]).IsEquivalentTo(["> xboard", "> protover 2"], CollectionOrdering.Matching);
+            await Assert.That(white).DoesNotContain("< Second");
+            await Assert.That(log.Lines).Contains("< Second");
         }
     }
 
@@ -123,7 +122,7 @@ public class EngineLogWindowTests
     public async Task Log_NewGame_ShowsTheEnginesOfTheNewGame()
     {
         using var folder = new TestFolder();
-        using var board = BoardWindow.Open(TestEngines.List(folder, ("First", FakeEngine.Launch("uci")), ("Second", FakeEngine.Launch("xboard"))));
+        using var board = BoardWindow.Open(TestEngines.List(folder, ("First", FakeEngine.Launch()), ("Second", FakeEngine.Launch("--banner", "Second"))));
         var log = EngineLogView.Open(board);
         var twoPeople = (log.Tabs.Length, log.EmptyText);
 
@@ -140,7 +139,7 @@ public class EngineLogWindowTests
             await Assert.That(first.Tabs).IsEquivalentTo(["Black · First"], CollectionOrdering.Matching);
             await Assert.That((first.Item2, first.EmptyText)).IsEqualTo(("> uci", null));
             await Assert.That(log.Tabs).IsEquivalentTo(["Black · Second"], CollectionOrdering.Matching);
-            await Assert.That(log.Lines[0]).IsEqualTo("> xboard");
+            await Assert.That(log.Lines).Contains("< Second");
         }
     }
 
@@ -164,7 +163,7 @@ public class EngineLogWindowTests
     public async Task Log_RowsLongerThanTheWindow_ScrollSideways()
     {
         using var folder = new TestFolder();
-        using var board = AgainstBlack(folder, FakeEngine.Launch("uci", "--variation", "60"));
+        using var board = AgainstBlack(folder, FakeEngine.Launch("--variation", "60"));
         board.Play("e2e4");
         await board.EnginesSettled();
         var log = EngineLogView.Open(board);
@@ -185,7 +184,7 @@ public class EngineLogWindowTests
     public async Task Log_ScrolledSidewaysWhileItFollowsNewLines_StaysSideways()
     {
         using var folder = new TestFolder();
-        using var board = AgainstBlack(folder, FakeEngine.Launch("uci", "--reports", "40", "--report-at-start", "--variation", "60"));
+        using var board = AgainstBlack(folder, FakeEngine.Launch("--reports", "40", "--report-at-start", "--variation", "60"));
         board.Play("e2e4");
         await board.EnginesSettled();
         var log = EngineLogView.Open(board);
@@ -210,7 +209,7 @@ public class EngineLogWindowTests
     {
         using var folder = new TestFolder();
         var hold = Path.Combine(folder.Path, "hold");
-        using var board = AgainstBlack(folder, FakeEngine.Launch("uci", ["--think", "60000", .. FakeEngine.Reporting(3), "--hold", hold]));
+        using var board = AgainstBlack(folder, FakeEngine.Launch(["--think", "60000", .. FakeEngine.Reporting(3), "--hold", hold]));
         board.Play("e2e4");
         await board.Thought("Black", depth: 1);
         var log = EngineLogView.Open(board);
@@ -240,7 +239,7 @@ public class EngineLogWindowTests
     public async Task Copy_PutsTheOpenTabOnTheClipboard()
     {
         using var folder = new TestFolder();
-        using var board = AgainstBlack(folder, FakeEngine.Launch("uci"));
+        using var board = AgainstBlack(folder, FakeEngine.Launch());
         board.Play("e2e4");
         await board.EnginesSettled();
         var log = EngineLogView.Open(board);
@@ -256,7 +255,7 @@ public class EngineLogWindowTests
         const int Depths = 400;
         using var folder = new TestFolder();
         var hold = Path.Combine(folder.Path, "hold");
-        using var board = AgainstBlack(folder, FakeEngine.Launch("uci", ["--think", "60000", .. FakeEngine.Reporting(Depths), "--hold", hold]));
+        using var board = AgainstBlack(folder, FakeEngine.Launch(["--think", "60000", .. FakeEngine.Reporting(Depths), "--hold", hold]));
         board.Play("e2e4");
         await board.Thought("Black", depth: 1);
         var log = EngineLogView.Open(board);
@@ -282,7 +281,7 @@ public class EngineLogWindowTests
     {
         var depths = EngineLog.DefaultCapacity + 100;
         using var folder = new TestFolder();
-        using var board = AgainstBlack(folder, FakeEngine.Launch("uci", ["--think", "60000", .. FakeEngine.Reporting(depths)]));
+        using var board = AgainstBlack(folder, FakeEngine.Launch(["--think", "60000", .. FakeEngine.Reporting(depths)]));
         var log = EngineLogView.Open(board);
         board.Play("e2e4");
 

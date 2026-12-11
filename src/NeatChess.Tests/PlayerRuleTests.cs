@@ -12,7 +12,7 @@ public class PlayerRuleTests
     const string FoolsMate = "1. f3 e5 2. g4 Qh4# 0-1";
     const string ThreefoldWithWhiteToMove = "1. Nf3 Nf6 2. Ng1 Ng8 3. Nf3 Nf6 4. Ng1 Ng8 *";
 
-    static readonly EnginePlayer Fake = TestEngines.Player("Fake", FakeEngine.Launch("uci"));
+    static readonly EnginePlayer Fake = TestEngines.Player("Fake", FakeEngine.Launch());
     static readonly Players PersonAsWhite = new(new Person(), Fake);
     static readonly Players PersonAsBlack = new(Fake, new Person());
     static readonly Players TwoEngines = new(Fake, Fake);
@@ -46,17 +46,14 @@ public class PlayerRuleTests
     }
 
     [Test]
-    public async Task EnginePlayer_NodesForAnXboardEngine_AreRefused()
+    public async Task EnginePlayer_Bounds_KeepTheirValuesAndTheMarginDefaultsToATenthOfASecond()
     {
-        var xboard = TestEngines.Player("Fake", FakeEngine.Launch("xboard"));
         var bounded = Fake with { Depth = 12, Nodes = 5000, Margin = TimeSpan.Zero };
 
         using (Assert.Multiple())
         {
-            await Assert.That(() => xboard with { Nodes = 5000 }).Throws<ArgumentException>();
-            await Assert.That(() => bounded with { Entry = xboard.Entry }).Throws<ArgumentException>();
             await Assert.That((bounded.Depth, bounded.Nodes, bounded.Margin)).IsEqualTo((12, 5000L, TimeSpan.Zero));
-            await Assert.That(xboard.Margin).IsEqualTo(TimeSpan.FromMilliseconds(100));
+            await Assert.That(Fake.Margin).IsEqualTo(TimeSpan.FromMilliseconds(100));
         }
     }
 

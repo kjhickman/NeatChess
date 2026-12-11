@@ -42,8 +42,6 @@ sealed class EnginesDialog : IDisposable
     public bool Shows(string field) =>
         _window.GetVisualDescendants().OfType<Control>().Any(control => AutomationProperties.GetName(control) == field && control.IsEffectivelyVisible);
 
-    public bool IsChosen(string name) => Named<RadioButton>(name).IsChecked == true;
-
     public void ClickButton(string name) => ClickAt(Named<Button>(name));
 
     public async Task Settled()

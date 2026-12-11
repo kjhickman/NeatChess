@@ -8,7 +8,7 @@ namespace NeatChess.Tests;
 public class EvaluationGraphTests
 {
     static readonly TimeSpan WholeGame = TimeSpan.FromSeconds(60);
-    static readonly EnginePlayer Fake = TestEngines.Player("Fake", FakeEngine.Launch("uci"));
+    static readonly EnginePlayer Fake = TestEngines.Player("Fake", FakeEngine.Launch());
 
     static Thinking Scored(Score score) => new(1, score, [], Time: null, Nodes: null, SelectiveDepth: null);
 
@@ -22,7 +22,7 @@ public class EvaluationGraphTests
 
     static BoardWindow AgainstBlack(TestFolder folder)
     {
-        var board = BoardWindow.Open(TestEngines.List(folder, ("Fake", FakeEngine.Launch("uci", FakeEngine.Reporting(2)))));
+        var board = BoardWindow.Open(TestEngines.List(folder, ("Fake", FakeEngine.Launch(FakeEngine.Reporting(2)))));
         board.NewGame().Choose("Black", "Fake").Start();
         return board;
     }
@@ -33,10 +33,10 @@ public class EvaluationGraphTests
         using var folder = new TestFolder();
         using var board = BoardWindow.Open(TestEngines.List(
             folder,
-            ("Uci Fake", FakeEngine.Launch("uci", FakeEngine.Reporting(2))),
-            ("Xboard Fake", FakeEngine.Launch("xboard", FakeEngine.Reporting(2)))));
+            ("White Fake", FakeEngine.Launch(FakeEngine.Reporting(2))),
+            ("Black Fake", FakeEngine.Launch(FakeEngine.Reporting(2)))));
 
-        board.NewGame().Choose("White", "Uci Fake").Choose("Black", "Xboard Fake").Start();
+        board.NewGame().Choose("White", "White Fake").Choose("Black", "Black Fake").Start();
         await board.EnginesSettled(WholeGame);
 
         using (Assert.Multiple())
@@ -85,7 +85,7 @@ public class EvaluationGraphTests
     public async Task Graph_ShowsOnlyForAGameWithAnEngine()
     {
         using var folder = new TestFolder();
-        using var board = BoardWindow.Open(TestEngines.List(folder, ("Fake", FakeEngine.Launch("uci", "--think", "60000"))));
+        using var board = BoardWindow.Open(TestEngines.List(folder, ("Fake", FakeEngine.Launch("--think", "60000"))));
         var twoPeople = board.GraphVisible;
 
         board.NewGame().Choose("Black", "Fake").Start();

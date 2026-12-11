@@ -183,7 +183,7 @@ public class RenderAllocationTests
     public async Task Render_EvaluationGraph_AllocatesNothing()
     {
         using var folder = new TestFolder();
-        using var board = BoardWindow.Open(TestEngines.List(folder, ("Fake", FakeEngine.Launch("uci", FakeEngine.Reporting(2)))));
+        using var board = BoardWindow.Open(TestEngines.List(folder, ("Fake", FakeEngine.Launch(FakeEngine.Reporting(2)))));
         board.NewGame().Choose("Black", "Fake").Start();
         foreach (var move in (string[])["e2e4", "d2d4", "g1f3"])
         {

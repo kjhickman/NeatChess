@@ -9,7 +9,7 @@ public class FakeEngineTests
     [Test]
     public async Task Uci_PositionAndGo_AnswersWithTheFirstLegalMove()
     {
-        using var fake = Start(FakeEngine.Launch("uci"));
+        using var fake = Start(FakeEngine.Launch());
         var game = new Game();
         game.MakeUciMove("e2e4");
 
@@ -31,35 +31,9 @@ public class FakeEngineTests
     }
 
     [Test]
-    public async Task Xboard_MovesAndGo_AnswersWithTheFirstLegalMove()
-    {
-        using var fake = Start(FakeEngine.Launch("xboard"));
-        var game = new Game();
-        game.MakeUciMove("e2e4");
-
-        fake.StandardInput.WriteLine("xboard");
-        fake.StandardInput.WriteLine("protover 2");
-        var declared = await ReadThrough(fake, line => line == "feature done=1");
-        fake.StandardInput.WriteLine("new");
-        fake.StandardInput.WriteLine("force");
-        fake.StandardInput.WriteLine("usermove e2e4");
-        fake.StandardInput.WriteLine("go");
-        var answer = await ReadThrough(fake, line => line.StartsWith("move"));
-        fake.StandardInput.WriteLine("quit");
-        await fake.WaitForExitAsync().WaitAsync(FakeEngine.Patience);
-
-        using (Assert.Multiple())
-        {
-            await Assert.That(declared).Contains("feature option=\"Hash -spin 16 1 1024\"");
-            await Assert.That(answer[^1]).IsEqualTo($"move {FirstLegalMove(game)}");
-            await Assert.That(fake.ExitCode).IsEqualTo(0);
-        }
-    }
-
-    [Test]
     public async Task Uci_Pondering_GuessesTheReplyAndWaitsForPonderhit()
     {
-        using var fake = Start(FakeEngine.Launch("uci"));
+        using var fake = Start(FakeEngine.Launch());
         var game = new Game();
         var move = FirstLegalMove(game);
         game.MakeMove(move);
@@ -90,36 +64,12 @@ public class FakeEngineTests
     }
 
     [Test]
-    public async Task Xboard_MoveOutsideForceMode_AnswersWithoutGo()
-    {
-        using var fake = Start(FakeEngine.Launch("xboard"));
-        var game = new Game();
-
-        fake.StandardInput.WriteLine("xboard");
-        fake.StandardInput.WriteLine("protover 2");
-        await ReadThrough(fake, line => line == "feature done=1");
-        fake.StandardInput.WriteLine("new");
-        fake.StandardInput.WriteLine("force");
-        fake.StandardInput.WriteLine("go");
-        await ReadThrough(fake, line => line.StartsWith("move"));
-        game.MakeMove(FirstLegalMove(game));
-        var reply = FirstLegalMove(game);
-        game.MakeMove(reply);
-        fake.StandardInput.WriteLine($"usermove {reply}");
-        var answer = await ReadThrough(fake, line => line.StartsWith("move"));
-        fake.StandardInput.WriteLine("quit");
-        await fake.WaitForExitAsync().WaitAsync(FakeEngine.Patience);
-
-        await Assert.That(answer[^1]).IsEqualTo($"move {FirstLegalMove(game)}");
-    }
-
-    [Test]
     [Arguments("position startpos", "go wtime 1000 btime 600000")]
     [Arguments("position startpos moves e2e4", "go wtime 600000 btime 1000")]
     [Arguments("position startpos", "go movetime 300 wtime 600000 btime 600000")]
     public async Task Uci_Budget_ThinksForItsShareOfItsOwnClockOrTheMoveTime(string position, string go)
     {
-        using var fake = Start(FakeEngine.Launch("uci", "--budget", "4"));
+        using var fake = Start(FakeEngine.Launch("--budget", "4"));
 
         fake.StandardInput.WriteLine("uci");
         await ReadThrough(fake, line => line == "uciok");
@@ -132,47 +82,6 @@ public class FakeEngineTests
         await fake.WaitForExitAsync().WaitAsync(FakeEngine.Patience);
 
         await Assert.That(thought).IsGreaterThanOrEqualTo(TimeSpan.FromMilliseconds(200));
-    }
-
-    [Test]
-    public async Task Xboard_Budget_ThinksForItsShareOfTheLastTime()
-    {
-        using var fake = Start(FakeEngine.Launch("xboard", "--budget", "4"));
-
-        fake.StandardInput.WriteLine("xboard");
-        fake.StandardInput.WriteLine("protover 2");
-        await ReadThrough(fake, line => line == "feature done=1");
-        fake.StandardInput.WriteLine("new");
-        fake.StandardInput.WriteLine("force");
-        fake.StandardInput.WriteLine("level 0 10 0");
-        fake.StandardInput.WriteLine("time 100");
-        fake.StandardInput.WriteLine("otim 60000");
-        var thinking = Stopwatch.StartNew();
-        fake.StandardInput.WriteLine("go");
-        await ReadThrough(fake, line => line.StartsWith("move"));
-        var thought = thinking.Elapsed;
-        fake.StandardInput.WriteLine("quit");
-        await fake.WaitForExitAsync().WaitAsync(FakeEngine.Patience);
-
-        await Assert.That(thought).IsGreaterThanOrEqualTo(TimeSpan.FromMilliseconds(200));
-    }
-
-    [Test]
-    [Arguments(false)]
-    [Arguments(true)]
-    public async Task Xboard_NoTime_TurnsTheTimeFeatureOff(bool noTime)
-    {
-        using var fake = Start(FakeEngine.Launch("xboard", noTime ? ["--no-time"] : []));
-
-        fake.StandardInput.WriteLine("xboard");
-        fake.StandardInput.WriteLine("protover 2");
-        var declared = await ReadThrough(fake, line => line == "feature done=1");
-        fake.StandardInput.WriteLine("quit");
-        await fake.WaitForExitAsync().WaitAsync(FakeEngine.Patience);
-
-        var features = declared.Select(Xboard.Parse).OfType<XboardMessage.Features>().SelectMany(named => named.Pairs)
-            .Aggregate(XboardFeatures.Defaults, (folded, pair) => folded.With(pair).Features);
-        await Assert.That(features.Time).IsEqualTo(!noTime);
     }
 
     static Process Start(EngineLaunch launch) =>

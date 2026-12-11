@@ -24,7 +24,7 @@ public class ClockRuleTests
 
     static TimeSpan Milliseconds(int milliseconds) => TimeSpan.FromMilliseconds(milliseconds);
 
-    static EnginePlayer EngineOn(TimeControl.Limited clock) => TestEngines.Player("Fake", FakeEngine.Launch("uci")) with { Clock = clock };
+    static EnginePlayer EngineOn(TimeControl.Limited clock) => TestEngines.Player("Fake", FakeEngine.Launch()) with { Clock = clock };
 
     static ChessGame.HeldTurn Held(ChessGame game) =>
         game.TryHoldTurn(out var turn) ? turn : throw new InvalidOperationException("No engine is to move.");

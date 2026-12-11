@@ -6,7 +6,7 @@ public class EnginesDialogTests
     public async Task Restart_AfterAddingThroughTheDialog_KeepsEngineAndOptionValue()
     {
         using var folder = new TestFolder();
-        var fake = FakeEngine.Launch("xboard");
+        var fake = FakeEngine.Launch();
 
         using (var board = BoardWindow.Open(EngineList.Load(folder.EnginesFile)))
         using (var dialog = EnginesDialog.Open(board))
@@ -22,7 +22,6 @@ public class EnginesDialogTests
         {
             await Assert.That(reopened.EngineNames).IsEquivalentTo(["Fake"]);
             await Assert.That(reopened.Text("Command")).IsEqualTo(fake.Command);
-            await Assert.That(reopened.IsChosen("xboard")).IsTrue();
             await Assert.That(reopened.Text("Option Hash")).IsEqualTo("64");
         }
     }
@@ -52,7 +51,7 @@ public class EnginesDialogTests
         using var folder = new TestFolder();
         using var board = BoardWindow.Open(EngineList.Load(folder.EnginesFile));
         using var dialog = EnginesDialog.Open(board);
-        await Add(dialog, FakeEngine.Launch("uci"));
+        await Add(dialog, FakeEngine.Launch());
 
         dialog.ClickButton("Remove Engine");
 
@@ -70,7 +69,7 @@ public class EnginesDialogTests
         using var board = BoardWindow.Open(EngineList.Load(folder.EnginesFile));
         using var dialog = EnginesDialog.Open(board);
 
-        await Add(dialog, FakeEngine.Launch("uci"));
+        await Add(dialog, FakeEngine.Launch());
 
         using (Assert.Multiple())
         {
@@ -83,7 +82,6 @@ public class EnginesDialogTests
     {
         dialog.Type("Command", launch.Command);
         dialog.Type("Arguments", launch.Arguments);
-        dialog.ClickButton(launch.Protocol == EngineProtocol.Uci ? "UCI" : "xboard");
         dialog.ClickButton("Add");
         await dialog.Settled();
     }

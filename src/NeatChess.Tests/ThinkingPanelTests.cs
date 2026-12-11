@@ -4,8 +4,8 @@ namespace NeatChess.Tests;
 
 public class ThinkingPanelTests
 {
-    static EngineLaunch Thinker(string protocol, int depths, params string[] more) =>
-        FakeEngine.Launch(protocol, ["--think", "60000", "--san-thinking", .. FakeEngine.Reporting(depths), .. more]);
+    static EngineLaunch Thinker(int depths, params string[] more) =>
+        FakeEngine.Launch(["--think", "60000", .. FakeEngine.Reporting(depths), .. more]);
 
     static BoardWindow AgainstBlack(TestFolder folder, EngineLaunch launch)
     {
@@ -23,13 +23,11 @@ public class ThinkingPanelTests
     }
 
     [Test]
-    [Arguments("uci", "1 nodes · 1k/s · 0.00s")]
-    [Arguments("xboard", "1 nodes · 100/s · 0.01s")]
-    public async Task WhileTheEngineThinks_DepthAndScoreUpdate(string protocol, string effort)
+    public async Task WhileTheEngineThinks_DepthAndScoreUpdate()
     {
         using var folder = new TestFolder();
         var hold = Path.Combine(folder.Path, "hold");
-        using var board = AgainstBlack(folder, Thinker(protocol, 3, "--hold", hold));
+        using var board = AgainstBlack(folder, Thinker(3, "--hold", hold));
         var beforeItsTurn = board.Thinking("Black");
         board.Play("e2e4");
 
@@ -44,19 +42,17 @@ public class ThinkingPanelTests
             await Assert.That(beforeItsTurn).IsEqualTo(ThinkingText.Nothing);
             await Assert.That((first?.Depth, first?.Score)).IsEqualTo(("Depth 1", "0.00"));
             await Assert.That((later?.Depth, later?.Score)).IsEqualTo(("Depth 3", "-0.20"));
-            await Assert.That(later?.Effort).IsEqualTo(effort);
+            await Assert.That(later?.Effort).IsEqualTo("1 nodes · 1k/s · 0.00s");
             await Assert.That(board.Status).IsEqualTo("Fake to move");
             await Assert.That(board.MoveRows).IsEquivalentTo(["1. e4"], CollectionOrdering.Matching);
         }
     }
 
     [Test]
-    [Arguments("uci")]
-    [Arguments("xboard")]
-    public async Task PrincipalVariation_IsSanFromTheCurrentPosition(string protocol)
+    public async Task PrincipalVariation_IsSanFromTheCurrentPosition()
     {
         using var folder = new TestFolder();
-        using var board = AgainstBlack(folder, Thinker(protocol, 2));
+        using var board = AgainstBlack(folder, Thinker(2));
         board.Play("e2e4");
 
         await board.Thought("Black", depth: 2);
@@ -66,12 +62,10 @@ public class ThinkingPanelTests
     }
 
     [Test]
-    [Arguments("uci")]
-    [Arguments("xboard")]
-    public async Task AfterTheEngineMoves_ItsLineGoesOnFromTheNewPosition(string protocol)
+    public async Task AfterTheEngineMoves_ItsLineGoesOnFromTheNewPosition()
     {
         using var folder = new TestFolder();
-        using var board = AgainstBlack(folder, FakeEngine.Launch(protocol, ["--san-thinking", .. FakeEngine.Reporting(2)]));
+        using var board = AgainstBlack(folder, FakeEngine.Launch(FakeEngine.Reporting(2)));
 
         board.Play("e2e4");
         await board.EnginesSettled();
@@ -89,7 +83,7 @@ public class ThinkingPanelTests
     public async Task PonderingEngine_LineStartsWithTheReplyItExpects()
     {
         using var folder = new TestFolder();
-        using var board = BoardWindow.Open(TestEngines.List(folder, ("Fake", FakeEngine.Launch("uci"))));
+        using var board = BoardWindow.Open(TestEngines.List(folder, ("Fake", FakeEngine.Launch())));
         board.NewGame().Choose("Black", "Fake").TogglePonder("Black").Start();
 
         board.Play("e2e4");
@@ -109,7 +103,7 @@ public class ThinkingPanelTests
     public async Task Reviewing_KeepsTheLineFromTheLivePosition()
     {
         using var folder = new TestFolder();
-        using var board = AgainstBlack(folder, FakeEngine.Launch("uci", FakeEngine.Reporting(2)));
+        using var board = AgainstBlack(folder, FakeEngine.Launch(FakeEngine.Reporting(2)));
         board.Play("e2e4");
         await board.EnginesSettled();
         var live = board.Thinking("Black");
@@ -128,7 +122,7 @@ public class ThinkingPanelTests
     public async Task TakeBack_ClearsThinkingAboutMovesNoLongerInTheGame()
     {
         using var folder = new TestFolder();
-        using var board = AgainstBlack(folder, FakeEngine.Launch("uci", FakeEngine.Reporting(2)));
+        using var board = AgainstBlack(folder, FakeEngine.Launch(FakeEngine.Reporting(2)));
         board.Play("e2e4");
         await board.EnginesSettled();
         var afterItsMove = board.Thinking("Black");
@@ -148,19 +142,19 @@ public class ThinkingPanelTests
     public async Task Panel_ShowsABlockForEachEngineAndNoneForAPerson()
     {
         using var folder = new TestFolder();
-        using var board = BoardWindow.Open(TestEngines.List(folder, ("Uci Fake", Thinker("uci", 1)), ("Xboard Fake", Thinker("xboard", 1))));
+        using var board = BoardWindow.Open(TestEngines.List(folder, ("First Fake", Thinker(1)), ("Second Fake", Thinker(1))));
         var twoPeople = (board.ThinkingPanelVisible, board.Thinking("White"), board.Thinking("Black"));
 
-        board.NewGame().Choose("Black", "Xboard Fake").Start();
+        board.NewGame().Choose("Black", "Second Fake").Start();
         var oneEngine = (board.ThinkingPanelVisible, board.ThinkingEngine("White"), board.ThinkingEngine("Black"));
-        board.NewGame().Choose("White", "Uci Fake").Start();
+        board.NewGame().Choose("White", "First Fake").Start();
         var twoEngines = (board.ThinkingPanelVisible, board.ThinkingEngine("White"), board.ThinkingEngine("Black"));
 
         using (Assert.Multiple())
         {
             await Assert.That(twoPeople).IsEqualTo((false, null, null));
-            await Assert.That(oneEngine).IsEqualTo((true, null, "Xboard Fake"));
-            await Assert.That(twoEngines).IsEqualTo((true, "Uci Fake", "Xboard Fake"));
+            await Assert.That(oneEngine).IsEqualTo((true, null, "Second Fake"));
+            await Assert.That(twoEngines).IsEqualTo((true, "First Fake", "Second Fake"));
         }
     }
 
@@ -170,7 +164,7 @@ public class ThinkingPanelTests
         const int Depths = 400;
         using var folder = new TestFolder();
         var hold = Path.Combine(folder.Path, "hold");
-        using var board = AgainstBlack(folder, Thinker("uci", Depths, "--hold", hold));
+        using var board = AgainstBlack(folder, Thinker(Depths, "--hold", hold));
         board.Play("e2e4");
         await board.Thought("Black", depth: 1);
         var feed = board.Feed("Black");
@@ -194,7 +188,7 @@ public class ThinkingPanelTests
     public async Task ReportsWhileTheWindowIsFree_ReachItOnlyOnAFrame()
     {
         using var folder = new TestFolder();
-        using var board = AgainstBlack(folder, Thinker("uci", 50));
+        using var board = AgainstBlack(folder, Thinker(50));
         var updates = board.ThinkingUpdates;
 
         board.Play("e2e4");
@@ -212,7 +206,7 @@ public class ThinkingPanelTests
     {
         using var folder = new TestFolder();
         var hold = Path.Combine(folder.Path, "hold");
-        var board = AgainstBlack(folder, Thinker("uci", 3, "--hold", hold));
+        var board = AgainstBlack(folder, Thinker(3, "--hold", hold));
         board.Play("e2e4");
         await board.Thought("Black", depth: 1);
         var feed = board.Feed("Black");
@@ -230,7 +224,7 @@ public class ThinkingPanelTests
     public async Task LongDepthAndLongEffort_ShareARowWithoutOverlapping()
     {
         using var folder = new TestFolder();
-        using var board = AgainstBlack(folder, Thinker("uci", 1));
+        using var board = AgainstBlack(folder, Thinker(1));
         board.Play("e2e4");
         await board.Thought("Black", depth: 1);
         var feed = board.Feed("Black");
@@ -254,7 +248,7 @@ public class ThinkingPanelTests
     public async Task PrincipalVariation_ShowsInFullInItsTooltip()
     {
         using var folder = new TestFolder();
-        using var board = AgainstBlack(folder, Thinker("uci", 1));
+        using var board = AgainstBlack(folder, Thinker(1));
         var beforeItsTurn = board.ThinkingLineTip("Black");
         board.Play("e2e4");
 

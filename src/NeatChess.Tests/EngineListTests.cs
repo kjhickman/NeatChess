@@ -14,7 +14,7 @@ public class EngineListTests
     public async Task Load_SavedList_KeepsEveryOptionKindAndChangedValue()
     {
         using var folder = new TestFolder();
-        var launch = FakeEngine.Launch("xboard");
+        var launch = FakeEngine.Launch();
         var identity = await Engine.ProbeAsync(launch, FakeEngine.Timeouts);
         var entry = EngineEntry.Create(launch, identity);
         foreach (var (option, value) in OneOfEachKind)

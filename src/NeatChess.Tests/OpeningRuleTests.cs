@@ -140,7 +140,7 @@ public class OpeningRuleTests
     {
         var game = Started(Players.TwoPeople, Start(SomePosition, "e2e4"));
         var blacksReply = Start(Opening.Standard, "e2e4", "e7e5").Line[1];
-        var engineAsWhite = new Players(TestEngines.Player("Fake", FakeEngine.Launch("uci")), new Person());
+        var engineAsWhite = new Players(TestEngines.Player("Fake", FakeEngine.Launch()), new Person());
         var changes = new List<GameChange>();
         game.Changed += changes.Add;
 
@@ -161,7 +161,7 @@ public class OpeningRuleTests
     {
         using var folder = new TestFolder();
         var clock = new TimeControl.Periods(Minute, increment: TimeSpan.FromSeconds(1));
-        var engine = TestEngines.Player("Fake", FakeEngine.Launch("uci")) with { Clock = clock };
+        var engine = TestEngines.Player("Fake", FakeEngine.Launch()) with { Clock = clock };
         var game = Started(new Players(engine, new Person(clock)), FromBook(folder, "e2e4"));
         var turn = Held(game);
 
@@ -183,7 +183,7 @@ public class OpeningRuleTests
     public async Task TryPlayFromBook_OnceTheSearchBegan_RefusesAndPlaysNothing()
     {
         using var folder = new TestFolder();
-        var game = Started(new Players(TestEngines.Player("Fake", FakeEngine.Launch("uci")), new Person()), FromBook(folder, "e2e4"));
+        var game = Started(new Players(TestEngines.Player("Fake", FakeEngine.Launch()), new Person()), FromBook(folder, "e2e4"));
         var turn = Held(game);
 
         turn.TryBeginSearch(out _);

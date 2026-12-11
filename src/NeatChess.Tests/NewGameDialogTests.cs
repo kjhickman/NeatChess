@@ -25,13 +25,13 @@ public class NewGameDialogTests
     public async Task Open_SavedEngines_OffersThemByNameInListOrder()
     {
         using var folder = new TestFolder();
-        using var board = BoardWindow.Open(TestEngines.List(folder, ("Stockfish", FakeEngine.Launch("uci")), ("GNU Chess", FakeEngine.Launch("xboard"))));
+        using var board = BoardWindow.Open(TestEngines.List(folder, ("Stockfish", FakeEngine.Launch()), ("Ethereal", FakeEngine.Launch())));
 
         var dialog = board.NewGame();
 
         using (Assert.Multiple())
         {
-            await Assert.That(dialog.Offered("White")).IsEquivalentTo(["Person", "Stockfish", "GNU Chess"], CollectionOrdering.Matching);
+            await Assert.That(dialog.Offered("White")).IsEquivalentTo(["Person", "Stockfish", "Ethereal"], CollectionOrdering.Matching);
             await Assert.That(dialog.Hint).IsNull();
         }
     }
@@ -40,14 +40,14 @@ public class NewGameDialogTests
     public async Task Choose_ClickAnEngineInThePicker_ShowsIt()
     {
         using var folder = new TestFolder();
-        using var board = BoardWindow.Open(TestEngines.List(folder, ("Stockfish", FakeEngine.Launch("uci")), ("GNU Chess", FakeEngine.Launch("xboard"))));
+        using var board = BoardWindow.Open(TestEngines.List(folder, ("Stockfish", FakeEngine.Launch()), ("Ethereal", FakeEngine.Launch())));
         var dialog = board.NewGame();
 
-        dialog.Choose("Black", "GNU Chess");
+        dialog.Choose("Black", "Ethereal");
 
         using (Assert.Multiple())
         {
-            await Assert.That(dialog.Chosen("Black")).IsEqualTo("GNU Chess");
+            await Assert.That(dialog.Chosen("Black")).IsEqualTo("Ethereal");
             await Assert.That(dialog.Chosen("White")).IsEqualTo("Person");
         }
     }
@@ -56,7 +56,7 @@ public class NewGameDialogTests
     public async Task Choose_AnEngine_OffersPonderingOffAndOnlyForThatSide()
     {
         using var folder = new TestFolder();
-        using var board = BoardWindow.Open(TestEngines.List(folder, ("Stockfish", FakeEngine.Launch("uci"))));
+        using var board = BoardWindow.Open(TestEngines.List(folder, ("Stockfish", FakeEngine.Launch())));
         var dialog = board.NewGame();
         var before = dialog.ShowsPonder("Black");
 
@@ -75,7 +75,7 @@ public class NewGameDialogTests
     public async Task Choose_PersonAfterPondering_HidesTheBoxAndAnEngineAgainStartsOff()
     {
         using var folder = new TestFolder();
-        using var board = BoardWindow.Open(TestEngines.List(folder, ("Stockfish", FakeEngine.Launch("uci"))));
+        using var board = BoardWindow.Open(TestEngines.List(folder, ("Stockfish", FakeEngine.Launch())));
         var dialog = board.NewGame().Choose("White", "Stockfish").TogglePonder("White");
         var checkedBox = dialog.Ponders("White");
 
@@ -94,7 +94,7 @@ public class NewGameDialogTests
     public async Task Rematch_AfterAPonderingEngine_KeepsTheBoxChecked()
     {
         using var folder = new TestFolder();
-        using var board = BoardWindow.Open(TestEngines.List(folder, ("Stockfish", FakeEngine.Launch("uci"))));
+        using var board = BoardWindow.Open(TestEngines.List(folder, ("Stockfish", FakeEngine.Launch())));
         board.NewGame().Choose("Black", "Stockfish").TogglePonder("Black").Start();
 
         var rematch = board.NewGame();

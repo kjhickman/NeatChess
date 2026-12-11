@@ -10,7 +10,7 @@ public class NewGameTimeTests
     static readonly string[] EveryField = ["moves", "minutes", "seconds", "increment", "per move"];
 
     static EngineList Engines(TestFolder folder) =>
-        TestEngines.List(folder, ("Stockfish", FakeEngine.Launch("uci")), ("GNU Chess", FakeEngine.Launch("xboard")));
+        TestEngines.List(folder, ("Stockfish", FakeEngine.Launch()), ("Ethereal", FakeEngine.Launch()));
 
     [Test]
     public async Task Open_FirstGame_OffersOneTimeEditorAtNoLimit()
@@ -170,20 +170,19 @@ public class NewGameTimeTests
     }
 
     [Test]
-    public async Task EngineLimits_ShowOnlyForEngines_AndNodesOnlyForUci()
+    public async Task EngineLimits_ShowOnlyForEngines()
     {
         using var folder = new TestFolder();
         using var board = BoardWindow.Open(Engines(folder));
         var dialog = board.NewGame();
-        var forAPerson = dialog.Shows("White depth") || dialog.Shows("White margin");
+        var forAPerson = dialog.Shows("White depth") || dialog.Shows("White nodes") || dialog.Shows("White margin");
 
-        dialog.Choose("White", "Stockfish").Choose("Black", "GNU Chess");
+        dialog.Choose("White", "Stockfish");
 
         using (Assert.Multiple())
         {
             await Assert.That(forAPerson).IsFalse();
             await Assert.That((dialog.Shows("White depth"), dialog.Shows("White nodes"), dialog.Shows("White margin"))).IsEqualTo((true, true, true));
-            await Assert.That((dialog.Shows("Black depth"), dialog.Shows("Black nodes"), dialog.Shows("Black margin"))).IsEqualTo((true, false, true));
             await Assert.That((dialog.Text("White depth"), dialog.Text("White nodes"), dialog.Text("White margin"))).IsEqualTo(("", "", "100"));
         }
     }
@@ -202,22 +201,17 @@ public class NewGameTimeTests
     }
 
     [Test]
-    public async Task Swap_AnotherEngine_KeepsPonderingDepthAndMarginButNodesOnlyForUci()
+    public async Task Swap_AnotherEngine_KeepsPonderingAndEveryLimit()
     {
         using var folder = new TestFolder();
         using var board = BoardWindow.Open(Engines(folder));
         var dialog = board.NewGame().Choose("White", "Stockfish").TogglePonder("White")
             .Enter("White depth", 3).Enter("White nodes", 777).Enter("White margin", 250);
 
-        dialog.Choose("White", "GNU Chess");
-        var onXboard = (dialog.Ponders("White"), dialog.Text("White depth"), dialog.Text("White margin"), dialog.Shows("White nodes"));
-        dialog.Choose("White", "Stockfish");
+        dialog.Choose("White", "Ethereal");
 
-        using (Assert.Multiple())
-        {
-            await Assert.That(onXboard).IsEqualTo((true, "3", "250", false));
-            await Assert.That(dialog.Text("White nodes")).IsEqualTo("");
-        }
+        await Assert.That((dialog.Ponders("White"), dialog.Text("White depth"), dialog.Text("White nodes"), dialog.Text("White margin")))
+            .IsEqualTo((true, "3", "777", "250"));
     }
 
     [Test]

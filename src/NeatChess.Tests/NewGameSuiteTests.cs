@@ -185,7 +185,7 @@ public class NewGameSuiteTests
     {
         using var folder = new TestFolder();
         using var journal = new FakeEngine.Journal();
-        using var board = BoardWindow.Open(TestEngines.List(folder, ("Fake", FakeEngine.Launch("uci", "--log", journal.Path))));
+        using var board = BoardWindow.Open(TestEngines.List(folder, ("Fake", FakeEngine.Launch("--log", journal.Path))));
 
         board.NewGame().Choose("White", "Fake").Opening("Opening suite").TypePath("Suite file", folder.Write("ruy.pgn", RuyLopez)).Enter("Plies", 4).Start();
         await board.EnginesSettled();

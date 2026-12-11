@@ -162,7 +162,7 @@ public class NewGameBookTests
     {
         using var folder = new TestFolder();
         using var journal = new FakeEngine.Journal();
-        var engines = TestEngines.List(folder, ("Fake", FakeEngine.Launch("uci")), ("Thinker", FakeEngine.Launch("uci", "--think", "60000", "--log", journal.Path)));
+        var engines = TestEngines.List(folder, ("Fake", FakeEngine.Launch()), ("Thinker", FakeEngine.Launch("--think", "60000", "--log", journal.Path)));
         using var board = BoardWindow.Open(engines);
 
         var dialog = FromBook(board, BookFile.WriteLines(folder, EighteenPlies)).Choose("White", "Fake").Choose("Black", "Thinker").Clear("Book plies");
@@ -185,7 +185,7 @@ public class NewGameBookTests
     {
         using var folder = new TestFolder();
         using var journal = new FakeEngine.Journal();
-        var engines = TestEngines.List(folder, ("Fake", FakeEngine.Launch("uci")), ("Thinker", FakeEngine.Launch("uci", "--think", "60000", "--log", journal.Path)));
+        var engines = TestEngines.List(folder, ("Fake", FakeEngine.Launch()), ("Thinker", FakeEngine.Launch("--think", "60000", "--log", journal.Path)));
         using var board = BoardWindow.Open(engines);
         board.Play("d2d4", "d7d5");
         var plain = board.MoveColor(1);
@@ -213,8 +213,8 @@ public class NewGameBookTests
         using var folder = new TestFolder();
         var engines = TestEngines.List(
             folder,
-            ("Fake", FakeEngine.Launch("uci", FakeEngine.Reporting(2))),
-            ("Thinker", FakeEngine.Launch("uci", ["--think", "60000", .. FakeEngine.Reporting(2)])));
+            ("Fake", FakeEngine.Launch(FakeEngine.Reporting(2))),
+            ("Thinker", FakeEngine.Launch(["--think", "60000", .. FakeEngine.Reporting(2)])));
         using var board = BoardWindow.Open(engines);
 
         FromBook(board, BookFile.WriteLines(folder, RuyLopez)).Choose("White", "Fake").Choose("Black", "Thinker").Enter("Book plies", 2).Start();
@@ -235,7 +235,7 @@ public class NewGameBookTests
     public async Task PersonAgainstAnEngine_InTheBook_ShowsNoThinkingOrPointsUntilTheEngineSearches()
     {
         using var folder = new TestFolder();
-        using var board = BoardWindow.Open(TestEngines.List(folder, ("Thinker", FakeEngine.Launch("uci", ["--think", "60000", .. FakeEngine.Reporting(2)]))));
+        using var board = BoardWindow.Open(TestEngines.List(folder, ("Thinker", FakeEngine.Launch(["--think", "60000", .. FakeEngine.Reporting(2)]))));
         board.NewGame().Choose("Black", "Thinker").Start();
         board.Play("e2e4");
         await board.Thought("Black", depth: 2);
@@ -274,8 +274,8 @@ public class NewGameBookTests
         var book = BookFile.Write(folder, reply, BookEntry.At(line.Position, LegalMove(line, bookMoveOnItsLine ? 0 : 1)));
         var engines = TestEngines.List(
             folder,
-            ("Searcher", FakeEngine.Launch("uci", "--reports", "2", "--variation", "5")),
-            ("Thinker", FakeEngine.Launch("uci", ["--think", "60000", .. FakeEngine.Reporting(2)])));
+            ("Searcher", FakeEngine.Launch("--reports", "2", "--variation", "5")),
+            ("Thinker", FakeEngine.Launch(["--think", "60000", .. FakeEngine.Reporting(2)])));
         using var board = BoardWindow.Open(engines);
         (ThinkingText? Thinking, Move? BestMove)? asTheBookMoveLands = null;
         board.Viewer.Changed += () =>
@@ -312,7 +312,7 @@ public class NewGameBookTests
     {
         using var folder = new TestFolder();
         using var journal = new FakeEngine.Journal();
-        using var board = BoardWindow.Open(TestEngines.List(folder, ("Fake", FakeEngine.Launch("uci", "--log", journal.Path))));
+        using var board = BoardWindow.Open(TestEngines.List(folder, ("Fake", FakeEngine.Launch("--log", journal.Path))));
         FromBook(board, BookFile.WriteLines(folder, RuyLopez)).Choose("Black", "Fake").Start();
         board.Play("e2e4");
         await board.EnginesSettled();
