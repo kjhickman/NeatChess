@@ -14,18 +14,21 @@ sealed class GameDesk
     string? _notice;
     string? _savedTo;
 
-    /// <param name="viewer">The view of <paramref name="game"/>. The board takes no turn while it shows an earlier move.</param>
+    /// <param name="viewer">
+    /// The view of <paramref name="game"/>. The desk follows the game through it, so each change clears the notice before the
+    /// desk says what the change did. The board takes no turn while it shows an earlier move.
+    /// </param>
     /// <param name="settings">Where the desk reads and sets the file each finished game is appended to.</param>
     public GameDesk(ChessGame game, GameViewer viewer, AppSettings settings)
     {
         Game = game;
         _viewer = viewer;
         _settings = settings;
-        game.Changed += OnGameChanged;
-        viewer.Changed += () => _notice = null;
+        viewer.Changed += () => Publish(null);
+        viewer.GameChanged += OnGameChanged;
     }
 
-    /// <summary>Raised after every change to the game, and after each action the desk takes, with its <see cref="Notice"/>.</summary>
+    /// <summary>Raised after every change to the game or its view, and after each action the desk takes, with its <see cref="Notice"/>.</summary>
     public event Action? Changed;
 
     /// <summary>The game, with every member that changes it.</summary>

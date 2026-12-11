@@ -55,6 +55,12 @@ sealed class GameViewer : IDisposable
 
     public event Action? Changed;
 
+    /// <summary>
+    /// Raised after <see cref="Changed"/> for each change to the game, with what the change did. A listener of both hears this one
+    /// last, whatever order it subscribed in, so it can act on a change after the view has taken it in.
+    /// </summary>
+    public event Action<GameChange>? GameChanged;
+
     /// <summary>A clock moved and nothing else changed.</summary>
     public event Action? ClockTicked;
 
@@ -295,6 +301,7 @@ sealed class GameViewer : IDisposable
         _evaluations = Evaluation.Of(Game.Plies);
         ReadThinking();
         Publish();
+        GameChanged?.Invoke(change);
     }
 
     void OnClockTicked() => ClockTicked?.Invoke();

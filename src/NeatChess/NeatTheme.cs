@@ -57,6 +57,8 @@ static class NeatTheme
     public const string Problem = "problem";
     public const string EngineRoster = "engine-roster";
     public const string Log = "log";
+    public const string TabHeader = "tab-header";
+    public const string TabClose = "tab-close";
 
     public const double SidebarWidth = 300;
 
@@ -351,6 +353,37 @@ static class NeatTheme
             x => x.OfType<ToggleButton>().Class(Ply).Class(":checked").Template().OfType<ContentPresenter>().Name("PART_ContentPresenter"),
             (ContentPresenter.BackgroundProperty, Dynamic(AccentBrush)),
             (ContentPresenter.ForegroundProperty, Brushes.White)),
+        Style(
+            x => x.OfType<ToggleButton>().Class(TabHeader),
+            [
+                .. Quiet,
+                (Layoutable.HeightProperty, 24.0),
+                (Layoutable.MaxWidthProperty, 180.0),
+                (TemplatedControl.CornerRadiusProperty, new CornerRadius(12)),
+                (TemplatedControl.PaddingProperty, new Thickness(10, 0)),
+                (TemplatedControl.FontSizeProperty, 12.5),
+                (TemplatedControl.FontWeightProperty, FontWeight.Medium),
+                (TemplatedControl.ForegroundProperty, Dynamic(SecondaryText)),
+            ]),
+        Style(
+            x => x.OfType<ToggleButton>().Class(TabHeader).Class(":checked").Template().OfType<ContentPresenter>().Name("PART_ContentPresenter"),
+            (ContentPresenter.BackgroundProperty, Dynamic(ControlBrush)),
+            (ContentPresenter.BorderBrushProperty, Dynamic(HairlineBrush)),
+            (ContentPresenter.BorderThicknessProperty, new Thickness(0.5)),
+            (ContentPresenter.ForegroundProperty, Dynamic(PrimaryText))),
+        Style(x => x.OfType<ToggleButton>().Class(TabHeader).Class(":checked"), (TemplatedControl.FontWeightProperty, FontWeight.SemiBold)),
+        Style(
+            x => x.OfType<Button>().Class(TabClose),
+            [
+                .. Quiet,
+                (TemplatedControl.PaddingProperty, new Thickness(0)),
+                (ContentControl.HorizontalContentAlignmentProperty, HorizontalAlignment.Center),
+                (Layoutable.WidthProperty, 20.0),
+                (Layoutable.HeightProperty, 20.0),
+                (TemplatedControl.CornerRadiusProperty, new CornerRadius(10)),
+                (Layoutable.VerticalAlignmentProperty, VerticalAlignment.Center),
+                (TemplatedControl.ForegroundProperty, Dynamic(SecondaryText)),
+            ]),
         Style(
             x => x.OfType<TextBlock>().Class(MoveNumber),
             (TextBlock.FontSizeProperty, 12.0),
