@@ -112,18 +112,12 @@ static class FakeEngine
             engine.Kill();
         }
 
-        public Task Heard(string command) => Until(() => Received.Any(line => line.StartsWith(command, StringComparison.Ordinal)));
+        /// <summary>Whether the process has received a line that starts with <paramref name="command"/>.</summary>
+        public bool HasHeard(string command) => Received.Any(line => line.StartsWith(command, StringComparison.Ordinal));
+
+        public Task Heard(string command) => Until(() => HasHeard(command));
 
         public void Dispose() => File.Delete(Path);
-
-        static async Task Until(Func<bool> seen)
-        {
-            using var patience = new CancellationTokenSource(Patience);
-            while (!seen())
-            {
-                await Task.Delay(10, patience.Token);
-            }
-        }
     }
 
     /// <summary>
@@ -146,6 +140,25 @@ static class FakeEngine
         /// <summary>Whether any process that journals to this folder is still running.</summary>
         public bool AnyRunning => Journals.Any(journal => journal.EngineIsRunning);
 
+        /// <summary>Completes once <paramref name="processes"/> processes have started with a journal in this folder.</summary>
+        public Task Started(int processes) => Until(() => Journals.Length >= processes);
+
+        /// <summary>
+        /// Completes once <paramref name="processes"/> of this folder's processes have each received a line that starts with
+        /// <paramref name="command"/>.
+        /// </summary>
+        public Task Heard(string command, int processes) =>
+            Until(() => Journals.Count(journal => journal.HasHeard(command)) >= processes);
+
         public void Dispose() => Directory.Delete(Path, recursive: true);
+    }
+
+    static async Task Until(Func<bool> seen)
+    {
+        using var patience = new CancellationTokenSource(Patience);
+        while (!seen())
+        {
+            await Task.Delay(10, patience.Token);
+        }
     }
 }
