@@ -84,6 +84,27 @@ public class FakeEngineTests
         await Assert.That(thought).IsGreaterThanOrEqualTo(TimeSpan.FromMilliseconds(200));
     }
 
+    [Test]
+    public async Task LogDir_TwoProcessesOfOneLaunch_EachJournalsUntilItExits()
+    {
+        using var folder = new FakeEngine.JournalFolder();
+        var launch = FakeEngine.Launch(folder.Flags);
+        var engines = await Task.WhenAll(
+            Engine.StartAsync(launch, timeouts: FakeEngine.Timeouts),
+            Engine.StartAsync(launch, timeouts: FakeEngine.Timeouts));
+        var journals = folder.Journals;
+        var running = journals.Select(journal => journal.EngineIsRunning).ToArray();
+
+        await Task.WhenAll(engines.Select(engine => engine.DisposeAsync().AsTask()));
+
+        using (Assert.Multiple())
+        {
+            await Assert.That(journals.SelectMany(journal => journal.Received.Take(1))).IsEquivalentTo(["uci", "uci"]);
+            await Assert.That(running).IsEquivalentTo([true, true]);
+            await Assert.That(folder.AnyRunning).IsFalse();
+        }
+    }
+
     static Process Start(EngineLaunch launch) =>
         Process.Start(new ProcessStartInfo(launch.Command, launch.Arguments)
         {

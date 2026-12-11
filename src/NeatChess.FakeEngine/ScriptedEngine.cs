@@ -16,6 +16,8 @@ using ChessLite.Movement;
 /// <c>--ignore-quit</c> keeps running after <c>quit</c>,
 /// <c>--move TEXT</c> answers every search with TEXT,
 /// <c>--log PATH</c> writes its process id to PATH and then every line it receives,
+/// <c>--log-dir DIR</c> writes the same to DIR/PID.log, where PID is its process id, so every process started with one DIR keeps
+/// its own journal,
 /// <c>--banner TEXT</c> writes TEXT as soon as it starts, before it reads anything,
 /// <c>--quiet-after N</c> reports its thinking for its first N moves only,
 /// <c>--reports N</c> reports N lines of thinking on each move instead of one,
@@ -93,6 +95,7 @@ public static partial class ScriptedEngine
                     "--ignore-quit" => script with { IgnoreQuit = true },
                     "--move" => script with { Move = args[++at] },
                     "--log" => script with { Log = args[++at] },
+                    "--log-dir" => script with { Log = Path.Combine(args[++at], $"{Environment.ProcessId}.log") },
                     "--banner" => script with { Banner = args[++at] },
                     "--quiet-after" => script with { QuietAfter = int.Parse(args[++at]) },
                     "--reports" => script with { Reports = int.Parse(args[++at]) },
