@@ -436,6 +436,28 @@ public class EngineSeatsTests
     }
 
     [Test]
+    public async Task Dispose_BetweenAnEnginesReplyAndTheSeatActingOnIt_PlaysNoMove()
+    {
+        var plies = await QueuedContext.RunOn(context =>
+        {
+            var game = Seated(new Person(), Fake("--think", "100"));
+            var seats = new EngineSeats(game, FakeEngine.Timeouts);
+            game.Play("e2e4");
+            context.RunUntilSent(seats.Feed(PlayerColor.Black)!.Log, "go");
+            context.RunPending();
+
+            var afterTheReply = context.TakeNext();
+            var disposing = seats.DisposeAsync().AsTask();
+            afterTheReply();
+            disposing.Wait(FakeEngine.Patience);
+            context.RunPending();
+            return game.PlyCount;
+        });
+
+        await Assert.That(plies).IsEqualTo(1);
+    }
+
+    [Test]
     public async Task Dispose_BlockedOnFromTheGamesThread_Finishes()
     {
         using var journal = new FakeEngine.Journal();

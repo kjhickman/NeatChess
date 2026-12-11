@@ -75,8 +75,8 @@ sealed class EngineSeats : IAsyncDisposable
     public EngineFeed? Feed(PlayerColor side) => (side == PlayerColor.White ? _white : _black)?.Feed;
 
     /// <summary>
-    /// Stops watching the game and ends every engine. It waits only on tasks that complete off the game's thread, so that thread
-    /// can block on it.
+    /// Stops watching the game and ends every engine. From this call on the seats play no move, not even a reply an engine had
+    /// already sent. It waits only on tasks that complete off the game's thread, so that thread can block on it.
     /// </summary>
     public async ValueTask DisposeAsync()
     {
@@ -261,7 +261,7 @@ sealed class EngineSeats : IAsyncDisposable
                 }
 
                 var reply = await engine.SearchAsync(turn.Line, limit, lapse);
-                if (turn.TryPlay(reply.Move, reply.Thinking) && player.Ponders && !owner._game.IsOver)
+                if (!IsRetired && turn.TryPlay(reply.Move, reply.Thinking) && player.Ponders && !owner._game.IsOver)
                 {
                     pondered = owner._game.Clocks.Limit(side);
                 }
