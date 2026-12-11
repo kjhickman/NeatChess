@@ -43,7 +43,7 @@ readonly struct Shortcut
     IReadOnlyList<KeyGesture> Gestures(PlatformHotkeyConfiguration hotkeys) => _gestures?.Invoke(hotkeys) ?? [];
 }
 
-readonly record struct CommandContext(GameViewer Viewer, Window Window, EngineList Engines, Random Random)
+readonly record struct CommandContext(GameViewer Viewer, Window Window, EngineList Engines, Random Random, CommandPalette Palette)
 {
     public IClipboard? Clipboard => Window.Clipboard;
 }
@@ -57,11 +57,13 @@ sealed record Command(
     ToolbarGroup Toolbar,
     Func<GameViewer, bool> CanRun,
     Func<CommandContext, Task> Run,
-    Func<GameViewer, bool>? IsOn = null);
+    Func<GameViewer, bool>? IsOn = null,
+    bool InPalette = true);
 
 static class Commands
 {
     public static readonly Command NewGame;
+    public static readonly Command Palette;
     public static readonly Command ClaimDraw;
     public static readonly Command First;
     public static readonly Command Previous;
@@ -78,6 +80,8 @@ static class Commands
             Always, Sync(viewer => viewer.Flip())),
         new("Best-Move Arrows", Shortcut.Plain(Key.A), null, MenuSection.Board, ToolbarGroup.None,
             Always, Sync(viewer => viewer.ToggleBestMoves()), viewer => viewer.ShowsBestMoves),
+        Palette = new("Command Palette…", Shortcut.Chord(Key.K), null, MenuSection.Board, ToolbarGroup.None,
+            Always, TogglePalette, InPalette: false),
         ClaimDraw = new("Claim Draw", Shortcut.None, null, MenuSection.Result, ToolbarGroup.None,
             viewer => viewer.Game.CanClaimDraw, Sync(viewer => viewer.Game.ClaimDraw())),
         new("Resign", Shortcut.None, null, MenuSection.Result, ToolbarGroup.None,
@@ -107,7 +111,7 @@ static class Commands
         Last = new("Last Move", Shortcut.Plain(Key.End), Icon.ChevronsRight, MenuSection.None, ToolbarGroup.None,
             viewer => viewer.IsReviewing, Sync(viewer => viewer.View(viewer.Game.PlyCount))),
         new("Cancel Selection", Shortcut.Plain(Key.Escape), null, MenuSection.None, ToolbarGroup.None,
-            Always, Nothing),
+            Always, Nothing, InPalette: false),
     ];
 
     static bool Always(GameViewer _) => true;
@@ -155,6 +159,12 @@ static class Commands
         return Task.CompletedTask;
     }
 
+    static Task TogglePalette(CommandContext context)
+    {
+        context.Palette.Toggle();
+        return Task.CompletedTask;
+    }
+
     static Task Nothing(CommandContext _) => Task.CompletedTask;
 }
 
@@ -174,11 +184,12 @@ sealed class CommandSet
 
     public CommandSet(Window window, GameViewer viewer, Board board, EngineList engines, Random random)
     {
-        _context = new CommandContext(viewer, window, engines, random);
         _board = board;
         _hotkeys = Application.Current?.PlatformSettings?.HotkeyConfiguration
             ?? throw new InvalidOperationException("The platform has no hotkey configuration.");
-        _bound = Array.ConvertAll(Commands.All, command => new Bound(this, command));
+        _bound = Array.ConvertAll(Commands.All, command => new Bound(this, command, viewer));
+        Palette = new CommandPalette(_bound);
+        _context = new CommandContext(viewer, window, engines, random, Palette);
         _more = new Button { Content = Icons.Create(Icon.Ellipsis), Flyout = MoreMenu(), Classes = { NeatTheme.Tool } };
         AutomationProperties.SetName(_more, "More");
         ToolTip.SetTip(_more, "More");
@@ -190,6 +201,8 @@ sealed class CommandSet
     }
 
     public Control Toolbar { get; }
+
+    public CommandPalette Palette { get; }
 
     public Button IconButton(Command command) => CommandButton(Find(command), label: null);
 
@@ -309,7 +322,7 @@ sealed class CommandSet
 
         foreach (var bound in _bound)
         {
-            if (bound.Command.Shortcut.Matches(e, _hotkeys))
+            if ((!Palette.IsOpen || bound.Command == Commands.Palette) && bound.Command.Shortcut.Matches(e, _hotkeys))
             {
                 e.Handled = true;
                 bound.Execute(null);
@@ -327,17 +340,19 @@ sealed class CommandSet
         }
     }
 
-    sealed class Bound : ICommand
+    public sealed class Bound : ICommand
     {
         readonly CommandSet _owner;
+        readonly GameViewer _viewer;
 
-        public Bound(CommandSet owner, Command command)
+        public Bound(CommandSet owner, Command command, GameViewer viewer)
         {
             _owner = owner;
+            _viewer = viewer;
             Command = command;
             Gesture = command.Shortcut.Display(owner._hotkeys);
             NativeGesture = command.Shortcut.Native(owner._hotkeys);
-            owner._context.Viewer.Changed += () => CanExecuteChanged?.Invoke(this, EventArgs.Empty);
+            viewer.Changed += () => CanExecuteChanged?.Invoke(this, EventArgs.Empty);
         }
 
         public Command Command { get; }
@@ -346,9 +361,11 @@ sealed class CommandSet
 
         public KeyGesture? NativeGesture { get; }
 
+        public bool IsOn => Command.IsOn?.Invoke(_viewer) == true;
+
         public event EventHandler? CanExecuteChanged;
 
-        public bool CanExecute(object? parameter) => Command.CanRun(_owner._context.Viewer);
+        public bool CanExecute(object? parameter) => Command.CanRun(_viewer);
 
         public void Execute(object? parameter) => _owner.Run(Command);
     }

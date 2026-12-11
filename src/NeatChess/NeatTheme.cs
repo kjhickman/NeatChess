@@ -17,6 +17,8 @@ static class NeatTheme
     public const string Canvas = "canvas";
     public const string Popover = "popover";
     public const string Toast = "toast";
+    public const string Scrim = "scrim";
+    public const string PaletteCard = "palette";
     public const string Secondary = "secondary";
     public const string Kicker = "kicker";
     public const string Headline = "headline";
@@ -191,6 +193,22 @@ static class NeatTheme
             (Border.CornerRadiusProperty, new CornerRadius(30)),
             (Border.PaddingProperty, new Thickness(20, 22, 20, 18)),
             (Border.BoxShadowProperty, BoxShadows.Parse("0 24 60 0 #59000000"))),
+        Style(x => x.OfType<Border>().Class(Scrim), (Border.BackgroundProperty, new ImmutableSolidColorBrush(Color.FromArgb(38, 0, 0, 0)))),
+        Style(
+            x => x.OfType<Border>().Class(PaletteCard),
+            (Border.CornerRadiusProperty, new CornerRadius(18)),
+            (Border.PaddingProperty, new Thickness(8))),
+        Style(
+            x => x.OfType<Border>().Class(PaletteCard).Descendant().OfType<ListBox>(),
+            (TemplatedControl.BackgroundProperty, Brushes.Transparent),
+            (TemplatedControl.BorderThicknessProperty, new Thickness(0)),
+            (TemplatedControl.PaddingProperty, new Thickness(0))),
+        Style(
+            x => x.OfType<Border>().Class(PaletteCard).Descendant().OfType<ListBoxItem>(),
+            (TemplatedControl.PaddingProperty, new Thickness(10, 7)),
+            (TemplatedControl.CornerRadiusProperty, new CornerRadius(10)),
+            (Layoutable.MinHeightProperty, 0.0),
+            (ContentControl.HorizontalContentAlignmentProperty, HorizontalAlignment.Stretch)),
         Style(
             x => x.OfType<Border>().Class(Toast),
             (Border.BackgroundProperty, new ImmutableSolidColorBrush(Color.FromArgb(230, 30, 30, 34))),

@@ -165,6 +165,22 @@ sealed class BoardWindow : IDisposable
         _window.KeyRelease(key, (RawInputModifiers)modifiers, PhysicalKey.None, null);
     });
 
+    public void Type(string text)
+    {
+        foreach (var letter in text)
+        {
+            var key = letter == ' ' ? Key.Space
+                : char.IsAsciiLetterLower(letter) ? Enum.Parse<Key>(char.ToUpperInvariant(letter).ToString())
+                : throw new ArgumentException($"Type only lowercase letters and spaces, not '{letter}'.", nameof(text));
+            Settle(() =>
+            {
+                _window.KeyPress(key, RawInputModifiers.None, PhysicalKey.None, null);
+                _window.KeyTextInput(letter.ToString());
+                _window.KeyRelease(key, RawInputModifiers.None, PhysicalKey.None, null);
+            });
+        }
+    }
+
     public void Advance(TimeSpan span) => _time.Pass(span);
 
     public void Flip() => Type(Key.F);
@@ -172,6 +188,33 @@ sealed class BoardWindow : IDisposable
     public void Escape() => Type(Key.Escape);
 
     public void Undo() => Type(Hotkeys.Undo[0].Key, Hotkeys.Undo[0].KeyModifiers);
+
+    public void TogglePalette() => Type(Key.K, Hotkeys.CommandModifiers);
+
+    public bool PaletteOpen => Labelled<TextBox>("Search Commands").IsEffectivelyVisible;
+
+    public bool SearchFocused => _window.FocusManager?.GetFocusedElement() == Labelled<TextBox>("Search Commands");
+
+    public string? SearchText => Labelled<TextBox>("Search Commands").Text;
+
+    public string[] PaletteRows => [.. PaletteRowControls.Select(row => AutomationProperties.GetName(row) ?? "")];
+
+    public string? PaletteKeybind(string title) =>
+        PaletteRow(title).GetVisualDescendants().OfType<TextBlock>().Single(text => text.Name == "Keybind") is { IsEffectivelyVisible: true } keybind
+            ? keybind.Text
+            : null;
+
+    public bool PaletteShowsOn(string title) =>
+        PaletteRow(title).GetVisualDescendants().OfType<Control>().Single(control => control.Name == "On").IsEffectivelyVisible;
+
+    public void ClickPaletteRow(string title) => ClickAt(PaletteRow(title));
+
+    public void ClickBesidePalette()
+    {
+        var corner = new Point(20, _window.ClientSize.Height - 20);
+        Settle(() => _window.MouseDown(corner, MouseButton.Left));
+        Settle(() => _window.MouseUp(corner, MouseButton.Left));
+    }
 
     public NewGameDialog NewGame()
     {
@@ -315,6 +358,15 @@ sealed class BoardWindow : IDisposable
 
     T Named<T>(string name) where T : Control =>
         _window.GetVisualDescendants().OfType<T>().Single(control => control.Name == name);
+
+    T Labelled<T>(string name) where T : Control =>
+        _window.GetVisualDescendants().OfType<T>().Single(control => AutomationProperties.GetName(control) == name);
+
+    IEnumerable<Control> PaletteRowControls => Labelled<ListBox>("Commands") is { IsEffectivelyVisible: true } list
+        ? list.GetRealizedContainers().OrderBy(list.IndexFromContainer)
+        : [];
+
+    Control PaletteRow(string title) => PaletteRowControls.Single(row => AutomationProperties.GetName(row) == title);
 
     TextBlock ClockFace(string side) =>
         Named<Control>(side).GetVisualDescendants().OfType<TextBlock>().Single(text => text.Name == "Clock");

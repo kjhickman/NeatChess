@@ -72,7 +72,9 @@ sealed class ChessWindow : Window
         Grid.SetRow(result, 1);
         Grid.SetColumnSpan(titleBar, 2);
         Grid.SetRowSpan(_toast, 2);
-        layout.Children.AddRange([canvas, sidebar, board, result, titleBar, _toast]);
+        Grid.SetRowSpan(commands.Palette, 2);
+        Grid.SetColumnSpan(commands.Palette, 2);
+        layout.Children.AddRange([canvas, sidebar, board, result, titleBar, _toast, commands.Palette]);
         Content = layout;
 
         _viewer.Changed += Refresh;
