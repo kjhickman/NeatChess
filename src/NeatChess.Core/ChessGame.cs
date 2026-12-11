@@ -19,6 +19,7 @@ sealed class ChessGame : IDisposable
     Players _players = Players.TwoPeople;
     Opening _opening = Opening.Standard;
     Adjudication _adjudication = Adjudication.None;
+    GameTags _tags;
     ClockTally _tally;
     TurnClock _turn;
     ITimer? _timer;
@@ -33,6 +34,7 @@ sealed class ChessGame : IDisposable
     {
         _time = time ?? TimeProvider.System;
         _thread = SynchronizationContext.Current;
+        _tags = FreshTags();
         Reset(new Game(), GameStart.Standard.Initial, new MoveOrigin.Pasted(), declared: null, GameChange.Started);
     }
 
@@ -61,6 +63,12 @@ sealed class ChessGame : IDisposable
     /// Back keeps them. They judge the game after every change, the start included.
     /// </summary>
     public Adjudication Adjudication => _adjudication;
+
+    /// <summary>
+    /// The game's PGN tags. <see cref="NewGame"/> and a loaded FEN give fresh ones for the players, and a loaded PGN keeps its own.
+    /// Every other change keeps them, and every change but a loaded PGN sets Termination to say how the game stands.
+    /// </summary>
+    public GameTags Tags => _tags;
 
     public PlayerColor SideToMove => SideToMoveAt(PlyCount);
 
@@ -103,7 +111,8 @@ sealed class ChessGame : IDisposable
 
     public bool CanClaimDraw => AvailableClaim != DrawClaim.None;
 
-    public string PgnText => Pgn.Format(Pgn.FromGame(_game, _result?.PgnResult));
+    /// <summary>The game as PGN: its <see cref="Tags"/>, the tags ChessLite writes from the game, the moves, and the result.</summary>
+    public string Pgn => ChessLite.Parsing.Pgn.Format(ChessLite.Parsing.Pgn.FromGame(_game, _result?.PgnResult, _tags.Headers));
 
     public int MoveNumberAt(int ply) => FirstMoveNumber + (ply - 1 + (StartsWithBlack ? 1 : 0)) / 2;
 
@@ -171,6 +180,7 @@ sealed class ChessGame : IDisposable
         _players = players;
         _opening = start.Opening;
         _adjudication = adjudication ?? Adjudication.None;
+        _tags = FreshTags();
         Reset(game, start.Initial, new MoveOrigin.FromBook(), declared: null, GameChange.Started);
     }
 
@@ -204,6 +214,12 @@ sealed class ChessGame : IDisposable
         }
     }
 
+    /// <summary>
+    /// Replaces <see cref="Tags"/> and raises no <see cref="Changed"/>, because a change stops the engines' searches and nothing
+    /// about the play changed. A later change still sets Termination.
+    /// </summary>
+    public void EditTags(GameTags tags) => _tags = tags;
+
     /// <summary>Stops the clock's timer, so no side runs out of time later. The game itself stays as it is.</summary>
     public void Dispose()
     {
@@ -213,8 +229,8 @@ sealed class ChessGame : IDisposable
     }
 
     /// <summary>
-    /// Loads a FEN or a PGN. Keeps <see cref="Players"/>: a paste sets up the board, not who plays it. Both clocks start over at
-    /// their controls, and the pasted moves count for neither. Each pasted move records <see cref="MoveOrigin.Pasted"/> and no time.
+    /// Loads a FEN or a PGN, as <see cref="Load"/> does. A FEN gets the fresh <see cref="Tags"/> a new game between
+    /// <see cref="Players"/> would.
     /// </summary>
     public bool TryLoad(ReadOnlySpan<char> text)
     {
@@ -226,18 +242,34 @@ sealed class ChessGame : IDisposable
 
         if (Fen.TryParse(trimmed, out var position))
         {
+            _tags = FreshTags();
             Reset(new Game(position!), position!, new MoveOrigin.Pasted(), declared: null, GameChange.Loaded);
             return true;
         }
 
-        if (Pgn.TryParse(trimmed, out var record))
+        if (ChessLite.Parsing.Pgn.TryParse(trimmed, out var record))
         {
-            Reset(record!.CreateGame(), record.InitialPosition, new MoveOrigin.Pasted(), GameResult.FromPgn(record.Result), GameChange.Loaded);
+            Load(record!);
             return true;
         }
 
         return false;
     }
+
+    /// <summary>
+    /// Loads <paramref name="record"/>'s game, result, and tags in one <see cref="GameChange.Loaded"/>. Keeps <see cref="Players"/>:
+    /// a loaded game sets up the board, not who plays it. Both clocks start over at their controls, and the loaded moves count for
+    /// neither. Each loaded move records <see cref="MoveOrigin.Pasted"/> and no time. <see cref="Tags"/> become the record's, as
+    /// <see cref="GameTags.Read"/> reads them, Termination included.
+    /// </summary>
+    public void Load(PgnRecord record) =>
+        Reset(
+            record.CreateGame(),
+            record.InitialPosition,
+            new MoveOrigin.Pasted(),
+            GameResult.FromPgn(record.Result),
+            GameChange.Loaded,
+            GameTags.Read(record.Headers));
 
     int? TakeBackTarget
     {
@@ -339,18 +371,20 @@ sealed class ChessGame : IDisposable
         Schedule(now);
     }
 
+    GameTags FreshTags() => GameTags.Fresh(_players, _time.GetLocalNow());
+
     [MemberNotNull(nameof(_game), nameof(_initial), nameof(_plies))]
-    void Reset(Game game, Position initial, MoveOrigin loaded, GameResult? declared, GameChange change)
+    void Reset(Game game, Position initial, MoveOrigin loaded, GameResult? declared, GameChange change, GameTags? written = null)
     {
         _game = game;
         _initial = initial;
         _played.Clear();
         _played.AddRange(game.GetMoveHistory().Select(_ => new Played(loaded, Spent: null)));
-        Commit(declared, change, _time.GetTimestamp());
+        Commit(declared, change, _time.GetTimestamp(), written);
     }
 
     [MemberNotNull(nameof(_plies))]
-    void Commit(GameResult? declared, GameChange change, long now)
+    void Commit(GameResult? declared, GameChange change, long now, GameTags? written = null)
     {
         var replay = new Game(_initial);
         var plies = new List<Ply> { Ply.After(replay, null, "", origin: null, spent: null) };
@@ -364,6 +398,7 @@ sealed class ChessGame : IDisposable
 
         _plies = [.. plies];
         _result = _game.GetOutcome() is { } outcome ? GameResult.From(outcome) : declared ?? _adjudication.Judge(_plies);
+        _tags = written ?? _tags.Terminated(_result);
         _tally = ClockTally.Of(_plies);
         _turn = (IsOver, change) switch
         {

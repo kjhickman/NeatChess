@@ -95,7 +95,7 @@ static class Commands
         new("Copy Position (FEN)", Shortcut.Chord(Key.C, KeyModifiers.Alt), null, MenuSection.Clipboard, ToolbarGroup.None,
             Always, CopyText(viewer => viewer.ShownFen)),
         new("Copy Game (PGN)", Shortcut.Chord(Key.C, KeyModifiers.Shift), null, MenuSection.Clipboard, ToolbarGroup.None,
-            Always, CopyText(viewer => viewer.Game.PgnText)),
+            Always, CopyText(viewer => viewer.Game.Pgn)),
         new("Paste Position or Game", Shortcut.Platform(hotkeys => hotkeys.Paste), null, MenuSection.Clipboard, ToolbarGroup.None,
             Always, PasteFrom),
         new("Engines…", Shortcut.None, null, MenuSection.Engines, ToolbarGroup.None,

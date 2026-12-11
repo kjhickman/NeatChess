@@ -1,0 +1,139 @@
+using System.Collections.Immutable;
+using System.Globalization;
+using ChessLite;
+
+/// <summary>One PGN tag pair, such as <c>[Event "Casual"]</c>.</summary>
+readonly record struct PgnTag(string Name, string Value);
+
+/// <summary>
+/// The PGN tags a game keeps, in the order they were written. It never holds Result, SetUp, or FEN, because ChessLite writes
+/// those from the game itself. A value never holds a control character, because a PGN tag value can't.
+/// </summary>
+sealed class GameTags
+{
+    const string Unknown = "?";
+
+    static readonly string[] FromTheGame = ["Result", "SetUp", "FEN"];
+
+    static readonly PgnTag[] UnknownRoster =
+    [
+        new("Event", Unknown),
+        new("Site", Unknown),
+        new("Date", "????.??.??"),
+        new("Round", Unknown),
+        new("White", Unknown),
+        new("Black", Unknown),
+    ];
+
+    GameTags(ImmutableArray<PgnTag> pairs) => Pairs = pairs;
+
+    public static GameTags Empty { get; } = new([]);
+
+    public ImmutableArray<PgnTag> Pairs { get; }
+
+    /// <summary>The tags as the headers ChessLite's <c>Pgn.FromGame</c> takes.</summary>
+    public IEnumerable<KeyValuePair<string, string>> Headers => Pairs.Select(tag => KeyValuePair.Create(tag.Name, tag.Value));
+
+    /// <summary>The value of the tag named <paramref name="name"/>, or null when there is none.</summary>
+    public string? this[string name] => IndexOf(name) is var at and >= 0 ? Pairs[at].Value : null;
+
+    /// <summary>
+    /// The tags a new game between <paramref name="players"/> starts with on <paramref name="now"/>'s date: an unknown event and
+    /// site, no round, each engine's name and "?" for a person, and the time control. The tag is TimeControl when both sides play
+    /// on the same control, and WhiteTimeControl and BlackTimeControl when they don't.
+    /// </summary>
+    public static GameTags Fresh(Players players, DateTimeOffset now)
+    {
+        var (white, black) = (TimeControlOf(players.Clock(PlayerColor.White)), TimeControlOf(players.Clock(PlayerColor.Black)));
+        var tags = Empty
+            .With("Event", Unknown)
+            .With("Site", Unknown)
+            .With("Date", now.ToString("yyyy.MM.dd", CultureInfo.InvariantCulture))
+            .With("Round", "-")
+            .With("White", NameOf(players.White))
+            .With("Black", NameOf(players.Black));
+        return white == black
+            ? tags.With("TimeControl", white)
+            : tags.With("WhiteTimeControl", white).With("BlackTimeControl", black);
+    }
+
+    /// <summary>
+    /// The tags of a PGN's <paramref name="headers"/> as written, without Result, SetUp, and FEN. Each tag of the Seven Tag Roster
+    /// the headers leave out is added with the PGN value for unknown, so a game written from them is in export format.
+    /// </summary>
+    public static GameTags Read(IEnumerable<KeyValuePair<string, string>> headers)
+    {
+        var read = headers.Where(header => !FromTheGame.Contains(header.Key)).ToArray();
+        var missing = UnknownRoster.Where(tag => !read.Any(header => header.Key == tag.Name));
+        return new([.. missing, .. read.Select(header => new PgnTag(header.Key, Clean(header.Value)))]);
+    }
+
+    /// <summary>
+    /// The PGN TimeControl value of <paramref name="clock"/>, in seconds: <c>-</c> with no limit, <c>300</c> or <c>300+2</c> for
+    /// the whole game, <c>40/7200</c> or <c>40/7200+30</c> for each period of moves, <c>*180</c> for an hourglass, and
+    /// <c>5/move</c> for a time for each move, as cutechess writes it.
+    /// </summary>
+    public static string TimeControlOf(TimeControl clock) => clock switch
+    {
+        TimeControl.Periods { Moves: { } moves } periods => $"{moves}/{Seconds(periods.Time)}{Increment(periods.Increment)}",
+        TimeControl.Periods periods => $"{Seconds(periods.Time)}{Increment(periods.Increment)}",
+        TimeControl.PerMove perMove => $"{Seconds(perMove.Time)}/move",
+        TimeControl.Hourglass hourglass => $"*{Seconds(hourglass.Time)}",
+        _ when clock == TimeControl.Unlimited => "-",
+        _ => throw new ArgumentOutOfRangeException(nameof(clock), clock, null),
+    };
+
+    /// <summary>The PGN Termination value of <paramref name="result"/>, <c>unterminated</c> while the game goes on.</summary>
+    public static string TerminationOf(GameResult? result) => result?.Reason switch
+    {
+        null => "unterminated",
+        ResultReason.OutOfTime => "time forfeit",
+        ResultReason.TablebaseAdjudication or ResultReason.ResignAdjudication or ResultReason.DrawAdjudication
+            or ResultReason.MoveLimit or ResultReason.Adjudicated => "adjudication",
+        ResultReason.Checkmate or ResultReason.Stalemate or ResultReason.InsufficientMaterial or ResultReason.FivefoldRepetition
+            or ResultReason.SeventyFiveMoveRule or ResultReason.Resignation or ResultReason.ThreefoldClaim
+            or ResultReason.FiftyMoveClaim or ResultReason.Agreement => "normal",
+        var reason => throw new ArgumentOutOfRangeException(nameof(result), reason, null),
+    };
+
+    /// <summary>
+    /// These tags with <paramref name="name"/> set to <paramref name="value"/>, in its place when the tag is there, and last when it
+    /// isn't. Each control character of <paramref name="value"/> becomes a space.
+    /// </summary>
+    /// <exception cref="ArgumentException"><paramref name="name"/> is Result, SetUp, or FEN, which come from the game.</exception>
+    public GameTags With(string name, string value)
+    {
+        if (FromTheGame.Contains(name))
+        {
+            throw new ArgumentException($"{name} comes from the game, not its tags.", nameof(name));
+        }
+
+        var tag = new PgnTag(name, Clean(value));
+        return new(IndexOf(name) is var at and >= 0 ? Pairs.SetItem(at, tag) : Pairs.Add(tag));
+    }
+
+    /// <summary>These tags with Termination set to say how <paramref name="result"/> ended the game.</summary>
+    public GameTags Terminated(GameResult? result) => With("Termination", TerminationOf(result));
+
+    static string NameOf(Player player) => player is EnginePlayer engine ? engine.Entry.Name : Unknown;
+
+    static string Seconds(TimeSpan time) => time.TotalSeconds.ToString("0.###", CultureInfo.InvariantCulture);
+
+    static string Increment(TimeSpan increment) => increment > TimeSpan.Zero ? $"+{Seconds(increment)}" : "";
+
+    static string Clean(string value) =>
+        value.Any(char.IsControl) ? new string([.. value.Select(c => char.IsControl(c) ? ' ' : c)]) : value;
+
+    int IndexOf(string name)
+    {
+        for (var at = 0; at < Pairs.Length; at++)
+        {
+            if (Pairs[at].Name == name)
+            {
+                return at;
+            }
+        }
+
+        return -1;
+    }
+}
