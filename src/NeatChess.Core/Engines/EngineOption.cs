@@ -6,7 +6,7 @@ using System.Text.Json.Serialization;
 [JsonDerivedType(typeof(CheckOption), "check")]
 [JsonDerivedType(typeof(SpinOption), "spin")]
 [JsonDerivedType(typeof(ComboOption), "combo")]
-[JsonDerivedType(typeof(TextOption), "text")]
+[JsonDerivedType(typeof(StringOption), "string")]
 [JsonDerivedType(typeof(ButtonOption), "button")]
 abstract record EngineOption(string Name)
 {
@@ -58,7 +58,7 @@ sealed record ComboOption(string Name, string Default, IReadOnlyList<string> Cho
     }
 }
 
-sealed record TextOption(string Name, string Default) : EngineOption(Name)
+sealed record StringOption(string Name, string Default) : EngineOption(Name)
 {
     public override string DefaultText => Default;
 

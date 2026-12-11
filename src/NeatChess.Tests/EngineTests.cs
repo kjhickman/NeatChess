@@ -197,7 +197,7 @@ public class EngineTests
                 "CheckOption Ponder false",
                 "ComboOption Style Normal",
                 "ButtonOption Clear Hash ",
-                "TextOption Book ",
+                "StringOption Book ",
             ]);
         }
     }

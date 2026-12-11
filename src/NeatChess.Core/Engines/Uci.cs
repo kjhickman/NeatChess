@@ -170,7 +170,7 @@ static class Uci
             "spin" when Number(defaultText) is { } value && min is { } low && max is { } high => new SpinOption(name, value, low, high),
             "combo" when defaultText is not null && choices.Count > 0 => new ComboOption(name, defaultText, choices),
             "button" => new ButtonOption(name),
-            "string" => new TextOption(name, defaultText is null or EmptyText ? "" : defaultText),
+            "string" => new StringOption(name, defaultText is null or EmptyText ? "" : defaultText),
             _ => null,
         };
         return declared is not null;
