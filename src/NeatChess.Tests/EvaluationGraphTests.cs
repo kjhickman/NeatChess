@@ -99,6 +99,24 @@ public class EvaluationGraphTests
     }
 
     [Test]
+    public async Task Paste_AnEngineGameWithEvaluations_ShowsThemAndMutesItsBookMoves()
+    {
+        using var board = BoardWindow.Open();
+        await board.SetClipboard("1. e4 {book} 1... e5 {book} 2. Nf3 {+0.35/18 1.2s} 2... Nc6 {-0.20/9 0.4s} 3. Bb5 *");
+
+        board.Paste();
+
+        using (Assert.Multiple())
+        {
+            await Assert.That(board.GraphVisible).IsTrue();
+            await Assert.That(board.GraphPlies).IsEquivalentTo([3, 4], CollectionOrdering.Matching);
+            await Assert.That(board.MoveColor(1)).IsNotEqualTo(board.MoveColor(3));
+            await Assert.That(board.MoveColor(2)).IsEqualTo(board.MoveColor(1));
+            await Assert.That(board.MoveColor(4)).IsEqualTo(board.MoveColor(3));
+        }
+    }
+
+    [Test]
     public async Task Of_EachEngineMove_IsItsScoreFromWhitesPointOfView()
     {
         var game = new ChessGame(new FakeTimeProvider());
