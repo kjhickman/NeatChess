@@ -381,6 +381,14 @@ sealed class BoardWindow : IDisposable
 
     public T OwnedWindow<T>() where T : Window => _window.OwnedWindows.OfType<T>().Single();
 
+    /// <summary>Shows <paramref name="dialog"/> over the window as a command shows it, and gives what it closes with.</summary>
+    public Task<T> ShowDialog<T>(Window dialog)
+    {
+        var closed = dialog.ShowDialog<T>(_window);
+        Dispatcher.UIThread.RunJobs();
+        return closed;
+    }
+
     public void Dispose() => _window.Close();
 
     Button Tool(string name) =>

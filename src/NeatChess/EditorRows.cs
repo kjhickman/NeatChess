@@ -494,10 +494,10 @@ static class EditorRows
         return button;
     }
 
-    static TextBlock Unit(string text) =>
+    public static TextBlock Unit(string text) =>
         new() { Text = text, Classes = { NeatTheme.Caption }, VerticalAlignment = VerticalAlignment.Center };
 
-    static NumericUpDown Number(string name, decimal minimum, decimal maximum, decimal step, double width)
+    public static NumericUpDown Number(string name, decimal minimum, decimal maximum, decimal step, double width)
     {
         var whole = decimal.IsInteger(step);
         var number = new NumericUpDown
@@ -515,14 +515,14 @@ static class EditorRows
         return number;
     }
 
-    static CheckBox Check(string text, string name)
+    public static CheckBox Check(string text, string name)
     {
         var check = new CheckBox { Content = text, VerticalAlignment = VerticalAlignment.Center };
         AutomationProperties.SetName(check, name);
         return check;
     }
 
-    static void ShowText(TextBox box, string text)
+    public static void ShowText(TextBox box, string text)
     {
         if (box.Text != text)
         {
@@ -543,14 +543,14 @@ static class EditorRows
         };
     }
 
-    static StackPanel Group(params Control[] parts)
+    public static StackPanel Group(params Control[] parts)
     {
         var group = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6 };
         group.Children.AddRange(parts);
         return group;
     }
 
-    static StackPanel Row(params Control[] groups)
+    public static StackPanel Row(params Control[] groups)
     {
         var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 14 };
         row.Children.AddRange(groups);

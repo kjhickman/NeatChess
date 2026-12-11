@@ -4,7 +4,7 @@ namespace NeatChess.Tests;
 
 /// <summary>
 /// File pickers that answer from a script instead of asking: each pick takes the next path queued for it, or cancels when none
-/// is. Every Save As prompt records the name it suggested.
+/// is. Every Save As and append prompt records the name it suggested.
 /// </summary>
 sealed class FilePicks : IFileDialogs
 {
@@ -12,8 +12,11 @@ sealed class FilePicks : IFileDialogs
     readonly Queue<string> _saves = new();
     readonly Queue<string> _appends = new();
     readonly List<string> _suggested = [];
+    readonly List<string> _appendSuggested = [];
 
     public IReadOnlyList<string> SaveSuggestions => _suggested;
+
+    public IReadOnlyList<string> AppendSuggestions => _appendSuggested;
 
     public FilePicks AppendingTo(string path)
     {
@@ -41,6 +44,9 @@ sealed class FilePicks : IFileDialogs
         return Task.FromResult(_saves.TryDequeue(out var path) ? path : null);
     }
 
-    public Task<string?> AppendPgn(Window owner, string suggestedName) =>
-        Task.FromResult(_appends.TryDequeue(out var path) ? path : null);
+    public Task<string?> AppendPgn(Window owner, string suggestedName)
+    {
+        _appendSuggested.Add(suggestedName);
+        return Task.FromResult(_appends.TryDequeue(out var path) ? path : null);
+    }
 }
