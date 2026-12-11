@@ -30,6 +30,8 @@ sealed class BoardWindow : IDisposable
 
     public GameViewer Viewer => _window.Viewer;
 
+    public GameDesk Desk => _window.Desk;
+
     public int ViewerChanges { get; private set; }
 
     public string? WindowTitle => _window.Title;

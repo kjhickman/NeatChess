@@ -50,7 +50,7 @@ public class PgnFileTests
             await Assert.That(board.Status).IsEqualTo(status);
             await Assert.That(board.Status).IsEqualTo("Black resigned, White wins");
             await Assert.That(board.Viewer.Game.Tags.Pairs.ToArray()).IsEquivalentTo(tags, CollectionOrdering.Matching);
-            await Assert.That(board.Viewer.SavedTo).IsEqualTo(path);
+            await Assert.That(board.Desk.SavedTo).IsEqualTo(path);
             await Assert.That(board.Notice).IsNull();
         }
     }
@@ -150,7 +150,7 @@ public class PgnFileTests
         {
             await Assert.That(board.Notice).IsEqualTo(notice);
             await Assert.That(board.MoveRows).IsEquivalentTo(["1. e4"], CollectionOrdering.Matching);
-            await Assert.That(board.Viewer.SavedTo).IsNull();
+            await Assert.That(board.Desk.SavedTo).IsNull();
         }
     }
 
@@ -185,7 +185,7 @@ public class PgnFileTests
         using (Assert.Multiple())
         {
             await Assert.That(notice).IsEqualTo($"NeatChess couldn't save {Path.GetFileName(folder.Path)}.");
-            await Assert.That(board.Viewer.SavedTo).IsNull();
+            await Assert.That(board.Desk.SavedTo).IsNull();
             await Assert.That(files.SaveSuggestions.Count).IsEqualTo(2);
         }
     }
@@ -237,7 +237,7 @@ public class PgnFileTests
         using (Assert.Multiple())
         {
             await Assert.That(files.SaveSuggestions.Count).IsEqualTo(2);
-            await Assert.That(board.Viewer.SavedTo).IsNull();
+            await Assert.That(board.Desk.SavedTo).IsNull();
         }
     }
 
@@ -256,7 +256,7 @@ public class PgnFileTests
         using (Assert.Multiple())
         {
             await Assert.That(files.SaveSuggestions).IsEquivalentTo(["White vs Black.pgn", "first.pgn"], CollectionOrdering.Matching);
-            await Assert.That(board.Viewer.SavedTo).IsEqualTo(second);
+            await Assert.That(board.Desk.SavedTo).IsEqualTo(second);
             await Assert.That(File.Exists(second)).IsTrue();
         }
     }
