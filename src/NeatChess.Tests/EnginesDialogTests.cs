@@ -63,7 +63,7 @@ public class EnginesDialogTests
     }
 
     [Test]
-    public async Task Options_UciEngine_LeavesPonderToTheGame()
+    public async Task Options_LeavePonderToTheGame()
     {
         using var folder = new TestFolder();
         using var board = BoardWindow.Open(EngineList.Load(folder.EnginesFile));
