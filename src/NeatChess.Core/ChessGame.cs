@@ -222,6 +222,19 @@ sealed class ChessGame : IDisposable
     }
 
     /// <summary>
+    /// Ends the game as a loss for the side whose engine failed as <paramref name="trouble"/> says, unless the side to move has run
+    /// out of time. The game then ends on time instead. Does nothing once the game is over, so a failure that comes after the end
+    /// changes nothing.
+    /// </summary>
+    public void Forfeit(EngineTrouble trouble)
+    {
+        if (!IsOver)
+        {
+            Declare(GameResult.Forfeited(trouble));
+        }
+    }
+
+    /// <summary>
     /// Replaces <see cref="Tags"/> and raises no <see cref="Changed"/>, because a change stops the engines' searches and nothing
     /// about the play changed. A later change still sets Termination.
     /// </summary>
