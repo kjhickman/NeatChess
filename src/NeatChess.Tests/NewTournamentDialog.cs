@@ -1,0 +1,217 @@
+using System.Globalization;
+using Avalonia;
+using Avalonia.Automation;
+using Avalonia.Controls;
+using Avalonia.Headless;
+using Avalonia.Input;
+using Avalonia.Threading;
+using Avalonia.VisualTree;
+
+namespace NeatChess.Tests;
+
+/// <summary>
+/// Drives the New Tournament dialog the way <see cref="NewGameDialog"/> drives New Game: it finds each control by its accessible
+/// name, scrolls it into view, and clicks it or types into it.
+/// </summary>
+sealed class NewTournamentDialog
+{
+    readonly NewTournamentWindow _window;
+
+    NewTournamentDialog(NewTournamentWindow window, Task<TournamentPlan?> closed) => (_window, Closed) = (window, closed);
+
+    /// <summary>The plan Start closed the dialog with, or null when it was cancelled.</summary>
+    public Task<TournamentPlan?> Closed { get; }
+
+    public bool IsOpen => _window.IsVisible;
+
+    public bool CanStart => Named<Button>("Start").IsEffectivelyEnabled;
+
+    public string? EntrantsProblem => Problem("EntrantsProblem");
+
+    public string? PgnProblem => Problem("PgnProblem");
+
+    public string? TimeProblem => Problem("TimeProblem");
+
+    public string? OpeningProblem => Problem("OpeningProblem");
+
+    public string? AdjudicationProblem => Problem("AdjudicationProblem");
+
+    /// <summary>Every engine's check box label, top to bottom.</summary>
+    public string[] Engines => [.. EngineBoxes.Select(box => AutomationProperties.GetName(box) ?? "")];
+
+    /// <summary>The engines whose check boxes are ticked, top to bottom.</summary>
+    public string[] Playing => [.. EngineBoxes.Where(box => box.IsChecked == true).Select(box => AutomationProperties.GetName(box) ?? "")];
+
+    public string? Format => Named<ComboBox>(TournamentSetup.FormatLabel).SelectedItem as string;
+
+    public string[] Formats => Offered(Named<ComboBox>(TournamentSetup.FormatLabel));
+
+    /// <summary>Opens a dialog over <paramref name="board"/>'s window on <paramref name="setup"/>, whose pickers answer from <paramref name="files"/>.</summary>
+    public static NewTournamentDialog Open(BoardWindow board, TournamentSetup setup, FilePicks? files = null)
+    {
+        var window = new NewTournamentWindow(setup, files ?? new FilePicks());
+        return new(window, board.ShowDialog<TournamentPlan?>(window));
+    }
+
+    /// <summary>Clicks each check box a user knows by its name, such as an engine's or "Save unfinished games".</summary>
+    public NewTournamentDialog Toggle(params string[] names)
+    {
+        foreach (var name in names)
+        {
+            ClickAt(Named<CheckBox>(name));
+        }
+
+        return this;
+    }
+
+    public bool IsChecked(string name) => Named<CheckBox>(name).IsChecked == true;
+
+    public bool IsEnabled(string name) => Named<Control>(name).IsEffectivelyEnabled;
+
+    public NewTournamentDialog MoveUp(string engine) => Click($"Move {engine} up");
+
+    public NewTournamentDialog MoveDown(string engine) => Click($"Move {engine} down");
+
+    /// <summary>Clicks the button a user knows by <paramref name="name"/>, such as "Browse for a PGN file".</summary>
+    public NewTournamentDialog Click(string name)
+    {
+        ClickAt(Named<Button>(name));
+        return this;
+    }
+
+    public NewTournamentDialog PickFormat(string format) => Pick(Named<ComboBox>(TournamentSetup.FormatLabel), format);
+
+    /// <summary>The kind shown by the time editor.</summary>
+    public string? TimeKind => Named<ComboBox>("Time").SelectedItem as string;
+
+    public string[] TimeKinds => Offered(Named<ComboBox>("Time"));
+
+    public NewTournamentDialog Time(string kind) => Pick(Named<ComboBox>("Time"), kind);
+
+    public NewTournamentDialog Opening(string kind) => Pick(Named<ComboBox>("Opening"), kind);
+
+    /// <summary>Types <paramref name="value"/> into a number field, such as "Games per pairing", and tabs out of it.</summary>
+    public NewTournamentDialog Enter(string field, decimal value)
+    {
+        Replace(field, value.ToString(CultureInfo.CurrentCulture));
+        Press(Key.Tab);
+        return this;
+    }
+
+    /// <summary>Empties a field, such as "Rounds", and tabs out of it.</summary>
+    public NewTournamentDialog Clear(string field)
+    {
+        Replace(field, "");
+        Press(Key.Tab);
+        return this;
+    }
+
+    /// <summary>Types <paramref name="text"/> into a text box, such as "Name", in place of what it held.</summary>
+    public NewTournamentDialog Type(string field, string text)
+    {
+        Replace(field, text);
+        return this;
+    }
+
+    /// <summary>Types <paramref name="path"/> into a file box, such as "PGN file" or "Suite file", and tabs out of it.</summary>
+    public NewTournamentDialog TypePath(string field, string path)
+    {
+        Replace(field, path);
+        Press(Key.Tab);
+        return this;
+    }
+
+    public string Text(string field) => FieldBox(field).Text ?? "";
+
+    public string? Placeholder(string field) => FieldBox(field).PlaceholderText;
+
+    /// <summary>Whether the control a user knows by <paramref name="name"/> is shown, scrolled into view or not.</summary>
+    public bool Shows(string name) =>
+        _window.GetVisualDescendants().OfType<Control>().Any(control => AutomationProperties.GetName(control) == name && control.IsEffectivelyVisible);
+
+    /// <summary>Whether the dialog is no taller than the working area of its screen.</summary>
+    public bool FitsTheScreen => _window.Screens.ScreenFromWindow(_window) is { } screen
+        && _window.ClientSize.Height <= screen.WorkingArea.Height / screen.Scaling;
+
+    /// <summary>Whether the control a user knows by <paramref name="name"/> lies wholly inside the dialog's visible area.</summary>
+    public bool InView(string name)
+    {
+        var control = Named<Control>(name);
+        var form = Named<ScrollViewer>("Form");
+        Visual within = control.GetVisualAncestors().Contains(form) ? form : _window;
+        return control.TranslatePoint(default, within) is { } origin && new Rect(within.Bounds.Size).Contains(new Rect(origin, control.Bounds.Size));
+    }
+
+    public void Start() => ClickAt(Named<Button>("Start"));
+
+    public void Cancel() => ClickAt(Named<Button>("Cancel"));
+
+    public void Press(Key key, KeyModifiers modifiers = KeyModifiers.None)
+    {
+        Settle(() => _window.KeyPress(key, (RawInputModifiers)modifiers, PhysicalKey.None, null));
+        var keyClosedTheDialog = !_window.IsVisible;
+        if (!keyClosedTheDialog)
+        {
+            Settle(() => _window.KeyRelease(key, (RawInputModifiers)modifiers, PhysicalKey.None, null));
+        }
+    }
+
+    IEnumerable<CheckBox> EngineBoxes => Named<Grid>("Entrants").Children.OfType<CheckBox>().OrderBy(Grid.GetRow);
+
+    string? Problem(string name) => Named<TextBlock>(name) is { IsEffectivelyVisible: true } problem ? problem.Text : null;
+
+    TextBox FieldBox(string field) =>
+        Named<Control>(field) as TextBox ?? Named<Control>(field).GetVisualDescendants().OfType<TextBox>().First();
+
+    void Replace(string field, string text)
+    {
+        ClickAt(FieldBox(field));
+        var selectAll = Application.Current?.PlatformSettings?.HotkeyConfiguration.SelectAll[0]
+            ?? throw new InvalidOperationException("The headless platform has no hotkey configuration.");
+        Press(selectAll.Key, selectAll.KeyModifiers);
+        if (text.Length == 0)
+        {
+            Press(Key.Delete);
+        }
+        else
+        {
+            Settle(() => _window.KeyTextInput(text));
+        }
+    }
+
+    string[] Offered(ComboBox picker)
+    {
+        ClickAt(picker);
+        string[] offered = [.. Items(picker).Select(item => (string)item.Content!)];
+        Press(Key.Escape);
+        return offered;
+    }
+
+    NewTournamentDialog Pick(ComboBox picker, string item)
+    {
+        ClickAt(picker);
+        ClickAt(Items(picker).Single(choice => Equals(choice.Content, item)));
+        return this;
+    }
+
+    static IEnumerable<ComboBoxItem> Items(ComboBox picker) =>
+        picker.GetRealizedContainers().OfType<ComboBoxItem>().Where(item => item.IsEffectivelyVisible);
+
+    T Named<T>(string name) where T : Control =>
+        _window.GetVisualDescendants().OfType<T>().Single(control => control.Name == name || AutomationProperties.GetName(control) == name);
+
+    void ClickAt(Control control)
+    {
+        Settle(() => control.BringIntoView());
+        var center = control.TranslatePoint(new Rect(control.Bounds.Size).Center, _window)
+            ?? throw new InvalidOperationException($"{control} is not in the dialog.");
+        Settle(() => _window.MouseDown(center, MouseButton.Left));
+        Settle(() => _window.MouseUp(center, MouseButton.Left));
+    }
+
+    static void Settle(Action input)
+    {
+        input();
+        Dispatcher.UIThread.RunJobs();
+    }
+}

@@ -6,7 +6,7 @@ using Avalonia.Layout;
 using Avalonia.Media;
 using Path = Avalonia.Controls.Shapes.Path;
 
-enum Icon : byte { Undo, ArrowDownUp, SquarePen, Ellipsis, ChevronsLeft, ChevronLeft, ChevronRight, ChevronsRight, Handshake, History, Plus, Minus, Check, Search, X }
+enum Icon : byte { Undo, ArrowDownUp, SquarePen, Ellipsis, ChevronsLeft, ChevronLeft, ChevronRight, ChevronsRight, Handshake, History, Plus, Minus, Check, Search, X, ChevronUp, ChevronDown }
 
 static class Icons
 {
@@ -29,6 +29,8 @@ static class Icons
             "M20 6L9 17l-5-5",
             "M3 11a8 8 0 1 0 16 0a8 8 0 1 0 -16 0M21 21l-4.34 -4.34",
             "M18 6L6 18M6 6l12 12",
+            "M18 15l-6-6-6 6",
+            "M6 9l6 6 6-6",
         ],
         Geometry.Parse);
 
