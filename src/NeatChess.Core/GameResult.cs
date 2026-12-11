@@ -29,6 +29,9 @@ enum ResultReason : byte
 
     /// <summary>The game reached its <see cref="Adjudication.MoveLimit"/>.</summary>
     MoveLimit,
+
+    /// <summary>The user ended the game with a result of their choice.</summary>
+    Adjudicated,
 }
 
 sealed record GameResult
@@ -47,11 +50,11 @@ sealed record GameResult
 
     /// <summary>
     /// Whether someone declared this result rather than the plies giving it, so it can be taken back without undoing a move. The
-    /// rules of chess and the game's <see cref="Adjudication"/> read the plies, and a resignation, a draw claim, an agreement, and a
-    /// side that ran out of time are declared.
+    /// rules of chess and the game's <see cref="Adjudication"/> read the plies. A resignation, a draw claim, an agreement, a side
+    /// that ran out of time, and the user's adjudication are declared.
     /// </summary>
     public bool IsDeclared => Reason is ResultReason.Resignation or ResultReason.ThreefoldClaim or ResultReason.FiftyMoveClaim
-        or ResultReason.Agreement or ResultReason.OutOfTime;
+        or ResultReason.Agreement or ResultReason.OutOfTime or ResultReason.Adjudicated;
 
     public PgnResult PgnResult => Winner switch
     {
@@ -76,6 +79,9 @@ sealed record GameResult
 
     /// <summary>The tablebase result: a win for <paramref name="winner"/>, or a draw when it is null.</summary>
     public static GameResult ByTablebase(PlayerColor? winner) => new(winner, ResultReason.TablebaseAdjudication);
+
+    /// <summary>The user's result: a win for <paramref name="winner"/>, or a draw when it is null.</summary>
+    public static GameResult Adjudicated(PlayerColor? winner) => new(winner, ResultReason.Adjudicated);
 
     /// <summary>
     /// <paramref name="flagged"/> ran out of time. Its opponent wins when <paramref name="opponentCanMate"/>, and the game is drawn
