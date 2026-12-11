@@ -21,7 +21,7 @@ public class EngineBookTests
 
     readonly FakeTimeProvider _time = new();
 
-    static EnginePlayer Fake(params string[] script) => TestEngines.Player("Fake", FakeEngine.Launch("uci", script));
+    static EnginePlayer Fake(params string[] script) => TestEngines.Player("Fake", FakeEngine.Launch(script));
 
     static Task Settle(EngineSeats seats) => seats.Settled.WaitAsync(FakeEngine.Patience);
 

@@ -3,12 +3,12 @@ using ChessLite.Parsing;
 
 public static partial class ScriptedEngine
 {
-    sealed class UciConversation(Script script) : Conversation(script)
+    sealed partial class Conversation
     {
         bool _ponder;
         TimeSpan _ponderhitThinks;
 
-        protected override int? Hear(string[] words)
+        int? Hear(string[] words)
         {
             switch (words)
             {
@@ -62,9 +62,9 @@ public static partial class ScriptedEngine
             return null;
         }
 
-        protected override void Report(int depth, int centipawns, string move)
+        void Report(int depth, int centipawns, string move)
         {
-            var variation = Script.Variation > 1 ? Variation(move, static (_, text) => text) : move;
+            var variation = Script.Variation > 1 ? Variation(move) : move;
             Say($"info depth {depth}{(Script.MultiPv is null ? "" : " multipv 1")} score cp {centipawns} nodes 1 time 1 pv {variation}");
             for (var rank = 2; rank <= Script.MultiPv; rank++)
             {
@@ -72,7 +72,7 @@ public static partial class ScriptedEngine
             }
         }
 
-        protected override void Move(string move)
+        void Move(string move)
         {
             Say(Guess(move) is { } reply ? $"bestmove {move} ponder {reply}" : $"bestmove {move}");
         }

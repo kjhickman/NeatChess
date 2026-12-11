@@ -49,16 +49,6 @@ public class LiveThinkingTests
     }
 
     [Test]
-    public async Task ContinuationOf_SanWithoutItsCheckMarks_IsSanWithThem()
-    {
-        var game = Played("e2e4", "f7f6");
-
-        var line = ThinkingAt(game, 2, "Qh5", "g6", "Qxg6!").ContinuationOf(game.Plies);
-
-        await Assert.That(Sans(line)).IsEquivalentTo(["Qh5+", "g6", "Qxg6+"], CollectionOrdering.Matching);
-    }
-
-    [Test]
     public async Task ContinuationOf_StopsAtTheFirstMoveThatIsNotLegal()
     {
         var game = Played("e2e4");
@@ -127,15 +117,7 @@ public class LiveThinkingTests
     }
 
     [Test]
-    [Arguments("r3k2r/8/8/8/8/8/8/R3K2R w KQkq - 0 1", "O-O", "e1g1")]
-    [Arguments("r3k2r/8/8/8/8/8/8/R3K2R w KQkq - 0 1", "O-O-O", "e1c1")]
-    [Arguments("4k3/P7/8/8/8/8/8/4K3 w - - 0 1", "a8=Q", "a7a8q")]
-    [Arguments("4k3/P7/8/8/8/8/8/4K3 w - - 0 1", "a8Q", "a7a8q")]
-    [Arguments("4k3/P7/8/8/8/8/8/4K3 w - - 0 1", "a8R+", "a7a8r")]
-    [Arguments("r3k2r/8/8/8/8/8/8/R3K2R w KQkq - 0 1", "0-0", "e1g1")]
-    [Arguments("r3k2r/8/8/8/8/8/8/R3K2R w KQkq - 0 1", "0-0-0", "e1c1")]
     [Arguments("4k3/P7/8/8/8/8/8/4K3 w - - 0 1", "a7a8n", "a7a8n")]
-    [Arguments("4k3/8/8/8/8/8/8/1N2KN2 w - - 0 1", "Nbd2", "b1d2")]
     public async Task TryParseMove_ReadsSanAndCoordinates(string fen, string text, string coordinates)
     {
         Fen.TryParse(fen, out var position);
@@ -150,8 +132,6 @@ public class LiveThinkingTests
     }
 
     [Test]
-    [Arguments("e5")]
-    [Arguments("Nd2")]
     [Arguments("e2e5")]
     [Arguments("")]
     public async Task TryParseMove_RefusesAMoveThatIsNotLegal(string text)
@@ -160,13 +140,11 @@ public class LiveThinkingTests
     }
 
     [Test]
-    [Arguments("uci", 1)]
-    [Arguments("xboard", 10)]
-    public async Task Feed_WhileTheEngineSearches_HoldsItsLatestReportOnTheSearchedLine(string protocol, int milliseconds)
+    public async Task Feed_WhileTheEngineSearches_HoldsItsLatestReportOnTheSearchedLine()
     {
         var feed = new EngineFeed();
         await using var engine = await Engine.StartAsync(
-            FakeEngine.Launch(protocol, ["--think", "60000", "--san-thinking", .. FakeEngine.Reporting(3)]),
+            FakeEngine.Launch(["--think", "60000", .. FakeEngine.Reporting(3)]),
             timeouts: FakeEngine.Timeouts,
             feed: feed);
         var game = Played("e2e4");
@@ -184,7 +162,7 @@ public class LiveThinkingTests
         {
             await Assert.That(searching).IsTrue();
             await Assert.That((report.Depth, report.Score, report.Nodes, report.Time))
-                .IsEqualTo((3, Score.Centipawns(20), 1L, TimeSpan.FromMilliseconds(milliseconds)));
+                .IsEqualTo((3, Score.Centipawns(20), 1L, TimeSpan.FromMilliseconds(1)));
             await Assert.That(Sans(line)).IsEquivalentTo(game.FirstLegalLine(3), CollectionOrdering.Matching);
         }
     }
@@ -193,7 +171,7 @@ public class LiveThinkingTests
     public async Task Feed_WhileAUciEnginePonders_PutsTheExpectedReplyFirst()
     {
         var feed = new EngineFeed();
-        await using var engine = await Engine.StartAsync(FakeEngine.Launch("uci"), timeouts: FakeEngine.Timeouts, ponder: true, feed: feed);
+        await using var engine = await Engine.StartAsync(FakeEngine.Launch(), timeouts: FakeEngine.Timeouts, ponder: true, feed: feed);
         var game = new ChessGame();
         game.Play(((EngineMove)await engine.SearchAsync(game.Plies, Quick)).Move.ToString());
         var expected = game.FirstLegalLine(2);
@@ -201,29 +179,6 @@ public class LiveThinkingTests
 
         await engine.PonderAsync(Quick);
         await pondering;
-        var whilePondering = Sans(feed.Thinking!.ContinuationOf(game.Plies));
-        game.Play(FirstLegalMove(game));
-        var afterTheHit = Sans(feed.Thinking.ContinuationOf(game.Plies));
-
-        using (Assert.Multiple())
-        {
-            await Assert.That(whilePondering).IsEquivalentTo(expected, CollectionOrdering.Matching);
-            await Assert.That(afterTheHit).IsEquivalentTo(expected[1..], CollectionOrdering.Matching);
-        }
-    }
-
-    [Test]
-    public async Task Feed_AfterAnXboardEngineMovesAndPonders_PutsTheExpectedReplyFirst()
-    {
-        var feed = new EngineFeed();
-        await using var engine = await Engine.StartAsync(FakeEngine.Launch("xboard"), timeouts: FakeEngine.Timeouts, ponder: true, feed: feed);
-        var game = new ChessGame();
-        var pondering = FakeEngine.Thought(feed, depth: 2);
-
-        var moved = (EngineMove)await engine.SearchAsync(game.Plies, Quick);
-        await pondering;
-        game.Play(moved.Move.ToString());
-        var expected = game.FirstLegalLine(2);
         var whilePondering = Sans(feed.Thinking!.ContinuationOf(game.Plies));
         game.Play(FirstLegalMove(game));
         var afterTheHit = Sans(feed.Thinking.ContinuationOf(game.Plies));
@@ -260,7 +215,7 @@ public class LiveThinkingTests
     [Test]
     public async Task Feed_EngineStartedWithoutOne_IsNeverNeeded()
     {
-        await using var engine = await Engine.StartAsync(FakeEngine.Launch("uci", "--reports", "3"), timeouts: FakeEngine.Timeouts);
+        await using var engine = await Engine.StartAsync(FakeEngine.Launch("--reports", "3"), timeouts: FakeEngine.Timeouts);
 
         var reply = (EngineMove)await engine.SearchAsync(new ChessGame().Plies, Quick);
 

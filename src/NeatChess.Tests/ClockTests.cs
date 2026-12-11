@@ -207,7 +207,7 @@ public class ClockTests
     public async Task Rematch_KeepsEachPlayersClock()
     {
         using var folder = new TestFolder();
-        var engines = TestEngines.List(folder, ("Fake", FakeEngine.Launch("uci")));
+        var engines = TestEngines.List(folder, ("Fake", FakeEngine.Launch()));
         var engine = new EnginePlayer(engines.Entries[0], Ponders: false, new TimeControl.Periods(Minute * 3));
         using var board = Playing(new Person(new TimeControl.Periods(Minute * 5)), engine, engines);
         board.Play("e2e4");

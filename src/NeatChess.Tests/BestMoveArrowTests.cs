@@ -10,7 +10,7 @@ public class BestMoveArrowTests
 
     static BoardWindow AgainstThinkingBlack(TestFolder folder)
     {
-        var board = BoardWindow.Open(TestEngines.List(folder, ("Fake", FakeEngine.Launch("uci", ["--think", "60000", .. FakeEngine.Reporting(1)]))));
+        var board = BoardWindow.Open(TestEngines.List(folder, ("Fake", FakeEngine.Launch(["--think", "60000", .. FakeEngine.Reporting(1)]))));
         board.NewGame().Choose("Black", "Fake").Start();
         return board;
     }
@@ -20,8 +20,8 @@ public class BestMoveArrowTests
         string[] thinking = ["--think", "60000", .. FakeEngine.Reporting(1)];
         var board = BoardWindow.Open(TestEngines.List(
             folder,
-            ("Opener", FakeEngine.Launch("uci", FakeEngine.Reporting(2))),
-            ("Thinker", FakeEngine.Launch("uci", ofAnotherMove is null ? thinking : [.. thinking, "--move", ofAnotherMove]))));
+            ("Opener", FakeEngine.Launch(FakeEngine.Reporting(2))),
+            ("Thinker", FakeEngine.Launch(ofAnotherMove is null ? thinking : [.. thinking, "--move", ofAnotherMove]))));
         board.NewGame().Choose("White", "Opener").Choose("Black", "Thinker").Start();
         await board.Thought("Black", depth: 1);
         return board;
@@ -69,7 +69,7 @@ public class BestMoveArrowTests
     public async Task PersonToMove_NoArrowPointsAtTheMoveTheEngineExpects()
     {
         using var folder = new TestFolder();
-        using var board = BoardWindow.Open(TestEngines.List(folder, ("Fake", FakeEngine.Launch("uci", FakeEngine.Reporting(2)))));
+        using var board = BoardWindow.Open(TestEngines.List(folder, ("Fake", FakeEngine.Launch(FakeEngine.Reporting(2)))));
         board.NewGame().Choose("Black", "Fake").Start();
 
         board.Play("e2e4");
@@ -242,7 +242,7 @@ public class BestMoveArrowTests
     {
         using var folder = new TestFolder();
         var hold = Path.Combine(folder.Path, "hold");
-        using var board = BoardWindow.Open(TestEngines.List(folder, ("Fake", FakeEngine.Launch("uci", ["--think", "60000", .. FakeEngine.Reporting(3), "--hold", hold]))));
+        using var board = BoardWindow.Open(TestEngines.List(folder, ("Fake", FakeEngine.Launch(["--think", "60000", .. FakeEngine.Reporting(3), "--hold", hold]))));
         board.NewGame().Choose("Black", "Fake").Start();
         board.Play("e2e4");
         await board.Thought("Black", depth: 1);

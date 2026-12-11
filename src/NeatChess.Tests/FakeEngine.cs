@@ -18,12 +18,12 @@ static class FakeEngine
     /// Starts NeatChess.FakeEngine through the dotnet host that runs the tests, found from the running runtime's folder, so the
     /// fake starts on every OS without DOTNET_ROOT. <paramref name="script"/> holds the flags <see cref="ScriptedEngine"/> lists.
     /// </summary>
-    public static EngineLaunch Launch(string protocol, params string[] script) =>
+    public static EngineLaunch Launch(params string[] script) =>
         new(
             Host,
-            string.Join(' ', ((string[])[Program, "--protocol", protocol, .. script]).Select(argument => $"\"{argument}\"")),
+            string.Join(' ', ((string[])[Program, .. script]).Select(argument => $"\"{argument}\"")),
             AppContext.BaseDirectory,
-            Enum.Parse<EngineProtocol>(protocol, ignoreCase: true));
+            EngineProtocol.Uci);
 
     /// <summary>
     /// The flags that make a fake report <paramref name="depths"/> lines as soon as it starts to think, one for each depth, each
@@ -61,7 +61,6 @@ static class FakeEngine
         /// <summary>The process that last started with this journal. A second start replaces the first one's lines.</summary>
         public int ProcessId => int.Parse(Lines[0]);
 
-        /// <summary>The reply a pondering UCI fake guessed: the last move of the last position it was sent.</summary>
         public string GuessedReply => Received.Last(line => line.StartsWith("position ", StringComparison.Ordinal)).Split(' ')[^1];
 
         public bool EngineIsRunning

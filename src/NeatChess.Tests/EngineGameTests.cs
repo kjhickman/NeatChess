@@ -7,7 +7,7 @@ public class EngineGameTests
 {
     static readonly TimeSpan WholeGame = TimeSpan.FromSeconds(60);
 
-    static EngineLaunch Thinking(FakeEngine.Journal journal) => FakeEngine.Launch("uci", "--think", "60000", "--log", journal.Path);
+    static EngineLaunch Thinking(FakeEngine.Journal journal) => FakeEngine.Launch("--think", "60000", "--log", journal.Path);
 
     static bool HasBothMoves(string row) => row.Split(' ').Length == 3;
 
@@ -22,12 +22,10 @@ public class EngineGameTests
         [.. journal.Received.SkipWhile(line => !line.StartsWith("go ponder", StringComparison.Ordinal)).Skip(1)];
 
     [Test]
-    [Arguments("uci")]
-    [Arguments("xboard")]
-    public async Task PersonPlaysWhite_EngineAnswersEachMove(string protocol)
+    public async Task PersonPlaysWhite_EngineAnswersEachMove()
     {
         using var folder = new TestFolder();
-        using var board = BoardWindow.Open(TestEngines.List(folder, ("Fake", FakeEngine.Launch(protocol))));
+        using var board = BoardWindow.Open(TestEngines.List(folder, ("Fake", FakeEngine.Launch())));
         board.Flip();
         board.NewGame().Choose("Black", "Fake").Start();
 
@@ -49,9 +47,9 @@ public class EngineGameTests
     public async Task TwoEngines_PlayAFullGameToAResult()
     {
         using var folder = new TestFolder();
-        using var board = BoardWindow.Open(TestEngines.List(folder, ("Uci Fake", FakeEngine.Launch("uci")), ("Xboard Fake", FakeEngine.Launch("xboard"))));
+        using var board = BoardWindow.Open(TestEngines.List(folder, ("White Fake", FakeEngine.Launch()), ("Black Fake", FakeEngine.Launch())));
 
-        board.NewGame().Choose("White", "Uci Fake").Choose("Black", "Xboard Fake").Start();
+        board.NewGame().Choose("White", "White Fake").Choose("Black", "Black Fake").Start();
         await board.EnginesSettled(WholeGame);
 
         using (Assert.Multiple())
@@ -109,7 +107,7 @@ public class EngineGameTests
     public async Task PlayerRows_ShowTheEngineName()
     {
         using var folder = new TestFolder();
-        using var board = BoardWindow.Open(TestEngines.List(folder, ("Stockfish Test", FakeEngine.Launch("uci"))));
+        using var board = BoardWindow.Open(TestEngines.List(folder, ("Stockfish Test", FakeEngine.Launch())));
         var (white, black) = (board.PlayerName("White"), board.PlayerName("Black"));
 
         board.NewGame().Choose("Black", "Stockfish Test").Start();
@@ -145,7 +143,7 @@ public class EngineGameTests
     public async Task Review_WhileTheEngineMoves_StaysOnTheReviewedMove()
     {
         using var folder = new TestFolder();
-        using var board = BoardWindow.Open(TestEngines.List(folder, ("Fake", FakeEngine.Launch("uci", "--think", "500"))));
+        using var board = BoardWindow.Open(TestEngines.List(folder, ("Fake", FakeEngine.Launch("--think", "500"))));
         board.NewGame().Choose("Black", "Fake").Start();
         board.Play("e2e4");
         await board.EnginesSettled();
@@ -169,7 +167,7 @@ public class EngineGameTests
     public async Task PersonPlaysBlack_BoardStartsFlippedAndTheEngineOpens()
     {
         using var folder = new TestFolder();
-        using var board = BoardWindow.Open(TestEngines.List(folder, ("Fake", FakeEngine.Launch("uci"))));
+        using var board = BoardWindow.Open(TestEngines.List(folder, ("Fake", FakeEngine.Launch())));
         var start = board.Capture();
 
         board.NewGame().Choose("White", "Fake").Start();
@@ -192,7 +190,7 @@ public class EngineGameTests
     public async Task NewGame_EnterInTheSetup_IsARematch()
     {
         using var folder = new TestFolder();
-        using var board = BoardWindow.Open(TestEngines.List(folder, ("Fake", FakeEngine.Launch("uci"))));
+        using var board = BoardWindow.Open(TestEngines.List(folder, ("Fake", FakeEngine.Launch())));
         board.NewGame().Choose("Black", "Fake").Start();
         board.Play("e2e4");
         await board.EnginesSettled();
@@ -265,7 +263,7 @@ public class EngineGameTests
         using var board = BoardWindow.Open(TestEngines.List(
             folder,
             ("Thinker", Thinking(white)),
-            ("Waiter", FakeEngine.Launch("xboard", "--log", black.Path))));
+            ("Waiter", FakeEngine.Launch("--log", black.Path))));
         board.NewGame().Choose("White", "Thinker").Choose("Black", "Waiter").Start();
         await white.Heard("go");
         await black.EngineStarted();
@@ -301,7 +299,7 @@ public class EngineGameTests
     {
         using var folder = new TestFolder();
         using var journal = new FakeEngine.Journal();
-        using var board = AgainstPonderingBlack(folder, FakeEngine.Launch("uci", "--log", journal.Path));
+        using var board = AgainstPonderingBlack(folder, FakeEngine.Launch("--log", journal.Path));
         board.Play("e2e4");
         await board.EnginesSettled();
         await journal.Heard("go ponder");
@@ -323,7 +321,7 @@ public class EngineGameTests
     {
         using var folder = new TestFolder();
         using var journal = new FakeEngine.Journal();
-        using var board = AgainstPonderingBlack(folder, FakeEngine.Launch("uci", "--log", journal.Path));
+        using var board = AgainstPonderingBlack(folder, FakeEngine.Launch("--log", journal.Path));
         board.Play("e2e4");
         await board.EnginesSettled();
         await journal.Heard("go ponder");
@@ -348,7 +346,7 @@ public class EngineGameTests
     {
         using var folder = new TestFolder();
         using var journal = new FakeEngine.Journal();
-        using var board = AgainstPonderingBlack(folder, FakeEngine.Launch("uci", "--log", journal.Path));
+        using var board = AgainstPonderingBlack(folder, FakeEngine.Launch("--log", journal.Path));
         board.Play("e2e4");
         await board.EnginesSettled();
         await journal.Heard("go ponder");
@@ -369,7 +367,7 @@ public class EngineGameTests
     {
         using var folder = new TestFolder();
         using var journal = new FakeEngine.Journal();
-        using var board = AgainstPonderingBlack(folder, FakeEngine.Launch("uci", "--log", journal.Path));
+        using var board = AgainstPonderingBlack(folder, FakeEngine.Launch("--log", journal.Path));
         board.Play("e2e4");
         await board.EnginesSettled();
         await journal.Heard("go ponder");
@@ -389,7 +387,7 @@ public class EngineGameTests
     {
         using var folder = new TestFolder();
         using var journal = new FakeEngine.Journal();
-        using var board = BoardWindow.Open(TestEngines.List(folder, ("Fake", FakeEngine.Launch("uci", "--log", journal.Path))));
+        using var board = BoardWindow.Open(TestEngines.List(folder, ("Fake", FakeEngine.Launch("--log", journal.Path))));
         board.NewGame().Choose("Black", "Fake").Start();
 
         board.Play("e2e4");
@@ -405,31 +403,18 @@ public class EngineGameTests
     }
 
     [Test]
-    [Arguments(true, "hard", "easy")]
-    [Arguments(false, "easy", "hard")]
-    public async Task Ponder_XboardEngine_StartsHardOnlyWhenChecked(bool ponders, string heard, string unheard)
+    public async Task Ponder_Checked_UciEngineIsToldToPonder()
     {
         using var folder = new TestFolder();
         using var journal = new FakeEngine.Journal();
-        using var board = BoardWindow.Open(TestEngines.List(folder, ("Fake", FakeEngine.Launch("xboard", "--log", journal.Path))));
-        var setup = board.NewGame().Choose("Black", "Fake");
-        if (ponders)
-        {
-            setup.TogglePonder("Black");
-        }
-
-        setup.Start();
+        using var board = AgainstPonderingBlack(folder, FakeEngine.Launch("--log", journal.Path));
 
         board.Play("e2e4");
-        await board.EnginesSettled();
-        board.Play("d2d4");
         await board.EnginesSettled();
 
         using (Assert.Multiple())
         {
-            await Assert.That(journal.Received).Contains(heard);
-            await Assert.That(journal.Received).DoesNotContain(unheard);
-            await Assert.That(board.MoveRows.Length).IsEqualTo(2);
+            await Assert.That(journal.Received).Contains("setoption name Ponder value true");
             await Assert.That(board.MoveRows.All(HasBothMoves)).IsTrue();
         }
     }

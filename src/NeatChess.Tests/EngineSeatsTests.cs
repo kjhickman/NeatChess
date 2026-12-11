@@ -16,7 +16,7 @@ public class EngineSeatsTests
         SearchGrace = TimeSpan.FromMilliseconds(100),
     };
 
-    static EnginePlayer Fake(string protocol, params string[] script) => TestEngines.Player("Fake", FakeEngine.Launch(protocol, script));
+    static EnginePlayer Fake(params string[] script) => TestEngines.Player("Fake", FakeEngine.Launch(script));
 
     static ChessGame Unclocked() => new(new FakeTimeProvider());
 
@@ -37,11 +37,9 @@ public class EngineSeatsTests
     }
 
     [Test]
-    [Arguments("uci")]
-    [Arguments("xboard")]
-    public async Task PersonMoves_EngineAnswersEachMove(string protocol)
+    public async Task PersonMoves_EngineAnswersEachMove()
     {
-        var game = Seated(new Person(), Fake(protocol));
+        var game = Seated(new Person(), Fake());
         await using var seats = new EngineSeats(game, FakeEngine.Timeouts);
 
         game.Play("e2e4");
@@ -58,11 +56,9 @@ public class EngineSeatsTests
     }
 
     [Test]
-    [Arguments("uci")]
-    [Arguments("xboard")]
-    public async Task EngineMoves_LandWithTheEnginesLastThinking(string protocol)
+    public async Task EngineMoves_LandWithTheEnginesLastThinking()
     {
-        var game = Seated(new Person(), Fake(protocol, "--reports", "3"));
+        var game = Seated(new Person(), Fake("--reports", "3"));
         await using var seats = new EngineSeats(game, FakeEngine.Timeouts);
 
         game.Play("e2e4");
@@ -81,7 +77,7 @@ public class EngineSeatsTests
     [Test]
     public async Task Feed_EngineSide_HoldsItsLinesAndItsLatestThinking()
     {
-        var game = Seated(new Person(), Fake("uci"));
+        var game = Seated(new Person(), Fake());
         await using var seats = new EngineSeats(game, FakeEngine.Timeouts);
         var reports = 0;
         seats.ThinkingChangedOnReadingThread += () => Interlocked.Increment(ref reports);
@@ -103,13 +99,13 @@ public class EngineSeatsTests
     [Test]
     public async Task Feed_NewGame_StartsOverWithTheNewEngines()
     {
-        var game = Seated(new Person(), Fake("uci"));
+        var game = Seated(new Person(), Fake());
         await using var seats = new EngineSeats(game, FakeEngine.Timeouts);
         game.Play("e2e4");
         await Settle(seats);
         var last = seats.Feed(PlayerColor.Black);
 
-        game.NewGame(new Players(Fake("uci"), new Person()));
+        game.NewGame(new Players(Fake(), new Person()));
         var next = seats.Feed(PlayerColor.White);
         await Settle(seats);
 
@@ -125,7 +121,7 @@ public class EngineSeatsTests
     [Test]
     public async Task Feed_OfAnEngineFromTheLastGame_NoLongerRaisesThinkingChanged()
     {
-        var game = Seated(new Person(), Fake("uci"));
+        var game = Seated(new Person(), Fake());
         await using var seats = new EngineSeats(game, FakeEngine.Timeouts);
         game.Play("e2e4");
         await Settle(seats);
@@ -146,7 +142,7 @@ public class EngineSeatsTests
         var game = Unclocked();
         await using var seats = new EngineSeats(game, FakeEngine.Timeouts);
 
-        game.NewGame(new Players(Fake("uci"), new Person()));
+        game.NewGame(new Players(Fake(), new Person()));
         await Settle(seats);
 
         using (Assert.Multiple())
@@ -163,7 +159,7 @@ public class EngineSeatsTests
         var game = Unclocked();
         await using var seats = new EngineSeats(game, FakeEngine.Timeouts);
 
-        game.NewGame(new Players(Fake("uci", "--log", journal.Path), new Person()), GameMoves.Start(Opening.Standard, "e2e4", "e7e5", "g1f3", "b8c6"));
+        game.NewGame(new Players(Fake("--log", journal.Path), new Person()), GameMoves.Start(Opening.Standard, "e2e4", "e7e5", "g1f3", "b8c6"));
         await Settle(seats);
 
         var beforeTheFirstSearch = journal.Received.TakeWhile(line => !line.StartsWith("go", StringComparison.Ordinal));
@@ -182,7 +178,7 @@ public class EngineSeatsTests
         var game = Unclocked();
         await using var seats = new EngineSeats(game, FakeEngine.Timeouts);
 
-        game.NewGame(new Players(Fake("uci"), Fake("xboard")));
+        game.NewGame(new Players(Fake(), Fake()));
         await seats.Settled.WaitAsync(WholeGame);
 
         using (Assert.Multiple())
@@ -197,7 +193,7 @@ public class EngineSeatsTests
     public async Task TakeBack_WhileTheEngineThinks_StopsItAndDropsItsReply()
     {
         using var journal = new FakeEngine.Journal();
-        var game = Seated(new Person(), Fake("uci", "--think", "60000", "--log", journal.Path));
+        var game = Seated(new Person(), Fake("--think", "60000", "--log", journal.Path));
         await using var seats = new EngineSeats(game, FakeEngine.Timeouts);
         game.Play("e2e4");
         await journal.Heard("go");
@@ -218,7 +214,7 @@ public class EngineSeatsTests
     public async Task NewGame_WhileTheEngineThinks_EndsItsProcess()
     {
         using var journal = new FakeEngine.Journal();
-        var game = Seated(new Person(), Fake("uci", "--think", "60000", "--log", journal.Path));
+        var game = Seated(new Person(), Fake("--think", "60000", "--log", journal.Path));
         await using var seats = new EngineSeats(game, FakeEngine.Timeouts);
         game.Play("e2e4");
         await journal.Heard("go");
@@ -234,26 +230,9 @@ public class EngineSeatsTests
     }
 
     [Test]
-    public async Task EngineResigns_GameEndsByResignation()
-    {
-        var game = Seated(new Person(), Fake("xboard", "--resign"));
-        await using var seats = new EngineSeats(game, FakeEngine.Timeouts);
-
-        game.Play("e2e4");
-        await Settle(seats);
-
-        using (Assert.Multiple())
-        {
-            await Assert.That(game.Result?.Reason).IsEqualTo(ResultReason.Resignation);
-            await Assert.That(game.Result?.Winner).IsEqualTo(PlayerColor.White);
-            await Assert.That(game.PlyCount).IsEqualTo(1);
-        }
-    }
-
-    [Test]
     public async Task EngineQuitsWhenAskedToMove_IsTroubleWithItsExitCode()
     {
-        var game = Seated(new Person(), Fake("uci", "--exit-on-go", "3"));
+        var game = Seated(new Person(), Fake("--exit-on-go", "3"));
         await using var seats = new EngineSeats(game, FakeEngine.Timeouts);
 
         game.Play("e2e4");
@@ -270,7 +249,7 @@ public class EngineSeatsTests
     public async Task EnginePlaysAnIllegalMove_IsTroubleAndEndsTheEngine()
     {
         using var journal = new FakeEngine.Journal();
-        var game = Seated(new Person(), Fake("uci", "--move", "e7e1", "--log", journal.Path));
+        var game = Seated(new Person(), Fake("--move", "e7e1", "--log", journal.Path));
         await using var seats = new EngineSeats(game, FakeEngine.Timeouts);
 
         game.Play("e2e4");
@@ -305,7 +284,7 @@ public class EngineSeatsTests
     public async Task EngineNeverAnswers_IsTroubleOnceAndStartsOnce()
     {
         using var journal = new FakeEngine.Journal();
-        var game = Seated(Fake("uci", "--mute", "--log", journal.Path), new Person());
+        var game = Seated(Fake("--mute", "--log", journal.Path), new Person());
         await using var seats = new EngineSeats(game, ShortHandshake);
         var troubles = 0;
         seats.Changed += () => troubles++;
@@ -326,7 +305,7 @@ public class EngineSeatsTests
     [Test]
     public async Task EngineThinksPastItsTimeAndIgnoresStop_IsTrouble()
     {
-        var game = Seated(new Person(), Fake("uci", "--think", "60000", "--ignore-stop"));
+        var game = Seated(new Person(), Fake("--think", "60000", "--ignore-stop"));
         await using var seats = new EngineSeats(game, ShortStop);
 
         game.Play("e2e4");
@@ -336,22 +315,10 @@ public class EngineSeatsTests
     }
 
     [Test]
-    public async Task EngineCannotSetUpAPastedPosition_IsTrouble()
-    {
-        var game = Seated(new Person(), Fake("xboard", "--no-setboard"));
-        await using var seats = new EngineSeats(game, FakeEngine.Timeouts);
-
-        game.TryLoad(BlackToMove);
-        await Settle(seats);
-
-        await Assert.That(seats.Trouble?.Failure).IsEqualTo(EngineFailure.Unsupported);
-    }
-
-    [Test]
     public async Task EngineDiesWhileIdle_IsTroubleAndItsNextTurnStartsANewEngine()
     {
         using var journal = new FakeEngine.Journal();
-        var game = Seated(new Person(), Fake("uci", "--log", journal.Path));
+        var game = Seated(new Person(), Fake("--log", journal.Path));
         await using var seats = new EngineSeats(game, FakeEngine.Timeouts);
         await Settle(seats);
         var first = journal.ProcessId;
@@ -376,7 +343,7 @@ public class EngineSeatsTests
     public async Task Trouble_TheNextChange_ClearsItAndTheNextTurnTriesAgain()
     {
         using var journal = new FakeEngine.Journal();
-        var game = Seated(new Person(), Fake("uci", "--exit-on-go", "3", "--log", journal.Path));
+        var game = Seated(new Person(), Fake("--exit-on-go", "3", "--log", journal.Path));
         await using var seats = new EngineSeats(game, FakeEngine.Timeouts);
         game.Play("e2e4");
         await Settle(seats);
@@ -401,7 +368,7 @@ public class EngineSeatsTests
     public async Task EngineIgnoresStopAfterTakeBack_EndsQuietlyAndItsNextTurnStartsANewEngine()
     {
         using var journal = new FakeEngine.Journal();
-        var game = Seated(new Person(), Fake("uci", "--think", "60000", "--ignore-stop", "--log", journal.Path));
+        var game = Seated(new Person(), Fake("--think", "60000", "--ignore-stop", "--log", journal.Path));
         await using var seats = new EngineSeats(game, ShortStop);
         game.Play("e2e4");
         await journal.Heard("go");
@@ -425,7 +392,7 @@ public class EngineSeatsTests
     public async Task TurnWaitingBehindAStopTheEngineIgnores_ShowsTheTrouble()
     {
         using var journal = new FakeEngine.Journal();
-        var game = Seated(new Person(), Fake("uci", "--think", "60000", "--ignore-stop", "--log", journal.Path));
+        var game = Seated(new Person(), Fake("--think", "60000", "--ignore-stop", "--log", journal.Path));
         await using var seats = new EngineSeats(game, ShortStop);
         game.Play("e2e4");
         await journal.Heard("go");
@@ -447,7 +414,7 @@ public class EngineSeatsTests
     {
         using var white = new FakeEngine.Journal();
         using var black = new FakeEngine.Journal();
-        var players = new Players(Fake("uci", "--think", "60000", "--log", white.Path), Fake("xboard", "--log", black.Path));
+        var players = new Players(Fake("--think", "60000", "--log", white.Path), Fake("--log", black.Path));
         var game = Unclocked();
         var seats = new EngineSeats(game, FakeEngine.Timeouts);
         game.NewGame(players);
@@ -472,7 +439,7 @@ public class EngineSeatsTests
     public async Task Dispose_BlockedOnFromTheGamesThread_Finishes()
     {
         using var journal = new FakeEngine.Journal();
-        var game = Seated(new Person(), Fake("uci", "--think", "60000", "--log", journal.Path));
+        var game = Seated(new Person(), Fake("--think", "60000", "--log", journal.Path));
         var seats = new EngineSeats(game, FakeEngine.Timeouts);
         game.Play("e2e4");
         await journal.Heard("go");

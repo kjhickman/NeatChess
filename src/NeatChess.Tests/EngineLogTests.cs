@@ -78,14 +78,12 @@ public class EngineLogTests
     }
 
     [Test]
-    [Arguments("uci", "info depth 1 score cp 0 nodes 1 time 1 pv {0}", "bestmove {0}", "go movetime 50")]
-    [Arguments("xboard", "1 0 1 1 {0}", "move {0}", "go")]
-    public async Task Engine_WithAFeed_LogsEveryLineSentAndReceived(string protocol, string thinking, string moved, string go)
+    public async Task Engine_WithAFeed_LogsEveryLineSentAndReceived()
     {
         using var journal = new FakeEngine.Journal();
         var feed = new EngineFeed();
         EngineMove reply;
-        await using (var engine = await Engine.StartAsync(FakeEngine.Launch(protocol, "--log", journal.Path), timeouts: FakeEngine.Timeouts, feed: feed))
+        await using (var engine = await Engine.StartAsync(FakeEngine.Launch("--log", journal.Path), timeouts: FakeEngine.Timeouts, feed: feed))
         {
             reply = (EngineMove)await engine.SearchAsync(new ChessGame().Plies, Quick);
         }
@@ -99,21 +97,19 @@ public class EngineLogTests
             await Assert.That(sent).IsEquivalentTo(journal.Received, CollectionOrdering.Matching);
             await Assert.That(sent[^1]).IsEqualTo("quit");
             await Assert.That(received[^2..]).IsEquivalentTo(
-                [string.Format(thinking, reply.Move), string.Format(moved, reply.Move)],
+                [$"info depth 1 score cp 0 nodes 1 time 1 pv {reply.Move}", $"bestmove {reply.Move}"],
                 CollectionOrdering.Matching);
-            await Assert.That(lines.IndexOf(To(go))).IsLessThan(lines.IndexOf(From(string.Format(moved, reply.Move))));
-            await Assert.That(lines.IndexOf(To(go))).IsGreaterThanOrEqualTo(0);
+            await Assert.That(lines.IndexOf(To("go movetime 50"))).IsLessThan(lines.IndexOf(From($"bestmove {reply.Move}")));
+            await Assert.That(lines.IndexOf(To("go movetime 50"))).IsGreaterThanOrEqualTo(0);
         }
     }
 
     [Test]
-    [Arguments("uci")]
-    [Arguments("xboard")]
-    public async Task Engine_ThatWritesABannerAtLaunch_LogsItBeforeEverythingElseItWrites(string protocol)
+    public async Task Engine_ThatWritesABannerAtLaunch_LogsItBeforeEverythingElseItWrites()
     {
         const string Banner = "Fake 1.0 by the NeatChess tests";
         var feed = new EngineFeed();
-        await using (await Engine.StartAsync(FakeEngine.Launch(protocol, "--banner", Banner), timeouts: FakeEngine.Timeouts, feed: feed))
+        await using (await Engine.StartAsync(FakeEngine.Launch("--banner", Banner), timeouts: FakeEngine.Timeouts, feed: feed))
         {
         }
 
@@ -132,7 +128,7 @@ public class EngineLogTests
         var feed = new EngineFeed();
         var timeouts = FakeEngine.Timeouts with { Handshake = TimeSpan.FromMilliseconds(300) };
 
-        await Assert.ThrowsAsync<EngineException>(() => Engine.StartAsync(FakeEngine.Launch("uci", "--mute"), timeouts: timeouts, feed: feed));
+        await Assert.ThrowsAsync<EngineException>(() => Engine.StartAsync(FakeEngine.Launch("--mute"), timeouts: timeouts, feed: feed));
 
         await Assert.That(Lines(feed.Log)).IsEquivalentTo([To("uci")], CollectionOrdering.Matching);
     }
