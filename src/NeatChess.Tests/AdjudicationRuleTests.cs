@@ -1,4 +1,5 @@
 using ChessLite;
+using ChessLite.Parsing;
 using Microsoft.Extensions.Time.Testing;
 using TUnit.Assertions.Enums;
 using static NeatChess.Tests.GameMoves;
@@ -13,10 +14,11 @@ public class AdjudicationRuleTests
     static readonly Players PersonAsWhite = new(new Person(), Fake);
     static readonly Score? NoScore = null;
 
-    static ChessGame Seated(Players players, Adjudication adjudication)
+    static ChessGame Seated(Players players, Adjudication adjudication, string? fen = null)
     {
         var game = new ChessGame(new FakeTimeProvider());
-        game.NewGame(players, adjudication: adjudication);
+        var start = fen is null ? null : new GameStart(Fen.Parse(fen), [], new Opening.FromPosition(Fen.Parse(fen)));
+        game.NewGame(players, start, adjudication);
         return game;
     }
 
@@ -209,6 +211,55 @@ public class AdjudicationRuleTests
             await Assert.That(game.Result).IsNull();
             await Assert.That(game.PlyCount).IsEqualTo(2);
             await Assert.That(game.PersonCanMove()).IsTrue();
+        }
+    }
+
+    [Test]
+    [Arguments("8/8/8/8/8/8/1k6/3QK3 w - - 0 1", PlayerColor.White)]
+    [Arguments("8/8/8/8/8/8/1k6/3QK3 b - - 0 1", PlayerColor.White)]
+    [Arguments("8/8/8/8/8/8/1k6/2Q1K3 b - - 0 1", null)]
+    public async Task Tablebase_KingAndQueenAgainstKing_EndsAtOnceWithTheTablesResult(string fen, PlayerColor? winner)
+    {
+        var game = Seated(Players.TwoPeople, Adjudication.None with { Tablebase = TestTablebases.Read(TestTablebases.Folder) }, fen);
+
+        using (Assert.Multiple())
+        {
+            await Assert.That(game.Result?.Reason).IsEqualTo(ResultReason.TablebaseAdjudication);
+            await Assert.That(game.Result?.Winner).IsEqualTo(winner);
+            await Assert.That(game.PlyCount).IsEqualTo(0);
+        }
+    }
+
+    [Test]
+    public async Task Tablebase_MorePiecesThanItsTables_PlaysOnUntilACaptureBringsThemIn()
+    {
+        var game = Seated(Players.TwoPeople, Adjudication.None with { Tablebase = TestTablebases.Read(TestTablebases.Folder) }, "1k1r4/8/8/8/8/8/8/3QK3 w - - 0 1");
+        var before = game.Result;
+
+        game.Play("d1d8");
+
+        using (Assert.Multiple())
+        {
+            await Assert.That(before).IsNull();
+            await Assert.That(game.Result?.Reason).IsEqualTo(ResultReason.TablebaseAdjudication);
+            await Assert.That(game.Result?.Winner).IsEqualTo(PlayerColor.White);
+        }
+    }
+
+    [Test]
+    public async Task Tablebase_CorruptTable_PlaysOnWithoutIt()
+    {
+        using var folder = new TestFolder();
+        var tablebase = TestTablebases.Read(TestTablebases.WriteCorrupt(folder));
+        var game = Seated(Players.TwoPeople, Adjudication.None with { Tablebase = tablebase }, "8/8/8/8/8/8/1k6/3QK3 w - - 0 1");
+
+        game.Play("d1d2");
+
+        using (Assert.Multiple())
+        {
+            await Assert.That(tablebase.Tables.MaxPieces).IsEqualTo(3);
+            await Assert.That(game.Result).IsNull();
+            await Assert.That(game.PlyCount).IsEqualTo(1);
         }
     }
 
