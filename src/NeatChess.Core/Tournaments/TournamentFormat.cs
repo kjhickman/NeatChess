@@ -19,9 +19,19 @@ abstract record TournamentFormat
     /// </summary>
     internal abstract ImmutableArray<Encounter> Encounters(int entrants);
 
-    /// <exception cref="ArgumentOutOfRangeException">The format can't seat <paramref name="entrants"/>.</exception>
-    internal virtual void Check(int entrants)
+    /// <summary>
+    /// Whether the format can seat <paramref name="entrants"/> entrants. Every format can, but a gauntlet needs an entrant besides
+    /// its seeds.
+    /// </summary>
+    internal virtual bool CanSeat(int entrants) => true;
+
+    /// <exception cref="ArgumentOutOfRangeException">The format can't seat <paramref name="entrants"/>, as <see cref="CanSeat"/> says.</exception>
+    internal void Check(int entrants)
     {
+        if (!CanSeat(entrants))
+        {
+            throw new ArgumentOutOfRangeException(nameof(entrants), entrants, "The format can't seat this many entrants.");
+        }
     }
 
     /// <summary>
@@ -94,8 +104,8 @@ abstract record TournamentFormat
             init => field = value > 0 ? value : throw new ArgumentOutOfRangeException(nameof(Seeds), value, null);
         } = 1;
 
-        /// <exception cref="ArgumentOutOfRangeException"><see cref="Seeds"/> leaves no entrant for the seeds to meet.</exception>
-        internal override void Check(int entrants) => ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(Seeds, entrants);
+        /// <summary>Whether <see cref="Seeds"/> leaves an entrant for the seeds to meet.</summary>
+        internal override bool CanSeat(int entrants) => Seeds < entrants;
 
         private protected override IEnumerable<(int One, int Other)> Pairs(int entrants)
         {

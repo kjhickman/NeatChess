@@ -193,7 +193,7 @@ sealed class TournamentSetup
     {
         _ when Roster.Length < 2 => "Add at least two engines with Engines… to hold a tournament.",
         < 2 => "Choose at least two engines.",
-        var playing when Draft.HasSeeds && Draft.Seeds >= playing => "A gauntlet needs an engine besides its seeds.",
+        var playing when !Draft.Pairings.CanSeat(playing) => "A gauntlet needs an engine besides its seeds.",
         _ => null,
     };
 
