@@ -8,9 +8,8 @@ readonly record struct LineMove(Move Move, string San);
 /// <summary>
 /// One report of an engine's thinking, with the line the engine was thinking about when it wrote it: <see cref="Moves"/> are the
 /// game's moves from the position <see cref="StartFen"/> describes up to the position where <see cref="Report"/>'s principal
-/// variation starts. An engine thinking on its opponent's time leaves moves out of the variation it writes: the reply it
-/// expects, and for an xboard engine its own last move before that. Those moves are put back at the head of the variation, so
-/// it always starts from the position <see cref="Moves"/> leads to.
+/// variation starts. An engine thinking on its opponent's time leaves the reply it expects out of the variation it writes. That
+/// reply is put back at the head of the variation, so it always starts from the position <see cref="Moves"/> leads to.
 /// </summary>
 sealed record LiveThinking(Thinking Report, string StartFen, IReadOnlyList<Move> Moves)
 {
@@ -40,7 +39,7 @@ sealed record LiveThinking(Thinking Report, string StartFen, IReadOnlyList<Move>
         var at = Moves.Count;
         foreach (var text in Report.Pv)
         {
-            if (!EngineNotation.TryParseMove(line, text, out var move))
+            if (!line.TryParseUciMove(text, out var move))
             {
                 break;
             }
