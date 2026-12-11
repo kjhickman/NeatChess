@@ -78,6 +78,8 @@ static class Commands
             Always, SaveGame),
         new("Save As…", Shortcut.Chord(Key.S, KeyModifiers.Shift), null, MenuSection.File, ToolbarGroup.None,
             Always, SaveGameAs),
+        new("Append Finished Games…", Shortcut.None, null, MenuSection.File, ToolbarGroup.None,
+            Always, ToggleAppending, viewer => viewer.AppendFinishedGamesTo is not null),
         NewGame = new("New Game…", Shortcut.Chord(Key.N), Icon.SquarePen, MenuSection.Game, ToolbarGroup.Game,
             Always, SetUpGame),
         new("Take Back", Shortcut.Platform(hotkeys => hotkeys.Undo), Icon.Undo, MenuSection.Game, ToolbarGroup.Board,
@@ -167,6 +169,18 @@ static class Commands
         }
     }
 
+    static async Task ToggleAppending(CommandContext context)
+    {
+        if (context.Viewer.AppendFinishedGamesTo is not null)
+        {
+            context.Viewer.SetAppendFinishedGamesTo(null);
+        }
+        else if (await context.Files.AppendPgn(context.Window, "Finished games.pgn") is { } path)
+        {
+            context.Viewer.SetAppendFinishedGamesTo(path);
+        }
+    }
+
     static async Task SetUpGame(CommandContext context)
     {
         var game = context.Viewer.Game;
@@ -227,9 +241,11 @@ sealed class CommandSet
     readonly PlatformHotkeyConfiguration _hotkeys;
     readonly Bound[] _bound;
     readonly Button _more;
+    readonly List<Action> _checkMarks = [];
 
     public CommandSet(Window window, GameViewer viewer, Board board, EngineList engines, Random random, IFileDialogs files)
     {
+        viewer.Changed += ShowCheckMarks;
         _board = board;
         _hotkeys = Application.Current?.PlatformSettings?.HotkeyConfiguration
             ?? throw new InvalidOperationException("The platform has no hotkey configuration.");
@@ -309,8 +325,7 @@ sealed class CommandSet
                 if (bound.Command.IsOn is { } isOn)
                 {
                     item.ToggleType = MenuItemToggleType.CheckBox;
-                    item.IsChecked = isOn(_context.Viewer);
-                    _context.Viewer.Changed += () => item.IsChecked = isOn(_context.Viewer);
+                    ShowCheckMark(isOn, on => item.IsChecked = on);
                 }
 
                 menu.Items.Add(item);
@@ -339,8 +354,7 @@ sealed class CommandSet
                     if (bound.Command.IsOn is { } isOn)
                     {
                         item.ToggleType = MenuItemToggleType.CheckBox;
-                        item.IsChecked = isOn(_context.Viewer);
-                        _context.Viewer.Changed += () => item.IsChecked = isOn(_context.Viewer);
+                        ShowCheckMark(isOn, on => item.IsChecked = on);
                     }
 
                     menu.Items.Add(item);
@@ -351,6 +365,21 @@ sealed class CommandSet
         }
 
         return bar;
+    }
+
+    void ShowCheckMark(Func<GameViewer, bool> isOn, Action<bool> show)
+    {
+        void Show() => show(isOn(_context.Viewer));
+        Show();
+        _checkMarks.Add(Show);
+    }
+
+    void ShowCheckMarks()
+    {
+        foreach (var show in _checkMarks)
+        {
+            show();
+        }
     }
 
     IEnumerable<Bound[]> Sections(IEnumerable<MenuSection> sections) =>
@@ -384,6 +413,8 @@ sealed class CommandSet
         {
             await command.Run(_context);
         }
+
+        ShowCheckMarks();
     }
 
     public sealed class Bound : ICommand

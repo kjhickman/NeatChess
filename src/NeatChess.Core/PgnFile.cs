@@ -1,4 +1,5 @@
 using System.Diagnostics.CodeAnalysis;
+using System.Text;
 using ChessLite.Parsing;
 
 enum PgnFileProblem : byte
@@ -18,7 +19,7 @@ enum PgnFileProblem : byte
 /// </summary>
 sealed record PgnFileGame(PgnRecord Record, int Index, int Count);
 
-/// <summary>Reads and writes PGN files. Nothing here throws for I/O.</summary>
+/// <summary>Reads, writes, and appends to PGN files. Nothing here throws for I/O.</summary>
 static class PgnFile
 {
     /// <summary>
@@ -71,6 +72,37 @@ static class PgnFile
         try
         {
             File.WriteAllText(path, pgn + "\n");
+            return true;
+        }
+        catch (Exception failure) when (failure is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
+        {
+            return false;
+        }
+    }
+
+    /// <summary>
+    /// Adds <paramref name="pgn"/> and a newline to the end of the file at <paramref name="path"/>, after one blank line when the
+    /// file holds anything, and creates the file when there is none. A path whose length is zero is never opened, because opening a
+    /// pipe with no reader waits for one: a new file takes its place. False when it couldn't.
+    /// </summary>
+    public static bool TryAppend(string path, string pgn)
+    {
+        try
+        {
+            var full = Path.GetFullPath(path);
+            if (new FileInfo(full) is { Exists: true, Length: 0 })
+            {
+                var temporary = full + ".tmp";
+                File.WriteAllText(temporary, pgn + "\n");
+                File.Move(temporary, full, overwrite: true);
+                return true;
+            }
+
+            using var file = File.OpenHandle(full, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.Read);
+            var length = RandomAccess.GetLength(file);
+            Span<byte> last = stackalloc byte[1];
+            var separator = length == 0 ? "" : RandomAccess.Read(file, last, length - 1) == 1 && last[0] == '\n' ? "\n" : "\n\n";
+            RandomAccess.Write(file, Encoding.UTF8.GetBytes(separator + pgn + "\n"), length);
             return true;
         }
         catch (Exception failure) when (failure is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)

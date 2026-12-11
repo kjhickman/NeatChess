@@ -24,6 +24,7 @@ sealed class GameViewer
     static readonly TimeSpan Hour = TimeSpan.FromHours(1);
 
     readonly FrameGate _thinkingGate;
+    readonly AppSettings _settings;
     int? _pinned;
     string? _notice;
     string? _savedTo;
@@ -36,14 +37,16 @@ sealed class GameViewer
     Move? _blackNext;
     EvaluationPoint[] _evaluations = [];
 
+    /// <param name="settings">Where the viewer reads and sets the file each finished game is appended to.</param>
     /// <param name="nextFrame">
     /// Runs its argument on the window's next frame, as <c>TopLevel.RequestAnimationFrame</c> does. The engines report their
     /// thinking on their own threads, and the viewer reads it on the UI thread at most once a frame.
     /// </param>
-    public GameViewer(ChessGame game, EngineSeats seats, Action<Action<TimeSpan>> nextFrame)
+    public GameViewer(ChessGame game, EngineSeats seats, AppSettings settings, Action<Action<TimeSpan>> nextFrame)
     {
         Game = game;
         Seats = seats;
+        _settings = settings;
         _thinkingGate = new FrameGate(nextFrame, OnThinkingChanged);
         game.Changed += OnGameChanged;
         game.ClockTicked += () => ClockTicked?.Invoke();
@@ -113,6 +116,11 @@ sealed class GameViewer
     /// of overwriting the others.
     /// </summary>
     public string? SavedTo => _savedTo;
+
+    /// <summary>
+    /// The PGN file each game is appended to when a move or a declared result ends it, or null when finished games go nowhere.
+    /// </summary>
+    public string? AppendFinishedGamesTo => _settings.AppendFinishedGamesTo;
 
     /// <summary>The name the Save As picker suggests: the saved file's, or the players' as the game's tags name them.</summary>
     public string SuggestedFileName => _savedTo is { } saved
@@ -278,6 +286,13 @@ sealed class GameViewer
         Publish($"Saved {name}.");
     }
 
+    /// <summary>Sets <see cref="AppendFinishedGamesTo"/>, null to stop appending, and saves the settings, or gives a notice when it can't.</summary>
+    public void SetAppendFinishedGamesTo(string? path)
+    {
+        _settings.SetAppendFinishedGamesTo(path);
+        Publish(_settings.Problem == AppSettingsProblem.NotSaved ? "NeatChess couldn't save its settings." : null);
+    }
+
     Verdict? Ended => Game.Result switch
     {
         null => null,
@@ -360,8 +375,13 @@ sealed class GameViewer
         _resultDismissed = false;
         _evaluations = Evaluation.Of(Game.Plies);
         ReadThinking();
-        Publish(notice: null);
+        Publish(change is GameChange.Moved or GameChange.Declared && Game.IsOver ? AppendFinishedGame() : null);
     }
+
+    string? AppendFinishedGame() =>
+        _settings.AppendFinishedGamesTo is { } path && !PgnFile.TryAppend(path, Game.Pgn)
+            ? $"NeatChess couldn't add this game to {Path.GetFileName(path)}."
+            : null;
 
     void OnThinkingChanged()
     {

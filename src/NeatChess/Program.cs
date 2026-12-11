@@ -20,8 +20,7 @@ sealed class App : Application
         NativeMenu.SetMenu(this, AppMenu.Create(Name));
     }
 
-    static string EnginesFile =>
-        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "NeatChess", "engines.json");
+    static string DataFolder => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "NeatChess");
 
     public override void Initialize() => NeatTheme.Install(this);
 
@@ -29,7 +28,9 @@ sealed class App : Application
     {
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
-            desktop.MainWindow = new ChessWindow(EngineList.Load(EnginesFile));
+            desktop.MainWindow = new ChessWindow(
+                EngineList.Load(Path.Combine(DataFolder, "engines.json")),
+                AppSettings.Load(Path.Combine(DataFolder, "settings.json")));
         }
 
         base.OnFrameworkInitializationCompleted();

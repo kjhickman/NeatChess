@@ -45,6 +45,7 @@ public class CommandPaletteTests
             "Open…",
             "Save",
             "Save As…",
+            "Append Finished Games…",
             "New Game…",
             "Game Tags…",
             "Flip Board",
