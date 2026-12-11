@@ -17,6 +17,18 @@ enum ResultReason : byte
     /// The side to move ran out of time. Its opponent wins, or the game is drawn when its opponent can't checkmate.
     /// </summary>
     OutOfTime,
+
+    /// <summary>The game's <see cref="Adjudication.Tablebase"/> resolved the position.</summary>
+    TablebaseAdjudication,
+
+    /// <summary>The loser's scores met the game's <see cref="Adjudication.Resign"/> rule.</summary>
+    ResignAdjudication,
+
+    /// <summary>Both engines' scores met the game's <see cref="Adjudication.Draw"/> rule.</summary>
+    DrawAdjudication,
+
+    /// <summary>The game reached its <see cref="Adjudication.MoveLimit"/>.</summary>
+    MoveLimit,
 }
 
 sealed record GameResult
@@ -24,6 +36,8 @@ sealed record GameResult
     public static readonly GameResult ThreefoldClaim = new(null, ResultReason.ThreefoldClaim);
     public static readonly GameResult FiftyMoveClaim = new(null, ResultReason.FiftyMoveClaim);
     public static readonly GameResult DrawAgreed = new(null, ResultReason.Agreement);
+    public static readonly GameResult DrawAdjudicated = new(null, ResultReason.DrawAdjudication);
+    public static readonly GameResult MoveLimitReached = new(null, ResultReason.MoveLimit);
 
     GameResult(PlayerColor? winner, ResultReason reason) => (Winner, Reason) = (winner, reason);
 
@@ -31,8 +45,13 @@ sealed record GameResult
 
     public ResultReason Reason { get; }
 
-    public bool IsDeclared => Reason is not (ResultReason.Checkmate or ResultReason.Stalemate or ResultReason.InsufficientMaterial
-        or ResultReason.FivefoldRepetition or ResultReason.SeventyFiveMoveRule);
+    /// <summary>
+    /// Whether someone declared this result rather than the plies giving it, so it can be taken back without undoing a move. The
+    /// rules of chess and the game's <see cref="Adjudication"/> read the plies, and a resignation, a draw claim, an agreement, and a
+    /// side that ran out of time are declared.
+    /// </summary>
+    public bool IsDeclared => Reason is ResultReason.Resignation or ResultReason.ThreefoldClaim or ResultReason.FiftyMoveClaim
+        or ResultReason.Agreement or ResultReason.OutOfTime;
 
     public PgnResult PgnResult => Winner switch
     {
@@ -52,6 +71,11 @@ sealed record GameResult
     });
 
     public static GameResult Resigned(PlayerColor loser) => new(loser.Opponent(), ResultReason.Resignation);
+
+    public static GameResult ResignAdjudicated(PlayerColor loser) => new(loser.Opponent(), ResultReason.ResignAdjudication);
+
+    /// <summary>The tablebase result: a win for <paramref name="winner"/>, or a draw when it is null.</summary>
+    public static GameResult ByTablebase(PlayerColor? winner) => new(winner, ResultReason.TablebaseAdjudication);
 
     /// <summary>
     /// <paramref name="flagged"/> ran out of time. Its opponent wins when <paramref name="opponentCanMate"/>, and the game is drawn

@@ -18,6 +18,7 @@ sealed class ChessGame : IDisposable
     GameResult? _result;
     Players _players = Players.TwoPeople;
     Opening _opening = Opening.Standard;
+    Adjudication _adjudication = Adjudication.None;
     ClockTally _tally;
     TurnClock _turn;
     ITimer? _timer;
@@ -54,6 +55,12 @@ sealed class ChessGame : IDisposable
 
     /// <summary>How this game opened. Only <see cref="NewGame"/> replaces it, so a paste or a Take Back keeps it.</summary>
     public Opening Opening => _opening;
+
+    /// <summary>
+    /// The rules that end this game before the rules of chess do. Only <see cref="NewGame"/> replaces them, so a paste or a Take
+    /// Back keeps them. They judge the game after every change, the start included.
+    /// </summary>
+    public Adjudication Adjudication => _adjudication;
 
     public PlayerColor SideToMove => SideToMoveAt(PlyCount);
 
@@ -136,15 +143,17 @@ sealed class ChessGame : IDisposable
     /// Seats <paramref name="players"/> at <paramref name="start"/>, or at <see cref="GameStart.Standard"/> when it is null, in one
     /// change, and starts both clocks at their controls. The start's line is played in that same change, each move recorded as
     /// <see cref="MoveOrigin.FromBook"/> with no time, so the engines first see the position after the line and the line counts
-    /// for neither clock. Keeps the start's <see cref="GameStart.Opening"/> as <see cref="Opening"/>. Resets even for the same
-    /// players. A person to move is on the clock at once. An engine to move is on it from <see cref="HeldTurn.TryBeginSearch"/>.
+    /// for neither clock. Keeps the start's <see cref="GameStart.Opening"/> as <see cref="Opening"/>, and
+    /// <paramref name="adjudication"/>, or <see cref="Adjudication.None"/> when it is null, as <see cref="Adjudication"/>, which
+    /// judges the position after the line at once. Resets even for the same players. A person to move is on the clock at once. An
+    /// engine to move is on it from <see cref="HeldTurn.TryBeginSearch"/>.
     /// </summary>
     /// <exception cref="InvalidOperationException">
     /// A side has a clock, and the thread that built the game had no <see cref="SynchronizationContext"/> for the clock's timer.
     /// Nothing has changed.
     /// </exception>
     /// <exception cref="ArgumentException">A move of the start's line isn't legal where it is played. Nothing has changed.</exception>
-    public void NewGame(Players players, GameStart? start = null)
+    public void NewGame(Players players, GameStart? start = null, Adjudication? adjudication = null)
     {
         start ??= GameStart.Standard;
         var clocked = players.Clock(PlayerColor.White) is TimeControl.Limited || players.Clock(PlayerColor.Black) is TimeControl.Limited;
@@ -161,6 +170,7 @@ sealed class ChessGame : IDisposable
 
         _players = players;
         _opening = start.Opening;
+        _adjudication = adjudication ?? Adjudication.None;
         Reset(game, start.Initial, new MoveOrigin.FromBook(), declared: null, GameChange.Started);
     }
 
@@ -341,7 +351,7 @@ sealed class ChessGame : IDisposable
         }
 
         _plies = [.. plies];
-        _result = _game.GetOutcome() is { } outcome ? GameResult.From(outcome) : declared;
+        _result = _game.GetOutcome() is { } outcome ? GameResult.From(outcome) : declared ?? _adjudication.Judge(_plies);
         _tally = ClockTally.Of(_plies);
         _turn = (IsOver, change) switch
         {
