@@ -1,5 +1,6 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Chrome;
 using Avalonia.Controls.Documents;
 using Avalonia.Controls.Presenters;
 using Avalonia.Controls.Primitives;
@@ -353,6 +354,10 @@ static class NeatTheme
             (Layoutable.WidthProperty, 7.0),
             (Layoutable.HeightProperty, 7.0)),
         Style(x => x.OfType<Board>(), (Board.AccentProperty, Dynamic(AccentColor))),
+        Style(
+            x => x.OfType<WindowDrawnDecorations>().Template().OfType<StackPanel>().Name("PART_OverlayPanel").Child().OfType<Button>(),
+            (Layoutable.HeightProperty, 40.0),
+            (Layoutable.VerticalAlignmentProperty, VerticalAlignment.Top)),
     ];
 
     static (AvaloniaProperty, object?)[] Avatar =>
