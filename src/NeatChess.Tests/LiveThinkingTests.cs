@@ -117,29 +117,6 @@ public class LiveThinkingTests
     }
 
     [Test]
-    [Arguments("4k3/P7/8/8/8/8/8/4K3 w - - 0 1", "a7a8n", "a7a8n")]
-    public async Task TryParseMove_ReadsSanAndCoordinates(string fen, string text, string coordinates)
-    {
-        Fen.TryParse(fen, out var position);
-
-        var parsed = EngineNotation.TryParseMove(new Game(position!), text, out var move);
-
-        using (Assert.Multiple())
-        {
-            await Assert.That(parsed).IsTrue();
-            await Assert.That(move.ToString()).IsEqualTo(coordinates);
-        }
-    }
-
-    [Test]
-    [Arguments("e2e5")]
-    [Arguments("")]
-    public async Task TryParseMove_RefusesAMoveThatIsNotLegal(string text)
-    {
-        await Assert.That(EngineNotation.TryParseMove(new Game(), text, out _)).IsFalse();
-    }
-
-    [Test]
     public async Task Feed_WhileTheEngineSearches_HoldsItsLatestReportOnTheSearchedLine()
     {
         var feed = new EngineFeed();

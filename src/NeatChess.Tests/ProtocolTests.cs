@@ -291,7 +291,7 @@ public class ProtocolTests
     }
 
     [Test]
-    public async Task Notation_StandardStart_IsOnlyTheUntouchedBoard()
+    public async Task Uci_StandardStart_IsOnlyTheUntouchedBoard()
     {
         var game = new Game();
         var start = game.Position.Clone();
@@ -299,8 +299,8 @@ public class ProtocolTests
 
         using (Assert.Multiple())
         {
-            await Assert.That(EngineNotation.IsStandardStart(start)).IsTrue();
-            await Assert.That(EngineNotation.IsStandardStart(game.Position)).IsFalse();
+            await Assert.That(Uci.IsStandardStart(start)).IsTrue();
+            await Assert.That(Uci.IsStandardStart(game.Position)).IsFalse();
         }
     }
 
