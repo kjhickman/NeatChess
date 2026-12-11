@@ -187,7 +187,7 @@ static class Commands
         var setup = new GameSetup(context.Engines, game.Players, game.Opening, game.Adjudication, context.Random);
         if (await new NewGameWindow(setup).ShowDialog<GameStart?>(context.Window) is { } start)
         {
-            game.NewGame(setup.Players, start, setup.Adjudication);
+            game.NewGame(setup.Players, start, setup.Rules);
         }
     }
 
