@@ -152,7 +152,7 @@ sealed class Schedule
         }
 
         var midPair = (tally.Started - _plan.GamesPerPairing) % 2 == 1;
-        return (midPair, tally.AllEnded, tally.LowerLead) switch
+        return (midPair, tally.AllEnded, tally.LeadOfLowerSeed) switch
         {
             (true, _, _) or (false, true, 0) => new Stage.Ready(index, first, second, Tiebreak: true),
             (false, true, > 0) => new Stage.Closed(Math.Min(first, second)),
@@ -194,7 +194,7 @@ sealed class Schedule
         public sealed record Closed(int? Winner) : Stage;
     }
 
-    readonly record struct Tally(int Started, int Ended, int LowerLead)
+    readonly record struct Tally(int Started, int Ended, int LeadOfLowerSeed)
     {
         public bool AllEnded => Ended == Started;
 
@@ -212,7 +212,7 @@ sealed class Schedule
                 PlayerColor.White => lowerHasWhite ? 1 : -1,
                 _ => lowerHasWhite ? -1 : 1,
             };
-            return new(Started + 1, Ended + 1, LowerLead + gain);
+            return new(Started + 1, Ended + 1, LeadOfLowerSeed + gain);
         }
     }
 }
