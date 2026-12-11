@@ -43,29 +43,68 @@ readonly struct Shortcut
     IReadOnlyList<KeyGesture> Gestures(PlatformHotkeyConfiguration hotkeys) => _gestures?.Invoke(hotkeys) ?? [];
 }
 
-readonly record struct CommandContext(
-    GameViewer Viewer,
-    GameDesk Desk,
-    Window Window,
-    EngineList Engines,
-    Random Random,
-    CommandPalette Palette,
-    IFileDialogs Files)
+/// <summary>
+/// What a command runs with besides its receiver. The receiver comes from the <see cref="CommandTarget"/> when the command runs, so a
+/// command never keeps a viewer or a desk of its own.
+/// </summary>
+readonly record struct CommandContext(Window Window, EngineList Engines, Random Random, CommandPalette Palette, IFileDialogs Files)
 {
     public IClipboard? Clipboard => Window.Clipboard;
 }
 
-/// <param name="IsOn">For a command that turns something on and off: whether it is on now, which its menu item shows as a check mark.</param>
-sealed record Command(
+/// <summary>
+/// Where each command finds its receiver: the <see cref="GameViewer"/> of the game the window shows, which the commands that view a
+/// game act on, and the <see cref="GameDesk"/> that changes it, which the commands that change a game or its file act on.
+/// </summary>
+sealed record CommandTarget(GameViewer Focus, GameDesk Desk);
+
+/// <summary>
+/// One user action. Every surface derives from <see cref="Commands.All"/>: the key handler, the toolbar, the native menu, the More
+/// menu, the command palette, and every command button. A command acts on one receiver, which it finds in a
+/// <see cref="CommandTarget"/>. It <see cref="Reaches"/> a target that has its receiver, and it <see cref="CanRun"/> when it reaches
+/// the target and its own rule allows it now.
+/// </summary>
+abstract record Command(string Title, Shortcut Shortcut, Icon? Icon, MenuSection Menu, ToolbarGroup Toolbar, bool InPalette)
+{
+    /// <summary>Whether the command turns something on and off, so its menu items show a check mark.</summary>
+    public abstract bool Toggles { get; }
+
+    public abstract bool Reaches(CommandTarget target);
+
+    public abstract bool CanRun(CommandTarget target);
+
+    /// <summary>Whether a command that turns something on and off is on in <paramref name="target"/>. False for every other command.</summary>
+    public abstract bool IsOn(CommandTarget target);
+
+    /// <summary>Runs the command on its receiver in <paramref name="target"/>, when it can run there.</summary>
+    public abstract Task Run(CommandTarget target, CommandContext context);
+}
+
+/// <summary>A command whose receiver, a <typeparamref name="T"/>, it finds in a <see cref="CommandTarget"/> through <see cref="Receiver"/>.</summary>
+sealed record Command<T>(
     string Title,
     Shortcut Shortcut,
     Icon? Icon,
     MenuSection Menu,
     ToolbarGroup Toolbar,
-    Func<CommandContext, bool> CanRun,
-    Func<CommandContext, Task> Run,
-    Func<CommandContext, bool>? IsOn = null,
-    bool InPalette = true);
+    Func<CommandTarget, T?> Receiver,
+    Func<T, bool> CanRunOn,
+    Func<CommandContext, T, Task> RunOn,
+    Func<T, bool>? IsOnFor = null,
+    bool InPalette = true) : Command(Title, Shortcut, Icon, Menu, Toolbar, InPalette)
+    where T : class
+{
+    public override bool Toggles => IsOnFor is not null;
+
+    public override bool Reaches(CommandTarget target) => Receiver(target) is not null;
+
+    public override bool CanRun(CommandTarget target) => Receiver(target) is { } receiver && CanRunOn(receiver);
+
+    public override bool IsOn(CommandTarget target) => IsOnFor is { } isOn && Receiver(target) is { } receiver && isOn(receiver);
+
+    public override Task Run(CommandTarget target, CommandContext context) =>
+        Receiver(target) is { } receiver && CanRunOn(receiver) ? RunOn(context, receiver) : Task.CompletedTask;
+}
 
 static class Commands
 {
@@ -77,120 +116,139 @@ static class Commands
     public static readonly Command Next;
     public static readonly Command Last;
 
+    /// <summary>
+    /// The table, in the order the menus list it and the key handler tries it. A key runs the first command whose shortcut matches
+    /// and that reaches the target.
+    /// </summary>
     public static readonly Command[] All =
     [
-        new("Open…", Shortcut.Chord(Key.O), null, MenuSection.File, ToolbarGroup.None,
+        OnDesk("Open…", Shortcut.Chord(Key.O), null, MenuSection.File, ToolbarGroup.None,
             Always, OpenGame),
-        new("Save", Shortcut.Chord(Key.S), null, MenuSection.File, ToolbarGroup.None,
+        OnDesk("Save", Shortcut.Chord(Key.S), null, MenuSection.File, ToolbarGroup.None,
             Always, SaveGame),
-        new("Save As…", Shortcut.Chord(Key.S, KeyModifiers.Shift), null, MenuSection.File, ToolbarGroup.None,
+        OnDesk("Save As…", Shortcut.Chord(Key.S, KeyModifiers.Shift), null, MenuSection.File, ToolbarGroup.None,
             Always, SaveGameAs),
-        new("Append Finished Games…", Shortcut.None, null, MenuSection.File, ToolbarGroup.None,
-            Always, ToggleAppending, context => context.Desk.AppendFinishedGamesTo is not null),
-        NewGame = new("New Game…", Shortcut.Chord(Key.N), Icon.SquarePen, MenuSection.Game, ToolbarGroup.Game,
+        OnDesk("Append Finished Games…", Shortcut.None, null, MenuSection.File, ToolbarGroup.None,
+            Always, ToggleAppending, desk => desk.AppendFinishedGamesTo is not null),
+        NewGame = OnDesk("New Game…", Shortcut.Chord(Key.N), Icon.SquarePen, MenuSection.Game, ToolbarGroup.Game,
             Always, SetUpGame),
-        new("Take Back", Shortcut.Platform(hotkeys => hotkeys.Undo), Icon.Undo, MenuSection.Game, ToolbarGroup.Board,
-            context => context.Desk.Game.CanTakeBack, Sync(context => context.Desk.Game.TakeBack())),
-        new("Game Tags…", Shortcut.None, null, MenuSection.Game, ToolbarGroup.None,
+        OnDesk("Take Back", Shortcut.Platform(hotkeys => hotkeys.Undo), Icon.Undo, MenuSection.Game, ToolbarGroup.Board,
+            desk => desk.Game.CanTakeBack, Sync<GameDesk>(desk => desk.Game.TakeBack())),
+        OnDesk("Game Tags…", Shortcut.None, null, MenuSection.Game, ToolbarGroup.None,
             Always, EditTags),
-        new("Flip Board", Shortcut.Plain(Key.F), Icon.ArrowDownUp, MenuSection.Board, ToolbarGroup.Board,
-            Always, Sync(context => context.Viewer.Flip())),
-        new("Best-Move Arrows", Shortcut.Plain(Key.A), null, MenuSection.Board, ToolbarGroup.None,
-            Always, Sync(context => context.Viewer.ToggleBestMoves()), context => context.Viewer.ShowsBestMoves),
-        Palette = new("Command Palette…", Shortcut.Chord(Key.K), null, MenuSection.Board, ToolbarGroup.None,
-            Always, TogglePalette, InPalette: false),
-        ClaimDraw = new("Claim Draw", Shortcut.None, null, MenuSection.Result, ToolbarGroup.None,
-            context => context.Desk.Game.CanClaimDraw, Sync(context => context.Desk.Game.ClaimDraw())),
-        new("Resign", Shortcut.None, null, MenuSection.Result, ToolbarGroup.None,
-            context => context.Desk.Game.CanResign, Sync(context => context.Desk.Game.Resign())),
-        new("Adjudicate Draw", Shortcut.None, null, MenuSection.Result, ToolbarGroup.None,
+        OnFocus("Flip Board", Shortcut.Plain(Key.F), Icon.ArrowDownUp, MenuSection.Board, ToolbarGroup.Board,
+            Always, Sync<GameViewer>(viewer => viewer.Flip())),
+        OnFocus("Best-Move Arrows", Shortcut.Plain(Key.A), null, MenuSection.Board, ToolbarGroup.None,
+            Always, Sync<GameViewer>(viewer => viewer.ToggleBestMoves()), viewer => viewer.ShowsBestMoves),
+        Palette = OnTab("Command Palette…", Shortcut.Chord(Key.K), null, MenuSection.Board, ToolbarGroup.None,
+            Always, TogglePalette, inPalette: false),
+        ClaimDraw = OnDesk("Claim Draw", Shortcut.None, null, MenuSection.Result, ToolbarGroup.None,
+            desk => desk.Game.CanClaimDraw, Sync<GameDesk>(desk => desk.Game.ClaimDraw())),
+        OnDesk("Resign", Shortcut.None, null, MenuSection.Result, ToolbarGroup.None,
+            desk => desk.Game.CanResign, Sync<GameDesk>(desk => desk.Game.Resign())),
+        OnDesk("Adjudicate Draw", Shortcut.None, null, MenuSection.Result, ToolbarGroup.None,
             InPlay, Adjudicate(winner: null)),
-        new("Adjudicate Win for White", Shortcut.None, null, MenuSection.Result, ToolbarGroup.None,
+        OnDesk("Adjudicate Win for White", Shortcut.None, null, MenuSection.Result, ToolbarGroup.None,
             InPlay, Adjudicate(PlayerColor.White)),
-        new("Adjudicate Win for Black", Shortcut.None, null, MenuSection.Result, ToolbarGroup.None,
+        OnDesk("Adjudicate Win for Black", Shortcut.None, null, MenuSection.Result, ToolbarGroup.None,
             InPlay, Adjudicate(PlayerColor.Black)),
-        new("Copy Position (FEN)", Shortcut.Chord(Key.C, KeyModifiers.Alt), null, MenuSection.Clipboard, ToolbarGroup.None,
-            Always, CopyText(context => context.Viewer.ShownFen)),
-        new("Copy Game (PGN)", Shortcut.Chord(Key.C, KeyModifiers.Shift), null, MenuSection.Clipboard, ToolbarGroup.None,
-            Always, CopyText(context => context.Viewer.Game.Pgn)),
-        new("Paste Position or Game", Shortcut.Platform(hotkeys => hotkeys.Paste), null, MenuSection.Clipboard, ToolbarGroup.None,
+        OnFocus("Copy Position (FEN)", Shortcut.Chord(Key.C, KeyModifiers.Alt), null, MenuSection.Clipboard, ToolbarGroup.None,
+            Always, CopyText(viewer => viewer.ShownFen)),
+        OnFocus("Copy Game (PGN)", Shortcut.Chord(Key.C, KeyModifiers.Shift), null, MenuSection.Clipboard, ToolbarGroup.None,
+            Always, CopyText(viewer => viewer.Game.Pgn)),
+        OnDesk("Paste Position or Game", Shortcut.Platform(hotkeys => hotkeys.Paste), null, MenuSection.Clipboard, ToolbarGroup.None,
             Always, PasteFrom),
-        new("Engines…", Shortcut.None, null, MenuSection.Engines, ToolbarGroup.None,
+        OnTab("Engines…", Shortcut.None, null, MenuSection.Engines, ToolbarGroup.None,
             Always, ShowEngines),
-        new("Engine Log…", Shortcut.Chord(Key.L), null, MenuSection.Engines, ToolbarGroup.None,
+        OnFocus("Engine Log…", Shortcut.Chord(Key.L), null, MenuSection.Engines, ToolbarGroup.None,
             Always, ShowEngineLog),
-        First = new("First Move", Shortcut.Plain(Key.Home), Icon.ChevronsLeft, MenuSection.None, ToolbarGroup.None,
-            context => context.Viewer.Viewed > 0, Sync(context => context.Viewer.View(0))),
-        Previous = new("Previous Move", Shortcut.Plain(Key.Left), Icon.ChevronLeft, MenuSection.None, ToolbarGroup.None,
-            context => context.Viewer.Viewed > 0, Sync(context => context.Viewer.View(context.Viewer.Viewed - 1))),
-        Next = new("Next Move", Shortcut.Plain(Key.Right), Icon.ChevronRight, MenuSection.None, ToolbarGroup.None,
-            context => context.Viewer.IsReviewing, Sync(context => context.Viewer.View(context.Viewer.Viewed + 1))),
-        Last = new("Last Move", Shortcut.Plain(Key.End), Icon.ChevronsRight, MenuSection.None, ToolbarGroup.None,
-            context => context.Viewer.IsReviewing, Sync(context => context.Viewer.View(context.Viewer.Game.PlyCount))),
-        new("Cancel Selection", Shortcut.Plain(Key.Escape), null, MenuSection.None, ToolbarGroup.None,
-            Always, Nothing, InPalette: false),
+        First = OnFocus("First Move", Shortcut.Plain(Key.Home), Icon.ChevronsLeft, MenuSection.None, ToolbarGroup.None,
+            viewer => viewer.Viewed > 0, Sync<GameViewer>(viewer => viewer.View(0))),
+        Previous = OnFocus("Previous Move", Shortcut.Plain(Key.Left), Icon.ChevronLeft, MenuSection.None, ToolbarGroup.None,
+            viewer => viewer.Viewed > 0, Sync<GameViewer>(viewer => viewer.View(viewer.Viewed - 1))),
+        Next = OnFocus("Next Move", Shortcut.Plain(Key.Right), Icon.ChevronRight, MenuSection.None, ToolbarGroup.None,
+            viewer => viewer.IsReviewing, Sync<GameViewer>(viewer => viewer.View(viewer.Viewed + 1))),
+        Last = OnFocus("Last Move", Shortcut.Plain(Key.End), Icon.ChevronsRight, MenuSection.None, ToolbarGroup.None,
+            viewer => viewer.IsReviewing, Sync<GameViewer>(viewer => viewer.View(viewer.Game.PlyCount))),
+        OnTab("Cancel Selection", Shortcut.Plain(Key.Escape), null, MenuSection.None, ToolbarGroup.None,
+            Always, (_, _) => Task.CompletedTask, inPalette: false),
     ];
 
-    static bool Always(CommandContext _) => true;
+    /// <summary>A command that views the game the target shows. Its receiver reads the game and can't change it.</summary>
+    static Command OnFocus(string title, Shortcut shortcut, Icon? icon, MenuSection menu, ToolbarGroup toolbar,
+        Func<GameViewer, bool> canRun, Func<CommandContext, GameViewer, Task> run, Func<GameViewer, bool>? isOn = null) =>
+        new Command<GameViewer>(title, shortcut, icon, menu, toolbar, target => target.Focus, canRun, run, isOn);
 
-    static bool InPlay(CommandContext context) => !context.Desk.Game.IsOver;
+    /// <summary>A command that changes the game the user plays, or its file.</summary>
+    static Command OnDesk(string title, Shortcut shortcut, Icon? icon, MenuSection menu, ToolbarGroup toolbar,
+        Func<GameDesk, bool> canRun, Func<CommandContext, GameDesk, Task> run, Func<GameDesk, bool>? isOn = null) =>
+        new Command<GameDesk>(title, shortcut, icon, menu, toolbar, target => target.Desk, canRun, run, isOn);
 
-    static Func<CommandContext, Task> Adjudicate(PlayerColor? winner) => Sync(context => context.Desk.Game.Adjudicate(winner));
+    /// <summary>A command on the target itself, whatever it holds.</summary>
+    static Command OnTab(string title, Shortcut shortcut, Icon? icon, MenuSection menu, ToolbarGroup toolbar,
+        Func<CommandTarget, bool> canRun, Func<CommandContext, CommandTarget, Task> run, bool inPalette = true) =>
+        new Command<CommandTarget>(title, shortcut, icon, menu, toolbar, target => target, canRun, run, InPalette: inPalette);
 
-    static Func<CommandContext, Task> Sync(Action<CommandContext> run) => context =>
+    static bool Always<T>(T _) => true;
+
+    static bool InPlay(GameDesk desk) => !desk.Game.IsOver;
+
+    static Func<CommandContext, GameDesk, Task> Adjudicate(PlayerColor? winner) => Sync<GameDesk>(desk => desk.Game.Adjudicate(winner));
+
+    static Func<CommandContext, T, Task> Sync<T>(Action<T> run) => (_, receiver) =>
     {
-        run(context);
+        run(receiver);
         return Task.CompletedTask;
     };
 
-    static Func<CommandContext, Task> CopyText(Func<CommandContext, string> text) =>
-        context => context.Clipboard?.SetTextAsync(text(context)) ?? Task.CompletedTask;
+    static Func<CommandContext, GameViewer, Task> CopyText(Func<GameViewer, string> text) =>
+        (context, viewer) => context.Clipboard?.SetTextAsync(text(viewer)) ?? Task.CompletedTask;
 
-    static async Task PasteFrom(CommandContext context) =>
-        context.Desk.Paste(context.Clipboard is { } clipboard ? await clipboard.TryGetTextAsync() : null);
+    static async Task PasteFrom(CommandContext context, GameDesk desk) =>
+        desk.Paste(context.Clipboard is { } clipboard ? await clipboard.TryGetTextAsync() : null);
 
-    static async Task OpenGame(CommandContext context)
+    static async Task OpenGame(CommandContext context, GameDesk desk)
     {
         if (await context.Files.OpenPgn(context.Window) is { } path)
         {
-            context.Desk.Open(path);
+            desk.Open(path);
         }
     }
 
-    static Task SaveGame(CommandContext context)
+    static Task SaveGame(CommandContext context, GameDesk desk)
     {
-        if (context.Desk.SavedTo is not { } path)
+        if (desk.SavedTo is not { } path)
         {
-            return SaveGameAs(context);
+            return SaveGameAs(context, desk);
         }
 
-        context.Desk.Save(path);
+        desk.Save(path);
         return Task.CompletedTask;
     }
 
-    static async Task SaveGameAs(CommandContext context)
+    static async Task SaveGameAs(CommandContext context, GameDesk desk)
     {
-        if (await context.Files.SavePgn(context.Window, context.Desk.SuggestedFileName) is { } path)
+        if (await context.Files.SavePgn(context.Window, desk.SuggestedFileName) is { } path)
         {
-            context.Desk.Save(path);
+            desk.Save(path);
         }
     }
 
-    static async Task ToggleAppending(CommandContext context)
+    static async Task ToggleAppending(CommandContext context, GameDesk desk)
     {
-        if (context.Desk.AppendFinishedGamesTo is not null)
+        if (desk.AppendFinishedGamesTo is not null)
         {
-            context.Desk.SetAppendFinishedGamesTo(null);
+            desk.SetAppendFinishedGamesTo(null);
         }
         else if (await context.Files.AppendPgn(context.Window, "Finished games.pgn") is { } path)
         {
-            context.Desk.SetAppendFinishedGamesTo(path);
+            desk.SetAppendFinishedGamesTo(path);
         }
     }
 
-    static async Task SetUpGame(CommandContext context)
+    static async Task SetUpGame(CommandContext context, GameDesk desk)
     {
-        var game = context.Desk.Game;
+        var game = desk.Game;
         var setup = new GameSetup(context.Engines, game.Players, game.Opening, game.Adjudication, context.Random);
         if (await new NewGameWindow(setup).ShowDialog<GameStart?>(context.Window) is { } start)
         {
@@ -198,9 +256,9 @@ static class Commands
         }
     }
 
-    static async Task EditTags(CommandContext context)
+    static async Task EditTags(CommandContext context, GameDesk desk)
     {
-        var game = context.Desk.Game;
+        var game = desk.Game;
         var draft = new GameTagsDraft(game.Tags);
         if (await new GameTagsWindow(draft).ShowDialog<bool>(context.Window))
         {
@@ -208,10 +266,10 @@ static class Commands
         }
     }
 
-    static Task ShowEngines(CommandContext context) =>
+    static Task ShowEngines(CommandContext context, CommandTarget _) =>
         new EnginesWindow(new EngineListEditor(context.Engines)).ShowDialog(context.Window);
 
-    static Task ShowEngineLog(CommandContext context)
+    static Task ShowEngineLog(CommandContext context, GameViewer viewer)
     {
         if (context.Window.OwnedWindows.OfType<EngineLogWindow>().FirstOrDefault() is { } open)
         {
@@ -219,19 +277,17 @@ static class Commands
         }
         else
         {
-            new EngineLogWindow(context.Viewer).Show(context.Window);
+            new EngineLogWindow(viewer).Show(context.Window);
         }
 
         return Task.CompletedTask;
     }
 
-    static Task TogglePalette(CommandContext context)
+    static Task TogglePalette(CommandContext context, CommandTarget _)
     {
         context.Palette.Toggle();
         return Task.CompletedTask;
     }
-
-    static Task Nothing(CommandContext _) => Task.CompletedTask;
 }
 
 sealed class CommandSet
@@ -252,14 +308,15 @@ sealed class CommandSet
 
     public CommandSet(Window window, GameViewer viewer, GameDesk desk, Board board, EngineList engines, Random random, IFileDialogs files)
     {
-        viewer.Changed += ShowCheckMarks;
-        desk.Changed += ShowCheckMarks;
+        Active = new CommandTarget(viewer, desk);
+        viewer.Changed += OnActiveChanged;
+        desk.Changed += OnActiveChanged;
         _board = board;
         _hotkeys = Application.Current?.PlatformSettings?.HotkeyConfiguration
             ?? throw new InvalidOperationException("The platform has no hotkey configuration.");
-        _bound = Array.ConvertAll(Commands.All, command => new Bound(this, command, viewer, desk));
+        _bound = Array.ConvertAll(Commands.All, command => new Bound(this, command));
         Palette = new CommandPalette(_bound);
-        _context = new CommandContext(viewer, desk, window, engines, random, Palette, files);
+        _context = new CommandContext(window, engines, random, Palette, files);
         _more = new Button { Content = Icons.Create(Icon.Ellipsis), Flyout = MoreMenu(), Classes = { NeatTheme.Tool } };
         AutomationProperties.SetName(_more, "More");
         ToolTip.SetTip(_more, "More");
@@ -270,9 +327,17 @@ sealed class CommandSet
         window.AddHandler(InputElement.KeyDownEvent, OnKeyDown, RoutingStrategies.Tunnel);
     }
 
+    event Action? ActiveChanged;
+
     public Control Toolbar { get; }
 
     public CommandPalette Palette { get; }
+
+    /// <summary>
+    /// Where every command finds its receiver, read each time a surface asks. The window shows one game, so it is always that game's
+    /// viewer and desk, and <see cref="ActiveChanged"/> is raised when either changes.
+    /// </summary>
+    CommandTarget Active { get; }
 
     public Button IconButton(Command command) => CommandButton(Find(command), label: null);
 
@@ -330,10 +395,10 @@ sealed class CommandSet
             foreach (var bound in section)
             {
                 var item = new MenuItem { Header = bound.Command.Title, Command = bound, InputGesture = bound.Gesture };
-                if (bound.Command.IsOn is { } isOn)
+                if (bound.Command.Toggles)
                 {
                     item.ToggleType = MenuItemToggleType.CheckBox;
-                    ShowCheckMark(isOn, on => item.IsChecked = on);
+                    ShowCheckMark(bound, on => item.IsChecked = on);
                 }
 
                 menu.Items.Add(item);
@@ -359,10 +424,10 @@ sealed class CommandSet
                 foreach (var bound in section)
                 {
                     var item = new NativeMenuItem(bound.Command.Title) { Command = bound, Gesture = bound.NativeGesture };
-                    if (bound.Command.IsOn is { } isOn)
+                    if (bound.Command.Toggles)
                     {
                         item.ToggleType = MenuItemToggleType.CheckBox;
-                        ShowCheckMark(isOn, on => item.IsChecked = on);
+                        ShowCheckMark(bound, on => item.IsChecked = on);
                     }
 
                     menu.Items.Add(item);
@@ -375,9 +440,9 @@ sealed class CommandSet
         return bar;
     }
 
-    void ShowCheckMark(Func<CommandContext, bool> isOn, Action<bool> show)
+    void ShowCheckMark(Bound bound, Action<bool> show)
     {
-        void Show() => show(isOn(_context));
+        void Show() => show(bound.IsOn);
         Show();
         _checkMarks.Add(Show);
     }
@@ -405,7 +470,7 @@ sealed class CommandSet
 
         foreach (var bound in _bound)
         {
-            if ((!Palette.IsOpen || bound.Command == Commands.Palette) && bound.Command.Shortcut.Matches(e, _hotkeys))
+            if ((!Palette.IsOpen || bound.Command == Commands.Palette) && bound.Command.Shortcut.Matches(e, _hotkeys) && bound.Reaches)
             {
                 e.Handled = true;
                 bound.Execute(null);
@@ -414,14 +479,16 @@ sealed class CommandSet
         }
     }
 
+    void OnActiveChanged()
+    {
+        ShowCheckMarks();
+        ActiveChanged?.Invoke();
+    }
+
     async void Run(Command command)
     {
         _board.Cancel();
-        if (command.CanRun(_context))
-        {
-            await command.Run(_context);
-        }
-
+        await command.Run(Active, _context);
         ShowCheckMarks();
     }
 
@@ -429,14 +496,13 @@ sealed class CommandSet
     {
         readonly CommandSet _owner;
 
-        public Bound(CommandSet owner, Command command, GameViewer viewer, GameDesk desk)
+        public Bound(CommandSet owner, Command command)
         {
             _owner = owner;
             Command = command;
             Gesture = command.Shortcut.Display(owner._hotkeys);
             NativeGesture = command.Shortcut.Native(owner._hotkeys);
-            viewer.Changed += OnChanged;
-            desk.Changed += OnChanged;
+            owner.ActiveChanged += () => CanExecuteChanged?.Invoke(this, EventArgs.Empty);
         }
 
         public Command Command { get; }
@@ -445,14 +511,15 @@ sealed class CommandSet
 
         public KeyGesture? NativeGesture { get; }
 
-        public bool IsOn => Command.IsOn?.Invoke(_owner._context) == true;
+        /// <summary>Whether the command's receiver is in the active target, even when the command can't run on it now.</summary>
+        public bool Reaches => Command.Reaches(_owner.Active);
+
+        public bool IsOn => Command.IsOn(_owner.Active);
 
         public event EventHandler? CanExecuteChanged;
 
-        public bool CanExecute(object? parameter) => Command.CanRun(_owner._context);
+        public bool CanExecute(object? parameter) => Command.CanRun(_owner.Active);
 
         public void Execute(object? parameter) => _owner.Run(Command);
-
-        void OnChanged() => CanExecuteChanged?.Invoke(this, EventArgs.Empty);
     }
 }
