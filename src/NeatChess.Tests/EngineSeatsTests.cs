@@ -267,7 +267,7 @@ public class EngineSeatsTests
     public async Task EngineCannotStart_IsTroubleBeforeItsTurn()
     {
         using var folder = new TestFolder();
-        var missing = new EngineLaunch(Path.Combine(folder.Path, "no-such-engine"), "", "", EngineProtocol.Uci);
+        var missing = new EngineLaunch(Path.Combine(folder.Path, "no-such-engine"), "", "");
         var game = Seated(new Person(), TestEngines.Player("Missing", missing));
         await using var seats = new EngineSeats(game, FakeEngine.Timeouts);
 

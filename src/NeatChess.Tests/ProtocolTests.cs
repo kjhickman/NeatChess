@@ -9,7 +9,7 @@ public class ProtocolTests
     static readonly SpinOption Hash = new("Hash", 16, 1, 1024);
     static readonly CheckOption Ponder = new("Ponder", false);
     static readonly ComboOption Style = new("Style", "Normal", ["Solid", "Normal", "Risky"]);
-    static readonly TextOption Book = new("Book", "", TextKind.File);
+    static readonly TextOption Book = new("Book", "");
     static readonly ButtonOption ClearHash = new("Clear Hash");
     static readonly TimeSpan Minute = TimeSpan.FromMinutes(1);
 
@@ -53,9 +53,9 @@ public class ProtocolTests
         using (Assert.Multiple())
         {
             await Assert.That(Uci.Parse("option name Debug Log File type string default <empty>"))
-                .IsEqualTo(new UciMessage.Option(new TextOption("Debug Log File", "", TextKind.Plain)));
+                .IsEqualTo(new UciMessage.Option(new TextOption("Debug Log File", "")));
             await Assert.That(Uci.Parse("option name EvalFile type string default nn-1a298aa575a0.nnue"))
-                .IsEqualTo(new UciMessage.Option(new TextOption("EvalFile", "nn-1a298aa575a0.nnue", TextKind.Plain)));
+                .IsEqualTo(new UciMessage.Option(new TextOption("EvalFile", "nn-1a298aa575a0.nnue")));
             await Assert.That(Uci.Parse("option name Hash type spin default 16 min 1 max 33554432"))
                 .IsEqualTo(new UciMessage.Option(new SpinOption("Hash", 16, 1, 33554432)));
             await Assert.That(Uci.Parse("option name Clear Hash type button"))

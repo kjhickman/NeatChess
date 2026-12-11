@@ -212,7 +212,7 @@ public class EngineBookTests
     public async Task EngineThatCannotStart_ShowsItsTroubleAndPlaysNoBookMove(PlayerColor broken, string personPlays)
     {
         using var folder = new TestFolder();
-        var missing = TestEngines.Player("Missing", new EngineLaunch(Path.Combine(folder.Path, "no-such-engine"), "", "", EngineProtocol.Uci));
+        var missing = TestEngines.Player("Missing", new EngineLaunch(Path.Combine(folder.Path, "no-such-engine"), "", ""));
         var game = Game();
         await using var seats = new EngineSeats(game, FakeEngine.Timeouts, new Random(0));
         game.NewGame(

@@ -261,7 +261,6 @@ sealed class GameViewer
             EngineFailure.NotReady or EngineFailure.DidNotStop => $"{engine} stopped responding",
             EngineFailure.Exited => trouble.ExitCode is { } code ? $"{engine} quit with exit code {code}" : $"{engine} quit",
             EngineFailure.IllegalMove => $"{engine} played an illegal move, {trouble.EngineText}",
-            EngineFailure.Unsupported => $"{engine} can't play this position",
             var failure => throw new InvalidOperationException($"No sentence for {failure}."),
         };
     }

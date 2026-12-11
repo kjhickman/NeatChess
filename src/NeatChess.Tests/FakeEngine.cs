@@ -22,8 +22,7 @@ static class FakeEngine
         new(
             Host,
             string.Join(' ', ((string[])[Program, .. script]).Select(argument => $"\"{argument}\"")),
-            AppContext.BaseDirectory,
-            EngineProtocol.Uci);
+            AppContext.BaseDirectory);
 
     /// <summary>
     /// The flags that make a fake report <paramref name="depths"/> lines as soon as it starts to think, one for each depth, each

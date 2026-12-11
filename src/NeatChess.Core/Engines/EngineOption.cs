@@ -2,10 +2,6 @@ using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using System.Text.Json.Serialization;
 
-/// <summary>
-/// An option an engine declares, in one shape for both protocols. An xboard slider is a <see cref="SpinOption"/>, save and reset are
-/// <see cref="ButtonOption"/>, and file and path are <see cref="TextOption"/> with a <see cref="TextKind"/>.
-/// </summary>
 [JsonPolymorphic(TypeDiscriminatorPropertyName = "type")]
 [JsonDerivedType(typeof(CheckOption), "check")]
 [JsonDerivedType(typeof(SpinOption), "spin")]
@@ -17,7 +13,7 @@ abstract record EngineOption(string Name)
     public abstract string? DefaultText { get; }
 
     /// <summary>
-    /// Checks <paramref name="text"/> against this option and returns it the way both protocols save it: <c>true</c> or <c>false</c>,
+    /// Checks <paramref name="text"/> against this option and returns it the way UCI sets it: <c>true</c> or <c>false</c>,
     /// an invariant number, or a choice spelled as the engine declared it. No accepted value holds a line break.
     /// </summary>
     public abstract bool TryAccept(string text, [NotNullWhen(true)] out string? value);
@@ -62,7 +58,7 @@ sealed record ComboOption(string Name, string Default, IReadOnlyList<string> Cho
     }
 }
 
-sealed record TextOption(string Name, string Default, TextKind Kind) : EngineOption(Name)
+sealed record TextOption(string Name, string Default) : EngineOption(Name)
 {
     public override string DefaultText => Default;
 
@@ -82,11 +78,4 @@ sealed record ButtonOption(string Name) : EngineOption(Name)
         value = null;
         return false;
     }
-}
-
-enum TextKind : byte
-{
-    Plain,
-    File,
-    Folder,
 }

@@ -477,9 +477,6 @@ sealed class ChessGame : IDisposable
         /// clock, so a book move never follows a search.
         /// </summary>
         public bool TryPlayFromBook(Move move) => IsCurrent && !_owner._turn.IsRunning && _owner.Play(move, new MoveOrigin.FromBook());
-
-        /// <summary>Resigns this engine while the turn is current and its time hasn't run out.</summary>
-        public bool TryResign() => IsCurrent && _owner.Declare(GameResult.Resigned(Side));
     }
 }
 

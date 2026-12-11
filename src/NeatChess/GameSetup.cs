@@ -302,10 +302,7 @@ sealed class GameSetup
 
     public bool Ponders(PlayerColor side) => _players[side] is EnginePlayer { Ponders: true };
 
-    /// <summary>Whether <paramref name="side"/> shows the limits row: depth, nodes when <see cref="TakesNodes"/>, and margin.</summary>
     public bool HasLimits(PlayerColor side) => _players[side] is EnginePlayer;
-
-    public bool TakesNodes(PlayerColor side) => _players[side] is EnginePlayer engine && EnginePlayer.TakesNodes(engine.Entry);
 
     public int? Depth(PlayerColor side) => (_players[side] as EnginePlayer)?.Depth;
 
@@ -330,14 +327,14 @@ sealed class GameSetup
     /// <summary>
     /// A side keeps its clock when its player changes, except that a side with no limit that becomes an engine gets
     /// <see cref="EnginePace"/>. A person who becomes an engine starts without pondering or limits. One engine swapped for another
-    /// keeps its pondering, depth, and margin, and keeps its node limit only when the new engine takes one.
+    /// keeps its pondering, depth, nodes, and margin.
     /// </summary>
     public void Choose(PlayerColor side, Player choice)
     {
         var clock = _players.Clock(side);
         Seat(side, (choice, _players[side]) switch
         {
-            (EnginePlayer offered, EnginePlayer playing) => Swapped(playing, offered.Entry),
+            (EnginePlayer offered, EnginePlayer playing) => playing with { Entry = offered.Entry },
             (EnginePlayer offered, _) => offered with { Clock = clock as TimeControl.Limited ?? EnginePace },
             _ => new Person(clock),
         });
@@ -356,7 +353,6 @@ sealed class GameSetup
     public void SetDepth(PlayerColor side, int? depth) => Tune(side, engine => engine with { Depth = depth });
 
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="nodes"/> is zero or less.</exception>
-    /// <exception cref="ArgumentException">The side's engine takes no node limit.</exception>
     public void SetNodes(PlayerColor side, long? nodes) => Tune(side, engine => engine with { Nodes = nodes });
 
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="margin"/> is below zero.</exception>
@@ -592,12 +588,9 @@ sealed class GameSetup
     void Seat(PlayerColor side, Player player) =>
         _players = side == PlayerColor.White ? _players with { White = player } : _players with { Black = player };
 
-    static EnginePlayer Swapped(EnginePlayer playing, EngineEntry entry) =>
-        playing with { Nodes = EnginePlayer.TakesNodes(entry) ? playing.Nodes : null, Entry = entry };
-
     Player Offered(Player current) => (Choice(current), current) switch
     {
-        (EnginePlayer offered, EnginePlayer playing) => Swapped(playing, offered.Entry),
+        (EnginePlayer offered, EnginePlayer playing) => playing with { Entry = offered.Entry },
         (_, EnginePlayer gone) => new Person(gone.Clock),
         _ => current,
     };

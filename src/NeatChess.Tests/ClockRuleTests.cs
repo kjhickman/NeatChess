@@ -264,24 +264,6 @@ public class ClockRuleTests
     }
 
     [Test]
-    public async Task HeldTurn_ResignationAfterTheDeadline_LosesOnTimeAndReturnsFalse()
-    {
-        var game = Started(new Person(), EngineOn(OneSecondAMove));
-        game.Play("e2e4");
-        var turn = Held(game);
-        turn.TryBeginSearch(out _);
-        _time.Advance(Seconds(2));
-
-        var resigned = turn.TryResign();
-
-        using (Assert.Multiple())
-        {
-            await Assert.That(resigned).IsFalse();
-            await Assert.That(game.Result?.Reason).IsEqualTo(ResultReason.OutOfTime);
-        }
-    }
-
-    [Test]
     public async Task StaleWakeAfterAMove_ChangesNothing()
     {
         var game = TwoPeopleOn(OneMinute);

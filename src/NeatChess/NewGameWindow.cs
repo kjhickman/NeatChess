@@ -128,8 +128,7 @@ sealed class NewGameWindow : Window
         var depth = Number($"{name} depth", minimum: 1, maximum: 999, step: 1, width: 64);
         var nodes = Number($"{name} nodes", minimum: 1, maximum: 999_999_999_999, step: 1000, width: 128);
         var margin = Number($"{name} margin", minimum: 0, maximum: 60_000, step: 10, width: 80);
-        var nodesGroup = Group(Unit(GameSetup.NodesLabel), nodes);
-        var limits = Row(Group(Unit(GameSetup.DepthLabel), depth), nodesGroup, Group(Unit(GameSetup.MarginLabel), margin, Unit(GameSetup.MarginUnit)));
+        var limits = Row(Group(Unit(GameSetup.DepthLabel), depth), Group(Unit(GameSetup.NodesLabel), nodes), Group(Unit(GameSetup.MarginLabel), margin, Unit(GameSetup.MarginUnit)));
         limits.Margin = new Thickness(0, 6, 0, 0);
 
         var showing = false;
@@ -158,7 +157,6 @@ sealed class NewGameWindow : Window
             ponder.IsVisible = setup.CanPonder(side);
             ponder.IsChecked = setup.Ponders(side);
             limits.IsVisible = setup.HasLimits(side);
-            nodesGroup.IsVisible = setup.TakesNodes(side);
             depth.Value = setup.Depth(side);
             nodes.Value = setup.Nodes(side);
             margin.Value = setup.Margin(side).Ticks / TimeSpan.TicksPerMillisecond;
@@ -189,7 +187,7 @@ sealed class NewGameWindow : Window
         var suitePath = new TextBox { Width = TextWidth };
         AutomationProperties.SetName(suitePath, GameSetup.SuiteFileLabel);
         var browse = EnginesWindow.Browse(
-            TextKind.File,
+            EnginesWindow.PathKind.File,
             path => Browsed(setup.OpeningDraft with { SuitePath = path }),
             [new FilePickerFileType(GameSetup.SuiteFilesLabel) { Patterns = ["*.pgn", "*.epd"] }, FilePickerFileTypes.All]);
         AutomationProperties.SetName(browse, GameSetup.BrowseSuiteLabel);
@@ -207,7 +205,7 @@ sealed class NewGameWindow : Window
         var bookPath = new TextBox { Width = TextWidth };
         AutomationProperties.SetName(bookPath, GameSetup.BookFileLabel);
         var browseBook = EnginesWindow.Browse(
-            TextKind.File,
+            EnginesWindow.PathKind.File,
             path => Browsed(setup.OpeningDraft with { BookPath = path }),
             [new FilePickerFileType(GameSetup.BookFilesLabel) { Patterns = ["*.bin"] }, FilePickerFileTypes.All]);
         AutomationProperties.SetName(browseBook, GameSetup.BrowseBookLabel);

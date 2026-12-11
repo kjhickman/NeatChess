@@ -43,7 +43,7 @@ public class EngineTroubleTests
     public async Task EngineCannotStart_StatusSaysSoBeforeThePersonMoves()
     {
         using var folder = new TestFolder();
-        var missing = new EngineLaunch(Path.Combine(folder.Path, "no-such-engine"), "", "", EngineProtocol.Uci);
+        var missing = new EngineLaunch(Path.Combine(folder.Path, "no-such-engine"), "", "");
         using var board = BoardWindow.Open(TestEngines.List(folder, ("Fake", missing)));
 
         board.NewGame().Choose("Black", "Fake").Start();
