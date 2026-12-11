@@ -59,6 +59,8 @@ static class NeatTheme
     public const string Log = "log";
     public const string TabHeader = "tab-header";
     public const string TabClose = "tab-close";
+    public const string Cell = "cell";
+    public const string Figure = "figure";
 
     public const double SidebarWidth = 300;
 
@@ -400,6 +402,15 @@ static class NeatTheme
         Style(x => x.OfType<TextBlock>().Class(Caption), (TextBlock.FontSizeProperty, 11.5), (TextBlock.ForegroundProperty, Dynamic(SecondaryText))),
         Style(x => x.OfType<TextBlock>().Class(Emphasis), (TextBlock.FontSizeProperty, 12.5), (TextBlock.FontWeightProperty, FontWeight.SemiBold)),
         Style(x => x.OfType<TextBlock>().Class(Problem), (TextBlock.FontSizeProperty, 12.5), (TextBlock.ForegroundProperty, Dynamic(ProblemText))),
+        Style(
+            x => x.OfType<TextBlock>().Class(Cell),
+            (TextBlock.FontSizeProperty, 12.5),
+            (TextBlock.TextTrimmingProperty, TextTrimming.CharacterEllipsis)),
+        Style(
+            x => x.OfType<TextBlock>().Class(Figure),
+            (TextBlock.FontSizeProperty, 12.5),
+            (TextBlock.FontFeaturesProperty, FontFeatureCollection.Parse("tnum")),
+            (Layoutable.HorizontalAlignmentProperty, HorizontalAlignment.Right)),
         Style(
             x => x.OfType<TextBlock>().Class(Kicker),
             (TextBlock.FontSizeProperty, 12.0),

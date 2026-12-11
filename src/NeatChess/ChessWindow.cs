@@ -26,6 +26,7 @@ sealed class ChessWindow : Window
     readonly Border _toast = new() { Name = "Toast", Classes = { NeatTheme.Toast }, IsHitTestVisible = false, IsVisible = false };
     readonly DispatcherTimer _toastTimer = new() { Interval = ToastLifetime };
     readonly Border _content = new();
+    readonly TabFrame _frame;
     Tab _shown;
 
     /// <param name="settings">The settings the window reads and sets, such as the file finished games are appended to.</param>
@@ -53,7 +54,8 @@ sealed class ChessWindow : Window
         var chance = random ?? Random.Shared;
         Tabs = new TabList();
         var commands = new CommandSet(this, Tabs, engines, chance, files ?? new FileDialogs());
-        GameTab = new GameTab(new TabFrame(commands, RequestAnimationFrame, chrome.TitleBarHeight, time ?? TimeProvider.System, chance, settings));
+        _frame = new TabFrame(commands, RequestAnimationFrame, chrome.TitleBarHeight, time ?? TimeProvider.System, chance, settings);
+        GameTab = new GameTab(_frame);
         Tabs.Open(GameTab);
         NativeMenu.SetMenu(this, commands.MenuBar());
         _shown = GameTab;
@@ -94,6 +96,16 @@ sealed class ChessWindow : Window
 
     /// <summary>The window's first tab, which the user plays in. It can't be closed.</summary>
     public GameTab GameTab { get; }
+
+    /// <summary>The plan of the last tournament the window started, which New Tournament… opens on, or null before the first.</summary>
+    public TournamentPlan? LastTournament { get; private set; }
+
+    /// <summary>Starts <paramref name="plan"/> in a new <see cref="TournamentTab"/> at the end of the strip and makes it active.</summary>
+    public void OpenTournament(TournamentPlan plan)
+    {
+        LastTournament = plan;
+        Tabs.Open(new TournamentTab(plan, _frame));
+    }
 
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {

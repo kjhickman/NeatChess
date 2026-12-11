@@ -59,6 +59,7 @@ public class CommandPaletteTests
             "Paste Position or Game",
             "Engines…",
             "Engine Log…",
+            "New Tournament…",
         ], CollectionOrdering.Matching);
     }
 

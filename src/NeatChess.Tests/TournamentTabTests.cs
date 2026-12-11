@@ -1,0 +1,375 @@
+using Avalonia.Input;
+using ChessLite.Parsing;
+using TUnit.Assertions.Enums;
+
+namespace NeatChess.Tests;
+
+public class TournamentTabTests
+{
+    const string Drawn = "½-½";
+    const string AfterE4 = "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1";
+
+    static readonly string[] GameTools = ["Take Back", "Flip Board", "New Game…", "More"];
+
+    static readonly string[] Thinks = ["--think", "60000"];
+
+    static EngineList Engines(TestFolder folder, params (string Name, string[] Script)[] engines) =>
+        TestEngines.List(folder, [.. engines.Select(engine => (engine.Name, FakeEngine.Launch(engine.Script)))]);
+
+    static string PgnIn(TestFolder folder) => Path.Combine(folder.Path, "cup.pgn");
+
+    /// <summary>
+    /// Ticks <paramref name="engines"/>, picks the PGN file, and limits each game to one move, so a game between two fakes, which
+    /// never end one, is drawn after its first move.
+    /// </summary>
+    static NewTournamentDialog Ready(NewTournamentDialog dialog, string pgn, params string[] engines) =>
+        dialog.Toggle(engines).TypePath("PGN file", pgn).Toggle("Move limit").Enter("Move limit moves", 1);
+
+    static PgnRecord[] ReadBack(string path)
+    {
+        if (!File.Exists(path))
+        {
+            return [];
+        }
+
+        using var reader = new StreamReader(path);
+        return [.. Pgn.ReadGames(reader).Select(entry => entry.Parse())];
+    }
+
+    static (string Name, int Wins, int Draws, int Losses) RecordIn(PgnRecord[] games, string name)
+    {
+        var (wins, draws, losses) = (0, 0, 0);
+        foreach (var game in games.Where(game => game.Headers["White"] == name || game.Headers["Black"] == name))
+        {
+            var white = game.Headers["White"] == name;
+            switch (game.Headers["Result"])
+            {
+                case "1-0" when white:
+                case "0-1" when !white:
+                    wins++;
+                    break;
+                case "1-0":
+                case "0-1":
+                    losses++;
+                    break;
+                default:
+                    draws++;
+                    break;
+            }
+        }
+
+        return (name, wins, draws, losses);
+    }
+
+    [Test]
+    public async Task NewTournament_Start_OpensAnActiveTabThatPlaysThePlan()
+    {
+        using var folder = new TestFolder();
+        using var journals = new FakeEngine.JournalFolder();
+        var engines = Engines(folder, ("A", journals.Flags), ("B", journals.Flags));
+        using var board = BoardWindow.Open(engines);
+
+        var dialog = board.NewTournament();
+        var opened = dialog.IsOpen;
+        Ready(dialog, PgnIn(folder), "A", "B").Start();
+        var tab = board.Tournaments.Single();
+        var (active, headers, status, tools) = (board.ActiveTab, board.TabHeaders, board.Status, board.Tools);
+        await BoardWindow.Ended(tab);
+
+        using (Assert.Multiple())
+        {
+            await Assert.That(opened).IsTrue();
+            await Assert.That(dialog.IsOpen).IsFalse();
+            await Assert.That(active).IsEqualTo("Round robin");
+            await Assert.That(headers).IsEquivalentTo(["Game", "Round robin"], CollectionOrdering.Matching);
+            await Assert.That(status).IsEqualTo("Round robin · 0 of 2 games · 2 running");
+            await Assert.That(tools).IsEquivalentTo(["More"], CollectionOrdering.Matching);
+            await Assert.That(board.Status).IsEqualTo("Finished · 2 games");
+            await Assert.That(board.ResultRows).IsEquivalentTo([$"1 1 A B {Drawn}", $"2 1 B A {Drawn}"], CollectionOrdering.Matching);
+            await Assert.That(journals.AnyRunning).IsFalse();
+        }
+    }
+
+    [Test]
+    public async Task RoundRobin_ThreeEnginesTwoGamesPerPairing_PlaysSixGames_AndTheStandingsMatchTheFile()
+    {
+        using var folder = new TestFolder();
+        using var journals = new FakeEngine.JournalFolder();
+        var engines = Engines(folder, ("Steady", journals.Flags), ("Even", journals.Flags), ("Crashing", [.. journals.Flags, "--exit-on-go", "3"]));
+        using var board = BoardWindow.Open(engines);
+
+        Ready(board.NewTournament(), PgnIn(folder), "Steady", "Even", "Crashing").Start();
+        var tab = board.Tournaments.Single();
+        await BoardWindow.Ended(tab);
+        var written = ReadBack(PgnIn(folder));
+
+        using (Assert.Multiple())
+        {
+            await Assert.That(written.Length).IsEqualTo(6);
+            await Assert.That(new[] { "Steady", "Even", "Crashing" }.Select(name => RecordIn(written, name)))
+                .IsEquivalentTo([("Steady", 2, 2, 0), ("Even", 2, 2, 0), ("Crashing", 0, 0, 4)], CollectionOrdering.Matching);
+            await Assert.That(board.Standings).IsEquivalentTo(
+                [
+                    new StandingRow("1", "Steady", "3", "4 games · 75.0% · Elo +191 ± 458"),
+                    new StandingRow("2", "Even", "3", "4 games · 75.0% · Elo +191 ± 458"),
+                    new StandingRow("3", "Crashing", "0", "4 games · 0.0% · Elo —"),
+                ],
+                CollectionOrdering.Matching);
+            await Assert.That(board.ResultRows.Length).IsEqualTo(6);
+            await Assert.That(board.ResultRows.Any(row => row.EndsWith(" Playing", StringComparison.Ordinal))).IsFalse();
+            await Assert.That(board.Status).IsEqualTo("Finished · 6 games");
+            await Assert.That(journals.AnyRunning).IsFalse();
+        }
+    }
+
+    [Test]
+    public async Task StopTournament_EndsEveryEngine_KeepsTheFinishedGames_AndSaysItStopped()
+    {
+        using var folder = new TestFolder();
+        using var journals = new FakeEngine.JournalFolder();
+        var engines = Engines(folder, ("Quick", journals.Flags), ("Brisk", journals.Flags), ("Slow", [.. journals.Flags, .. Thinks]));
+        using var board = BoardWindow.Open(engines);
+        Ready(board.NewTournament().PickFormat("Pyramid").Enter("Games per pairing", 1).Enter("Games at once", 1), PgnIn(folder), "Quick", "Brisk", "Slow")
+            .Toggle("Save unfinished games")
+            .Start();
+        var tab = board.Tournaments.Single();
+        await BoardWindow.Until(tab, () => tab.Run.Games.Length == 2);
+        await journals.Started(processes: 4);
+        var stopBefore = board.IsButtonEnabled("Stop Tournament");
+
+        board.ClickButton("Stop Tournament");
+        await BoardWindow.Ended(tab);
+
+        using (Assert.Multiple())
+        {
+            await Assert.That(stopBefore).IsTrue();
+            await Assert.That(journals.AnyRunning).IsFalse();
+            await Assert.That(ReadBack(PgnIn(folder)).Select(game => (game.Headers["White"], game.Headers["Black"], game.Headers["Result"])))
+                .IsEquivalentTo([("Quick", "Brisk", "1/2-1/2")], CollectionOrdering.Matching);
+            await Assert.That(board.Standings.Select(row => (row.Name, row.Points, row.Detail.Split(" · ")[0])))
+                .IsEquivalentTo([("Quick", "0.5", "1 game"), ("Brisk", "0.5", "1 game"), ("Slow", "0", "No games yet")], CollectionOrdering.Matching);
+            await Assert.That(board.ResultRows).IsEquivalentTo([$"1 1 Quick Brisk {Drawn}", "2 1 Slow Quick Unfinished"], CollectionOrdering.Matching);
+            await Assert.That(board.Status).IsEqualTo("Stopped after 1 of 3 games");
+            await Assert.That(board.IsButtonEnabled("Stop Tournament")).IsFalse();
+        }
+    }
+
+    [Test]
+    public async Task CloseTab_StopsTheTournamentAndEndsEveryEngine()
+    {
+        using var folder = new TestFolder();
+        using var journals = new FakeEngine.JournalFolder();
+        var engines = Engines(folder, ("A", [.. journals.Flags, .. Thinks]), ("B", [.. journals.Flags, .. Thinks]));
+        using var board = BoardWindow.Open(engines);
+        Ready(board.NewTournament(), PgnIn(folder), "A", "B").Start();
+        var tab = board.Tournaments.Single();
+        await journals.Started(processes: 4);
+        await journals.Heard("go", processes: 2);
+
+        board.ClickClose("Round robin");
+        var (active, stripShows) = (board.ActiveTab, board.TabStripVisible);
+        await tab.Run.Ended.WaitAsync(FakeEngine.Patience);
+
+        using (Assert.Multiple())
+        {
+            await Assert.That((active, stripShows)).IsEqualTo(("Game", false));
+            await Assert.That(tab.Run.End).IsEqualTo(new TournamentEnd.StoppedByUser());
+            await Assert.That(journals.AnyRunning).IsFalse();
+        }
+    }
+
+    [Test]
+    public async Task CloseWindow_EndsEveryTournamentEngine()
+    {
+        using var folder = new TestFolder();
+        using var journals = new FakeEngine.JournalFolder();
+        var engines = Engines(folder, ("A", [.. journals.Flags, .. Thinks]), ("B", [.. journals.Flags, .. Thinks]));
+        var board = BoardWindow.Open(engines);
+        Ready(board.NewTournament(), PgnIn(folder), "A", "B").Start();
+        await journals.Started(processes: 4);
+        await journals.Heard("go", processes: 2);
+        var runningBeforeClose = journals.AnyRunning;
+
+        board.Dispose();
+
+        using (Assert.Multiple())
+        {
+            await Assert.That(runningBeforeClose).IsTrue();
+            await Assert.That(journals.Journals.Length).IsEqualTo(4);
+            await Assert.That(journals.AnyRunning).IsFalse();
+        }
+    }
+
+    [Test]
+    public async Task SwitchToTheGameTabAndBack_TheTournamentPlaysOn_AndTheGameWorksAsBefore()
+    {
+        using var folder = new TestFolder();
+        var engines = Engines(folder, ("A", []), ("B", []));
+        using var board = BoardWindow.Open(engines);
+        Ready(board.NewTournament(), PgnIn(folder), "A", "B").Start();
+        var tab = board.Tournaments.Single();
+
+        board.SwitchTo("Game");
+        board.Play("e2e4");
+        var (status, tools, rows) = (board.Status, board.Tools, board.MoveRows);
+        await BoardWindow.Ended(tab);
+        var finishedWhileAway = (board.ActiveTab, tab.Run.End);
+        board.SwitchTo("Round robin");
+
+        using (Assert.Multiple())
+        {
+            await Assert.That(status).IsEqualTo("Black to move");
+            await Assert.That(tools).IsEquivalentTo(GameTools, CollectionOrdering.Matching);
+            await Assert.That(rows).IsEquivalentTo(["1. e4"], CollectionOrdering.Matching);
+            await Assert.That(finishedWhileAway).IsEqualTo(("Game", (TournamentEnd?)new TournamentEnd.Completed()));
+            await Assert.That(board.Status).IsEqualTo("Finished · 2 games");
+            await Assert.That(ReadBack(PgnIn(folder)).Length).IsEqualTo(2);
+        }
+    }
+
+    [Test]
+    public async Task TournamentTab_GameCommands_CantRunAndReachNoGame()
+    {
+        using var folder = new TestFolder();
+        var engines = Engines(folder, ("A", Thinks), ("B", Thinks));
+        using var board = BoardWindow.Open(engines);
+        board.Play("e2e4");
+        Ready(board.NewTournament(), PgnIn(folder), "A", "B").Start();
+        var tab = board.Tournaments.Single();
+        await board.SetClipboard(AfterE4);
+        string[] gameCommands = ["New Game…", "Take Back", "Paste Position or Game", "Adjudicate Draw", "Adjudicate Win for White", "Adjudicate Win for Black"];
+
+        var enabled = gameCommands.Where(board.CanChoose).ToArray();
+        board.Chord(Key.N);
+        var newGameOpened = board.Shows<NewGameWindow>();
+        board.Undo();
+        board.Paste();
+        board.TogglePalette();
+        var listed = board.PaletteRows;
+        board.TogglePalette();
+        var games = tab.Run.Games;
+        board.SwitchTo("Game");
+
+        using (Assert.Multiple())
+        {
+            await Assert.That(enabled).IsEmpty();
+            await Assert.That(newGameOpened).IsFalse();
+            await Assert.That(listed).IsEquivalentTo(["Engines…", "New Tournament…", "Stop Tournament", "Close Tab"], CollectionOrdering.Matching);
+            await Assert.That(games.Select(game => game.Result)).IsEquivalentTo(new GameResult?[] { null, null }, CollectionOrdering.Matching);
+            await Assert.That(tab.Run.IsRunning).IsTrue();
+            await Assert.That(board.MoveRows).IsEquivalentTo(["1. e4"], CollectionOrdering.Matching);
+            await Assert.That(board.Status).IsEqualTo("Black to move");
+        }
+    }
+
+    [Test]
+    public async Task CrashRecoveryOn_KillingAnEngine_ForfeitsItsGameWithANotice_AndTheTournamentGoesOn()
+    {
+        using var folder = new TestFolder();
+        using var journals = new FakeEngine.JournalFolder();
+        using var victims = new FakeEngine.JournalFolder();
+        var engines = Engines(folder, ("Steady", journals.Flags), ("Even", journals.Flags), ("Victim", [.. victims.Flags, .. Thinks]));
+        using var board = BoardWindow.Open(engines);
+        Ready(board.NewTournament().Enter("Games per pairing", 1).Enter("Games at once", 1), PgnIn(folder), "Steady", "Even", "Victim").Start();
+        var tab = board.Tournaments.Single();
+
+        await victims.Heard("go", processes: 1);
+        victims.Journals.Single(journal => journal.EngineIsRunning).KillEngine();
+        await BoardWindow.Until(tab, () => tab.Run.Games is [{ Result.Reason: ResultReason.Forfeit }, ..]);
+        var (notice, running) = (board.Notice, tab.Run.IsRunning);
+        await victims.Heard("go", processes: 2);
+        victims.Journals.Single(journal => journal.EngineIsRunning).KillEngine();
+        await BoardWindow.Ended(tab);
+
+        using (Assert.Multiple())
+        {
+            await Assert.That(running).IsTrue();
+            await Assert.That(notice).StartsWith("Victim quit").And.EndsWith(" in game 1 and lost it.");
+            await Assert.That(tab.Run.End).IsEqualTo(new TournamentEnd.Completed());
+            await Assert.That(board.Status).IsEqualTo("Finished · 3 games");
+            await Assert.That(board.Standings.Select(row => (row.Name, row.Points, row.Detail.Split(" · ")[0])))
+                .IsEquivalentTo([("Steady", "1.5", "2 games"), ("Even", "1.5", "2 games"), ("Victim", "0", "2 games")], CollectionOrdering.Matching);
+            await Assert.That(ReadBack(PgnIn(folder)).Length).IsEqualTo(3);
+            await Assert.That(journals.AnyRunning || victims.AnyRunning).IsFalse();
+        }
+    }
+
+    [Test]
+    public async Task Knockout_Standings_ShowTheRoundEachEntrantReached()
+    {
+        using var folder = new TestFolder();
+        var engines = Engines(folder, ("Steady", []), ("Crashing", ["--exit-on-go", "3"]));
+        using var board = BoardWindow.Open(engines);
+
+        Ready(board.NewTournament().PickFormat("Knockout"), PgnIn(folder), "Steady", "Crashing").Start();
+        await BoardWindow.Ended(board.Tournaments.Single());
+
+        using (Assert.Multiple())
+        {
+            await Assert.That(board.Standings).IsEquivalentTo(
+                [
+                    new StandingRow("1", "Steady", "2", "Winner · 2 games · 100.0% · Elo —"),
+                    new StandingRow("2", "Crashing", "0", "Out in round 1 · 2 games · 0.0% · Elo —"),
+                ],
+                CollectionOrdering.Matching);
+            await Assert.That(board.Status).IsEqualTo("Finished · 2 games");
+        }
+    }
+
+    [Test]
+    public async Task CrashRecoveryOff_AnEngineQuits_StopsTheTournamentAndSaysWhoInWhichGame()
+    {
+        using var folder = new TestFolder();
+        var engines = Engines(folder, ("Crashing", ["--exit-on-go", "3"]), ("Steady", []));
+        using var board = BoardWindow.Open(engines);
+
+        Ready(board.NewTournament().Enter("Games at once", 1), PgnIn(folder), "Crashing", "Steady").Toggle("Restart crashed engines").Start();
+        var tab = board.Tournaments.Single();
+        await BoardWindow.Ended(tab);
+
+        using (Assert.Multiple())
+        {
+            await Assert.That(tab.Run.End is TournamentEnd.EngineFailed).IsTrue();
+            await Assert.That(board.Status).IsEqualTo("Stopped, Crashing quit with exit code 3 in game 1, and crash recovery is off");
+            await Assert.That(board.Notice).IsNull();
+        }
+    }
+
+    [Test]
+    public async Task PgnFileCantBeWritten_StopsTheTournamentAndNamesTheFile()
+    {
+        using var folder = new TestFolder();
+        var engines = Engines(folder, ("A", []), ("B", []));
+        using var board = BoardWindow.Open(engines);
+
+        Ready(board.NewTournament().Enter("Games at once", 1), folder.Path, "A", "B").Start();
+        await BoardWindow.Ended(board.Tournaments.Single());
+
+        await Assert.That(board.Status).IsEqualTo($"Stopped, NeatChess couldn't add game 1 to {Path.GetFileName(folder.Path)}");
+    }
+
+    [Test]
+    public async Task NewTournamentAgain_OpensOnTheLastPlan_EvenAfterItsTabClosed()
+    {
+        using var folder = new TestFolder();
+        var engines = Engines(folder, ("A", []), ("B", []), ("C", []));
+        using var board = BoardWindow.Open(engines);
+        Ready(board.NewTournament().Type("Name", "Spring cup").Enter("Games per pairing", 1), PgnIn(folder), "A", "C").Start();
+        var tab = board.Tournaments.Single();
+        await BoardWindow.Ended(tab);
+        board.ClickClose("Spring cup");
+
+        var dialog = board.NewTournament();
+        var shown = (dialog.Text("Name"), dialog.Text("Games per pairing"), dialog.Text("PGN file"), dialog.IsChecked("Move limit"), dialog.Text("Move limit moves"));
+        var playing = dialog.Playing;
+        dialog.Cancel();
+
+        using (Assert.Multiple())
+        {
+            await Assert.That(playing).IsEquivalentTo(["A", "C"], CollectionOrdering.Matching);
+            await Assert.That(shown).IsEqualTo(("Spring cup", "1", PgnIn(folder), true, "1"));
+            await Assert.That(board.Tournaments).IsEmpty();
+            await Assert.That(board.ActiveTab).IsEqualTo("Game");
+        }
+    }
+}
