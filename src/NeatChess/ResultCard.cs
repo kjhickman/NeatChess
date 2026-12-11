@@ -12,7 +12,8 @@ sealed class ResultCard : Border
     readonly TextBlock _headline = new() { Name = "ResultHeadline", Classes = { NeatTheme.Headline } };
     readonly TextBlock _detail = new() { Name = "ResultDetail", Classes = { NeatTheme.Detail } };
 
-    public ResultCard(GameViewer viewer, CommandSet commands, Board board)
+    /// <param name="next">The button beside Review, which runs what comes after the game, such as New Game.</param>
+    public ResultCard(GameViewer viewer, Button next, Board board)
     {
         _viewer = viewer;
         Name = "Result";
@@ -23,12 +24,11 @@ sealed class ResultCard : Border
         var review = new Button { Content = Icons.WithLabel(Icon.History, "Review"), Classes = { NeatTheme.Secondary } };
         AutomationProperties.SetName(review, "Review");
         review.Click += (_, _) => viewer.DismissResult();
-        var newGame = commands.Button(Commands.NewGame, "New game");
-        newGame.Classes.Add(NeatTheme.Primary);
-        Grid.SetColumn(newGame, 1);
+        next.Classes.Add(NeatTheme.Primary);
+        Grid.SetColumn(next, 1);
 
         var actions = new Grid { ColumnDefinitions = new ColumnDefinitions("*,*"), ColumnSpacing = 8, Margin = new Thickness(0, 14, 0, 0) };
-        foreach (var action in (Button[])[review, newGame])
+        foreach (var action in (Button[])[review, next])
         {
             action.HorizontalAlignment = HorizontalAlignment.Stretch;
             action.HorizontalContentAlignment = HorizontalAlignment.Center;

@@ -16,7 +16,7 @@ sealed class GameTab : Tab
         _game = new ChessGame(frame.Time);
         Focus = new GameViewer(_game, new EngineSeats(_game, random: frame.Random), frame.NextFrame);
         Desk = new GameDesk(_game, Focus, frame.Settings);
-        _pane = new GamePane(Focus, Desk, frame);
+        _pane = new GamePane(Focus, Desk, frame, Commands.NewGame, "New game");
         Desk.Changed += Publish;
     }
 
@@ -51,12 +51,14 @@ sealed class GameTab : Tab
 /// </summary>
 sealed class GamePane : Grid
 {
-    public GamePane(GameViewer viewer, GameDesk? desk, TabFrame frame)
+    /// <param name="next">The command the result card offers beside Review once the game is over, shown as <paramref name="nextLabel"/>.</param>
+    public GamePane(GameViewer viewer, GameDesk? desk, TabFrame frame, Command next, string nextLabel)
     {
+        Viewer = viewer;
         Board = new Board(viewer, desk);
         var canvas = new Border { Classes = { NeatTheme.Canvas } };
         var sidebar = new Sidebar(viewer, frame.Commands) { Padding = new Thickness(14, frame.TitleBarHeight, 14, 14) };
-        var result = new ResultCard(viewer, frame.Commands, Board);
+        var result = new ResultCard(viewer, frame.Commands.Button(next, nextLabel), Board);
 
         ColumnDefinitions = [new ColumnDefinition(GridLength.Star), new ColumnDefinition(NeatTheme.SidebarWidth, GridUnitType.Pixel)];
         RowDefinitions = [new RowDefinition(frame.TitleBarHeight, GridUnitType.Pixel), new RowDefinition(GridLength.Star)];
@@ -67,6 +69,8 @@ sealed class GamePane : Grid
         SetRow(result, 1);
         Children.AddRange([canvas, sidebar, Board, result]);
     }
+
+    public GameViewer Viewer { get; }
 
     public Board Board { get; }
 }

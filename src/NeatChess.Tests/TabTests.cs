@@ -14,7 +14,7 @@ public class TabTests
         "Claim Draw", "Resign", "Adjudicate Draw", "Adjudicate Win for White", "Adjudicate Win for Black",
         "Copy Position (FEN)", "Copy Game (PGN)", "Paste Position or Game",
         "Engines…", "Engine Log…",
-        "New Tournament…", "Stop Tournament",
+        "New Tournament…", "All Games", "Stop Tournament",
     ];
 
     static readonly string[] MenuBar =
@@ -23,7 +23,7 @@ public class TabTests
         "Edit: Copy Position (FEN), Copy Game (PGN), Paste Position or Game",
         "Game: New Game…, Take Back, Game Tags…, Flip Board, Best-Move Arrows, Command Palette…, Claim Draw, Resign, Adjudicate Draw, "
             + "Adjudicate Win for White, Adjudicate Win for Black, Engines…, Engine Log…",
-        "Tournament: New Tournament…, Stop Tournament",
+        "Tournament: New Tournament…, All Games, Stop Tournament",
         "Window: Next Tab, Previous Tab, Close Tab",
     ];
 
