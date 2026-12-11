@@ -43,7 +43,14 @@ readonly struct Shortcut
     IReadOnlyList<KeyGesture> Gestures(PlatformHotkeyConfiguration hotkeys) => _gestures?.Invoke(hotkeys) ?? [];
 }
 
-readonly record struct CommandContext(GameViewer Viewer, Window Window, EngineList Engines, Random Random, CommandPalette Palette, IFileDialogs Files)
+readonly record struct CommandContext(
+    GameViewer Viewer,
+    GameDesk Desk,
+    Window Window,
+    EngineList Engines,
+    Random Random,
+    CommandPalette Palette,
+    IFileDialogs Files)
 {
     public IClipboard? Clipboard => Window.Clipboard;
 }
@@ -55,9 +62,9 @@ sealed record Command(
     Icon? Icon,
     MenuSection Menu,
     ToolbarGroup Toolbar,
-    Func<GameViewer, bool> CanRun,
+    Func<CommandContext, bool> CanRun,
     Func<CommandContext, Task> Run,
-    Func<GameViewer, bool>? IsOn = null,
+    Func<CommandContext, bool>? IsOn = null,
     bool InPalette = true);
 
 static class Commands
@@ -79,23 +86,23 @@ static class Commands
         new("Save As…", Shortcut.Chord(Key.S, KeyModifiers.Shift), null, MenuSection.File, ToolbarGroup.None,
             Always, SaveGameAs),
         new("Append Finished Games…", Shortcut.None, null, MenuSection.File, ToolbarGroup.None,
-            Always, ToggleAppending, viewer => viewer.AppendFinishedGamesTo is not null),
+            Always, ToggleAppending, context => context.Desk.AppendFinishedGamesTo is not null),
         NewGame = new("New Game…", Shortcut.Chord(Key.N), Icon.SquarePen, MenuSection.Game, ToolbarGroup.Game,
             Always, SetUpGame),
         new("Take Back", Shortcut.Platform(hotkeys => hotkeys.Undo), Icon.Undo, MenuSection.Game, ToolbarGroup.Board,
-            viewer => viewer.Game.CanTakeBack, Sync(viewer => viewer.Game.TakeBack())),
+            context => context.Desk.Game.CanTakeBack, Sync(context => context.Desk.Game.TakeBack())),
         new("Game Tags…", Shortcut.None, null, MenuSection.Game, ToolbarGroup.None,
             Always, EditTags),
         new("Flip Board", Shortcut.Plain(Key.F), Icon.ArrowDownUp, MenuSection.Board, ToolbarGroup.Board,
-            Always, Sync(viewer => viewer.Flip())),
+            Always, Sync(context => context.Viewer.Flip())),
         new("Best-Move Arrows", Shortcut.Plain(Key.A), null, MenuSection.Board, ToolbarGroup.None,
-            Always, Sync(viewer => viewer.ToggleBestMoves()), viewer => viewer.ShowsBestMoves),
+            Always, Sync(context => context.Viewer.ToggleBestMoves()), context => context.Viewer.ShowsBestMoves),
         Palette = new("Command Palette…", Shortcut.Chord(Key.K), null, MenuSection.Board, ToolbarGroup.None,
             Always, TogglePalette, InPalette: false),
         ClaimDraw = new("Claim Draw", Shortcut.None, null, MenuSection.Result, ToolbarGroup.None,
-            viewer => viewer.Game.CanClaimDraw, Sync(viewer => viewer.Game.ClaimDraw())),
+            context => context.Desk.Game.CanClaimDraw, Sync(context => context.Desk.Game.ClaimDraw())),
         new("Resign", Shortcut.None, null, MenuSection.Result, ToolbarGroup.None,
-            viewer => viewer.Game.CanResign, Sync(viewer => viewer.Game.Resign())),
+            context => context.Desk.Game.CanResign, Sync(context => context.Desk.Game.Resign())),
         new("Adjudicate Draw", Shortcut.None, null, MenuSection.Result, ToolbarGroup.None,
             InPlay, Adjudicate(winner: null)),
         new("Adjudicate Win for White", Shortcut.None, null, MenuSection.Result, ToolbarGroup.None,
@@ -103,9 +110,9 @@ static class Commands
         new("Adjudicate Win for Black", Shortcut.None, null, MenuSection.Result, ToolbarGroup.None,
             InPlay, Adjudicate(PlayerColor.Black)),
         new("Copy Position (FEN)", Shortcut.Chord(Key.C, KeyModifiers.Alt), null, MenuSection.Clipboard, ToolbarGroup.None,
-            Always, CopyText(viewer => viewer.ShownFen)),
+            Always, CopyText(context => context.Viewer.ShownFen)),
         new("Copy Game (PGN)", Shortcut.Chord(Key.C, KeyModifiers.Shift), null, MenuSection.Clipboard, ToolbarGroup.None,
-            Always, CopyText(viewer => viewer.Game.Pgn)),
+            Always, CopyText(context => context.Viewer.Game.Pgn)),
         new("Paste Position or Game", Shortcut.Platform(hotkeys => hotkeys.Paste), null, MenuSection.Clipboard, ToolbarGroup.None,
             Always, PasteFrom),
         new("Engines…", Shortcut.None, null, MenuSection.Engines, ToolbarGroup.None,
@@ -113,77 +120,77 @@ static class Commands
         new("Engine Log…", Shortcut.Chord(Key.L), null, MenuSection.Engines, ToolbarGroup.None,
             Always, ShowEngineLog),
         First = new("First Move", Shortcut.Plain(Key.Home), Icon.ChevronsLeft, MenuSection.None, ToolbarGroup.None,
-            viewer => viewer.Viewed > 0, Sync(viewer => viewer.View(0))),
+            context => context.Viewer.Viewed > 0, Sync(context => context.Viewer.View(0))),
         Previous = new("Previous Move", Shortcut.Plain(Key.Left), Icon.ChevronLeft, MenuSection.None, ToolbarGroup.None,
-            viewer => viewer.Viewed > 0, Sync(viewer => viewer.View(viewer.Viewed - 1))),
+            context => context.Viewer.Viewed > 0, Sync(context => context.Viewer.View(context.Viewer.Viewed - 1))),
         Next = new("Next Move", Shortcut.Plain(Key.Right), Icon.ChevronRight, MenuSection.None, ToolbarGroup.None,
-            viewer => viewer.IsReviewing, Sync(viewer => viewer.View(viewer.Viewed + 1))),
+            context => context.Viewer.IsReviewing, Sync(context => context.Viewer.View(context.Viewer.Viewed + 1))),
         Last = new("Last Move", Shortcut.Plain(Key.End), Icon.ChevronsRight, MenuSection.None, ToolbarGroup.None,
-            viewer => viewer.IsReviewing, Sync(viewer => viewer.View(viewer.Game.PlyCount))),
+            context => context.Viewer.IsReviewing, Sync(context => context.Viewer.View(context.Viewer.Game.PlyCount))),
         new("Cancel Selection", Shortcut.Plain(Key.Escape), null, MenuSection.None, ToolbarGroup.None,
             Always, Nothing, InPalette: false),
     ];
 
-    static bool Always(GameViewer _) => true;
+    static bool Always(CommandContext _) => true;
 
-    static bool InPlay(GameViewer viewer) => !viewer.Game.IsOver;
+    static bool InPlay(CommandContext context) => !context.Desk.Game.IsOver;
 
-    static Func<CommandContext, Task> Adjudicate(PlayerColor? winner) => Sync(viewer => viewer.Game.Adjudicate(winner));
+    static Func<CommandContext, Task> Adjudicate(PlayerColor? winner) => Sync(context => context.Desk.Game.Adjudicate(winner));
 
-    static Func<CommandContext, Task> Sync(Action<GameViewer> run) => context =>
+    static Func<CommandContext, Task> Sync(Action<CommandContext> run) => context =>
     {
-        run(context.Viewer);
+        run(context);
         return Task.CompletedTask;
     };
 
-    static Func<CommandContext, Task> CopyText(Func<GameViewer, string> text) =>
-        context => context.Clipboard?.SetTextAsync(text(context.Viewer)) ?? Task.CompletedTask;
+    static Func<CommandContext, Task> CopyText(Func<CommandContext, string> text) =>
+        context => context.Clipboard?.SetTextAsync(text(context)) ?? Task.CompletedTask;
 
     static async Task PasteFrom(CommandContext context) =>
-        context.Viewer.Paste(context.Clipboard is { } clipboard ? await clipboard.TryGetTextAsync() : null);
+        context.Desk.Paste(context.Clipboard is { } clipboard ? await clipboard.TryGetTextAsync() : null);
 
     static async Task OpenGame(CommandContext context)
     {
         if (await context.Files.OpenPgn(context.Window) is { } path)
         {
-            context.Viewer.Open(path);
+            context.Desk.Open(path);
         }
     }
 
     static Task SaveGame(CommandContext context)
     {
-        if (context.Viewer.SavedTo is not { } path)
+        if (context.Desk.SavedTo is not { } path)
         {
             return SaveGameAs(context);
         }
 
-        context.Viewer.Save(path);
+        context.Desk.Save(path);
         return Task.CompletedTask;
     }
 
     static async Task SaveGameAs(CommandContext context)
     {
-        if (await context.Files.SavePgn(context.Window, context.Viewer.SuggestedFileName) is { } path)
+        if (await context.Files.SavePgn(context.Window, context.Desk.SuggestedFileName) is { } path)
         {
-            context.Viewer.Save(path);
+            context.Desk.Save(path);
         }
     }
 
     static async Task ToggleAppending(CommandContext context)
     {
-        if (context.Viewer.AppendFinishedGamesTo is not null)
+        if (context.Desk.AppendFinishedGamesTo is not null)
         {
-            context.Viewer.SetAppendFinishedGamesTo(null);
+            context.Desk.SetAppendFinishedGamesTo(null);
         }
         else if (await context.Files.AppendPgn(context.Window, "Finished games.pgn") is { } path)
         {
-            context.Viewer.SetAppendFinishedGamesTo(path);
+            context.Desk.SetAppendFinishedGamesTo(path);
         }
     }
 
     static async Task SetUpGame(CommandContext context)
     {
-        var game = context.Viewer.Game;
+        var game = context.Desk.Game;
         var setup = new GameSetup(context.Engines, game.Players, game.Opening, game.Adjudication, context.Random);
         if (await new NewGameWindow(setup).ShowDialog<GameStart?>(context.Window) is { } start)
         {
@@ -193,7 +200,7 @@ static class Commands
 
     static async Task EditTags(CommandContext context)
     {
-        var game = context.Viewer.Game;
+        var game = context.Desk.Game;
         var draft = new GameTagsDraft(game.Tags);
         if (await new GameTagsWindow(draft).ShowDialog<bool>(context.Window))
         {
@@ -243,15 +250,16 @@ sealed class CommandSet
     readonly Button _more;
     readonly List<Action> _checkMarks = [];
 
-    public CommandSet(Window window, GameViewer viewer, Board board, EngineList engines, Random random, IFileDialogs files)
+    public CommandSet(Window window, GameViewer viewer, GameDesk desk, Board board, EngineList engines, Random random, IFileDialogs files)
     {
         viewer.Changed += ShowCheckMarks;
+        desk.Changed += ShowCheckMarks;
         _board = board;
         _hotkeys = Application.Current?.PlatformSettings?.HotkeyConfiguration
             ?? throw new InvalidOperationException("The platform has no hotkey configuration.");
-        _bound = Array.ConvertAll(Commands.All, command => new Bound(this, command, viewer));
+        _bound = Array.ConvertAll(Commands.All, command => new Bound(this, command, viewer, desk));
         Palette = new CommandPalette(_bound);
-        _context = new CommandContext(viewer, window, engines, random, Palette, files);
+        _context = new CommandContext(viewer, desk, window, engines, random, Palette, files);
         _more = new Button { Content = Icons.Create(Icon.Ellipsis), Flyout = MoreMenu(), Classes = { NeatTheme.Tool } };
         AutomationProperties.SetName(_more, "More");
         ToolTip.SetTip(_more, "More");
@@ -367,9 +375,9 @@ sealed class CommandSet
         return bar;
     }
 
-    void ShowCheckMark(Func<GameViewer, bool> isOn, Action<bool> show)
+    void ShowCheckMark(Func<CommandContext, bool> isOn, Action<bool> show)
     {
-        void Show() => show(isOn(_context.Viewer));
+        void Show() => show(isOn(_context));
         Show();
         _checkMarks.Add(Show);
     }
@@ -409,7 +417,7 @@ sealed class CommandSet
     async void Run(Command command)
     {
         _board.Cancel();
-        if (command.CanRun(_context.Viewer))
+        if (command.CanRun(_context))
         {
             await command.Run(_context);
         }
@@ -420,16 +428,15 @@ sealed class CommandSet
     public sealed class Bound : ICommand
     {
         readonly CommandSet _owner;
-        readonly GameViewer _viewer;
 
-        public Bound(CommandSet owner, Command command, GameViewer viewer)
+        public Bound(CommandSet owner, Command command, GameViewer viewer, GameDesk desk)
         {
             _owner = owner;
-            _viewer = viewer;
             Command = command;
             Gesture = command.Shortcut.Display(owner._hotkeys);
             NativeGesture = command.Shortcut.Native(owner._hotkeys);
-            viewer.Changed += () => CanExecuteChanged?.Invoke(this, EventArgs.Empty);
+            viewer.Changed += OnChanged;
+            desk.Changed += OnChanged;
         }
 
         public Command Command { get; }
@@ -438,12 +445,14 @@ sealed class CommandSet
 
         public KeyGesture? NativeGesture { get; }
 
-        public bool IsOn => Command.IsOn?.Invoke(_viewer) == true;
+        public bool IsOn => Command.IsOn?.Invoke(_owner._context) == true;
 
         public event EventHandler? CanExecuteChanged;
 
-        public bool CanExecute(object? parameter) => Command.CanRun(_viewer);
+        public bool CanExecute(object? parameter) => Command.CanRun(_owner._context);
 
         public void Execute(object? parameter) => _owner.Run(Command);
+
+        void OnChanged() => CanExecuteChanged?.Invoke(this, EventArgs.Empty);
     }
 }

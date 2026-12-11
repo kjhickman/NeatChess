@@ -16,7 +16,7 @@ public class ClockTests
     static BoardWindow Playing(Player white, Player black, EngineList? engines = null)
     {
         var board = BoardWindow.Open(engines);
-        board.Viewer.Game.NewGame(new Players(white, black));
+        board.Desk.Game.NewGame(new Players(white, black));
         Dispatcher.UIThread.RunJobs();
         return board;
     }

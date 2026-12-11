@@ -12,6 +12,7 @@ sealed class ChessWindow : Window
     static readonly TimeSpan ToastLifetime = TimeSpan.FromSeconds(4);
 
     readonly GameViewer _viewer;
+    readonly GameDesk _desk;
     readonly TextBlock _status = new() { Name = "Status", Classes = { NeatTheme.Subtitle } };
     readonly TextBlock _notice = new() { Name = "Notice" };
     readonly Border _toast = new() { Name = "Toast", Classes = { NeatTheme.Toast }, IsHitTestVisible = false };
@@ -42,9 +43,10 @@ sealed class ChessWindow : Window
         var chance = random ?? Random.Shared;
         var game = new ChessGame(time);
         var seats = new EngineSeats(game, random: chance);
-        _viewer = new GameViewer(game, seats, settings, RequestAnimationFrame);
-        var board = new Board(_viewer);
-        var commands = new CommandSet(this, _viewer, board, engines, chance, files ?? new FileDialogs());
+        _viewer = new GameViewer(game, seats, RequestAnimationFrame);
+        _desk = new GameDesk(game, _viewer, settings);
+        var board = new Board(_viewer, _desk);
+        var commands = new CommandSet(this, _viewer, _desk, board, engines, chance, files ?? new FileDialogs());
         var canvas = new Border { Classes = { NeatTheme.Canvas } };
         var sidebar = new Sidebar(_viewer, commands) { Padding = new Thickness(14, chrome.TitleBarHeight, 14, 14) };
         var titleBar = TitleBar(chrome, commands.Toolbar);
@@ -57,7 +59,7 @@ sealed class ChessWindow : Window
         Closed += (_, _) =>
         {
             _toastTimer.Stop();
-            _viewer.StopReadingThinking();
+            _viewer.Dispose();
             game.Dispose();
             seats.DisposeAsync().AsTask().Wait();
         };
@@ -80,10 +82,13 @@ sealed class ChessWindow : Window
         Content = layout;
 
         _viewer.Changed += Refresh;
+        _desk.Changed += Refresh;
         Refresh();
     }
 
     public GameViewer Viewer => _viewer;
+
+    public GameDesk Desk => _desk;
 
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
@@ -112,7 +117,7 @@ sealed class ChessWindow : Window
     void Refresh()
     {
         _status.Text = _viewer.Status;
-        ShowToast(_viewer.Notice);
+        ShowToast(_desk.Notice);
     }
 
     void ShowToast(string? notice)

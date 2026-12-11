@@ -79,6 +79,7 @@ sealed class Board : Control
         text => new Point(Cell - LabelInsetX - text.Width, Cell - LabelInsetY - text.Height));
 
     readonly GameViewer _viewer;
+    readonly GameDesk? _desk;
     Move? _whiteBest;
     Move? _blackBest;
     Interaction _interaction;
@@ -88,9 +89,11 @@ sealed class Board : Control
 
     static Board() => AffectsRender<Board>(AccentProperty);
 
-    public Board(GameViewer viewer)
+    /// <param name="desk">Where the board takes a person's turn. Without one, the board shows the game and takes no input.</param>
+    public Board(GameViewer viewer, GameDesk? desk = null)
     {
         _viewer = viewer;
+        _desk = desk;
         _viewer.Changed += OnViewerChanged;
         _viewer.ThinkingChanged += OnThinkingChanged;
         Focusable = true;
@@ -203,7 +206,7 @@ sealed class Board : Control
     void DrawTargets(DrawingContext context, Position position, Square hover)
     {
         var selected = _interaction.Selected;
-        if (selected == Square.None || !_viewer.TryTakeTurn(out var turn))
+        if (selected == Square.None || _desk is null || !_desk.TryTakeTurn(out var turn))
         {
             return;
         }
@@ -363,7 +366,8 @@ sealed class Board : Control
     {
         var press = e.GetCurrentPoint(this);
         if (press.Properties.PointerUpdateKind != PointerUpdateKind.LeftButtonPressed
-            || !_viewer.TryTakeTurn(out var turn))
+            || _desk is null
+            || !_desk.TryTakeTurn(out var turn))
         {
             return;
         }
@@ -430,7 +434,8 @@ sealed class Board : Control
     {
         if (e.InitialPressMouseButton != MouseButton.Left
             || _interaction.Dragging is not { } current
-            || !_viewer.TryTakeTurn(out var turn))
+            || _desk is null
+            || !_desk.TryTakeTurn(out var turn))
         {
             return;
         }

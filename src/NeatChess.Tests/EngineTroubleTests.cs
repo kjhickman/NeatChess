@@ -10,7 +10,7 @@ public class EngineTroubleTests
     {
         var game = new ChessGame(new FakeTimeProvider());
         await using var seats = new EngineSeats(game, timeouts);
-        var viewer = new GameViewer(game, seats, AppSettings.Load(BoardWindow.ThrowawayFile("settings.json")), nextFrame: _ => { });
+        var viewer = new GameViewer(game, seats, nextFrame: _ => { });
         game.NewGame(new Players(new Person(), TestEngines.Player("Fake", engine)));
         game.Play("e2e4");
         await seats.Settled.WaitAsync(FakeEngine.Patience);
@@ -49,7 +49,7 @@ public class EngineTroubleTests
         var stockfish = TestEngines.Player("Stockfish", FakeEngine.Launch());
         var game = new ChessGame(new FakeTimeProvider());
         await using var seats = new EngineSeats(game, FakeEngine.Timeouts);
-        var viewer = new GameViewer(game, seats, AppSettings.Load(BoardWindow.ThrowawayFile("settings.json")), nextFrame: _ => { });
+        var viewer = new GameViewer(game, seats, nextFrame: _ => { });
         game.NewGame(quitter == PlayerColor.White ? new Players(komodo, stockfish) : new Players(stockfish, komodo));
         await seats.Settled.WaitAsync(FakeEngine.Patience);
         var (standing, trouble) = (viewer.Status, seats.Trouble ?? throw new InvalidOperationException("Komodo didn't fail."));

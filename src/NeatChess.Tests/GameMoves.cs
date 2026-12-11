@@ -30,7 +30,7 @@ static class GameMoves
     /// The SAN of the line the fake engine expects from the game's last position: the first legal move, the first legal reply, and
     /// so on for <paramref name="moves"/> moves.
     /// </summary>
-    public static string[] FirstLegalLine(this ChessGame game, int moves)
+    public static string[] FirstLegalLine(this IReadOnlyChessGame game, int moves)
     {
         var line = new Game(game.Plies[^1].Position);
         var sans = new List<string>();
