@@ -42,6 +42,9 @@ public class CommandPaletteTests
 
         await Assert.That(board.PaletteRows).IsEquivalentTo(
         [
+            "Open…",
+            "Save",
+            "Save As…",
             "New Game…",
             "Flip Board",
             "Best-Move Arrows",
@@ -271,7 +274,7 @@ public class CommandPaletteTests
         using (Assert.Multiple())
         {
             await Assert.That(board.SearchText).IsEqualTo("");
-            await Assert.That(board.PaletteRows[0]).IsEqualTo("New Game…");
+            await Assert.That(board.PaletteRows[0]).IsEqualTo("Open…");
         }
     }
 }

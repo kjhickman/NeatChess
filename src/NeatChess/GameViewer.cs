@@ -26,6 +26,7 @@ sealed class GameViewer
     readonly FrameGate _thinkingGate;
     int? _pinned;
     string? _notice;
+    string? _savedTo;
     bool _resultDismissed;
     bool _showsBestMoves = true;
     PlayerColor _bottom = PlayerColor.White;
@@ -105,6 +106,18 @@ sealed class GameViewer
     public bool ShowsResult => Game.IsOver && !IsReviewing && !_resultDismissed;
 
     public string? Notice => _notice;
+
+    /// <summary>
+    /// The file Save writes the game to: the file it was last saved to, or the file it was opened from when that file holds no
+    /// other game. Null after New Game and a paste, and after opening a file of several games, so Save asks for a file instead
+    /// of overwriting the others.
+    /// </summary>
+    public string? SavedTo => _savedTo;
+
+    /// <summary>The name the Save As picker suggests: the saved file's, or the players' as the game's tags name them.</summary>
+    public string SuggestedFileName => _savedTo is { } saved
+        ? Path.GetFileName(saved)
+        : string.Join('_', $"{TagName(PlayerColor.White)} vs {TagName(PlayerColor.Black)}.pgn".Split(Path.GetInvalidFileNameChars()));
 
     public string ShownFen => Fen.Format(Shown.Position);
 
@@ -227,6 +240,44 @@ sealed class GameViewer
         }
     }
 
+    /// <summary>
+    /// Loads the first game of the PGN file at <paramref name="path"/> that reads. A file of one game becomes <see cref="SavedTo"/>.
+    /// A file of several, or one with no game, or one that can't be read, gets a notice.
+    /// </summary>
+    public void Open(string path)
+    {
+        var name = Path.GetFileName(path);
+        if (!PgnFile.TryRead(path, out var file, out var problem))
+        {
+            Publish(problem switch
+            {
+                PgnFileProblem.Missing => $"There's no file at {path}.",
+                PgnFileProblem.Unreadable => $"NeatChess couldn't read {name}.",
+                PgnFileProblem.NoGame => $"{name} holds no game NeatChess can read.",
+                _ => throw new InvalidOperationException($"No sentence for {problem}."),
+            });
+            return;
+        }
+
+        Game.Load(file.Record);
+        _savedTo = file.Count == 1 ? path : null;
+        Publish(file.Count == 1 ? null : $"Opened game {file.Index + 1} of {file.Count} from {name}. Save will ask for a new file.");
+    }
+
+    /// <summary>Writes the game to <paramref name="path"/>, which becomes <see cref="SavedTo"/>, or gives a notice when it can't.</summary>
+    public void Save(string path)
+    {
+        var name = Path.GetFileName(path);
+        if (!PgnFile.TryWrite(path, Game.Pgn))
+        {
+            Publish($"NeatChess couldn't save {name}.");
+            return;
+        }
+
+        _savedTo = path;
+        Publish($"Saved {name}.");
+    }
+
     Verdict? Ended => Game.Result switch
     {
         null => null,
@@ -271,6 +322,9 @@ sealed class GameViewer
         _ => throw new InvalidOperationException($"No verdict for {Game.Result.Reason}."),
     };
 
+    string TagName(PlayerColor side) =>
+        Game.Tags[side == PlayerColor.White ? "White" : "Black"] is { } name and not ("" or "?") ? name : PlayerName(side);
+
     static TimeSpan RoundedUp(TimeSpan time, TimeSpan unit) => TimeSpan.FromTicks((time.Ticks + unit.Ticks - 1) / unit.Ticks * unit.Ticks);
 
     string Describe(EngineTrouble trouble)
@@ -296,6 +350,11 @@ sealed class GameViewer
         if (change != GameChange.Moved)
         {
             _pinned = null;
+        }
+
+        if (change is GameChange.Started or GameChange.Loaded)
+        {
+            _savedTo = null;
         }
 
         _resultDismissed = false;
