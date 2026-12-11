@@ -21,8 +21,6 @@ sealed class EnginesWindow : Window
     readonly TextBox _command = Field("Command");
     readonly TextBox _arguments = Field("Arguments");
     readonly TextBox _folder = Field("Working folder", placeholder: "The command's folder");
-    readonly RadioButton _uci = Choice(EngineProtocol.Uci);
-    readonly RadioButton _xboard = Choice(EngineProtocol.Xboard);
     readonly Button _commit = new() { Classes = { NeatTheme.Primary } };
     readonly Button _cancel = new() { Content = "Cancel", Classes = { NeatTheme.Secondary } };
     readonly TextBlock _progress = new() { Name = "Progress", Classes = { NeatTheme.Caption }, VerticalAlignment = VerticalAlignment.Center };
@@ -77,13 +75,9 @@ sealed class EnginesWindow : Window
         _command.TextChanged += (_, _) => EditDraft(draft => draft with { Command = _command.Text ?? "" });
         _arguments.TextChanged += (_, _) => EditDraft(draft => draft with { Arguments = _arguments.Text ?? "" });
         _folder.TextChanged += (_, _) => EditDraft(draft => draft with { WorkingDirectory = _folder.Text ?? "" });
-        PickProtocol(_uci, EngineProtocol.Uci);
-        PickProtocol(_xboard, EngineProtocol.Xboard);
 
-        var browseCommand = Browse(TextKind.File, path => editor.Edit(editor.Draft with { Command = path }));
-        var browseFolder = Browse(TextKind.Folder, path => editor.Edit(editor.Draft with { WorkingDirectory = path }));
-        var protocols = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 16 };
-        protocols.Children.AddRange([_uci, _xboard]);
+        var browseCommand = Browse(PathKind.File, path => editor.Edit(editor.Draft with { Command = path }));
+        var browseFolder = Browse(PathKind.Folder, path => editor.Edit(editor.Draft with { WorkingDirectory = path }));
         _nameRow = Labelled("Name", _name);
         var form = new StackPanel { Spacing = 10 };
         form.Children.AddRange(
@@ -92,7 +86,6 @@ sealed class EnginesWindow : Window
             Labelled("Command", WithButton(_command, browseCommand)),
             Labelled("Arguments", _arguments),
             Labelled("Working folder", WithButton(_folder, browseFolder)),
-            Labelled("Protocol", protocols),
         ]);
 
         _commit.Click += (_, _) => editor.Commit();
@@ -121,15 +114,6 @@ sealed class EnginesWindow : Window
 
     public EngineListEditor Editor { get; }
 
-    void PickProtocol(RadioButton choice, EngineProtocol protocol) =>
-        choice.IsCheckedChanged += (_, _) =>
-        {
-            if (choice.IsChecked == true)
-            {
-                EditDraft(draft => draft with { Protocol = protocol });
-            }
-        };
-
     void EditDraft(Func<EngineLaunch, EngineLaunch> change)
     {
         if (!_refreshing)
@@ -157,8 +141,6 @@ sealed class EnginesWindow : Window
         Show(_command, draft.Command);
         Show(_arguments, draft.Arguments);
         Show(_folder, draft.WorkingDirectory);
-        _uci.IsChecked = draft.Protocol == EngineProtocol.Uci;
-        _xboard.IsChecked = draft.Protocol == EngineProtocol.Xboard;
 
         _commit.Content = Editor.CommitTitle;
         AutomationProperties.SetName(_commit, Editor.CommitTitle);
@@ -204,36 +186,14 @@ sealed class EnginesWindow : Window
         }
     }
 
-    static Control Listing(EngineEntry? entry)
-    {
-        var listing = new StackPanel { Margin = new Thickness(0, 2) };
-        listing.Children.AddRange(
-        [
-            new TextBlock { Text = entry?.Name, Classes = { NeatTheme.Emphasis }, TextTrimming = TextTrimming.CharacterEllipsis },
-            new TextBlock { Text = entry is null ? null : ProtocolName(entry.Launch.Protocol), Classes = { NeatTheme.Caption } },
-        ]);
-        return listing;
-    }
-
-    static string ProtocolName(EngineProtocol protocol) => protocol switch
-    {
-        EngineProtocol.Uci => "UCI",
-        EngineProtocol.Xboard => "xboard",
-        _ => throw new ArgumentOutOfRangeException(nameof(protocol), protocol, null),
-    };
+    static Control Listing(EngineEntry? entry) =>
+        new TextBlock { Text = entry?.Name, Classes = { NeatTheme.Emphasis }, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 2) };
 
     static TextBox Field(string name, string? placeholder = null)
     {
         var box = new TextBox { PlaceholderText = placeholder };
         AutomationProperties.SetName(box, name);
         return box;
-    }
-
-    static RadioButton Choice(EngineProtocol protocol)
-    {
-        var choice = new RadioButton { Content = ProtocolName(protocol), GroupName = "Protocol" };
-        AutomationProperties.SetName(choice, ProtocolName(protocol));
-        return choice;
     }
 
     static Button ToolButton(global::Icon icon, string name)
@@ -261,8 +221,14 @@ sealed class EnginesWindow : Window
         return row;
     }
 
+    public enum PathKind : byte
+    {
+        File,
+        Folder,
+    }
+
     /// <param name="types">The file types the file picker offers, or every file when null.</param>
-    public static Button Browse(TextKind kind, Action<string> choose, IReadOnlyList<FilePickerFileType>? types = null)
+    public static Button Browse(PathKind kind, Action<string> choose, IReadOnlyList<FilePickerFileType>? types = null)
     {
         var button = new Button { Content = "Browse…", Classes = { NeatTheme.Secondary } };
         button.Click += async (_, _) =>
@@ -272,7 +238,7 @@ sealed class EnginesWindow : Window
                 return;
             }
 
-            IReadOnlyList<IStorageItem> chosen = kind == TextKind.Folder
+            IReadOnlyList<IStorageItem> chosen = kind == PathKind.Folder
                 ? await storage.OpenFolderPickerAsync(new FolderPickerOpenOptions { AllowMultiple = false })
                 : await storage.OpenFilePickerAsync(new FilePickerOpenOptions { AllowMultiple = false, FileTypeFilter = types });
             if (chosen is [var item] && item.TryGetLocalPath() is { } path)
@@ -308,14 +274,11 @@ sealed class OptionTable : Grid
 
             AutomationProperties.SetName(control, $"Option {option.Name}");
             var label = new TextBlock { Text = option.Name, Classes = { NeatTheme.Caption }, VerticalAlignment = VerticalAlignment.Center };
-            var field = option is TextOption { Kind: not TextKind.Plain } text
-                ? EnginesWindow.WithButton(control, EnginesWindow.Browse(text.Kind, path => editor.SetValue(option, path)))
-                : control;
             SetRow(label, RowDefinitions.Count);
-            SetRow(field, RowDefinitions.Count);
-            SetColumn(field, 1);
+            SetRow(control, RowDefinitions.Count);
+            SetColumn(control, 1);
             RowDefinitions.Add(new RowDefinition(GridLength.Auto));
-            Children.AddRange([label, field]);
+            Children.AddRange([label, control]);
             _rows.Add(show);
         }
 

@@ -68,16 +68,10 @@ sealed partial class Engine : IAsyncDisposable
         CancellationToken cancel = default)
     {
         var owner = SynchronizationContext.Current;
-        Func<EngineProcess, Dialect> dialectFor = launch.Protocol switch
-        {
-            EngineProtocol.Uci => started => new UciDialect(started, ponder, feed),
-            EngineProtocol.Xboard => started => new XboardDialect(started, ponder, feed),
-            var protocol => throw new ArgumentOutOfRangeException(nameof(launch), protocol, null),
-        };
         var process = EngineProcess.Start(launch, timeouts ?? EngineTimeouts.Default, feed?.Log);
         try
         {
-            var dialect = dialectFor(process);
+            var dialect = new UciDialect(process, ponder, feed);
             process.BeginReading(dialect.HeardOnReadingThread);
             var identity = await dialect.HandshakeAsync(cancel).ConfigureAwait(false);
             if (identity.Name is "")
@@ -135,9 +129,9 @@ sealed partial class Engine : IAsyncDisposable
     /// </exception>
     /// <exception cref="EngineException">
     /// <see cref="EngineFailure.Exited"/>, <see cref="EngineFailure.IllegalMove"/>, <see cref="EngineFailure.DidNotStop"/>,
-    /// <see cref="EngineFailure.NotReady"/>, or <see cref="EngineFailure.Unsupported"/>.
+    /// or <see cref="EngineFailure.NotReady"/>.
     /// </exception>
-    public Task<EngineReply> SearchAsync(ReadOnlySpan<Ply> line, SearchLimit limit, CancellationToken cancel = default)
+    public Task<EngineMove> SearchAsync(ReadOnlySpan<Ply> line, SearchLimit limit, CancellationToken cancel = default)
     {
         var request = SearchRequest.From(line, limit);
         return RunAsync(() => _dialect.SearchAsync(request, cancel), cancel);
@@ -328,7 +322,7 @@ sealed partial class Engine : IAsyncDisposable
 
         public abstract Task NewGameAsync();
 
-        public abstract Task<EngineReply> SearchAsync(SearchRequest request, CancellationToken stop);
+        public abstract Task<EngineMove> SearchAsync(SearchRequest request, CancellationToken stop);
 
         public abstract Task PonderAsync(SearchLimit limit);
 

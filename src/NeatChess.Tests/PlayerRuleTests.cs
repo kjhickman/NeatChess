@@ -155,23 +155,6 @@ public class PlayerRuleTests
     }
 
     [Test]
-    public async Task HeldTurn_WhileCurrent_ResignsItsOwnSide()
-    {
-        var game = Seated(PersonAsWhite);
-        game.Play("e2e4");
-        game.TryHoldTurn(out var turn);
-
-        var resigned = turn!.TryResign();
-
-        using (Assert.Multiple())
-        {
-            await Assert.That(resigned).IsTrue();
-            await Assert.That(game.Result?.Reason).IsEqualTo(ResultReason.Resignation);
-            await Assert.That(game.Result?.Winner).IsEqualTo(PlayerColor.White);
-        }
-    }
-
-    [Test]
     [Arguments("moved")]
     [Arguments("took back")]
     [Arguments("declared")]
@@ -200,13 +183,11 @@ public class PlayerRuleTests
         make();
         var (plies, result) = (game.PlyCount, game.Result);
         var played = turn!.TryPlay(reply, thinking: null);
-        var resigned = turn.TryResign();
 
         using (Assert.Multiple())
         {
             await Assert.That(turn.IsCurrent).IsFalse();
             await Assert.That(played).IsFalse();
-            await Assert.That(resigned).IsFalse();
             await Assert.That(game.PlyCount).IsEqualTo(plies);
             await Assert.That(game.Result).IsEqualTo(result);
         }

@@ -21,9 +21,6 @@ sealed record EnginePlayer(EngineEntry Entry, bool Ponders, TimeControl.Limited 
 {
     public static readonly TimeSpan DefaultMargin = TimeSpan.FromMilliseconds(100);
 
-    /// <exception cref="ArgumentException"><see cref="Nodes"/> is set and the entry doesn't take a node bound.</exception>
-    public EngineEntry Entry { get; init => field = Bounded(value, Nodes); } = Entry;
-
     /// <summary>The most plies the engine may search, or null for no bound.</summary>
     /// <exception cref="ArgumentOutOfRangeException">Zero or less.</exception>
     public int? Depth
@@ -34,20 +31,10 @@ sealed record EnginePlayer(EngineEntry Entry, bool Ponders, TimeControl.Limited 
 
     /// <summary>The most nodes the engine may search, or null for no bound.</summary>
     /// <exception cref="ArgumentOutOfRangeException">Zero or less.</exception>
-    /// <exception cref="ArgumentException"><see cref="Entry"/> doesn't take a node bound.</exception>
     public long? Nodes
     {
         get;
-        init
-        {
-            if (value <= 0)
-            {
-                throw new ArgumentOutOfRangeException(nameof(Nodes), value, null);
-            }
-
-            Bounded(Entry, value);
-            field = value;
-        }
+        init => field = value is null or > 0 ? value : throw new ArgumentOutOfRangeException(nameof(Nodes), value, null);
     }
 
     /// <summary>How far past zero the engine's clock may run before it loses on time.</summary>
@@ -57,14 +44,6 @@ sealed record EnginePlayer(EngineEntry Entry, bool Ponders, TimeControl.Limited 
         get;
         init => field = value >= TimeSpan.Zero ? value : throw new ArgumentOutOfRangeException(nameof(Margin), value, null);
     } = DefaultMargin;
-
-    /// <summary>Whether <paramref name="entry"/> can be given <see cref="Nodes"/>. A UCI engine can. Xboard has no node limit.</summary>
-    public static bool TakesNodes(EngineEntry entry) => entry.Launch.Protocol != EngineProtocol.Xboard;
-
-    static EngineEntry Bounded(EngineEntry entry, long? nodes) =>
-        nodes is null || TakesNodes(entry)
-            ? entry
-            : throw new ArgumentException($"{entry.Name} is an xboard engine, which takes no node limit.", nameof(Nodes));
 }
 
 /// <summary>

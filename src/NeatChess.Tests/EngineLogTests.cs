@@ -85,7 +85,7 @@ public class EngineLogTests
         EngineMove reply;
         await using (var engine = await Engine.StartAsync(FakeEngine.Launch("--log", journal.Path), timeouts: FakeEngine.Timeouts, feed: feed))
         {
-            reply = (EngineMove)await engine.SearchAsync(new ChessGame().Plies, Quick);
+            reply = await engine.SearchAsync(new ChessGame().Plies, Quick);
         }
 
         var lines = Lines(feed.Log);

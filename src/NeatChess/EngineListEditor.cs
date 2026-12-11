@@ -2,7 +2,7 @@ using System.Collections.Immutable;
 
 sealed class EngineListEditor : IDisposable
 {
-    static readonly EngineLaunch Blank = new("", "", "", EngineProtocol.Uci);
+    static readonly EngineLaunch Blank = new("", "", "");
 
     readonly EngineList _engines;
     Guid? _selected;
@@ -46,10 +46,9 @@ sealed class EngineListEditor : IDisposable
         var problem => throw new InvalidOperationException($"No sentence for {problem}."),
     };
 
-    /// <summary>The options the option table shows: all but a UCI engine's Ponder option, which each game sets.</summary>
+    /// <summary>The options the option table shows: all but the engine's Ponder option, which each game sets.</summary>
     public static IEnumerable<EngineOption> ShownOptions(EngineEntry entry) =>
-        entry.Options.Where(option =>
-            entry.Launch.Protocol != EngineProtocol.Uci || !string.Equals(option.Name, Uci.PonderOption, StringComparison.OrdinalIgnoreCase));
+        entry.Options.Where(option => !string.Equals(option.Name, Uci.PonderOption, StringComparison.OrdinalIgnoreCase));
 
     public void Select(Guid? id)
     {
@@ -170,14 +169,12 @@ sealed class EngineListEditor : IDisposable
         return failure.Failure switch
         {
             EngineFailure.CouldNotStart => $"NeatChess couldn't start {engine}. Check the command and the working folder.",
-            EngineFailure.NoHandshake => launch.Protocol == EngineProtocol.Uci
-                ? $"{engine} didn't answer as a UCI engine. It may be an xboard engine."
-                : $"{engine} didn't answer as an xboard engine. It may be a UCI engine.",
+            EngineFailure.NoHandshake => $"{engine} didn't answer as a UCI engine.",
             EngineFailure.NotReady => $"{engine} stopped responding while it started.",
             EngineFailure.Exited => failure.ExitCode is { } code
                 ? $"{engine} quit while it started, with exit code {code}."
                 : $"{engine} quit while it started.",
-            EngineFailure.DidNotStop or EngineFailure.IllegalMove or EngineFailure.Unsupported => $"{engine} didn't start properly.",
+            EngineFailure.DidNotStop or EngineFailure.IllegalMove => $"{engine} didn't start properly.",
             var other => throw new InvalidOperationException($"No sentence for {other}."),
         };
     }

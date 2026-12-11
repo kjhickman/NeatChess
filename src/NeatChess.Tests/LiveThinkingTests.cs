@@ -173,7 +173,7 @@ public class LiveThinkingTests
         var feed = new EngineFeed();
         await using var engine = await Engine.StartAsync(FakeEngine.Launch(), timeouts: FakeEngine.Timeouts, ponder: true, feed: feed);
         var game = new ChessGame();
-        game.Play(((EngineMove)await engine.SearchAsync(game.Plies, Quick)).Move.ToString());
+        game.Play((await engine.SearchAsync(game.Plies, Quick)).Move.ToString());
         var expected = game.FirstLegalLine(2);
         var pondering = FakeEngine.Thought(feed, depth: 2);
 
@@ -217,7 +217,7 @@ public class LiveThinkingTests
     {
         await using var engine = await Engine.StartAsync(FakeEngine.Launch("--reports", "3"), timeouts: FakeEngine.Timeouts);
 
-        var reply = (EngineMove)await engine.SearchAsync(new ChessGame().Plies, Quick);
+        var reply = await engine.SearchAsync(new ChessGame().Plies, Quick);
 
         await Assert.That(reply.Thinking?.Depth).IsEqualTo(3);
     }

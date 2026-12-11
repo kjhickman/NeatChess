@@ -107,7 +107,7 @@ public class EngineListTests
     }
 
     static EngineEntry Entry(string name) =>
-        EngineEntry.Create(new EngineLaunch("fake", "", "", EngineProtocol.Uci), new EngineIdentity(name, null, []));
+        EngineEntry.Create(new EngineLaunch("fake", "", ""), new EngineIdentity(name, null, []));
 
     static EngineOption Declared(IReadOnlyList<EngineOption> options, string name) => options.Single(option => option.Name == name);
 }

@@ -260,20 +260,10 @@ sealed class EngineSeats : IAsyncDisposable
                     return;
                 }
 
-                switch (await engine.SearchAsync(turn.Line, limit, lapse))
+                var reply = await engine.SearchAsync(turn.Line, limit, lapse);
+                if (turn.TryPlay(reply.Move, reply.Thinking) && player.Ponders && !owner._game.IsOver)
                 {
-                    case EngineMove reply:
-                        if (turn.TryPlay(reply.Move, reply.Thinking) && player.Ponders && !owner._game.IsOver)
-                        {
-                            pondered = owner._game.Clocks.Limit(side);
-                        }
-
-                        break;
-                    case EngineResignation:
-                        turn.TryResign();
-                        break;
-                    case var reply:
-                        throw new InvalidOperationException($"No way to play {reply}.");
+                    pondered = owner._game.Clocks.Limit(side);
                 }
 
                 if (pondered is not null)

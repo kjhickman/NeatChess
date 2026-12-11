@@ -63,7 +63,7 @@ sealed partial class Engine
             return BarrierAsync();
         }
 
-        public override async Task<EngineReply> SearchAsync(SearchRequest request, CancellationToken stop)
+        public override async Task<EngineMove> SearchAsync(SearchRequest request, CancellationToken stop)
         {
             if (_ponder is Pondering { Line: var pondered } && pondered.Matches(request.Line))
             {
