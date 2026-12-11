@@ -18,10 +18,6 @@ public class TournamentTabTests
 
     static string PgnIn(TestFolder folder) => Path.Combine(folder.Path, "cup.pgn");
 
-    /// <summary>
-    /// Ticks <paramref name="engines"/>, picks the PGN file, and limits each game to one move, so a game between two fakes, which
-    /// never end one, is drawn after its first move.
-    /// </summary>
     static NewTournamentDialog Ready(NewTournamentDialog dialog, string pgn, params string[] engines) =>
         dialog.Toggle(engines).TypePath("PGN file", pgn).Toggle("Move limit").Enter("Move limit moves", 1);
 

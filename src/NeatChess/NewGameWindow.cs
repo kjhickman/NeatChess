@@ -99,10 +99,6 @@ sealed class NewGameWindow : Window
     static (Control?, Control)[] Clock(GameSetup setup, PlayerColor? editor, double above) =>
         ShownWhile(setup, () => setup.Shows(editor), EditorRows.Clock(setup.Clock(editor), GameSetup.EditorLabel(editor), above));
 
-    /// <summary>
-    /// <paramref name="rows"/>, shown only while <paramref name="shown"/> holds. Each field goes inside a holder that hides, so it
-    /// keeps the visibility its builder gives it. A builder never hides a label, so each label hides itself.
-    /// </summary>
     static (Control?, Control)[] ShownWhile(GameSetup setup, Func<bool> shown, (Control? Label, Control Field)[] rows)
     {
         (Control? Label, Control Field)[] held = [.. rows.Select(row => (row.Label, (Control)new Decorator { Child = row.Field }))];

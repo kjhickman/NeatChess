@@ -233,11 +233,6 @@ sealed class GameViewer : IDisposable
         }
     }
 
-    /// <summary>
-    /// What the window says went wrong with the engine named <paramref name="engine"/>, such as
-    /// <c>Komodo quit with exit code 3</c>. The status line says it while <paramref name="trouble"/> stands, and a forfeit's
-    /// verdict says it once the game is lost for it.
-    /// </summary>
     internal static string Describe(string engine, EngineTrouble trouble) => trouble.Failure switch
     {
         EngineFailure.CouldNotStart or EngineFailure.NoHandshake => $"Couldn't start {engine}",

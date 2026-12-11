@@ -62,10 +62,6 @@ sealed class GameTile : Button, IDisposable
         _black.ShowClock(_viewer.ClockText(PlayerColor.Black), _viewer.ClockRuns(PlayerColor.Black));
     }
 
-    /// <summary>
-    /// Asks for a square as wide as it is given, or as the room it is given allows, so a tile laid out without a height, as a grid
-    /// of tiles lays it out, is as tall as its whole board needs.
-    /// </summary>
     sealed class SquareCell : Decorator
     {
         protected override Size MeasureOverride(Size availableSize)

@@ -68,10 +68,6 @@ sealed class NewTournamentWindow : Window
         Opened += (_, _) => start.Focus();
     }
 
-    /// <summary>
-    /// A row for each saved engine: its check box, then the buttons that move it up and down. Each engine keeps its own controls, and
-    /// a move only changes the row they sit in, so a button keeps the focus while it moves its engine.
-    /// </summary>
     static (Control?, Control)[] Entrants(TournamentSetup setup)
     {
         var label = EditorRows.Label(TournamentSetup.EnginesLabel, above: 0);
@@ -143,7 +139,6 @@ sealed class NewTournamentWindow : Window
         return button;
     }
 
-    /// <summary>The tournament's name, then the format picker and the rounds and seeds its format uses.</summary>
     static (Control?, Control)[] NameAndFormat(TournamentSetup setup)
     {
         var nameLabel = EditorRows.Label(TournamentSetup.NameLabel, EditorRows.SectionGap);
@@ -207,7 +202,6 @@ sealed class NewTournamentWindow : Window
         return [(nameLabel, name), (formatLabel, formats), (null, options)];
     }
 
-    /// <summary>The games of each pairing and opening, how many run at once, the wait between them, and what a failure or a stop does.</summary>
     static (Control?, Control)[] Games(TournamentSetup setup)
     {
         var gamesLabel = EditorRows.Label(TournamentSetup.GamesLabel, EditorRows.SectionGap);
@@ -274,7 +268,6 @@ sealed class NewTournamentWindow : Window
         return [(gamesLabel, games), (null, swapColors), (waitLabel, waitGroup), (null, recover), (null, saveUnfinished)];
     }
 
-    /// <summary>The PGN file box with Browse…, which asks <paramref name="pick"/> for a file to append to, then its problem.</summary>
     static (Control?, Control)[] PgnFile(TournamentSetup setup, Func<Task<string?>> pick)
     {
         var label = EditorRows.Label(TournamentSetup.PgnFileLabel, EditorRows.SectionGap);

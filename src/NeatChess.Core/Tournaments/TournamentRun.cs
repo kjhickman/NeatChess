@@ -202,10 +202,6 @@ sealed class TournamentRun : IAsyncDisposable
         }
     }
 
-    /// <summary>
-    /// The opening <paramref name="slot"/>'s game plays: a new draw for the first of each
-    /// <see cref="TournamentPlan.OpeningRepeats"/> games, and the last draw again for the others.
-    /// </summary>
     bool TryOpen(GameSlot slot, [NotNullWhen(true)] out OpeningDraw? opening, out OpeningFileProblem problem)
     {
         problem = default;
@@ -287,10 +283,6 @@ sealed class TournamentRun : IAsyncDisposable
 
     bool IsPlaying(Table table) => _lanes[table.Lane] is LaneState.Playing playing && playing.Table == table;
 
-    /// <summary>
-    /// Puts <paramref name="game"/>'s result in the results table when it has one, and appends the game to the PGN file when it
-    /// has one or the plan saves unfinished games. False when the game should be in the file and couldn't be appended.
-    /// </summary>
     bool Record(GameSlot slot, ChessGame game)
     {
         if (game.Result is { } result)
@@ -302,7 +294,6 @@ sealed class TournamentRun : IAsyncDisposable
         return !(game.IsOver || Plan.SaveUnfinished) || PgnFile.TryAppend(Plan.PgnPath, game.Pgn);
     }
 
-    /// <summary>Stops <paramref name="table"/>'s game and ends its engines. The task completes once every one of them has quit.</summary>
     Task Retire(Table table)
     {
         table.Close();
@@ -386,41 +377,21 @@ sealed class TournamentRun : IAsyncDisposable
         Changed?.Invoke();
     }
 
-    /// <summary>
-    /// An opening the run drew, and the seed of the chance each game that plays it gives its seats. Games that repeat the opening
-    /// share the seed, so they take the same moves from a book.
-    /// </summary>
     sealed record OpeningDraw(GameStart Start, int Seed);
 
-    /// <summary>
-    /// Where one lane stands. A lane goes from <see cref="Open"/> to <see cref="Playing"/>, to <see cref="Clearing"/> when its
-    /// game ends, to <see cref="Resting"/> when the plan has a wait, and back to <see cref="Open"/>. A game that is over as it
-    /// starts takes its lane from <see cref="Open"/> straight to <see cref="Clearing"/>. The run's end moves every lane to
-    /// <see cref="Closed"/>, where it stays, so whatever was on its way to a lane then finds nothing to do.
-    /// </summary>
     abstract record LaneState
     {
-        /// <summary>The lane can start a game.</summary>
         public sealed record Open : LaneState;
 
-        /// <summary>The lane's game runs at <see cref="Table"/>.</summary>
         public sealed record Playing(Table Table) : LaneState;
 
-        /// <summary>The lane's game ended, and its engines are quitting.</summary>
         public sealed record Clearing : LaneState;
 
-        /// <summary>The lane's last engines have quit, and it waits out <see cref="TournamentPlan.Wait"/> on <see cref="Rest"/>.</summary>
         public sealed record Resting(ITimer Rest) : LaneState;
 
-        /// <summary>The run ended.</summary>
         public sealed record Closed : LaneState;
     }
 
-    /// <summary>
-    /// One running game and the engines that play it. Only the run sees it, so the <see cref="ChessGame"/> never leaves the run.
-    /// It watches its game and its seats, and posts what it sees to the run's thread: a game that is over, and an engine's
-    /// trouble, taken as it is raised, because the game's next change clears it.
-    /// </summary>
     sealed class Table
     {
         readonly TournamentRun _run;
@@ -441,7 +412,6 @@ sealed class TournamentRun : IAsyncDisposable
 
         public LiveGame Live { get; }
 
-        /// <summary>Stops watching the game and its seats, and stops the game's clocks. It doesn't end the engines.</summary>
         public void Close()
         {
             Game.Changed -= OnGameChanged;

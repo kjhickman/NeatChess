@@ -19,10 +19,6 @@ public class TournamentGridTests
     static NewTournamentDialog Ready(NewTournamentDialog dialog, string pgn, params string[] engines) =>
         dialog.Toggle(engines).TypePath("PGN file", pgn);
 
-    /// <summary>
-    /// Starts a round robin of A and B, each thinking for a minute, two games at once, whose games open with 1. e4 e5 2. Nf3, and
-    /// waits until an engine thinks in each game.
-    /// </summary>
     static async Task<TournamentTab> TwoGamesHeld(BoardWindow board, TestFolder folder, FakeEngine.JournalFolder journals)
     {
         var suite = folder.Write("open.pgn", ThreePlies);

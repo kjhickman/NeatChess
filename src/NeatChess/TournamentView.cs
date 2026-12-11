@@ -14,8 +14,7 @@ sealed record ResultRow(string Number, string Round, string White, string Black,
 /// <summary>
 /// The model a tournament tab's panels read, as <see cref="GameViewer"/> is the model a game's panels read: the game each tile
 /// shows, the game open at full size, the standings and the results as text, and every sentence the tab shows about its
-/// <see cref="TournamentRun"/>. The panels read only this, so a later layout can arrange them any way without touching the run. It
-/// can't change the run.
+/// <see cref="TournamentRun"/>. The panels read only this. It can't change the run.
 /// </summary>
 sealed class TournamentView : IDisposable
 {
@@ -181,10 +180,6 @@ sealed class TournamentView : IDisposable
         };
     }
 
-    /// <summary>
-    /// How far a knockout entrant got: the round it went out in, the latest round it has played while it is still in, and Winner
-    /// once the bracket is played out.
-    /// </summary>
     string Reached(Standing standing)
     {
         if (standing.EliminatedInRound is { } round)

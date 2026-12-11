@@ -14,8 +14,7 @@ sealed record TabFrame(
 
 /// <summary>
 /// One tab of a <see cref="ChessWindow"/>. Its kind decides what it owns and how it lays that out: <see cref="GameTab"/> owns the
-/// user's game, and <see cref="TournamentTab"/> owns a tournament. The window, the tab strip, and the commands see only this type, so
-/// a new kind of tab is a new subclass, and nothing that reads tabs changes.
+/// user's game, and <see cref="TournamentTab"/> owns a tournament. The window, the tab strip, and the commands see only this type.
 /// </summary>
 /// <remarks>
 /// A tab keeps running while another tab is active: its games go on, its clocks run, and its engines think. Only its content leaves

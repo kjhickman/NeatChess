@@ -64,7 +64,7 @@ readonly record struct CommandContext(ChessWindow Window, TabList Tabs, EngineLi
 /// menu, the command palette, and every command button. A command acts on one receiver, which it finds in the active
 /// <see cref="Tab"/>: the tab's <see cref="Tab.Focus"/>, its <see cref="Tab.Desk"/>, the tab as a <see cref="TournamentTab"/>, or
 /// the tab itself. It <see cref="Reaches"/> a tab that has its receiver, and it <see cref="CanRun"/> when it reaches the tab and its
-/// own rule allows it now. A new kind of tab only says what it has for each receiver, and every command follows.
+/// own rule allows it now.
 /// </summary>
 abstract record Command(string Title, Shortcut Shortcut, Icon? Icon, MenuSection Menu, ToolbarGroup Toolbar, bool InPalette)
 {
@@ -190,22 +190,18 @@ static class Commands
             Always, (_, _) => Task.CompletedTask, inPalette: false),
     ];
 
-    /// <summary>A command that views the game the active tab shows at full size. Its receiver reads the game and can't change it.</summary>
     static Command OnFocus(string title, Shortcut shortcut, Icon? icon, MenuSection menu, ToolbarGroup toolbar,
         Func<GameViewer, bool> canRun, Func<CommandContext, GameViewer, Task> run, Func<GameViewer, bool>? isOn = null) =>
         new Command<GameViewer>(title, shortcut, icon, menu, toolbar, tab => tab.Focus, canRun, run, isOn);
 
-    /// <summary>A command that changes the game the user plays in the active tab, or its file.</summary>
     static Command OnDesk(string title, Shortcut shortcut, Icon? icon, MenuSection menu, ToolbarGroup toolbar,
         Func<GameDesk, bool> canRun, Func<CommandContext, GameDesk, Task> run, Func<GameDesk, bool>? isOn = null) =>
         new Command<GameDesk>(title, shortcut, icon, menu, toolbar, tab => tab.Desk, canRun, run, isOn);
 
-    /// <summary>A command on the tournament the active tab runs. It reaches only a <see cref="TournamentTab"/>.</summary>
     static Command OnTournament(string title, Shortcut shortcut, Icon? icon, MenuSection menu, ToolbarGroup toolbar,
         Func<TournamentTab, bool> canRun, Func<CommandContext, TournamentTab, Task> run) =>
         new Command<TournamentTab>(title, shortcut, icon, menu, toolbar, tab => tab as TournamentTab, canRun, run);
 
-    /// <summary>A command on the active tab itself, whatever its kind.</summary>
     static Command OnTab(string title, Shortcut shortcut, Icon? icon, MenuSection menu, ToolbarGroup toolbar,
         Func<Tab, bool> canRun, Func<CommandContext, Tab, Task> run, bool inPalette = true) =>
         new Command<Tab>(title, shortcut, icon, menu, toolbar, tab => tab, canRun, run, InPalette: inPalette);

@@ -3,8 +3,8 @@ using Avalonia.Controls;
 namespace NeatChess.Tests;
 
 /// <summary>
-/// A tab with no game, opened beside the window's game tab, so tests can switch and close tabs before any other kind exists. Its
-/// <see cref="Tab.DisposeAsync"/> completes when <c>ending</c> does, or at once.
+/// A tab with no game, opened beside the window's game tab. Its <see cref="Tab.DisposeAsync"/> completes when <c>ending</c> does,
+/// or at once.
 /// </summary>
 sealed class TestTab(string header, bool canClose = true, Task? ending = null) : Tab
 {

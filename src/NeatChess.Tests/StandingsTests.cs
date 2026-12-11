@@ -18,10 +18,6 @@ public class StandingsTests
         return Standings.Of(plan, schedule, Play(schedule, ending).AsSpan());
     }
 
-    /// <summary>
-    /// A's standing and then B's, after a match in which A won <paramref name="wins"/> games, drew <paramref name="draws"/>, and
-    /// lost <paramref name="losses"/>.
-    /// </summary>
     static Standing[] AfterAMatch(int wins, int draws, int losses)
     {
         var plan = Plan(RoundRobin, entrants: 2, gamesPerPairing: wins + draws + losses);
