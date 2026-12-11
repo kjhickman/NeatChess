@@ -91,7 +91,7 @@ sealed class GameViewer
         {
             if (Seats.Trouble is { } trouble)
             {
-                return Describe(trouble);
+                return Describe(PlayerName(trouble.Side), trouble);
             }
 
             if (Ended is { } verdict)
@@ -293,6 +293,20 @@ sealed class GameViewer
         Publish(_settings.Problem == AppSettingsProblem.NotSaved ? "NeatChess couldn't save its settings." : null);
     }
 
+    /// <summary>
+    /// What the window says went wrong with the engine named <paramref name="engine"/>, such as
+    /// <c>Komodo quit with exit code 3</c>. The status line says it while <paramref name="trouble"/> stands, and a forfeit's
+    /// verdict says it once the game is lost for it.
+    /// </summary>
+    internal static string Describe(string engine, EngineTrouble trouble) => trouble.Failure switch
+    {
+        EngineFailure.CouldNotStart or EngineFailure.NoHandshake => $"Couldn't start {engine}",
+        EngineFailure.NotReady or EngineFailure.DidNotStop => $"{engine} stopped responding",
+        EngineFailure.Exited => trouble.ExitCode is { } code ? $"{engine} quit with exit code {code}" : $"{engine} quit",
+        EngineFailure.IllegalMove => $"{engine} played an illegal move, {trouble.EngineText}",
+        var failure => throw new InvalidOperationException($"No sentence for {failure}."),
+    };
+
     Verdict? Ended => Game.Result switch
     {
         null => null,
@@ -334,6 +348,8 @@ sealed class GameViewer
         { Reason: ResultReason.Adjudicated, Winner: PlayerColor.Black } =>
             new("Adjudicated by the user, Black wins", new("0-1", Adjudicated, ByTheUser)),
         { Reason: ResultReason.Adjudicated } => new("Draw adjudicated by the user", new(Drawn, Adjudicated, ByTheUser)),
+        { Reason: ResultReason.Forfeit, Trouble: { } trouble, Winner: PlayerColor.White } => Forfeited(trouble, "1-0"),
+        { Reason: ResultReason.Forfeit, Trouble: { } trouble } => Forfeited(trouble, "0-1"),
         _ => throw new InvalidOperationException($"No verdict for {Game.Result.Reason}."),
     };
 
@@ -342,17 +358,10 @@ sealed class GameViewer
 
     static TimeSpan RoundedUp(TimeSpan time, TimeSpan unit) => TimeSpan.FromTicks((time.Ticks + unit.Ticks - 1) / unit.Ticks * unit.Ticks);
 
-    string Describe(EngineTrouble trouble)
+    Verdict Forfeited(EngineTrouble trouble, string score)
     {
-        var engine = PlayerName(trouble.Side);
-        return trouble.Failure switch
-        {
-            EngineFailure.CouldNotStart or EngineFailure.NoHandshake => $"Couldn't start {engine}",
-            EngineFailure.NotReady or EngineFailure.DidNotStop => $"{engine} stopped responding",
-            EngineFailure.Exited => trouble.ExitCode is { } code ? $"{engine} quit with exit code {code}" : $"{engine} quit",
-            EngineFailure.IllegalMove => $"{engine} played an illegal move, {trouble.EngineText}",
-            var failure => throw new InvalidOperationException($"No sentence for {failure}."),
-        };
+        var failure = Describe(PlayerName(trouble.Side), trouble);
+        return new($"{failure}, {PlayerName(trouble.Side.Opponent())} wins", new(score, "Forfeit", failure));
     }
 
     void OnGameChanged(GameChange change)

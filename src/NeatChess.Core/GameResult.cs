@@ -32,6 +32,12 @@ enum ResultReason : byte
 
     /// <summary>The user ended the game with a result of their choice.</summary>
     Adjudicated,
+
+    /// <summary>
+    /// The loser's engine failed: it couldn't start, stopped responding, quit, or played an illegal move.
+    /// <see cref="GameResult.Trouble"/> says how.
+    /// </summary>
+    Forfeit,
 }
 
 sealed record GameResult
@@ -48,13 +54,16 @@ sealed record GameResult
 
     public ResultReason Reason { get; }
 
+    /// <summary>How the loser's engine failed. Set exactly when <see cref="Reason"/> is <see cref="ResultReason.Forfeit"/>.</summary>
+    public EngineTrouble? Trouble { get; private init; }
+
     /// <summary>
     /// Whether someone declared this result rather than the plies giving it, so it can be taken back without undoing a move. The
     /// rules of chess and the game's <see cref="Adjudication"/> read the plies. A resignation, a draw claim, an agreement, a side
-    /// that ran out of time, and the user's adjudication are declared.
+    /// that ran out of time, an engine's forfeit, and the user's adjudication are declared.
     /// </summary>
     public bool IsDeclared => Reason is ResultReason.Resignation or ResultReason.ThreefoldClaim or ResultReason.FiftyMoveClaim
-        or ResultReason.Agreement or ResultReason.OutOfTime or ResultReason.Adjudicated;
+        or ResultReason.Agreement or ResultReason.OutOfTime or ResultReason.Adjudicated or ResultReason.Forfeit;
 
     public PgnResult PgnResult => Winner switch
     {
@@ -89,6 +98,10 @@ sealed record GameResult
     /// </summary>
     public static GameResult OutOfTime(PlayerColor flagged, bool opponentCanMate) =>
         new(opponentCanMate ? flagged.Opponent() : null, ResultReason.OutOfTime);
+
+    /// <summary>A loss for <see cref="EngineTrouble.Side"/>, whose engine failed as <paramref name="trouble"/> says.</summary>
+    public static GameResult Forfeited(EngineTrouble trouble) =>
+        new(trouble.Side.Opponent(), ResultReason.Forfeit) { Trouble = trouble };
 
     public static GameResult? FromPgn(PgnResult result) => result switch
     {

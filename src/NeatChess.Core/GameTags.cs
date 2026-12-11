@@ -81,17 +81,22 @@ sealed class GameTags
     /// <summary>The value PGN writes for the tag named <paramref name="name"/> when it isn't known: <c>????.??.??</c> for Date, and <c>?</c> otherwise.</summary>
     public static string UnknownValueOf(string name) => name == "Date" ? "????.??.??" : Unknown;
 
-    /// <summary>The PGN Termination value of <paramref name="result"/>, <c>unterminated</c> while the game goes on.</summary>
-    public static string TerminationOf(GameResult? result) => result?.Reason switch
+    /// <summary>
+    /// The PGN Termination value of <paramref name="result"/>, <c>unterminated</c> while the game goes on. A forfeit is
+    /// <c>rules infraction</c> when the engine played an illegal move, and <c>abandoned</c> when it failed any other way.
+    /// </summary>
+    public static string TerminationOf(GameResult? result) => result switch
     {
         null => "unterminated",
-        ResultReason.OutOfTime => "time forfeit",
-        ResultReason.TablebaseAdjudication or ResultReason.ResignAdjudication or ResultReason.DrawAdjudication
-            or ResultReason.MoveLimit or ResultReason.Adjudicated => "adjudication",
-        ResultReason.Checkmate or ResultReason.Stalemate or ResultReason.InsufficientMaterial or ResultReason.FivefoldRepetition
-            or ResultReason.SeventyFiveMoveRule or ResultReason.Resignation or ResultReason.ThreefoldClaim
-            or ResultReason.FiftyMoveClaim or ResultReason.Agreement => "normal",
-        var reason => throw new ArgumentOutOfRangeException(nameof(result), reason, null),
+        { Reason: ResultReason.OutOfTime } => "time forfeit",
+        { Reason: ResultReason.Forfeit, Trouble.Failure: EngineFailure.IllegalMove } => "rules infraction",
+        { Reason: ResultReason.Forfeit } => "abandoned",
+        { Reason: ResultReason.TablebaseAdjudication or ResultReason.ResignAdjudication or ResultReason.DrawAdjudication
+            or ResultReason.MoveLimit or ResultReason.Adjudicated } => "adjudication",
+        { Reason: ResultReason.Checkmate or ResultReason.Stalemate or ResultReason.InsufficientMaterial
+            or ResultReason.FivefoldRepetition or ResultReason.SeventyFiveMoveRule or ResultReason.Resignation
+            or ResultReason.ThreefoldClaim or ResultReason.FiftyMoveClaim or ResultReason.Agreement } => "normal",
+        _ => throw new ArgumentOutOfRangeException(nameof(result), result.Reason, null),
     };
 
     /// <summary>

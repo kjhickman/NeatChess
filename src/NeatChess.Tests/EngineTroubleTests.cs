@@ -1,3 +1,4 @@
+using ChessLite;
 using Microsoft.Extensions.Time.Testing;
 using TUnit.Assertions.Enums;
 
@@ -36,6 +37,30 @@ public class EngineTroubleTests
             await Assert.That(rows).IsEquivalentTo(["1. e4"], CollectionOrdering.Matching);
             await Assert.That(canTakeBack).IsTrue();
             await Assert.That(board.Status).IsEqualTo("White to move");
+        }
+    }
+
+    [Test]
+    [Arguments(PlayerColor.White, "0-1")]
+    [Arguments(PlayerColor.Black, "1-0")]
+    public async Task EngineQuitsOnItsTurn_Forfeit_StatusAndCardNameTheFailureAndTheWinner(PlayerColor quitter, string score)
+    {
+        var komodo = TestEngines.Player("Komodo", FakeEngine.Launch("--exit-on-go", "3"));
+        var stockfish = TestEngines.Player("Stockfish", FakeEngine.Launch());
+        var game = new ChessGame(new FakeTimeProvider());
+        await using var seats = new EngineSeats(game, FakeEngine.Timeouts);
+        var viewer = new GameViewer(game, seats, AppSettings.Load(BoardWindow.ThrowawayFile("settings.json")), nextFrame: _ => { });
+        game.NewGame(quitter == PlayerColor.White ? new Players(komodo, stockfish) : new Players(stockfish, komodo));
+        await seats.Settled.WaitAsync(FakeEngine.Patience);
+        var (standing, trouble) = (viewer.Status, seats.Trouble ?? throw new InvalidOperationException("Komodo didn't fail."));
+
+        game.Forfeit(trouble);
+
+        using (Assert.Multiple())
+        {
+            await Assert.That(standing).IsEqualTo("Komodo quit with exit code 3");
+            await Assert.That(viewer.Status).IsEqualTo("Komodo quit with exit code 3, Stockfish wins");
+            await Assert.That(viewer.ResultText).IsEqualTo(new ResultText(score, "Forfeit", "Komodo quit with exit code 3"));
         }
     }
 
