@@ -199,10 +199,9 @@ sealed class BoardWindow : IDisposable
 
     public string[] PaletteRows => [.. PaletteRowControls.Select(row => AutomationProperties.GetName(row) ?? "")];
 
-    public string? PaletteKeybind(string title) =>
-        PaletteRow(title).GetVisualDescendants().OfType<TextBlock>().Single(text => text.Name == "Keybind") is { IsEffectivelyVisible: true } keybind
-            ? keybind.Text
-            : null;
+    public string[] PaletteKeys(string title) =>
+        [.. PaletteRow(title).GetVisualDescendants().OfType<Control>().Single(control => control.Name == "Keybind")
+            .GetVisualDescendants().OfType<TextBlock>().Where(cap => cap.IsEffectivelyVisible).Select(cap => cap.Text ?? "")];
 
     public bool PaletteShowsOn(string title) =>
         PaletteRow(title).GetVisualDescendants().OfType<Control>().Single(control => control.Name == "On").IsEffectivelyVisible;

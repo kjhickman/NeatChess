@@ -9,9 +9,18 @@ using Avalonia.VisualTree;
 
 sealed class CommandPalette : Border
 {
+    static readonly (KeyModifiers Modifier, string Mac, string Other)[] ModifierCaps =
+    [
+        (KeyModifiers.Control, "⌃", "Ctrl"),
+        (KeyModifiers.Alt, "⌥", "Alt"),
+        (KeyModifiers.Shift, "⇧", "Shift"),
+        (KeyModifiers.Meta, "⌘", "Win"),
+    ];
+
     readonly CommandSet.Bound[] _commands;
     readonly TextBox _search = new() { PlaceholderText = "Search commands" };
-    readonly TextBlock _empty = new() { Text = "No commands match", Classes = { NeatTheme.Caption }, Margin = new Thickness(10, 6) };
+    readonly TextBlock _heading = new() { Text = "Commands", Classes = { NeatTheme.Caption }, Margin = new Thickness(8, 4, 8, 6) };
+    readonly TextBlock _empty = new() { Text = "No commands match", Classes = { NeatTheme.Caption }, Margin = new Thickness(8, 4, 8, 6) };
     readonly ListBox _list = new()
     {
         MaxHeight = 360,
@@ -48,12 +57,18 @@ sealed class CommandPalette : Border
         };
         AddHandler(KeyDownEvent, OnKeyDown, RoutingStrategies.Tunnel);
 
-        var content = new StackPanel { Spacing = 6 };
-        content.Children.AddRange([_search, _empty, _list]);
+        var magnifier = Icons.Create(Icon.Search, 15);
+        DockPanel.SetDock(magnifier, Dock.Left);
+        var searchRow = new DockPanel();
+        searchRow.Children.AddRange([magnifier, _search]);
+        var results = new StackPanel { Margin = new Thickness(6, 8, 6, 6) };
+        results.Children.AddRange([_heading, _empty, _list]);
+        var content = new StackPanel();
+        content.Children.AddRange([new Border { Classes = { NeatTheme.PaletteSearch }, Child = searchRow }, results]);
         Child = new Border
         {
             Classes = { NeatTheme.Popover, NeatTheme.PaletteCard },
-            Width = 480,
+            Width = 560,
             Margin = new Thickness(0, 72, 0, 0),
             HorizontalAlignment = HorizontalAlignment.Center,
             VerticalAlignment = VerticalAlignment.Top,
@@ -102,6 +117,7 @@ sealed class CommandPalette : Border
         _shown = Array.FindAll(_commands, command => command.CanExecute(null) && Matches(query, command.Command.Title));
         _list.ItemsSource = _shown;
         _list.IsVisible = _shown.Length > 0;
+        _heading.IsVisible = _shown.Length > 0;
         _empty.IsVisible = _shown.Length == 0;
         Select(0);
     }
@@ -155,18 +171,38 @@ sealed class CommandPalette : Border
         on.Classes.Add(NeatTheme.Accent);
         on.IsVisible = command.IsOn;
         var title = new TextBlock { Text = command.Command.Title, VerticalAlignment = VerticalAlignment.Center };
-        var keybind = new TextBlock
+        var keybind = new StackPanel { Name = "Keybind", Orientation = Orientation.Horizontal, Spacing = 3, VerticalAlignment = VerticalAlignment.Center };
+        if (command.Gesture is { } gesture)
         {
-            Name = "Keybind",
-            Text = command.Gesture?.ToString("p", null),
-            IsVisible = command.Gesture is not null,
-            Classes = { NeatTheme.Caption },
-            VerticalAlignment = VerticalAlignment.Center,
-        };
-        Grid.SetColumn(title, 1);
+            keybind.Children.AddRange(Keycaps(gesture).Select(cap => new Border { Classes = { NeatTheme.Keycap }, Child = new TextBlock { Text = cap } }));
+        }
+
+        on.Margin = new Thickness(0, 0, 8, 0);
+        Grid.SetColumn(on, 1);
         Grid.SetColumn(keybind, 2);
-        var row = new Grid { ColumnDefinitions = new ColumnDefinitions("22,*,Auto") };
+        var row = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto,Auto") };
         row.Children.AddRange([on, title, keybind]);
         return row;
+    }
+
+    static IEnumerable<string> Keycaps(KeyGesture gesture)
+    {
+        var mac = OperatingSystem.IsMacOS();
+        foreach (var (modifier, macCap, otherCap) in ModifierCaps)
+        {
+            if (gesture.KeyModifiers.HasFlag(modifier))
+            {
+                yield return mac ? macCap : otherCap.ToUpperInvariant();
+            }
+        }
+
+        yield return gesture.Key switch
+        {
+            Key.Left => "←",
+            Key.Right => "→",
+            Key.Up => "↑",
+            Key.Down => "↓",
+            var key => new KeyGesture(key).ToString("p", null).ToUpperInvariant(),
+        };
     }
 }

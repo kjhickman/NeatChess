@@ -68,8 +68,30 @@ public class CommandPaletteTests
         using (Assert.Multiple())
         {
             await Assert.That(board.PaletteRows).IsEquivalentTo(["Flip Board"]);
-            await Assert.That(board.PaletteKeybind("Flip Board")).IsEqualTo("F");
+            await Assert.That(board.PaletteKeys("Flip Board")).IsEquivalentTo(["F"]);
         }
+    }
+
+    [Test]
+    public async Task Search_ShowsEachKeyOfAChordAsItsOwnCap()
+    {
+        using var board = BoardWindow.Open();
+        board.TogglePalette();
+
+        board.Type("pgn");
+
+        await Assert.That(board.PaletteKeys("Copy Game (PGN)")).Count().IsEqualTo(3);
+    }
+
+    [Test]
+    public async Task ACommandWithoutAKey_ShowsNoCaps()
+    {
+        using var board = BoardWindow.Open();
+        board.TogglePalette();
+
+        board.Type("engines");
+
+        await Assert.That(board.PaletteKeys("Engines…")).IsEmpty();
     }
 
     [Test]

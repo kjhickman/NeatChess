@@ -19,6 +19,8 @@ static class NeatTheme
     public const string Toast = "toast";
     public const string Scrim = "scrim";
     public const string PaletteCard = "palette";
+    public const string PaletteSearch = "palette-search";
+    public const string Keycap = "keycap";
     public const string Secondary = "secondary";
     public const string Kicker = "kicker";
     public const string Headline = "headline";
@@ -193,11 +195,33 @@ static class NeatTheme
             (Border.CornerRadiusProperty, new CornerRadius(30)),
             (Border.PaddingProperty, new Thickness(20, 22, 20, 18)),
             (Border.BoxShadowProperty, BoxShadows.Parse("0 24 60 0 #59000000"))),
-        Style(x => x.OfType<Border>().Class(Scrim), (Border.BackgroundProperty, new ImmutableSolidColorBrush(Color.FromArgb(38, 0, 0, 0)))),
+        Style(x => x.OfType<Border>().Class(Scrim), (Border.BackgroundProperty, new ImmutableSolidColorBrush(Color.FromArgb(115, 0, 0, 0)))),
         Style(
             x => x.OfType<Border>().Class(PaletteCard),
-            (Border.CornerRadiusProperty, new CornerRadius(18)),
-            (Border.PaddingProperty, new Thickness(8))),
+            (Border.CornerRadiusProperty, new CornerRadius(14)),
+            (Border.PaddingProperty, new Thickness(0)),
+            (Border.ClipToBoundsProperty, true)),
+        Style(
+            x => x.OfType<Border>().Class(PaletteSearch),
+            (Border.BorderBrushProperty, Dynamic(HairlineBrush)),
+            (Border.BorderThicknessProperty, new Thickness(0, 0, 0, 1)),
+            (Border.PaddingProperty, new Thickness(14, 4, 8, 4))),
+        Style(
+            x => x.OfType<Border>().Class(PaletteSearch).Descendant().OfType<Viewbox>(),
+            (TextElement.ForegroundProperty, Dynamic(SecondaryText)),
+            (Layoutable.VerticalAlignmentProperty, VerticalAlignment.Center)),
+        Style(
+            x => x.OfType<Border>().Class(PaletteSearch).Descendant().OfType<TextBox>(),
+            (TemplatedControl.BackgroundProperty, Brushes.Transparent),
+            (TemplatedControl.BorderThicknessProperty, new Thickness(0)),
+            (TemplatedControl.FontSizeProperty, 14.0),
+            (TemplatedControl.PaddingProperty, new Thickness(6, 8))),
+        Style(
+            x => Selectors.Or(
+                x.OfType<Border>().Class(PaletteSearch).Descendant().OfType<TextBox>().Class(":pointerover").Template().OfType<Border>().Name("PART_BorderElement"),
+                x.OfType<Border>().Class(PaletteSearch).Descendant().OfType<TextBox>().Class(":focus").Template().OfType<Border>().Name("PART_BorderElement")),
+            (Border.BackgroundProperty, Brushes.Transparent),
+            (Border.BorderThicknessProperty, new Thickness(0))),
         Style(
             x => x.OfType<Border>().Class(PaletteCard).Descendant().OfType<ListBox>(),
             (TemplatedControl.BackgroundProperty, Brushes.Transparent),
@@ -205,10 +229,30 @@ static class NeatTheme
             (TemplatedControl.PaddingProperty, new Thickness(0))),
         Style(
             x => x.OfType<Border>().Class(PaletteCard).Descendant().OfType<ListBoxItem>(),
-            (TemplatedControl.PaddingProperty, new Thickness(10, 7)),
-            (TemplatedControl.CornerRadiusProperty, new CornerRadius(10)),
+            (TemplatedControl.PaddingProperty, new Thickness(8, 7)),
+            (TemplatedControl.CornerRadiusProperty, new CornerRadius(6)),
+            (TemplatedControl.FontSizeProperty, 13.5),
             (Layoutable.MinHeightProperty, 0.0),
             (ContentControl.HorizontalContentAlignmentProperty, HorizontalAlignment.Stretch)),
+        Style(
+            x => Selectors.Or(
+                x.OfType<Border>().Class(PaletteCard).Descendant().OfType<ListBoxItem>().Class(":pointerover").Template().OfType<ContentPresenter>().Name("PART_ContentPresenter"),
+                x.OfType<Border>().Class(PaletteCard).Descendant().OfType<ListBoxItem>().Class(":selected").Template().OfType<ContentPresenter>().Name("PART_ContentPresenter")),
+            (ContentPresenter.BackgroundProperty, Dynamic(HairlineBrush)),
+            (ContentPresenter.ForegroundProperty, Dynamic(PrimaryText))),
+        Style(
+            x => x.OfType<Border>().Class(PaletteCard).Descendant().OfType<ListBoxItem>().Template().OfType<Rectangle>().Name("SelectionIndicator"),
+            (Visual.IsVisibleProperty, false)),
+        Style(
+            x => x.OfType<Border>().Class(Keycap),
+            (Border.BackgroundProperty, Dynamic(HairlineBrush)),
+            (Border.CornerRadiusProperty, new CornerRadius(4)),
+            (Border.PaddingProperty, new Thickness(5, 1)),
+            (Layoutable.MinWidthProperty, 18.0),
+            (TextElement.FontSizeProperty, 10.5),
+            (TextElement.FontWeightProperty, FontWeight.SemiBold),
+            (TextElement.ForegroundProperty, Dynamic(SecondaryText))),
+        Style(x => x.OfType<Border>().Class(Keycap).Child().OfType<TextBlock>(), (Layoutable.HorizontalAlignmentProperty, HorizontalAlignment.Center)),
         Style(
             x => x.OfType<Border>().Class(Toast),
             (Border.BackgroundProperty, new ImmutableSolidColorBrush(Color.FromArgb(230, 30, 30, 34))),
