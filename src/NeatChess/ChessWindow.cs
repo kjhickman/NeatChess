@@ -22,7 +22,8 @@ sealed class ChessWindow : Window
     /// Where the window's chance comes from, <see cref="Random.Shared"/> by default: a suite drawn at random in New Game, and each
     /// move an engine takes from a book.
     /// </param>
-    public ChessWindow(EngineList engines, TimeProvider? time = null, Random? random = null)
+    /// <param name="files">The pickers Open and Save ask for a file, the platform's own by default.</param>
+    public ChessWindow(EngineList engines, TimeProvider? time = null, Random? random = null, IFileDialogs? files = null)
     {
         Title = "NeatChess";
         Width = 1000;
@@ -42,7 +43,7 @@ sealed class ChessWindow : Window
         var seats = new EngineSeats(game, random: chance);
         _viewer = new GameViewer(game, seats, RequestAnimationFrame);
         var board = new Board(_viewer);
-        var commands = new CommandSet(this, _viewer, board, engines, chance);
+        var commands = new CommandSet(this, _viewer, board, engines, chance, files ?? new FileDialogs());
         var canvas = new Border { Classes = { NeatTheme.Canvas } };
         var sidebar = new Sidebar(_viewer, commands) { Padding = new Thickness(14, chrome.TitleBarHeight, 14, 14) };
         var titleBar = TitleBar(chrome, commands.Toolbar);

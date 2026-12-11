@@ -112,12 +112,13 @@ sealed class BoardWindow : IDisposable
     /// <summary>
     /// Opens a window whose game takes the time from <paramref name="time"/>, or from a clock that never moves, so no engine runs
     /// out of time while a test waits for it. It takes its chance from <paramref name="random"/>, or from <c>new Random(0)</c>, so
-    /// a suite drawn at random draws the same every run.
+    /// a suite drawn at random draws the same every run. Its file pickers answer from <paramref name="files"/>, or cancel, so no
+    /// test opens a real picker.
     /// </summary>
-    public static BoardWindow Open(EngineList? engines = null, FakeTimeProvider? time = null, Random? random = null)
+    public static BoardWindow Open(EngineList? engines = null, FakeTimeProvider? time = null, Random? random = null, FilePicks? files = null)
     {
         time ??= new FakeTimeProvider();
-        var window = new ChessWindow(engines ?? ThrowawayEngineList(), time, random ?? new Random(0));
+        var window = new ChessWindow(engines ?? ThrowawayEngineList(), time, random ?? new Random(0), files ?? new FilePicks());
         window.Show();
         Dispatcher.UIThread.RunJobs();
         return new BoardWindow(window, time);

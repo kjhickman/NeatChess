@@ -10,7 +10,7 @@ using Avalonia.Interactivity;
 using Avalonia.Layout;
 using ChessLite;
 
-enum MenuSection : byte { None, Game, Board, Result, Clipboard, Engines }
+enum MenuSection : byte { None, File, Game, Board, Result, Clipboard, Engines }
 
 enum ToolbarGroup : byte { None, Board, Game }
 
@@ -43,7 +43,7 @@ readonly struct Shortcut
     IReadOnlyList<KeyGesture> Gestures(PlatformHotkeyConfiguration hotkeys) => _gestures?.Invoke(hotkeys) ?? [];
 }
 
-readonly record struct CommandContext(GameViewer Viewer, Window Window, EngineList Engines, Random Random, CommandPalette Palette)
+readonly record struct CommandContext(GameViewer Viewer, Window Window, EngineList Engines, Random Random, CommandPalette Palette, IFileDialogs Files)
 {
     public IClipboard? Clipboard => Window.Clipboard;
 }
@@ -72,6 +72,12 @@ static class Commands
 
     public static readonly Command[] All =
     [
+        new("Open…", Shortcut.Chord(Key.O), null, MenuSection.File, ToolbarGroup.None,
+            Always, OpenGame),
+        new("Save", Shortcut.Chord(Key.S), null, MenuSection.File, ToolbarGroup.None,
+            Always, SaveGame),
+        new("Save As…", Shortcut.Chord(Key.S, KeyModifiers.Shift), null, MenuSection.File, ToolbarGroup.None,
+            Always, SaveGameAs),
         NewGame = new("New Game…", Shortcut.Chord(Key.N), Icon.SquarePen, MenuSection.Game, ToolbarGroup.Game,
             Always, SetUpGame),
         new("Take Back", Shortcut.Platform(hotkeys => hotkeys.Undo), Icon.Undo, MenuSection.Game, ToolbarGroup.Board,
@@ -132,6 +138,33 @@ static class Commands
     static async Task PasteFrom(CommandContext context) =>
         context.Viewer.Paste(context.Clipboard is { } clipboard ? await clipboard.TryGetTextAsync() : null);
 
+    static async Task OpenGame(CommandContext context)
+    {
+        if (await context.Files.OpenPgn(context.Window) is { } path)
+        {
+            context.Viewer.Open(path);
+        }
+    }
+
+    static Task SaveGame(CommandContext context)
+    {
+        if (context.Viewer.SavedTo is not { } path)
+        {
+            return SaveGameAs(context);
+        }
+
+        context.Viewer.Save(path);
+        return Task.CompletedTask;
+    }
+
+    static async Task SaveGameAs(CommandContext context)
+    {
+        if (await context.Files.SavePgn(context.Window, context.Viewer.SuggestedFileName) is { } path)
+        {
+            context.Viewer.Save(path);
+        }
+    }
+
     static async Task SetUpGame(CommandContext context)
     {
         var game = context.Viewer.Game;
@@ -172,6 +205,7 @@ sealed class CommandSet
 {
     static readonly (string Title, MenuSection[] Sections)[] MenuBar =
     [
+        ("File", [MenuSection.File]),
         ("Edit", [MenuSection.Clipboard]),
         ("Game", [MenuSection.Game, MenuSection.Board, MenuSection.Result, MenuSection.Engines]),
     ];
@@ -182,14 +216,14 @@ sealed class CommandSet
     readonly Bound[] _bound;
     readonly Button _more;
 
-    public CommandSet(Window window, GameViewer viewer, Board board, EngineList engines, Random random)
+    public CommandSet(Window window, GameViewer viewer, Board board, EngineList engines, Random random, IFileDialogs files)
     {
         _board = board;
         _hotkeys = Application.Current?.PlatformSettings?.HotkeyConfiguration
             ?? throw new InvalidOperationException("The platform has no hotkey configuration.");
         _bound = Array.ConvertAll(Commands.All, command => new Bound(this, command, viewer));
         Palette = new CommandPalette(_bound);
-        _context = new CommandContext(viewer, window, engines, random, Palette);
+        _context = new CommandContext(viewer, window, engines, random, Palette, files);
         _more = new Button { Content = Icons.Create(Icon.Ellipsis), Flyout = MoreMenu(), Classes = { NeatTheme.Tool } };
         AutomationProperties.SetName(_more, "More");
         ToolTip.SetTip(_more, "More");
