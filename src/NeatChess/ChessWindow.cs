@@ -14,8 +14,9 @@ using Avalonia.Threading;
 /// </summary>
 /// <remarks>
 /// The heading has two lines. The first is the window's title while it has one tab, and the <see cref="TabStrip"/> once it has two
-/// or more. The second is the active tab's status. The toast shows the active tab's notice when that tab raises a change, and a
-/// switch to another tab hides it, so one tab's notice never shows over another.
+/// or more. The second is the active tab's status. The toast shows each notice the active tab gives once, when that tab raises the
+/// change that first gives it, so a tab that changes often never brings an old notice back. A null notice hides it, and so does a
+/// switch to another tab, so one tab's notice never shows over another.
 /// </remarks>
 sealed class ChessWindow : Window
 {
@@ -28,6 +29,7 @@ sealed class ChessWindow : Window
     readonly Border _content = new();
     readonly TabFrame _frame;
     Tab _shown;
+    Notice? _noticeShown;
 
     /// <param name="settings">The settings the window reads and sets, such as the file finished games are appended to.</param>
     /// <param name="time">Where the game's clocks take the time from, <see cref="TimeProvider.System"/> by default.</param>
@@ -142,13 +144,21 @@ sealed class ChessWindow : Window
             _shown = Tabs.Active;
             _shown.Changed += ShowNotice;
             _content.Child = _shown.Content;
+            _noticeShown = _shown.Notice;
             HideToast();
         }
 
         _status.Text = _shown.Status;
     }
 
-    void ShowNotice() => ShowToast(_shown.Notice);
+    void ShowNotice()
+    {
+        if (_shown.Notice != _noticeShown)
+        {
+            _noticeShown = _shown.Notice;
+            ShowToast(_noticeShown?.Text);
+        }
+    }
 
     void ShowToast(string? notice)
     {
