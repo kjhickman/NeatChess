@@ -192,6 +192,18 @@ sealed class ChessGame : IDisposable
         }
     }
 
+    /// <summary>
+    /// Ends the game as a win for <paramref name="winner"/>, or a draw when it is null, whoever plays it, unless the side to move has
+    /// run out of time. The game then ends on time instead.
+    /// </summary>
+    public void Adjudicate(PlayerColor? winner)
+    {
+        if (!IsOver)
+        {
+            Declare(GameResult.Adjudicated(winner));
+        }
+    }
+
     /// <summary>Stops the clock's timer, so no side runs out of time later. The game itself stays as it is.</summary>
     public void Dispose()
     {

@@ -8,9 +8,9 @@ sealed class ResultCard : Border
     const double BoardShare = 0.64;
 
     readonly GameViewer _viewer;
-    readonly TextBlock _score = new() { Classes = { NeatTheme.Kicker } };
+    readonly TextBlock _score = new() { Name = "ResultScore", Classes = { NeatTheme.Kicker } };
     readonly TextBlock _headline = new() { Name = "ResultHeadline", Classes = { NeatTheme.Headline } };
-    readonly TextBlock _detail = new() { Classes = { NeatTheme.Detail } };
+    readonly TextBlock _detail = new() { Name = "ResultDetail", Classes = { NeatTheme.Detail } };
 
     public ResultCard(GameViewer viewer, CommandSet commands, Board board)
     {

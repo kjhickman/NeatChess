@@ -15,6 +15,7 @@ sealed class GameViewer
     const string Adjudicated = "Adjudicated";
     const string Tablebase = "Tablebase";
     const string ResignThreshold = "Score below resign threshold";
+    const string ByTheUser = "By the user";
     const string Drawn = "½-½";
 
     static readonly TimeSpan Tenth = TimeSpan.FromMilliseconds(100);
@@ -262,6 +263,11 @@ sealed class GameViewer
         { Reason: ResultReason.DrawAdjudication } =>
             new("Draw by adjudication, engines agreed", new(Drawn, Adjudicated, "Engines agreed it is drawn")),
         { Reason: ResultReason.MoveLimit } => new("Draw by adjudication, move limit", new(Drawn, Adjudicated, "Move limit")),
+        { Reason: ResultReason.Adjudicated, Winner: PlayerColor.White } =>
+            new("Adjudicated by the user, White wins", new("1-0", Adjudicated, ByTheUser)),
+        { Reason: ResultReason.Adjudicated, Winner: PlayerColor.Black } =>
+            new("Adjudicated by the user, Black wins", new("0-1", Adjudicated, ByTheUser)),
+        { Reason: ResultReason.Adjudicated } => new("Draw adjudicated by the user", new(Drawn, Adjudicated, ByTheUser)),
         _ => throw new InvalidOperationException($"No verdict for {Game.Result.Reason}."),
     };
 

@@ -90,6 +90,12 @@ sealed class BoardWindow : IDisposable
     public string? ResultHeadline =>
         Named<Control>("Result").IsEffectivelyVisible ? Named<TextBlock>("ResultHeadline").Text : null;
 
+    /// <summary>The result card's score, headline, and detail, or null while the card is hidden.</summary>
+    public (string? Score, string? Headline, string? Detail)? ResultCard =>
+        Named<Control>("Result").IsEffectivelyVisible
+            ? (Named<TextBlock>("ResultScore").Text, Named<TextBlock>("ResultHeadline").Text, Named<TextBlock>("ResultDetail").Text)
+            : null;
+
     public string[] MoveRows =>
     [
         .. MoveGrid.Children
