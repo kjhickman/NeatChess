@@ -61,6 +61,8 @@ static class NeatTheme
     public const string TabClose = "tab-close";
     public const string Cell = "cell";
     public const string Figure = "figure";
+    public const string Thumbnail = "thumbnail";
+    public const string Tile = "tile";
 
     public const double SidebarWidth = 300;
 
@@ -460,6 +462,27 @@ static class NeatTheme
             (Layoutable.WidthProperty, 7.0),
             (Layoutable.HeightProperty, 7.0)),
         Style(x => x.OfType<Board>(), (Board.AccentProperty, Dynamic(AccentColor))),
+        Style(x => x.OfType<Board>().Class(Thumbnail), (Board.CompactProperty, true)),
+        Style(
+            x => x.OfType<Button>().Class(Tile),
+            (TemplatedControl.BackgroundProperty, Dynamic(CardBrush)),
+            (TemplatedControl.BorderBrushProperty, Dynamic(HairlineBrush)),
+            (TemplatedControl.BorderThicknessProperty, new Thickness(0.5)),
+            (TemplatedControl.CornerRadiusProperty, new CornerRadius(14)),
+            (TemplatedControl.PaddingProperty, new Thickness(10, 8)),
+            (Layoutable.HorizontalAlignmentProperty, HorizontalAlignment.Stretch),
+            (Layoutable.VerticalAlignmentProperty, VerticalAlignment.Stretch),
+            (ContentControl.HorizontalContentAlignmentProperty, HorizontalAlignment.Stretch),
+            (ContentControl.VerticalContentAlignmentProperty, VerticalAlignment.Stretch)),
+        Style(
+            x => Selectors.Or(
+                x.OfType<Button>().Class(Tile).Class(":pointerover").Template().OfType<ContentPresenter>().Name("PART_ContentPresenter"),
+                x.OfType<Button>().Class(Tile).Class(":pressed").Template().OfType<ContentPresenter>().Name("PART_ContentPresenter")),
+            (ContentPresenter.BackgroundProperty, Dynamic(CardBrush)),
+            (ContentPresenter.BorderBrushProperty, Dynamic(AccentRing)),
+            (ContentPresenter.ForegroundProperty, Dynamic(PrimaryText))),
+        Style(x => x.OfType<Button>().Class(Tile).Descendant().OfType<TextBlock>().Class(PlayerName), (TextBlock.FontSizeProperty, 12.0)),
+        Style(x => x.OfType<Button>().Class(Tile).Descendant().OfType<TextBlock>().Class(Clock), (TextBlock.FontSizeProperty, 12.5)),
         Style(
             x => x.OfType<WindowDrawnDecorations>().Template().OfType<StackPanel>().Name("PART_OverlayPanel").Child().OfType<Button>(),
             (Layoutable.HeightProperty, 40.0),

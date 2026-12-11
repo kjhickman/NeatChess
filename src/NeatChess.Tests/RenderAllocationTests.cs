@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Media.Imaging;
 using Avalonia.Styling;
+using Microsoft.Extensions.Time.Testing;
 using static NeatChess.Tests.BoardWindow;
 
 namespace NeatChess.Tests;
@@ -163,6 +164,41 @@ public class RenderAllocationTests
             await Assert.That(black).IsNotNull();
             await Assert.That(white == black).IsEqualTo(agree);
             await Assert.That(board.Flipped).IsEqualTo(flipped);
+            await Assert.That(allocated).IsEqualTo(0);
+        }
+    }
+
+    [Test]
+    public async Task Render_TileWithLastMoveAndCheck_AllocatesNothing()
+    {
+        using var game = new ChessGame(new FakeTimeProvider());
+        await using var seats = new EngineSeats(game, FakeEngine.Timeouts);
+        game.Play("e2e4", "f7f6", "d1h5");
+        using var tile = TileWindow.Open(TileWindow.Lane(game, seats));
+
+        var allocated = BytesAllocatedAfterFirstRender(tile.Board);
+
+        using (Assert.Multiple())
+        {
+            await Assert.That(tile.Board.Compact).IsTrue();
+            await Assert.That(allocated).IsEqualTo(0);
+        }
+    }
+
+    [Test]
+    public async Task Render_TileOfAFinishedGame_AllocatesNothing()
+    {
+        using var game = new ChessGame(new FakeTimeProvider());
+        await using var seats = new EngineSeats(game, FakeEngine.Timeouts);
+        game.Play("f2f3", "e7e5", "g2g4", "d8h4");
+        using var tile = TileWindow.Open(TileWindow.Lane(game, seats));
+
+        var allocated = BytesAllocatedAfterFirstRender(tile.Board);
+
+        using (Assert.Multiple())
+        {
+            await Assert.That(tile.Board.Compact).IsTrue();
+            await Assert.That(tile.Heading).IsEqualTo("Checkmate, Black wins");
             await Assert.That(allocated).IsEqualTo(0);
         }
     }
