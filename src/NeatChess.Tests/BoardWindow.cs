@@ -18,6 +18,8 @@ sealed class BoardWindow : IDisposable
     internal const double Size = Board.UnitsPerSide;
     const double Cell = Size / 8;
 
+    static readonly TimeSpan WholeTournament = TimeSpan.FromSeconds(60);
+
     readonly ChessWindow _window;
     readonly FakeTimeProvider _time;
 
@@ -218,6 +220,9 @@ sealed class BoardWindow : IDisposable
         }
     }
 
+    /// <summary>Types <paramref name="key"/> with the platform's command modifier, as Cmd+N on macOS and Ctrl+N elsewhere.</summary>
+    public void Chord(Key key) => Type(key, Hotkeys.CommandModifiers);
+
     public void Advance(TimeSpan span) => _time.Pass(span);
 
     public void Flip() => Type(Key.F);
@@ -234,7 +239,7 @@ sealed class BoardWindow : IDisposable
 
     public void CloseTab() => Type(Key.W, Hotkeys.CommandModifiers);
 
-    /// <summary>Opens <paramref name="tab"/> beside the window's game tab, as New Tournament… will.</summary>
+    /// <summary>Opens <paramref name="tab"/> beside the window's game tab, as New Tournament… opens a tournament's.</summary>
     public void OpenTab(Tab tab) => Settle(() => _window.Tabs.Open(tab));
 
     public void SwitchTo(string header) => ClickAt(Labelled<ToggleButton>(header));
@@ -269,6 +274,55 @@ sealed class BoardWindow : IDisposable
     {
         Type(Key.N, Hotkeys.CommandModifiers);
         return NewGameDialog.Of(this);
+    }
+
+    public NewTournamentDialog NewTournament()
+    {
+        Type(Key.T, Hotkeys.CommandModifiers);
+        return NewTournamentDialog.Of(this);
+    }
+
+    /// <summary>The window's tournament tabs, in strip order.</summary>
+    public TournamentTab[] Tournaments => [.. _window.Tabs.All.OfType<TournamentTab>()];
+
+    /// <summary>Each line of the active tab's standings panel, best first, as it reads.</summary>
+    public StandingRow[] Standings =>
+        [.. Lines("Standing ").Select(line => new StandingRow(Shown(line, "Rank"), Shown(line, "Engine"), Shown(line, "Points"), Shown(line, "Detail")))];
+
+    /// <summary>Each line of the active tab's results list, in game order, as its number, round, White, Black, and result.</summary>
+    public string[] ResultRows =>
+        [.. Lines("Game ").Select(line => string.Join(' ', ((string[])["Number", "Round", "White", "Black", "Result"]).Select(cell => Shown(line, cell))))];
+
+    /// <summary>Whether a window of type <typeparamref name="T"/>, such as a dialog, is open over this one.</summary>
+    public bool Shows<T>() where T : Window => _window.OwnedWindows.OfType<T>().Any();
+
+    /// <summary>
+    /// Waits until <paramref name="tab"/>'s tournament has ended and every engine it started has quit, then lets the window show
+    /// how it ended.
+    /// </summary>
+    public static async Task Ended(TournamentTab tab)
+    {
+        await tab.Run.Ended.WaitAsync(WholeTournament);
+        RunFrame();
+    }
+
+    /// <summary>Waits until <paramref name="seen"/> holds after a change of <paramref name="tab"/>'s run, then lets the window show it.</summary>
+    public static async Task Until(TournamentTab tab, Func<bool> seen)
+    {
+        var reached = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        tab.Run.Changed += Look;
+        Look();
+        await reached.Task.WaitAsync(WholeTournament);
+        tab.Run.Changed -= Look;
+        RunFrame();
+
+        void Look()
+        {
+            if (seen())
+            {
+                reached.TrySetResult();
+            }
+        }
     }
 
     public async Task EnginesSettled(TimeSpan? patience = null)
@@ -440,6 +494,9 @@ sealed class BoardWindow : IDisposable
 
     static string Shown(Control within, string name) =>
         within.GetVisualDescendants().OfType<TextBlock>().Single(text => text.Name == name).Text ?? "";
+
+    IEnumerable<Grid> Lines(string prefix) =>
+        _window.GetVisualDescendants().OfType<Grid>().Where(line => line.Name?.StartsWith(prefix, StringComparison.Ordinal) == true);
 
     static string? Text(Control control) =>
         control is TextBlock text ? text.Text : (string?)((ContentControl)control).Content;

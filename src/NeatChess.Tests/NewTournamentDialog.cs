@@ -16,11 +16,16 @@ namespace NeatChess.Tests;
 sealed class NewTournamentDialog
 {
     readonly NewTournamentWindow _window;
+    readonly Task<TournamentPlan?>? _closed;
 
-    NewTournamentDialog(NewTournamentWindow window, Task<TournamentPlan?> closed) => (_window, Closed) = (window, closed);
+    NewTournamentDialog(NewTournamentWindow window, Task<TournamentPlan?>? closed) => (_window, _closed) = (window, closed);
 
-    /// <summary>The plan Start closed the dialog with, or null when it was cancelled.</summary>
-    public Task<TournamentPlan?> Closed { get; }
+    /// <summary>
+    /// The plan Start closed the dialog with, or null when it was cancelled. Only a dialog the test showed through <see cref="Open"/>
+    /// has it. New Tournament… keeps what its dialog closes with, and the test sees the tab it opens instead.
+    /// </summary>
+    public Task<TournamentPlan?> Closed =>
+        _closed ?? throw new InvalidOperationException("New Tournament… showed this dialog, so only the command hears what it closes with.");
 
     public bool IsOpen => _window.IsVisible;
 
@@ -52,6 +57,9 @@ sealed class NewTournamentDialog
         var window = new NewTournamentWindow(setup, files ?? new FilePicks());
         return new(window, board.ShowDialog<TournamentPlan?>(window));
     }
+
+    /// <summary>The dialog New Tournament… showed over <paramref name="board"/>'s window.</summary>
+    public static NewTournamentDialog Of(BoardWindow board) => new(board.OwnedWindow<NewTournamentWindow>(), closed: null);
 
     /// <summary>Clicks each check box a user knows by its name, such as an engine's or "Save unfinished games".</summary>
     public NewTournamentDialog Toggle(params string[] names)

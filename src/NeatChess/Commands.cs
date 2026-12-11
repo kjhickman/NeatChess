@@ -10,7 +10,11 @@ using Avalonia.Interactivity;
 using Avalonia.Layout;
 using ChessLite;
 
-enum MenuSection : byte { None, File, Game, Board, Result, Clipboard, Engines }
+/// <summary>
+/// Where a command sits in the menus. The More menu shows every section but <see cref="Window"/>, whose tab commands only the native
+/// menu bar lists, because the tab strip already shows each tab and its close button.
+/// </summary>
+enum MenuSection : byte { None, File, Game, Board, Result, Clipboard, Engines, Tournament, Window }
 
 enum ToolbarGroup : byte { None, Board, Game }
 
@@ -50,7 +54,7 @@ readonly struct Shortcut
 /// What a command runs with besides its receiver. The receiver comes from the active tab when the command runs, so a command never
 /// keeps a viewer or a desk of its own.
 /// </summary>
-readonly record struct CommandContext(Window Window, TabList Tabs, EngineList Engines, Random Random, CommandPalette Palette, IFileDialogs Files)
+readonly record struct CommandContext(ChessWindow Window, TabList Tabs, EngineList Engines, Random Random, CommandPalette Palette, IFileDialogs Files)
 {
     public IClipboard? Clipboard => Window.Clipboard;
 }
@@ -58,9 +62,9 @@ readonly record struct CommandContext(Window Window, TabList Tabs, EngineList En
 /// <summary>
 /// One user action. Every surface derives from <see cref="Commands.All"/>: the key handler, the toolbar, the native menu, the More
 /// menu, the command palette, and every command button. A command acts on one receiver, which it finds in the active
-/// <see cref="Tab"/>: the tab's <see cref="Tab.Focus"/>, its <see cref="Tab.Desk"/>, or the tab itself. It <see cref="Reaches"/> a tab
-/// that has its receiver, and it <see cref="CanRun"/> when it reaches the tab and its own rule allows it now. A new kind of tab only
-/// says what it has for each receiver, and every command follows.
+/// <see cref="Tab"/>: the tab's <see cref="Tab.Focus"/>, its <see cref="Tab.Desk"/>, the tab as a <see cref="TournamentTab"/>, or
+/// the tab itself. It <see cref="Reaches"/> a tab that has its receiver, and it <see cref="CanRun"/> when it reaches the tab and its
+/// own rule allows it now. A new kind of tab only says what it has for each receiver, and every command follows.
 /// </summary>
 abstract record Command(string Title, Shortcut Shortcut, Icon? Icon, MenuSection Menu, ToolbarGroup Toolbar, bool InPalette)
 {
@@ -113,6 +117,7 @@ static class Commands
     public static readonly Command Previous;
     public static readonly Command Next;
     public static readonly Command Last;
+    public static readonly Command StopTournament;
 
     /// <summary>
     /// The table, in the order the menus list it and the key handler tries it. A key runs the first command whose shortcut matches
@@ -160,11 +165,15 @@ static class Commands
             Always, ShowEngines),
         OnFocus("Engine Log…", Shortcut.Chord(Key.L), null, MenuSection.Engines, ToolbarGroup.None,
             Always, ShowEngineLog),
-        OnTab("Next Tab", Shortcut.Exact(Key.Tab, KeyModifiers.Control), null, MenuSection.None, ToolbarGroup.None,
+        OnTab("New Tournament…", Shortcut.Chord(Key.T), null, MenuSection.Tournament, ToolbarGroup.None,
+            Always, SetUpTournament),
+        StopTournament = OnTournament("Stop Tournament", Shortcut.None, null, MenuSection.Tournament, ToolbarGroup.None,
+            tab => tab.Run.IsRunning, Sync<TournamentTab>(tab => tab.Run.Stop())),
+        OnTab("Next Tab", Shortcut.Exact(Key.Tab, KeyModifiers.Control), null, MenuSection.Window, ToolbarGroup.None,
             Always, StepTabs(1), inPalette: false),
-        OnTab("Previous Tab", Shortcut.Exact(Key.Tab, KeyModifiers.Control | KeyModifiers.Shift), null, MenuSection.None, ToolbarGroup.None,
+        OnTab("Previous Tab", Shortcut.Exact(Key.Tab, KeyModifiers.Control | KeyModifiers.Shift), null, MenuSection.Window, ToolbarGroup.None,
             Always, StepTabs(-1), inPalette: false),
-        OnTab("Close Tab", Shortcut.Chord(Key.W), null, MenuSection.None, ToolbarGroup.None,
+        OnTab("Close Tab", Shortcut.Chord(Key.W), null, MenuSection.Window, ToolbarGroup.None,
             tab => tab.CanClose, CloseTab),
         First = OnFocus("First Move", Shortcut.Plain(Key.Home), Icon.ChevronsLeft, MenuSection.None, ToolbarGroup.None,
             viewer => viewer.Viewed > 0, Sync<GameViewer>(viewer => viewer.View(0))),
@@ -187,6 +196,11 @@ static class Commands
     static Command OnDesk(string title, Shortcut shortcut, Icon? icon, MenuSection menu, ToolbarGroup toolbar,
         Func<GameDesk, bool> canRun, Func<CommandContext, GameDesk, Task> run, Func<GameDesk, bool>? isOn = null) =>
         new Command<GameDesk>(title, shortcut, icon, menu, toolbar, tab => tab.Desk, canRun, run, isOn);
+
+    /// <summary>A command on the tournament the active tab runs. It reaches only a <see cref="TournamentTab"/>.</summary>
+    static Command OnTournament(string title, Shortcut shortcut, Icon? icon, MenuSection menu, ToolbarGroup toolbar,
+        Func<TournamentTab, bool> canRun, Func<CommandContext, TournamentTab, Task> run) =>
+        new Command<TournamentTab>(title, shortcut, icon, menu, toolbar, tab => tab as TournamentTab, canRun, run);
 
     /// <summary>A command on the active tab itself, whatever its kind.</summary>
     static Command OnTab(string title, Shortcut shortcut, Icon? icon, MenuSection menu, ToolbarGroup toolbar,
@@ -287,6 +301,15 @@ static class Commands
         return Task.CompletedTask;
     }
 
+    static async Task SetUpTournament(CommandContext context, Tab _)
+    {
+        var setup = new TournamentSetup(context.Engines, context.Window.LastTournament);
+        if (await new NewTournamentWindow(setup, context.Files).ShowDialog<TournamentPlan?>(context.Window) is { } plan)
+        {
+            context.Window.OpenTournament(plan);
+        }
+    }
+
     static Task TogglePalette(CommandContext context, Tab _)
     {
         context.Palette.Toggle();
@@ -323,6 +346,8 @@ sealed class CommandSet
         ("File", [MenuSection.File]),
         ("Edit", [MenuSection.Clipboard]),
         ("Game", [MenuSection.Game, MenuSection.Board, MenuSection.Result, MenuSection.Engines]),
+        ("Tournament", [MenuSection.Tournament]),
+        ("Window", [MenuSection.Window]),
     ];
 
     readonly TabList _tabs;
@@ -333,7 +358,7 @@ sealed class CommandSet
     readonly List<Action> _checkMarks = [];
     readonly List<(Border Capsule, (Button Tool, Bound Bound)[] Tools)> _capsules = [];
 
-    public CommandSet(Window window, TabList tabs, EngineList engines, Random random, IFileDialogs files)
+    public CommandSet(ChessWindow window, TabList tabs, EngineList engines, Random random, IFileDialogs files)
     {
         _tabs = tabs;
         _hotkeys = Application.Current?.PlatformSettings?.HotkeyConfiguration
@@ -442,7 +467,7 @@ sealed class CommandSet
     MenuFlyout MoreMenu()
     {
         var menu = new MenuFlyout { Placement = PlacementMode.BottomEdgeAlignedRight };
-        foreach (var section in Sections(Enum.GetValues<MenuSection>()))
+        foreach (var section in Sections(Enum.GetValues<MenuSection>().Where(section => section != MenuSection.Window)))
         {
             if (menu.Items.Count > 0)
             {
