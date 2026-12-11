@@ -5,15 +5,16 @@ using ChessLite;
 /// An Elo difference measured from a score, and the error margin that is half the width of its 95% confidence interval. Both
 /// follow cutechess's formulas. The interval uses the normal distribution's 97.5% quantile, 1.959964. cutechess approximates it
 /// as 1.9572, so its margins are a little narrower: 268.0 where this gives 268.7 for six wins, two draws, and two losses.
+/// <see cref="Margin"/> is null when the interval reaches a score of 0% or 100%, whose Elo isn't finite, as after a few lopsided
+/// games.
 /// </summary>
-readonly record struct EloEstimate(double Difference, double Margin)
+readonly record struct EloEstimate(double Difference, double? Margin)
 {
     const double Z95 = 1.959964;
 
     /// <summary>
-    /// The estimate for a record of <paramref name="wins"/>, <paramref name="draws"/>, and <paramref name="losses"/>. Null when
-    /// either number isn't finite. That is with no games, with a score of 0% or 100%, and when the score's 95% confidence interval
-    /// reaches 0% or 100%, which leaves a finite difference with no finite margin.
+    /// The estimate for a record of <paramref name="wins"/>, <paramref name="draws"/>, and <paramref name="losses"/>. Null with no
+    /// games and with a score of 0% or 100%, whose difference isn't finite.
     /// </summary>
     public static EloEstimate? Of(int wins, int draws, int losses)
     {
@@ -24,10 +25,15 @@ readonly record struct EloEstimate(double Difference, double Margin)
         }
 
         var score = (wins + draws / 2.0) / games;
+        if (score is 0 or 1)
+        {
+            return null;
+        }
+
         var variance = (wins * Square(1 - score) + draws * Square(0.5 - score) + losses * Square(0 - score)) / games;
         var reach = Z95 * Math.Sqrt(variance / games);
         var (low, high) = (score - reach, score + reach);
-        return low > 0 && high < 1 ? new(Elo(score), (Elo(high) - Elo(low)) / 2) : null;
+        return new(Elo(score), low > 0 && high < 1 ? (Elo(high) - Elo(low)) / 2 : null);
 
         static double Elo(double score) => 400 * Math.Log10(score / (1 - score));
 

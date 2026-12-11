@@ -221,7 +221,9 @@ sealed class TournamentView : IDisposable
     static string Count(int games) => games == 1 ? "1 game" : $"{games} games";
 
     static string Elo(EloEstimate? elo) =>
-        elo is { } estimate ? string.Create(CultureInfo.InvariantCulture, $"{estimate.Difference:+0;-0;0} ± {estimate.Margin:0}") : "—";
+        elo is { } estimate
+            ? string.Create(CultureInfo.InvariantCulture, $"{estimate.Difference:+0;-0;0} ± {(estimate.Margin is { } margin ? margin.ToString("0", CultureInfo.InvariantCulture) : "∞")}")
+            : "—";
 
     static string FormatName(TournamentFormat format) => TournamentSetup.FormatName(format switch
     {

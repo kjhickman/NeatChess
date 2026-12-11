@@ -45,7 +45,7 @@ public class StandingsTests
         using (Assert.Multiple())
         {
             await Assert.That(elo!.Value.Difference).IsEqualTo(eloAtTheScore).Within(Tolerance).Because(arithmetic);
-            await Assert.That(elo.Value.Margin).IsEqualTo((eloAtTheUpperBound - eloAtTheLowerBound) / 2).Within(Tolerance).Because(arithmetic);
+            await Assert.That(elo.Value.Margin!.Value).IsEqualTo((eloAtTheUpperBound - eloAtTheLowerBound) / 2).Within(Tolerance).Because(arithmetic);
         }
     }
 
@@ -60,7 +60,7 @@ public class StandingsTests
         using (Assert.Multiple())
         {
             await Assert.That(elo!.Value.Difference).IsEqualTo(difference).Within(Tolerance);
-            await Assert.That(elo.Value.Margin).IsEqualTo(margin).Within(Tolerance);
+            await Assert.That(elo.Value.Margin!.Value).IsEqualTo(margin).Within(Tolerance);
         }
     }
 
@@ -77,10 +77,25 @@ public class StandingsTests
     }
 
     [Test]
+    [Arguments(3, 0, 1, 190.85)]
+    [Arguments(32, 0, 3, 411.21)]
+    public async Task Elo_IntervalReachingZeroOrAHundredPercent_KeepsTheDifferenceWithNoMargin(int wins, int draws, int losses, double difference)
+    {
+        var standings = AfterAMatch(wins, draws, losses);
+
+        using (Assert.Multiple())
+        {
+            await Assert.That(standings[0].Elo!.Value.Difference).IsEqualTo(difference).Within(Tolerance);
+            await Assert.That(standings[1].Elo!.Value.Difference).IsEqualTo(-difference).Within(Tolerance);
+            await Assert.That(standings[0].Elo!.Value.Margin).IsNull();
+            await Assert.That(standings[1].Elo!.Value.Margin).IsNull();
+        }
+    }
+
+    [Test]
     [Arguments(10, 0, 0)]
-    [Arguments(3, 0, 1)]
-    [Arguments(32, 0, 3)]
-    public async Task Elo_ScoreOrItsIntervalReachingZeroOrAHundredPercent_HasNoEstimateForEitherSide(int wins, int draws, int losses)
+    [Arguments(0, 0, 10)]
+    public async Task Elo_ScoreOfZeroOrAHundredPercent_HasNoEstimateForEitherSide(int wins, int draws, int losses)
     {
         var standings = AfterAMatch(wins, draws, losses);
 
