@@ -134,6 +134,7 @@ public class StandingsTests
     [Arguments("resign adjudication")]
     [Arguments("tablebase")]
     [Arguments("the user's adjudication")]
+    [Arguments("its engine's failure")]
     public async Task Standings_GameLostForAnyReason_IsAWinForItsWinnerAndALossForTheOtherSide(string reason)
     {
         var blackLoses = reason switch
@@ -142,6 +143,7 @@ public class StandingsTests
             "out of time" => GameResult.OutOfTime(PlayerColor.Black, opponentCanMate: true),
             "resign adjudication" => GameResult.ResignAdjudicated(PlayerColor.Black),
             "tablebase" => GameResult.ByTablebase(PlayerColor.White),
+            "its engine's failure" => GameResult.Forfeited(new EngineTrouble(PlayerColor.Black, EngineFailure.Exited, 3, null)),
             _ => GameResult.Adjudicated(PlayerColor.White),
         };
         var plan = Plan(RoundRobin, entrants: 2);
