@@ -82,6 +82,8 @@ static class Commands
             Always, SetUpGame),
         new("Take Back", Shortcut.Platform(hotkeys => hotkeys.Undo), Icon.Undo, MenuSection.Game, ToolbarGroup.Board,
             viewer => viewer.Game.CanTakeBack, Sync(viewer => viewer.Game.TakeBack())),
+        new("Game Tags…", Shortcut.None, null, MenuSection.Game, ToolbarGroup.None,
+            Always, EditTags),
         new("Flip Board", Shortcut.Plain(Key.F), Icon.ArrowDownUp, MenuSection.Board, ToolbarGroup.Board,
             Always, Sync(viewer => viewer.Flip())),
         new("Best-Move Arrows", Shortcut.Plain(Key.A), null, MenuSection.Board, ToolbarGroup.None,
@@ -172,6 +174,16 @@ static class Commands
         if (await new NewGameWindow(setup).ShowDialog<GameStart?>(context.Window) is { } start)
         {
             game.NewGame(setup.Players, start, setup.Adjudication);
+        }
+    }
+
+    static async Task EditTags(CommandContext context)
+    {
+        var game = context.Viewer.Game;
+        var draft = new GameTagsDraft(game.Tags);
+        if (await new GameTagsWindow(draft).ShowDialog<bool>(context.Window))
+        {
+            game.EditTags(draft.Apply(game.Tags));
         }
     }
 

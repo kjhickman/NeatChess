@@ -17,12 +17,7 @@ sealed class GameTags
 
     static readonly PgnTag[] UnknownRoster =
     [
-        new("Event", Unknown),
-        new("Site", Unknown),
-        new("Date", "????.??.??"),
-        new("Round", Unknown),
-        new("White", Unknown),
-        new("Black", Unknown),
+        .. ((string[])["Event", "Site", "Date", "Round", "White", "Black"]).Select(name => new PgnTag(name, UnknownValueOf(name))),
     ];
 
     GameTags(ImmutableArray<PgnTag> pairs) => Pairs = pairs;
@@ -82,6 +77,9 @@ sealed class GameTags
         _ when clock == TimeControl.Unlimited => "-",
         _ => throw new ArgumentOutOfRangeException(nameof(clock), clock, null),
     };
+
+    /// <summary>The value PGN writes for the tag named <paramref name="name"/> when it isn't known: <c>????.??.??</c> for Date, and <c>?</c> otherwise.</summary>
+    public static string UnknownValueOf(string name) => name == "Date" ? "????.??.??" : Unknown;
 
     /// <summary>The PGN Termination value of <paramref name="result"/>, <c>unterminated</c> while the game goes on.</summary>
     public static string TerminationOf(GameResult? result) => result?.Reason switch

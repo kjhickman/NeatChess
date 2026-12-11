@@ -46,6 +46,7 @@ public class CommandPaletteTests
             "Save",
             "Save As…",
             "New Game…",
+            "Game Tags…",
             "Flip Board",
             "Best-Move Arrows",
             "Resign",
