@@ -32,7 +32,7 @@ sealed class GameTab : Tab
 
     public override string Status => Focus.Status;
 
-    public override string? Notice => Desk.Notice;
+    public override Notice? Notice => Desk.Notice;
 
     public override void CancelInput() => _pane.Board.Cancel();
 

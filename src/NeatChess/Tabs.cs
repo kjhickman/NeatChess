@@ -39,8 +39,11 @@ abstract class Tab : IAsyncDisposable
     /// <summary>The status line while the tab is active.</summary>
     public abstract string Status { get; }
 
-    /// <summary>What the window says about the tab's latest change, or null. The next change clears it, so the window shows each notice once.</summary>
-    public abstract string? Notice { get; }
+    /// <summary>
+    /// What the window says about the tab, or null. The window shows each notice once, when the tab first gives it, however often
+    /// the tab changes after, and a null hides the one it shows.
+    /// </summary>
+    public abstract Notice? Notice { get; }
 
     /// <summary>
     /// The game the tab shows at full size, which the commands that view a game act on: navigation, Flip Board, Best-Move Arrows,
@@ -150,4 +153,13 @@ sealed class TabList : IAsyncDisposable
     }
 
     void OnActiveChanged() => Changed?.Invoke();
+}
+
+/// <summary>
+/// One sentence the window shows as a toast. Each notice a tab gives is a new one, so the window tells a new notice from the one it
+/// already showed by reference, even when the two read the same.
+/// </summary>
+sealed class Notice(string text)
+{
+    public string Text { get; } = text;
 }

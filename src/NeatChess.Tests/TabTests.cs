@@ -219,6 +219,27 @@ public class TabTests
     }
 
     [Test]
+    public async Task Notice_ALaterChangeOfItsTab_NeverBringsItBack_ButTheSameWordsSaidAgainDo()
+    {
+        using var board = BoardWindow.Open();
+        var tab = new TestTab("Round robin");
+        board.OpenTab(tab);
+        tab.Say("Komodo quit in game 7.");
+        board.SwitchTo("Game");
+        board.SwitchTo("Round robin");
+
+        tab.Touch();
+        var afterAChange = board.Notice;
+        tab.Say("Komodo quit in game 7.");
+
+        using (Assert.Multiple())
+        {
+            await Assert.That(afterAChange).IsNull();
+            await Assert.That(board.Notice).IsEqualTo("Komodo quit in game 7.");
+        }
+    }
+
+    [Test]
     public async Task Notice_ShowsOnlyWhileItsTabIsActive()
     {
         using var board = BoardWindow.Open();

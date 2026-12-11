@@ -8,7 +8,7 @@ namespace NeatChess.Tests;
 /// </summary>
 sealed class TestTab(string header, bool canClose = true, Task? ending = null) : Tab
 {
-    string? _notice;
+    Notice? _notice;
 
     public override string Header => header;
 
@@ -18,15 +18,18 @@ sealed class TestTab(string header, bool canClose = true, Task? ending = null) :
 
     public override string Status => $"{header} status";
 
-    public override string? Notice => _notice;
+    public override Notice? Notice => _notice;
 
     public int Disposals { get; private set; }
 
     public void Say(string notice)
     {
-        _notice = notice;
+        _notice = new Notice(notice);
         Publish();
     }
+
+    /// <summary>Raises a change that gives no new notice, as a tournament's next game starting does.</summary>
+    public void Touch() => Publish();
 
     public override ValueTask DisposeAsync()
     {

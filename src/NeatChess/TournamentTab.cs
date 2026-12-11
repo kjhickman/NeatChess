@@ -49,7 +49,7 @@ sealed class TournamentTab : Tab
 
     public override string Status => View.Status;
 
-    public override string? Notice => View.Notice;
+    public override Notice? Notice => View.Notice;
 
     /// <summary>Stops following the run, then stops it and waits until every engine it started has quit, without needing the UI thread.</summary>
     public override async ValueTask DisposeAsync()

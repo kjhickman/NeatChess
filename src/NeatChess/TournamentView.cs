@@ -45,11 +45,11 @@ sealed class TournamentView : IDisposable
     public string Status { get; private set; } = "";
 
     /// <summary>
-    /// What the window says about the latest game that ended: "Komodo quit with exit code 3 in game 7 and lost it." when an engine
-    /// failed and crash recovery let the tournament go on, and null for any other ending. A change that ends no game, such as the
-    /// next game starting, keeps it, so the toast stays up while the lanes go on.
+    /// What the window says about the latest engine that failed while crash recovery let the tournament go on, such as "Komodo quit
+    /// with exit code 3 in game 7 and lost it.", or null before any did. It stays until the next failure, and the window shows each
+    /// one once, so the games that start and end after it never bring its toast back.
     /// </summary>
-    public string? Notice { get; private set; }
+    public Notice? Notice { get; private set; }
 
     /// <summary>Stops following the run.</summary>
     public void Dispose() => Run.Changed -= OnRunChanged;
@@ -59,11 +59,11 @@ sealed class TournamentView : IDisposable
         var games = Run.Games;
         for (var index = 0; index < games.Length; index++)
         {
-            if (games[index].Result is { } result && (index >= _lastGames.Length || _lastGames[index].Result is null))
+            if (games[index].Result is { Reason: ResultReason.Forfeit, Trouble: { } trouble }
+                && Run.Plan.RecoverCrashes
+                && (index >= _lastGames.Length || _lastGames[index].Result is null))
             {
-                Notice = result is { Reason: ResultReason.Forfeit, Trouble: { } trouble } && Run.Plan.RecoverCrashes
-                    ? $"{Failure(games[index].Slot, trouble)} in game {games[index].Slot.Number} and lost it."
-                    : null;
+                Notice = new Notice($"{Failure(games[index].Slot, trouble)} in game {games[index].Slot.Number} and lost it.");
             }
         }
 

@@ -11,7 +11,7 @@ sealed class GameDesk
 
     readonly GameViewer _viewer;
     readonly AppSettings _settings;
-    string? _notice;
+    Notice? _notice;
     string? _savedTo;
 
     /// <param name="viewer">
@@ -38,7 +38,7 @@ sealed class GameDesk
     /// What the window says about the latest change, such as a file it couldn't read, or null. The next change to the game or its
     /// view clears it, so the window shows each notice once.
     /// </summary>
-    public string? Notice => _notice;
+    public Notice? Notice => _notice;
 
     /// <summary>
     /// The file Save writes the game to: the file it was last saved to, or the file it was opened from when that file holds no
@@ -142,7 +142,7 @@ sealed class GameDesk
 
     void Publish(string? notice)
     {
-        _notice = notice;
+        _notice = notice is null ? null : new Notice(notice);
         Changed?.Invoke();
     }
 }
