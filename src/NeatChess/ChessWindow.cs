@@ -17,13 +17,14 @@ sealed class ChessWindow : Window
     readonly Border _toast = new() { Name = "Toast", Classes = { NeatTheme.Toast }, IsHitTestVisible = false };
     readonly DispatcherTimer _toastTimer = new() { Interval = ToastLifetime };
 
+    /// <param name="settings">The settings the window reads and sets, such as the file finished games are appended to.</param>
     /// <param name="time">Where the game's clocks take the time from, <see cref="TimeProvider.System"/> by default.</param>
     /// <param name="random">
     /// Where the window's chance comes from, <see cref="Random.Shared"/> by default: a suite drawn at random in New Game, and each
     /// move an engine takes from a book.
     /// </param>
     /// <param name="files">The pickers Open and Save ask for a file, the platform's own by default.</param>
-    public ChessWindow(EngineList engines, TimeProvider? time = null, Random? random = null, IFileDialogs? files = null)
+    public ChessWindow(EngineList engines, AppSettings settings, TimeProvider? time = null, Random? random = null, IFileDialogs? files = null)
     {
         Title = "NeatChess";
         Width = 1000;
@@ -41,7 +42,7 @@ sealed class ChessWindow : Window
         var chance = random ?? Random.Shared;
         var game = new ChessGame(time);
         var seats = new EngineSeats(game, random: chance);
-        _viewer = new GameViewer(game, seats, RequestAnimationFrame);
+        _viewer = new GameViewer(game, seats, settings, RequestAnimationFrame);
         var board = new Board(_viewer);
         var commands = new CommandSet(this, _viewer, board, engines, chance, files ?? new FileDialogs());
         var canvas = new Border { Classes = { NeatTheme.Canvas } };

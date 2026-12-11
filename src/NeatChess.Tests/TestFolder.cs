@@ -10,6 +10,8 @@ sealed class TestFolder : IDisposable
 
     public string EnginesFile => System.IO.Path.Combine(Path, "engines.json");
 
+    public string SettingsFile => System.IO.Path.Combine(Path, "settings.json");
+
     public string Write(string name, string text)
     {
         var path = System.IO.Path.Combine(Path, name);

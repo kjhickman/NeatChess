@@ -113,19 +113,29 @@ sealed class BoardWindow : IDisposable
     /// Opens a window whose game takes the time from <paramref name="time"/>, or from a clock that never moves, so no engine runs
     /// out of time while a test waits for it. It takes its chance from <paramref name="random"/>, or from <c>new Random(0)</c>, so
     /// a suite drawn at random draws the same every run. Its file pickers answer from <paramref name="files"/>, or cancel, so no
-    /// test opens a real picker.
+    /// test opens a real picker. It reads its settings from <paramref name="settings"/>, or from a fresh temporary folder, so no
+    /// test reads or writes the user's settings.
     /// </summary>
-    public static BoardWindow Open(EngineList? engines = null, FakeTimeProvider? time = null, Random? random = null, FilePicks? files = null)
+    public static BoardWindow Open(
+        EngineList? engines = null,
+        FakeTimeProvider? time = null,
+        Random? random = null,
+        FilePicks? files = null,
+        AppSettings? settings = null)
     {
         time ??= new FakeTimeProvider();
-        var window = new ChessWindow(engines ?? ThrowawayEngineList(), time, random ?? new Random(0), files ?? new FilePicks());
+        var window = new ChessWindow(
+            engines ?? EngineList.Load(ThrowawayFile("engines.json")),
+            settings ?? AppSettings.Load(ThrowawayFile("settings.json")),
+            time,
+            random ?? new Random(0),
+            files ?? new FilePicks());
         window.Show();
         Dispatcher.UIThread.RunJobs();
         return new BoardWindow(window, time);
     }
 
-    static EngineList ThrowawayEngineList() =>
-        EngineList.Load(Path.Combine(Path.GetTempPath(), "NeatChess.Tests", Guid.NewGuid().ToString("N"), "engines.json"));
+    public static string ThrowawayFile(string name) => Path.Combine(Path.GetTempPath(), "NeatChess.Tests", Guid.NewGuid().ToString("N"), name);
 
     public static Point Center(string square, bool flipped = false) => flipped
         ? new(('h' - square[0] + 0.5) * Cell, (square[1] - '1' + 0.5) * Cell)
