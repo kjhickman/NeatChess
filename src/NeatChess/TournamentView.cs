@@ -12,25 +12,46 @@ sealed record StandingRow(string Rank, string Name, string Points, string Detail
 sealed record ResultRow(string Number, string Round, string White, string Black, string Result);
 
 /// <summary>
-/// The model a tournament tab's panels read, as <see cref="GameViewer"/> is the model a game's panels read: the standings and the
-/// results as text, and every sentence the tab shows about its <see cref="TournamentRun"/>. The panels read only this, so a later
-/// layout can arrange them any way without touching the run. It can't change the run.
+/// The model a tournament tab's panels read, as <see cref="GameViewer"/> is the model a game's panels read: the game each tile
+/// shows, the game open at full size, the standings and the results as text, and every sentence the tab shows about its
+/// <see cref="TournamentRun"/>. The panels read only this, so a later layout can arrange them any way without touching the run. It
+/// can't change the run.
 /// </summary>
 sealed class TournamentView : IDisposable
 {
+    readonly Action<Action<TimeSpan>> _nextFrame;
     ImmutableArray<TournamentGame> _lastGames = [];
+    (LiveGame Live, GameViewer Viewer)? _opened;
+    string _progress = "";
 
-    public TournamentView(TournamentRun run)
+    /// <param name="nextFrame">Runs its argument on the window's next frame. The viewer of the game open at full size reads thinking through it.</param>
+    public TournamentView(TournamentRun run, Action<Action<TimeSpan>> nextFrame)
     {
         Run = run;
+        _nextFrame = nextFrame;
         run.Changed += OnRunChanged;
         OnRunChanged();
     }
 
-    /// <summary>Raised on the run's thread when the standings, the results, the status, or the notice may have changed.</summary>
+    /// <summary>
+    /// Raised on the run's thread when the tiles, the game open at full size, the standings, the results, the status, or the notice
+    /// may have changed. The open game's every change raises it too.
+    /// </summary>
     public event Action? Changed;
 
     public TournamentRun Run { get; }
+
+    /// <summary>
+    /// The game each lane's tile shows, in lane order: the game the lane plays now, or the last one it played. A lane that hasn't
+    /// played a game has no tile.
+    /// </summary>
+    public ImmutableArray<LiveGame> Tiles { get; private set; } = [];
+
+    /// <summary>
+    /// The viewer of the game open at full size, which reads its engines' thinking, or null while the grid shows. It keeps showing
+    /// its game after the game ends, while its lane plays the next one, until <see cref="ShowAll"/>.
+    /// </summary>
+    public GameViewer? Opened => _opened?.Viewer;
 
     /// <summary>One row for each entrant, best first, as <see cref="Standings"/> ranks them.</summary>
     public ImmutableArray<StandingRow> Standings { get; private set; } = [];
@@ -39,10 +60,12 @@ sealed class TournamentView : IDisposable
     public ImmutableArray<ResultRow> Results { get; private set; } = [];
 
     /// <summary>
-    /// The status line: the tournament's progress, such as "Round robin · 12 of 30 games · 4 running", or how it ended, such as
-    /// "Finished · 30 games" or "Stopped, Komodo quit with exit code 3 in game 7, and crash recovery is off".
+    /// The status line. While a game is open, it names the game and says what its viewer says, such as "Game 7 · Stockfish to
+    /// move" or "Game 7 · Checkmate, Black wins". Otherwise it is the tournament's progress, such as "Round robin · 12 of 30 games ·
+    /// 4 running", or how it ended, such as "Finished · 30 games" or "Stopped, Komodo quit with exit code 3 in game 7, and crash
+    /// recovery is off".
     /// </summary>
-    public string Status { get; private set; } = "";
+    public string Status => _opened is (var live, var viewer) ? $"Game {live.Slot.Number} · {viewer.Status}" : _progress;
 
     /// <summary>
     /// What the window says about the latest engine that failed while crash recovery let the tournament go on, such as "Komodo quit
@@ -51,8 +74,46 @@ sealed class TournamentView : IDisposable
     /// </summary>
     public Notice? Notice { get; private set; }
 
-    /// <summary>Stops following the run.</summary>
-    public void Dispose() => Run.Changed -= OnRunChanged;
+    /// <summary>Opens <paramref name="live"/> at full size, in a viewer of its own that reads its engines' thinking.</summary>
+    public void Open(LiveGame live)
+    {
+        Close();
+        var viewer = new GameViewer(live.Game, live.Seats, _nextFrame);
+        viewer.Changed += Publish;
+        _opened = (live, viewer);
+        Publish();
+    }
+
+    /// <summary>Closes the game open at full size and stops its viewer, so the grid shows again. Does nothing while the grid shows.</summary>
+    public void ShowAll()
+    {
+        if (Close())
+        {
+            Publish();
+        }
+    }
+
+    /// <summary>Stops following the run and stops the open game's viewer.</summary>
+    public void Dispose()
+    {
+        Run.Changed -= OnRunChanged;
+        Close();
+    }
+
+    bool Close()
+    {
+        if (_opened is not (_, var viewer))
+        {
+            return false;
+        }
+
+        viewer.Changed -= Publish;
+        viewer.Dispose();
+        _opened = null;
+        return true;
+    }
+
+    void Publish() => Changed?.Invoke();
 
     void OnRunChanged()
     {
@@ -68,13 +129,14 @@ sealed class TournamentView : IDisposable
         }
 
         _lastGames = games;
+        Tiles = [.. Run.Lanes.OfType<LiveGame>()];
         Standings = [.. Run.Standings.Ranked.Select((standing, place) => Row(standing, place + 1))];
         Results = [.. games.Select(Row)];
-        Status = StatusNow();
-        Changed?.Invoke();
+        _progress = Progress();
+        Publish();
     }
 
-    string StatusNow()
+    string Progress()
     {
         var finished = Run.Games.Count(game => game.Result is not null);
         var running = Run.Lanes.Count(lane => lane is { IsRunning: true });

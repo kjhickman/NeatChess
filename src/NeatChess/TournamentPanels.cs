@@ -118,13 +118,107 @@ sealed class StandingsPanel : Border
 }
 
 /// <summary>
+/// A <see cref="GameTile"/> for each game in <see cref="TournamentView.Tiles"/>, in lane order, laid out in rows that fill the
+/// width it is given: as many columns as fit tiles of at least <see cref="MinTileWidth"/>, but no more than it has tiles, and always
+/// from two to four, so a lone tile takes half the width. Each tile is as tall as its board needs, so the grid grows down, and its
+/// parent scrolls it. A lane's new game gets a
+/// new tile, and the old one is disposed. A click on a tile opens its game through <see cref="TournamentView.Open"/>.
+/// </summary>
+sealed class GameGrid : Panel, IDisposable
+{
+    const double MinTileWidth = 200;
+    const double Gap = 12;
+    const int FewestColumns = 2;
+    const int MostColumns = 4;
+
+    readonly TournamentView _view;
+
+    public GameGrid(TournamentView view)
+    {
+        _view = view;
+        Name = "Games";
+        view.Changed += Refresh;
+        Refresh();
+    }
+
+    /// <summary>Stops following the view and disposes every tile. The games and their engines go on.</summary>
+    public void Dispose()
+    {
+        _view.Changed -= Refresh;
+        foreach (var tile in Children)
+        {
+            ((GameTile)tile).Dispose();
+        }
+    }
+
+    protected override Size MeasureOverride(Size availableSize)
+    {
+        var (columns, width) = Columns(availableSize.Width);
+        var height = 0.0;
+        foreach (var tile in Children)
+        {
+            tile.Measure(new Size(width, double.PositiveInfinity));
+            height = Math.Max(height, tile.DesiredSize.Height);
+        }
+
+        var rows = (Children.Count + columns - 1) / columns;
+        return new Size(availableSize.Width, Math.Max(0, rows * (height + Gap) - Gap));
+    }
+
+    protected override Size ArrangeOverride(Size finalSize)
+    {
+        var (columns, width) = Columns(finalSize.Width);
+        var height = Children.Count == 0 ? 0 : Children.Max(tile => tile.DesiredSize.Height);
+        for (var index = 0; index < Children.Count; index++)
+        {
+            var (row, column) = Math.DivRem(index, columns);
+            Children[index].Arrange(new Rect(column * (width + Gap), row * (height + Gap), width, height));
+        }
+
+        return finalSize;
+    }
+
+    (int Count, double Width) Columns(double available)
+    {
+        var fit = (int)Math.Min(MostColumns, (available + Gap) / (MinTileWidth + Gap));
+        var count = Math.Clamp(Math.Min(fit, Children.Count), FewestColumns, MostColumns);
+        return (count, Math.Max(0, (available - Gap * (count - 1)) / count));
+    }
+
+    void Refresh()
+    {
+        var games = _view.Tiles;
+        for (var index = 0; index < games.Length; index++)
+        {
+            if (index == Children.Count)
+            {
+                Children.Add(Tile(games[index]));
+            }
+            else if (Children[index] is GameTile { Live: var shown } old && shown != games[index])
+            {
+                old.Dispose();
+                Children[index] = Tile(games[index]);
+            }
+        }
+    }
+
+    GameTile Tile(LiveGame live)
+    {
+        var tile = new GameTile(live);
+        tile.Click += (_, _) => _view.Open(live);
+        return tile;
+    }
+}
+
+/// <summary>
 /// A line for each game the tournament started, in number order: its number, round, White, Black, and result, or "Playing" while it
-/// runs. It sits in a tournament tab's main column and reads only the <see cref="TournamentView"/>.
+/// runs. It sits under the <see cref="GameGrid"/> in a tournament tab's main column, which scrolls them both, and reads only the
+/// <see cref="TournamentView"/>.
 /// </summary>
 sealed class ResultsList : Border
 {
     readonly TournamentView _view;
-    readonly StackPanel _table = new() { Spacing = 4, Margin = new Thickness(24, 8, 24, 24) };
+    readonly StackPanel _table = new() { Spacing = 4 };
     readonly List<ResultLine> _lines = [];
 
     public ResultsList(TournamentView view)
@@ -133,7 +227,7 @@ sealed class ResultsList : Border
         Name = "Results";
         Grid.SetIsSharedSizeScope(_table, true);
         _table.Children.Add(ResultLine.Heading());
-        Child = new ScrollViewer { Content = _table };
+        Child = _table;
 
         view.Changed += Refresh;
         Refresh();

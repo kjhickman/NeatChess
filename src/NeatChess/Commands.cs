@@ -117,6 +117,7 @@ static class Commands
     public static readonly Command Previous;
     public static readonly Command Next;
     public static readonly Command Last;
+    public static readonly Command AllGames;
     public static readonly Command StopTournament;
 
     /// <summary>
@@ -167,6 +168,8 @@ static class Commands
             Always, ShowEngineLog),
         OnTab("New Tournament…", Shortcut.Chord(Key.T), null, MenuSection.Tournament, ToolbarGroup.None,
             Always, SetUpTournament),
+        AllGames = OnTournament("All Games", Shortcut.Plain(Key.Escape), Icon.LayoutGrid, MenuSection.Tournament, ToolbarGroup.Game,
+            tab => tab.View.Opened is not null, Sync<TournamentTab>(tab => tab.View.ShowAll())),
         StopTournament = OnTournament("Stop Tournament", Shortcut.None, null, MenuSection.Tournament, ToolbarGroup.None,
             tab => tab.Run.IsRunning, Sync<TournamentTab>(tab => tab.Run.Stop())),
         OnTab("Next Tab", Shortcut.Exact(Key.Tab, KeyModifiers.Control), null, MenuSection.Window, ToolbarGroup.None,

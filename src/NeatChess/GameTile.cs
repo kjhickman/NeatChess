@@ -1,3 +1,4 @@
+using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Layout;
@@ -25,7 +26,7 @@ sealed class GameTile : Button, IDisposable
         Classes.Add(NeatTheme.Tile);
         AutomationProperties.SetName(this, $"Game {live.Slot.Number}");
 
-        var board = new Board(_viewer) { Classes = { NeatTheme.Thumbnail }, IsHitTestVisible = false };
+        var board = new SquareCell { Child = new Board(_viewer) { Classes = { NeatTheme.Thumbnail }, IsHitTestVisible = false } };
         var layout = new Grid { RowDefinitions = new RowDefinitions("Auto,Auto,*,Auto"), RowSpacing = 4 };
         Grid.SetRow(board, 2);
         layout.Children.AddRange([_heading, _black, board, _white]);
@@ -59,6 +60,20 @@ sealed class GameTile : Button, IDisposable
     {
         _white.ShowClock(_viewer.ClockText(PlayerColor.White), _viewer.ClockRuns(PlayerColor.White));
         _black.ShowClock(_viewer.ClockText(PlayerColor.Black), _viewer.ClockRuns(PlayerColor.Black));
+    }
+
+    /// <summary>
+    /// Asks for a square as wide as it is given, or as the room it is given allows, so a tile laid out without a height, as a grid
+    /// of tiles lays it out, is as tall as its whole board needs.
+    /// </summary>
+    sealed class SquareCell : Decorator
+    {
+        protected override Size MeasureOverride(Size availableSize)
+        {
+            var side = double.IsFinite(availableSize.Height) ? Math.Min(availableSize.Width, availableSize.Height) : availableSize.Width;
+            Child?.Measure(new Size(side, side));
+            return new Size(side, side);
+        }
     }
 
     sealed class SideRow : Grid

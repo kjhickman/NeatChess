@@ -83,7 +83,7 @@ public class TournamentTabTests
             await Assert.That(active).IsEqualTo("Round robin");
             await Assert.That(headers).IsEquivalentTo(["Game", "Round robin"], CollectionOrdering.Matching);
             await Assert.That(status).IsEqualTo("Round robin · 0 of 2 games · 2 running");
-            await Assert.That(tools).IsEquivalentTo(["More"], CollectionOrdering.Matching);
+            await Assert.That(tools).IsEquivalentTo(["All Games", "More"], CollectionOrdering.Matching);
             await Assert.That(board.Status).IsEqualTo("Finished · 2 games");
             await Assert.That(board.ResultRows).IsEquivalentTo([$"1 1 A B {Drawn}", $"2 1 B A {Drawn}"], CollectionOrdering.Matching);
             await Assert.That(journals.AnyRunning).IsFalse();

@@ -293,6 +293,23 @@ sealed class BoardWindow : IDisposable
     public string[] ResultRows =>
         [.. Lines("Game ").Select(line => string.Join(' ', ((string[])["Number", "Round", "White", "Black", "Result"]).Select(cell => Shown(line, cell))))];
 
+    /// <summary>The accessible name of each tile in the active tab's grid of games, in lane order, such as "Game 3".</summary>
+    public string[] Tiles => [.. TileControls.Select(tile => AutomationProperties.GetName(tile) ?? "")];
+
+    /// <summary>The tiles of <see cref="Tiles"/> that lie wholly inside the window, so a user sees them without scrolling.</summary>
+    public string[] TilesInView =>
+    [
+        .. TileControls
+            .Where(tile => tile.TranslatePoint(default, _window) is { } origin && new Rect(_window.ClientSize).Contains(new Rect(origin, tile.Bounds.Size)))
+            .Select(tile => AutomationProperties.GetName(tile) ?? ""),
+    ];
+
+    /// <summary>The board of the tile named <paramref name="tile"/>, such as "Game 3".</summary>
+    public Board TileBoard(string tile) => Labelled<GameTile>(tile).GetVisualDescendants().OfType<Board>().Single();
+
+    /// <summary>Clicks the tile named <paramref name="tile"/>, such as "Game 3", which opens its game at full size.</summary>
+    public void OpenTile(string tile) => ClickAt(Labelled<GameTile>(tile));
+
     /// <summary>Whether a window of type <typeparamref name="T"/>, such as a dialog, is open over this one.</summary>
     public bool Shows<T>() where T : Window => _window.OwnedWindows.OfType<T>().Any();
 
@@ -386,6 +403,10 @@ sealed class BoardWindow : IDisposable
 
     public bool IsButtonEnabled(string name) => OutsideTitleBar(name).IsEffectivelyEnabled;
 
+    /// <summary>Whether the window shows a button named <paramref name="name"/> anywhere.</summary>
+    public bool ShowsButton(string name) =>
+        _window.GetVisualDescendants().OfType<Button>().Any(button => button.IsEffectivelyVisible && AutomationProperties.GetName(button) == name);
+
     public void ClickMove(int ply) => ClickAt(MoveCells[ply - 1]);
 
     public void ClickGraphPoint(int index)
@@ -472,6 +493,8 @@ sealed class BoardWindow : IDisposable
 
     T Labelled<T>(string name) where T : Control =>
         _window.GetVisualDescendants().OfType<T>().Single(control => AutomationProperties.GetName(control) == name);
+
+    IEnumerable<GameTile> TileControls => _window.GetVisualDescendants().OfType<GameTile>();
 
     IEnumerable<Control> PaletteRowControls => Labelled<ListBox>("Commands") is { IsEffectivelyVisible: true } list
         ? list.GetRealizedContainers().OrderBy(list.IndexFromContainer)
