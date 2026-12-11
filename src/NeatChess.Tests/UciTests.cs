@@ -4,7 +4,7 @@ using TUnit.Assertions.Enums;
 
 namespace NeatChess.Tests;
 
-public class ProtocolTests
+public class UciTests
 {
     static readonly SpinOption Hash = new("Hash", 16, 1, 1024);
     static readonly CheckOption Ponder = new("Ponder", false);
@@ -14,7 +14,7 @@ public class ProtocolTests
     static readonly TimeSpan Minute = TimeSpan.FromMinutes(1);
 
     [Test]
-    public async Task Uci_IdLines_ParseNameAndAuthor()
+    public async Task IdLines_ParseNameAndAuthor()
     {
         using (Assert.Multiple())
         {
@@ -25,7 +25,7 @@ public class ProtocolTests
     }
 
     [Test]
-    public async Task Uci_HandshakeAndReadyAnswers_Parse()
+    public async Task HandshakeAndReadyAnswers_Parse()
     {
         using (Assert.Multiple())
         {
@@ -42,13 +42,13 @@ public class ProtocolTests
     [Arguments("option name Hash type dial default 16")]
     [Arguments("bestmove")]
     [Arguments("")]
-    public async Task Uci_LineWithNothingToUse_IsOther(string line)
+    public async Task LineWithNothingToUse_IsOther(string line)
     {
         await Assert.That(Uci.Parse(line)).IsEqualTo(new UciMessage.Other(line));
     }
 
     [Test]
-    public async Task Uci_StockfishOptions_ParseByKind()
+    public async Task StockfishOptions_ParseByKind()
     {
         using (Assert.Multiple())
         {
@@ -66,7 +66,7 @@ public class ProtocolTests
     }
 
     [Test]
-    public async Task Uci_ComboOption_ParsesDefaultAndChoices()
+    public async Task ComboOption_ParsesDefaultAndChoices()
     {
         var message = Uci.Parse("option name Play Style type combo default Very Solid var Very Solid var Normal var Risky");
 
@@ -81,7 +81,7 @@ public class ProtocolTests
     }
 
     [Test]
-    public async Task Uci_InfoWithPv_ParsesThinking()
+    public async Task InfoWithPv_ParsesThinking()
     {
         var message = Uci.Parse("info depth 3 seldepth 5 multipv 1 score cp -18 nodes 585 nps 292500 hashfull 0 tbhits 0 time 2 pv c7c5 g1f3 b8c6 f1c4");
 
@@ -102,13 +102,13 @@ public class ProtocolTests
     [Test]
     [Arguments("info depth 20 seldepth 27 multipv 2 score cp 12 nodes 2216580 time 812 pv d7d5 e4d5 d8d5", 2)]
     [Arguments("info depth 20 seldepth 27 score cp 12 nodes 2216580 time 812 pv d7d5 e4d5 d8d5", 1)]
-    public async Task Uci_InfoUnderMultiPv_ParsesItsRank(string line, int rank)
+    public async Task InfoUnderMultiPv_ParsesItsRank(string line, int rank)
     {
         await Assert.That(((UciMessage.Info)Uci.Parse(line)).MultiPv).IsEqualTo(rank);
     }
 
     [Test]
-    public async Task Uci_InfoWithBound_ParsesMateAndCentipawnScores()
+    public async Task InfoWithBound_ParsesMateAndCentipawnScores()
     {
         var mated = ((UciMessage.Info)Uci.Parse("info depth 12 score mate -3 upperbound nodes 4521 time 5 pv g8h8 d1h5")).Thinking;
         var ahead = ((UciMessage.Info)Uci.Parse("info depth 12 score cp 31 lowerbound nodes 4521 time 5 pv e7e5")).Thinking;
@@ -124,13 +124,13 @@ public class ProtocolTests
     [Arguments("bestmove e7e5 ponder g1f3", "e7e5", "g1f3")]
     [Arguments("bestmove e7e5", "e7e5", null)]
     [Arguments("bestmove (none)", "(none)", null)]
-    public async Task Uci_BestMove_ParsesMoveAndPonder(string line, string move, string? ponder)
+    public async Task BestMove_ParsesMoveAndPonder(string line, string move, string? ponder)
     {
         await Assert.That(Uci.Parse(line)).IsEqualTo(new UciMessage.BestMove(move, ponder));
     }
 
     [Test]
-    public async Task Uci_SetOption_FormatsValueButtonAndEmptyText()
+    public async Task SetOption_FormatsValueButtonAndEmptyText()
     {
         using (Assert.Multiple())
         {
@@ -141,7 +141,7 @@ public class ProtocolTests
     }
 
     [Test]
-    public async Task Uci_PositionFromStandardStart_SendsStartposAndMoves()
+    public async Task PositionFromStandardStart_SendsStartposAndMoves()
     {
         var game = new Game();
         var start = game.Position.Clone();
@@ -156,7 +156,7 @@ public class ProtocolTests
     }
 
     [Test]
-    public async Task Uci_PositionFromOtherStart_SendsFen()
+    public async Task PositionFromOtherStart_SendsFen()
     {
         const string KingsAndPawn = "4k3/8/8/8/8/8/4P3/4K3 b - - 0 12";
         var game = new Game(Fen.Parse(KingsAndPawn));
@@ -169,7 +169,7 @@ public class ProtocolTests
     [Test]
     [Arguments(PlayerColor.White, "go wtime 58000 btime 60000 winc 2000 binc 1000")]
     [Arguments(PlayerColor.Black, "go wtime 60000 btime 58000 winc 1000 binc 2000")]
-    public async Task Uci_Go_OnAClock_SendsBothTimesAndIncrements(PlayerColor side, string command)
+    public async Task Go_OnAClock_SendsBothTimesAndIncrements(PlayerColor side, string command)
     {
         var limit = new SearchLimit(new TimeControl.Periods(Minute, TimeSpan.FromSeconds(2)), Clock(58_000.7, 2_000), Clock(60_000, 1_000));
 
@@ -179,13 +179,13 @@ public class ProtocolTests
     [Test]
     [Arguments(300, "go movetime 300")]
     [Arguments(0.5, "go movetime 1")]
-    public async Task Uci_Go_PerMove_SendsMoveTimeInWholeMilliseconds(double milliseconds, string command)
+    public async Task Go_PerMove_SendsMoveTimeInWholeMilliseconds(double milliseconds, string command)
     {
         await Assert.That(Uci.Go(SearchLimit.Time(TimeSpan.FromMilliseconds(milliseconds)), PlayerColor.White)).IsEqualTo(command);
     }
 
     [Test]
-    public async Task Uci_Go_PerMoveInsideTheMargin_SendsOneMillisecond()
+    public async Task Go_PerMoveInsideTheMargin_SendsOneMillisecond()
     {
         var limit = new SearchLimit(new TimeControl.PerMove(TimeSpan.FromSeconds(1)), Clock(-50));
 
@@ -193,7 +193,7 @@ public class ProtocolTests
     }
 
     [Test]
-    public async Task Uci_Go_PeriodEndsSoon_SendsMovesToGo()
+    public async Task Go_PeriodEndsSoon_SendsMovesToGo()
     {
         var limit = new SearchLimit(new TimeControl.Periods(TimeSpan.FromMinutes(5), moves: 40), Clock(290_000), Clock(300_000), movesToGo: 12);
 
@@ -201,7 +201,7 @@ public class ProtocolTests
     }
 
     [Test]
-    public async Task Uci_Go_OpponentWithoutAClock_OmitsItsTime()
+    public async Task Go_OpponentWithoutAClock_OmitsItsTime()
     {
         var limit = new SearchLimit(new TimeControl.Periods(Minute, TimeSpan.FromSeconds(1)), Clock(60_000, 1_000));
 
@@ -211,7 +211,7 @@ public class ProtocolTests
     [Test]
     [Arguments(-50)]
     [Arguments(0.4)]
-    public async Task Uci_Go_InsideTheMargin_SendsOneMillisecond(double left)
+    public async Task Go_InsideTheMargin_SendsOneMillisecond(double left)
     {
         var limit = new SearchLimit(new TimeControl.Periods(Minute), Clock(left), Clock(42_000));
 
@@ -219,7 +219,7 @@ public class ProtocolTests
     }
 
     [Test]
-    public async Task Uci_Go_DepthAndNodes_FollowEveryControl()
+    public async Task Go_DepthAndNodes_FollowEveryControl()
     {
         var perMove = new SearchLimit(new TimeControl.PerMove(TimeSpan.FromSeconds(1)), Clock(1_000), Clock(30_000), depth: 8, nodes: 100_000);
         var periods = new SearchLimit(new TimeControl.Periods(Minute), Clock(60_000), Clock(60_000), depth: 8, nodes: 100_000);
@@ -234,7 +234,7 @@ public class ProtocolTests
     }
 
     [Test]
-    public async Task Uci_GoPonder_SendsTheSameFieldsAsGo()
+    public async Task GoPonder_SendsTheSameFieldsAsGo()
     {
         var clocked = new SearchLimit(
             new TimeControl.Periods(Minute, TimeSpan.FromSeconds(1), moves: 40),
@@ -291,7 +291,7 @@ public class ProtocolTests
     }
 
     [Test]
-    public async Task Uci_StandardStart_IsOnlyTheUntouchedBoard()
+    public async Task StandardStart_IsOnlyTheUntouchedBoard()
     {
         var game = new Game();
         var start = game.Position.Clone();

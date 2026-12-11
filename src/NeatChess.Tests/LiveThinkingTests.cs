@@ -145,7 +145,7 @@ public class LiveThinkingTests
     }
 
     [Test]
-    public async Task Feed_WhileAUciEnginePonders_PutsTheExpectedReplyFirst()
+    public async Task Feed_WhileTheEnginePonders_PutsTheExpectedReplyFirst()
     {
         var feed = new EngineFeed();
         await using var engine = await Engine.StartAsync(FakeEngine.Launch(), timeouts: FakeEngine.Timeouts, ponder: true, feed: feed);

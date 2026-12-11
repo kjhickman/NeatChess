@@ -383,7 +383,7 @@ public class EngineGameTests
     }
 
     [Test]
-    public async Task Ponder_Unchecked_UciEngineNeverPonders()
+    public async Task Ponder_Unchecked_EngineNeverPonders()
     {
         using var folder = new TestFolder();
         using var journal = new FakeEngine.Journal();
@@ -403,7 +403,7 @@ public class EngineGameTests
     }
 
     [Test]
-    public async Task Ponder_Checked_UciEngineIsToldToPonder()
+    public async Task Ponder_Checked_EngineIsToldToPonder()
     {
         using var folder = new TestFolder();
         using var journal = new FakeEngine.Journal();

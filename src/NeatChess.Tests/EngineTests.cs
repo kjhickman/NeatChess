@@ -94,7 +94,7 @@ public class EngineTests
     }
 
     [Test]
-    public async Task Search_UciReportsSeveralLines_MoveCarriesTheBestLine()
+    public async Task Search_EngineReportsSeveralLines_MoveCarriesTheBestLine()
     {
         await using var engine = await Engine.StartAsync(FakeEngine.Launch("--multipv", "2"), timeouts: FakeEngine.Timeouts);
 
@@ -116,7 +116,7 @@ public class EngineTests
     }
 
     [Test]
-    public async Task Search_UciPastItsTimeUnderMultiPv_MoveCarriesTheBestLine()
+    public async Task Search_PastItsTimeUnderMultiPv_MoveCarriesTheBestLine()
     {
         await using var engine = await Engine.StartAsync(
             FakeEngine.Launch("--think", "60000", "--multipv", "2", "--reports", "2"),
@@ -622,7 +622,7 @@ public class EngineTests
     }
 
     [Test]
-    public async Task Search_UciOnAClock_GoCarriesTheClock()
+    public async Task Search_OnAClock_GoCarriesTheClock()
     {
         using var journal = new FakeEngine.Journal();
         await using var engine = await Engine.StartAsync(FakeEngine.Launch("--log", journal.Path), timeouts: FakeEngine.Timeouts);
@@ -635,7 +635,7 @@ public class EngineTests
     }
 
     [Test]
-    public async Task Ponder_UciOnAClock_GoPonderCarriesTheEnginesClock()
+    public async Task Ponder_OnAClock_GoPonderCarriesTheEnginesClock()
     {
         using var journal = new FakeEngine.Journal();
         await using var engine = await Engine.StartAsync(FakeEngine.Launch("--log", journal.Path), timeouts: FakeEngine.Timeouts, ponder: true);

@@ -7,7 +7,7 @@ namespace NeatChess.Tests;
 public class FakeEngineTests
 {
     [Test]
-    public async Task Uci_PositionAndGo_AnswersWithTheFirstLegalMove()
+    public async Task PositionAndGo_AnswersWithTheFirstLegalMove()
     {
         using var fake = Start(FakeEngine.Launch());
         var game = new Game();
@@ -31,7 +31,7 @@ public class FakeEngineTests
     }
 
     [Test]
-    public async Task Uci_Pondering_GuessesTheReplyAndWaitsForPonderhit()
+    public async Task Pondering_GuessesTheReplyAndWaitsForPonderhit()
     {
         using var fake = Start(FakeEngine.Launch());
         var game = new Game();
@@ -67,7 +67,7 @@ public class FakeEngineTests
     [Arguments("position startpos", "go wtime 1000 btime 600000")]
     [Arguments("position startpos moves e2e4", "go wtime 600000 btime 1000")]
     [Arguments("position startpos", "go movetime 300 wtime 600000 btime 600000")]
-    public async Task Uci_Budget_ThinksForItsShareOfItsOwnClockOrTheMoveTime(string position, string go)
+    public async Task Budget_ThinksForItsShareOfItsOwnClockOrTheMoveTime(string position, string go)
     {
         using var fake = Start(FakeEngine.Launch("--budget", "4"));
 
