@@ -35,7 +35,7 @@ sealed class ChessGame : IDisposable
         _time = time ?? TimeProvider.System;
         _thread = SynchronizationContext.Current;
         _tags = FreshTags();
-        Reset(new Game(), GameStart.Standard.Initial, new MoveOrigin.Pasted(), declared: null, GameChange.Started);
+        Reset(new Game(), GameStart.Standard.Initial, [], declared: null, GameChange.Started);
     }
 
     /// <summary>
@@ -111,8 +111,15 @@ sealed class ChessGame : IDisposable
 
     public bool CanClaimDraw => AvailableClaim != DrawClaim.None;
 
-    /// <summary>The game as PGN: its <see cref="Tags"/>, the tags ChessLite writes from the game, the moves, and the result.</summary>
-    public string Pgn => ChessLite.Parsing.Pgn.Format(ChessLite.Parsing.Pgn.FromGame(_game, _result?.PgnResult, _tags.Headers));
+    /// <summary>
+    /// The game as PGN: its <see cref="Tags"/>, the tags ChessLite writes from the game, the moves, each with the comment
+    /// <see cref="MoveComment.Write"/> gives it, and the result.
+    /// </summary>
+    public string Pgn => ChessLite.Parsing.Pgn.Format(ChessLite.Parsing.Pgn.FromGame(
+        _game,
+        _result?.PgnResult,
+        _tags.Headers,
+        [.. _played.Select(played => MoveComment.Write(played.Origin, played.Spent))]));
 
     public int MoveNumberAt(int ply) => FirstMoveNumber + (ply - 1 + (StartsWithBlack ? 1 : 0)) / 2;
 
@@ -181,7 +188,7 @@ sealed class ChessGame : IDisposable
         _opening = start.Opening;
         _adjudication = adjudication ?? Adjudication.None;
         _tags = FreshTags();
-        Reset(game, start.Initial, new MoveOrigin.FromBook(), declared: null, GameChange.Started);
+        Reset(game, start.Initial, start.Line.Select(_ => new MoveOrigin.FromBook()), declared: null, GameChange.Started);
     }
 
     /// <summary>Resigns <see cref="ResigningSide"/>, unless the side to move has run out of time. The game then ends on time instead.</summary>
@@ -243,7 +250,7 @@ sealed class ChessGame : IDisposable
         if (Fen.TryParse(trimmed, out var position))
         {
             _tags = FreshTags();
-            Reset(new Game(position!), position!, new MoveOrigin.Pasted(), declared: null, GameChange.Loaded);
+            Reset(new Game(position!), position!, [], declared: null, GameChange.Loaded);
             return true;
         }
 
@@ -259,14 +266,14 @@ sealed class ChessGame : IDisposable
     /// <summary>
     /// Loads <paramref name="record"/>'s game, result, and tags in one <see cref="GameChange.Loaded"/>. Keeps <see cref="Players"/>:
     /// a loaded game sets up the board, not who plays it. Both clocks start over at their controls, and the loaded moves count for
-    /// neither. Each loaded move records <see cref="MoveOrigin.Pasted"/> and no time. <see cref="Tags"/> become the record's, as
-    /// <see cref="GameTags.Read"/> reads them, Termination included.
+    /// neither. Each loaded move records the origin <see cref="MoveComment.Read"/> reads from its comment and no time.
+    /// <see cref="Tags"/> become the record's, as <see cref="GameTags.Read"/> reads them, Termination included.
     /// </summary>
     public void Load(PgnRecord record) =>
         Reset(
             record.CreateGame(),
             record.InitialPosition,
-            new MoveOrigin.Pasted(),
+            record.Comments.Select(MoveComment.Read),
             GameResult.FromPgn(record.Result),
             GameChange.Loaded,
             GameTags.Read(record.Headers));
@@ -374,12 +381,12 @@ sealed class ChessGame : IDisposable
     GameTags FreshTags() => GameTags.Fresh(_players, _time.GetLocalNow());
 
     [MemberNotNull(nameof(_game), nameof(_initial), nameof(_plies))]
-    void Reset(Game game, Position initial, MoveOrigin loaded, GameResult? declared, GameChange change, GameTags? written = null)
+    void Reset(Game game, Position initial, IEnumerable<MoveOrigin> origins, GameResult? declared, GameChange change, GameTags? written = null)
     {
         _game = game;
         _initial = initial;
         _played.Clear();
-        _played.AddRange(game.GetMoveHistory().Select(_ => new Played(loaded, Spent: null)));
+        _played.AddRange(origins.Select(origin => new Played(origin, Spent: null)));
         Commit(declared, change, _time.GetTimestamp(), written);
     }
 

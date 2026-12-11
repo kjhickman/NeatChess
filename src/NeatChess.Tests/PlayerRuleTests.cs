@@ -150,7 +150,7 @@ public class PlayerRuleTests
     {
         var game = Seated(PersonAsWhite, OneMoveEach);
 
-        (MoveOrigin?, TimeSpan?)[] pasted = [(null, null), (new MoveOrigin.Pasted(), null), (new MoveOrigin.Pasted(), null)];
+        (MoveOrigin?, TimeSpan?)[] pasted = [(null, null), (new MoveOrigin.Pasted(Comment: null), null), (new MoveOrigin.Pasted(Comment: null), null)];
         await Assert.That(game.Plies.ToArray().Select(ply => (ply.Origin, ply.Spent))).IsEquivalentTo(pasted, CollectionOrdering.Matching);
     }
 

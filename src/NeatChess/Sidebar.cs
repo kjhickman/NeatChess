@@ -117,7 +117,7 @@ sealed class Sidebar : Border
         Grid.SetRow(_whiteThinking, whiteOnTop ? 0 : 2);
         Grid.SetRow(_blackThinking, whiteOnTop ? 2 : 0);
         _thinking.IsVisible = _viewer.HasEngine;
-        _evaluation.IsVisible = _viewer.HasEngine;
+        _evaluation.IsVisible = _viewer.HasEngine || !_viewer.Evaluations.IsEmpty;
         ShowThinking();
 
         var reason = _viewer.DrawClaimReason;
