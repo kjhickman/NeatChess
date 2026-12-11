@@ -22,7 +22,7 @@ sealed class GameViewer : IDisposable
     static readonly TimeSpan TenSeconds = TimeSpan.FromSeconds(10);
     static readonly TimeSpan Hour = TimeSpan.FromHours(1);
 
-    readonly FrameGate _thinkingGate;
+    readonly FrameGate? _thinkingGate;
     int? _pinned;
     bool _resultDismissed;
     bool _showsBestMoves = true;
@@ -38,16 +38,28 @@ sealed class GameViewer : IDisposable
     /// thinking on their own threads, and the viewer reads it on the UI thread at most once a frame.
     /// </param>
     public GameViewer(IReadOnlyChessGame game, EngineSeats seats, Action<Action<TimeSpan>> nextFrame)
+        : this(game, seats)
     {
-        Game = game;
-        Seats = seats;
         _thinkingGate = new FrameGate(nextFrame, OnThinkingChanged);
-        game.Changed += OnGameChanged;
-        game.ClockTicked += OnClockTicked;
-        seats.Changed += Publish;
         seats.ThinkingChangedOnReadingThread += _thinkingGate.Request;
         ReadThinking();
     }
+
+    GameViewer(IReadOnlyChessGame game, EngineSeats seats)
+    {
+        Game = game;
+        Seats = seats;
+        game.Changed += OnGameChanged;
+        game.ClockTicked += OnClockTicked;
+        seats.Changed += Publish;
+    }
+
+    /// <summary>
+    /// A viewer that never reads the engines' thinking, for a view too small to show it, such as a <see cref="GameTile"/>. It gives
+    /// no <see cref="Thinking"/> and no <see cref="BestMove"/>, and never raises <see cref="ThinkingChanged"/>, so a view of it
+    /// changes only when the game, its seats, or the viewer does.
+    /// </summary>
+    public static GameViewer WithoutThinking(IReadOnlyChessGame game, EngineSeats seats) => new(game, seats);
 
     public IReadOnlyChessGame Game { get; }
 
@@ -114,13 +126,13 @@ sealed class GameViewer : IDisposable
 
     public bool HasEngine => Game.Players[PlayerColor.White] is EnginePlayer || Game.Players[PlayerColor.Black] is EnginePlayer;
 
-    internal int ThinkingUpdates => _thinkingGate.Updates;
+    internal int ThinkingUpdates => _thinkingGate?.Updates ?? 0;
 
     /// <summary>
-    /// What the thinking panel says about the engine that plays <paramref name="side"/>, or null when a person does. It is the
-    /// engine's latest report, and its variation starts from the game's last position, even while the board shows an earlier
-    /// move. It is <see cref="ThinkingText.Nothing"/> before the engine reports, and after a change such as Take Back leaves the
-    /// position the engine thought about out of the game.
+    /// What the thinking panel says about the engine that plays <paramref name="side"/>, or null when a person does or the viewer
+    /// was built <see cref="WithoutThinking"/>. It is the engine's latest report, and its variation starts from the game's last
+    /// position, even while the board shows an earlier move. It is <see cref="ThinkingText.Nothing"/> before the engine reports,
+    /// and after a change such as Take Back leaves the position the engine thought about out of the game.
     /// </summary>
     public ThinkingText? Thinking(PlayerColor side) => side == PlayerColor.White ? _whiteThinking : _blackThinking;
 
@@ -131,7 +143,8 @@ sealed class GameViewer : IDisposable
     /// line its thinking panel shows, on the game's last position. For the engine to move, that is its best move. For the engine
     /// that waits, it is the reply it expects from the other engine. Null when a person is to move, so no arrow points at a
     /// person's move. Null too when the engine has no line from that position, when a person plays that side, when the game is
-    /// over, while the board shows an earlier move, and when <see cref="ShowsBestMoves"/> is off.
+    /// over, while the board shows an earlier move, when <see cref="ShowsBestMoves"/> is off, and from a viewer built
+    /// <see cref="WithoutThinking"/>.
     /// </summary>
     public Move? BestMove(PlayerColor engine) =>
         !_showsBestMoves || IsReviewing ? null : engine == PlayerColor.White ? _whiteNext : _blackNext;
@@ -190,8 +203,11 @@ sealed class GameViewer : IDisposable
         Game.Changed -= OnGameChanged;
         Game.ClockTicked -= OnClockTicked;
         Seats.Changed -= Publish;
-        Seats.ThinkingChangedOnReadingThread -= _thinkingGate.Request;
-        _thinkingGate.Stop();
+        if (_thinkingGate is { } gate)
+        {
+            Seats.ThinkingChangedOnReadingThread -= gate.Request;
+            gate.Stop();
+        }
     }
 
     public void ToggleBestMoves()
@@ -314,6 +330,11 @@ sealed class GameViewer : IDisposable
 
     void ReadThinking()
     {
+        if (_thinkingGate is null)
+        {
+            return;
+        }
+
         (_whiteThinking, var whiteNext) = ReadThinking(PlayerColor.White);
         (_blackThinking, var blackNext) = ReadThinking(PlayerColor.Black);
         var anEngineIsToMove = !Game.IsOver && Game.Players[Game.SideToMove] is EnginePlayer;

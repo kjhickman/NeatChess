@@ -17,7 +17,8 @@ sealed class Board : Control
     public const double UnitsPerSide = Cell * 8;
 
     const int Cell = 64;
-    const double Inset = 32;
+    const double FullInset = 32;
+    const double CompactInset = 2;
     const double CornerExtent = 20;
     const double GhostOpacity = 0.3;
     const double TargetDotRadius = Cell * 0.15;
@@ -41,6 +42,12 @@ sealed class Board : Control
 
     public static readonly StyledProperty<Color> AccentProperty =
         AvaloniaProperty.Register<Board, Color>(nameof(Accent), Color.FromRgb(0x00, 0x7A, 0xFF));
+
+    /// <summary>
+    /// Whether the board is drawn small, as in a grid of games: a small inset, no shadow, and no coordinate labels. Views don't set
+    /// it. They add the <see cref="NeatTheme.Thumbnail"/> class, whose style sets it, so a theme restyles every small board in one place.
+    /// </summary>
+    public static readonly StyledProperty<bool> CompactProperty = AvaloniaProperty.Register<Board, bool>(nameof(Compact));
 
     static readonly ImmutableSolidColorBrush LightSquare = new(Color.FromRgb(0xE4, 0xEA, 0xF1));
     static readonly ImmutableSolidColorBrush DarkSquare = new(Color.FromRgb(0x8D, 0xA2, 0xBA));
@@ -87,7 +94,7 @@ sealed class Board : Control
     IImmutableBrush _queenTint;
     Popover _popover;
 
-    static Board() => AffectsRender<Board>(AccentProperty);
+    static Board() => AffectsRender<Board>(AccentProperty, CompactProperty);
 
     /// <param name="desk">Where the board takes a person's turn. Without one, the board shows the game and takes no input.</param>
     public Board(GameViewer viewer, GameDesk? desk = null)
@@ -112,6 +119,12 @@ sealed class Board : Control
         set => SetValue(AccentProperty, value);
     }
 
+    public bool Compact
+    {
+        get => GetValue(CompactProperty);
+        set => SetValue(CompactProperty, value);
+    }
+
     internal int Renders { get; private set; }
 
     public Rect SquaresBounds
@@ -119,7 +132,8 @@ sealed class Board : Control
         get
         {
             var scaling = TopLevel.GetTopLevel(this)?.RenderScaling ?? 1;
-            var fit = Math.Max(0, Math.Min(Bounds.Width, Bounds.Height) - 2 * Inset);
+            var inset = Compact ? CompactInset : FullInset;
+            var fit = Math.Max(0, Math.Min(Bounds.Width, Bounds.Height) - 2 * inset);
             var pixelsPerSquare = Math.Floor(fit * scaling / 8);
             var side = pixelsPerSquare * 8 / scaling;
             return new Rect(SnapToDevicePixels((Bounds.Width - side) / 2), SnapToDevicePixels((Bounds.Height - side) / 2), side, side);
@@ -142,9 +156,13 @@ sealed class Board : Control
     public override void Render(DrawingContext context)
     {
         Renders++;
+        var compact = Compact;
         context.FillRectangle(Brushes.Transparent, new Rect(Bounds.Size));
         using var boardTransform = context.PushTransform(BoardTransform());
-        context.DrawImage(BoardShadow, new Rect(-ShadowReach, -ShadowReach, UnitsPerSide + 2 * ShadowReach, UnitsPerSide + 2 * ShadowReach));
+        if (!compact)
+        {
+            context.DrawImage(BoardShadow, new Rect(-ShadowReach, -ShadowReach, UnitsPerSide + 2 * ShadowReach, UnitsPerSide + 2 * ShadowReach));
+        }
 
         var shown = _viewer.Shown;
         var lifted = _interaction.Lifted;
@@ -173,7 +191,11 @@ sealed class Board : Control
             }
 
             DrawTargets(context, shown.Position, lifted == Square.None ? Square.None : SquareAt(pointer));
-            DrawLabels(context);
+            if (!compact)
+            {
+                DrawLabels(context);
+            }
+
             DrawPieces(context, shown.Position, lifted);
             DrawArrows(context, whiteToMove: shown.Position.WhiteToMove);
 
