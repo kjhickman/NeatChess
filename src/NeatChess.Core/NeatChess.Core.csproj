@@ -8,7 +8,7 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="ChessLite" Version="1.0.0-alpha.18" />
+    <PackageReference Include="ChessLite" Version="1.0.0-alpha.19" />
     <InternalsVisibleTo Include="NeatChess" />
     <InternalsVisibleTo Include="NeatChess.Tests" />
   </ItemGroup>
