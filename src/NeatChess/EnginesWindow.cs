@@ -334,7 +334,7 @@ sealed class OptionTable : Grid
                 return (choices, entry => choices.SelectedItem = entry.ValueOf(combo));
             }
 
-            case TextOption text:
+            case StringOption text:
             {
                 var box = new TextBox();
                 box.LostFocus += (_, _) => Set(text, box.Text ?? "");
