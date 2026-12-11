@@ -283,8 +283,14 @@ public class TournamentTabTests
             await Assert.That(notice).StartsWith("Victim quit").And.EndsWith(" in game 1 and lost it.");
             await Assert.That(tab.Run.End).IsEqualTo(new TournamentEnd.Completed());
             await Assert.That(board.Status).IsEqualTo("Finished · 3 games");
-            await Assert.That(board.Standings.Select(row => (row.Name, row.Points, row.Detail.Split(" · ")[0])))
-                .IsEquivalentTo([("Steady", "1.5", "2 games"), ("Even", "1.5", "2 games"), ("Victim", "0", "2 games")], CollectionOrdering.Matching);
+            await Assert.That(board.Standings.Select(row => (row.Name, row.Points, row.Detail)))
+                .IsEquivalentTo(
+                    [
+                        ("Steady", "1.5", "2 games · 75.0% · Elo +191 ± ∞"),
+                        ("Even", "1.5", "2 games · 75.0% · Elo +191 ± ∞"),
+                        ("Victim", "0", "2 games · 0.0% · Elo —"),
+                    ],
+                    CollectionOrdering.Matching);
             await Assert.That(ReadBack(PgnIn(folder)).Length).IsEqualTo(3);
             await Assert.That(journals.AnyRunning || victims.AnyRunning).IsFalse();
         }
