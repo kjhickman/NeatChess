@@ -4,20 +4,34 @@ A cross-platform desktop chess GUI. People and UCI engines play games against ea
 
 ## Map
 
-`NeatChess.slnx` builds four projects in `src/`.
+```
+src/
+├── NeatChess.Core/         # The game without a UI: no Avalonia reference, no text the user reads
+│   ├── Games/              # ChessGame (moves, clocks, result, players) and EngineSeats (plays its engine sides)
+│   ├── Engines/            # UCI engine processes, the UCI parser, and the saved engine list
+│   ├── Openings/           # How a game opens: positions, opening suites, and Polyglot books
+│   ├── Pgn/                # PGN files, tags, and move comments
+│   ├── Tournaments/        # Tournament plans, formats, schedule, standings, and the run that plays them
+│   └── Settings/           # The saved settings file
+├── NeatChess/              # The Avalonia app
+│   ├── Window/             # The window, its tabs, the tab strip, and the home tab
+│   ├── Commands/           # Every user action, and the menus, keys, and palette that run them
+│   ├── Games/              # A game tab: GameViewer (what its views read and say) and GameDesk (the user's control)
+│   ├── Board/              # Draws the board and the pieces; PieceArt.cs is generated, never edit it
+│   ├── NewGame/            # The New Game dialog and its model
+│   ├── Tournaments/        # A tournament tab and the New Tournament dialog
+│   ├── Settings/           # The Settings dialog and its Engines page
+│   ├── Editors/            # Clock, tuning, opening, and adjudication editors the two setup dialogs share
+│   ├── Dialogs/            # The confirmation dialog, the file pickers, and the paged dialog layout
+│   ├── Theme/              # NeatTheme and the icons
+│   └── pieces/cburnett/    # The SVGs tools/GeneratePieces.cs turns into PieceArt.cs
+├── NeatChess.Tests/        # TUnit tests, in folders named for the area they test
+│   ├── Drivers/            # BoardWindow, the dialog drivers, and the fakes the tests use
+│   └── TestData/           # The Syzygy test table
+└── NeatChess.FakeEngine/   # A scripted UCI engine that only the tests run
+```
 
-- `NeatChess.Core` is the game without a UI. It has no Avalonia reference and holds no text the user reads.
-  - `Games/` holds `ChessGame`, which owns a game's moves, clocks, result, and players, and `EngineSeats`, which plays its engine sides.
-  - `Engines/` runs UCI engine processes. `Openings/` reads opening suites and Polyglot books. `Pgn/` reads and writes PGN files and tags. `Tournaments/` schedules and plays engine tournaments. `Settings/` is the saved settings file.
-- `NeatChess` is the Avalonia app.
-  - `Window/` is the window, its tabs, and the tab strip. `Commands/` is every user action and the menus, keys, and palette that run them.
-  - `Games/` is a game tab. `GameViewer` is the model its views read and holds every sentence they show about the game. `GameDesk` is the user's control of the game and its file.
-  - `Board/` draws the board and the pieces. `Board/PieceArt.cs` is generated, so never edit it.
-  - `Tournaments/` is a tournament tab and the New Tournament dialog. `NewGame/` and `Settings/` are those dialogs and their models. `Editors/` holds the clock, tuning, opening, and adjudication editors that New Game and New Tournament share.
-  - `Dialogs/` holds the confirmation dialog, the file pickers, and the paged dialog layout. `Theme/` holds `NeatTheme` and the icons.
-- `NeatChess.Tests` holds TUnit tests, in folders named for the area they test, such as `Games/`, `Engines/`, and `Performance/`. `Drivers/` holds the drivers and fakes the tests use, and `TestData/` holds the Syzygy test table.
-- `NeatChess.FakeEngine` is a scripted UCI engine that only the tests run.
-- `NOTICE` holds the third-party notices for the piece art and the icons, and ships with every publish.
+`NeatChess.slnx` at the root builds every project. `NOTICE` holds the third-party notices for the piece art and the icons, and ships with every publish.
 
 ## Rules the code relies on
 
