@@ -195,6 +195,9 @@ static class Commands
             Always, (_, _) => Task.CompletedTask, inPalette: false),
     ];
 
+    /// <summary>The commands that open something new in a tab of its own, which the title bar's New button lists, in its order.</summary>
+    public static readonly Command[] Creators = [NewGame, NewTournament];
+
     static Command OnFocus(string title, Shortcut shortcut, Icon? icon, MenuSection menu,
         Func<GameViewer, bool> canRun, Func<CommandContext, GameViewer, Task> run, Func<GameViewer, bool>? isOn = null) =>
         new Command<GameViewer>(title, shortcut, icon, menu, tab => tab.Focus, canRun, run, isOn);
@@ -352,8 +355,8 @@ static class Commands
 /// Binds every command in <see cref="Commands.All"/> once to the window. Each bound command reads the active tab of the window's
 /// <see cref="TabList"/> whenever a surface asks, and every surface follows it on each <see cref="TabList.Changed"/>: the menus
 /// and buttons grey what can't run there, the palette lists what can, and the key handler runs the first command whose key matches
-/// and that reaches it. One table of menus lays out both the native
-/// menu bar and the title bar's menu behind <see cref="MenuButton"/>, so the two always list the same commands.
+/// and that reaches it. One table of menus lays out both the native menu bar and the title bar's menu behind
+/// <see cref="MenuButton"/>, so the two always list the same commands. <see cref="NewButton"/> lists <see cref="Commands.Creators"/>.
 /// </summary>
 /// <remarks>
 /// Nothing here reads the active tab while it is built, because the window's home tab is built with these commands and joins the
@@ -391,9 +394,8 @@ sealed class CommandSet
         _bound = Array.ConvertAll(Commands.All, command => new Bound(this, command));
         Palette = new CommandPalette(_bound);
         _context = new CommandContext(window, tabs, engines, settings, random, Palette, files, confirmations);
-        MenuButton = new Button { Content = Icons.Create(Icon.Menu), Flyout = Menu() };
-        AutomationProperties.SetName(MenuButton, "Menu");
-        ToolTip.SetTip(MenuButton, "Menu");
+        MenuButton = FlyoutButton(Icon.Menu, "Menu", Menu());
+        NewButton = FlyoutButton(Icon.Plus, "New", Creators());
 
         tabs.Changed += ShowCheckMarks;
         window.AddHandler(InputElement.KeyDownEvent, OnKeyDown, RoutingStrategies.Tunnel);
@@ -401,6 +403,9 @@ sealed class CommandSet
 
     /// <summary>The button that opens the title bar's menu: a submenu for each menu of the native menu bar, with the same items.</summary>
     public Button MenuButton { get; }
+
+    /// <summary>The button after the tabs that lists <see cref="Commands.Creators"/>, each with its key.</summary>
+    public Button NewButton { get; }
 
     public CommandPalette Palette { get; }
 
@@ -468,6 +473,14 @@ sealed class CommandSet
         return button;
     }
 
+    static Button FlyoutButton(Icon icon, string name, MenuFlyout flyout)
+    {
+        var button = new Button { Content = Icons.Create(icon), Flyout = flyout };
+        AutomationProperties.SetName(button, name);
+        ToolTip.SetTip(button, name);
+        return button;
+    }
+
     MenuFlyout Menu()
     {
         var flyout = new MenuFlyout { Placement = PlacementMode.BottomEdgeAlignedLeft };
@@ -483,14 +496,7 @@ sealed class CommandSet
 
                 foreach (var bound in section)
                 {
-                    var item = new MenuItem { Header = bound.Command.Title, Command = bound, InputGesture = bound.Gesture };
-                    if (bound.Command.Toggles)
-                    {
-                        item.ToggleType = MenuItemToggleType.CheckBox;
-                        ShowCheckMark(bound, on => item.IsChecked = on);
-                    }
-
-                    menu.Items.Add(item);
+                    menu.Items.Add(Item(bound));
                 }
             }
 
@@ -498,6 +504,29 @@ sealed class CommandSet
         }
 
         return flyout;
+    }
+
+    MenuFlyout Creators()
+    {
+        var flyout = new MenuFlyout { Placement = PlacementMode.BottomEdgeAlignedLeft };
+        foreach (var command in Commands.Creators)
+        {
+            flyout.Items.Add(Item(Find(command)));
+        }
+
+        return flyout;
+    }
+
+    MenuItem Item(Bound bound)
+    {
+        var item = new MenuItem { Header = bound.Command.Title, Command = bound, InputGesture = bound.Gesture };
+        if (bound.Command.Toggles)
+        {
+            item.ToggleType = MenuItemToggleType.CheckBox;
+            ShowCheckMark(bound, on => item.IsChecked = on);
+        }
+
+        return item;
     }
 
     void ShowCheckMark(Bound bound, Action<bool> show) => _checkMarks.Add(() => show(bound.IsOn));
@@ -518,7 +547,7 @@ sealed class CommandSet
 
     void OnKeyDown(object? sender, KeyEventArgs e)
     {
-        if (MenuButton.Flyout?.IsOpen == true)
+        if (MenuButton.Flyout?.IsOpen == true || NewButton.Flyout?.IsOpen == true)
         {
             return;
         }

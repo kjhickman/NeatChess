@@ -453,6 +453,25 @@ sealed class BoardWindow : IDisposable
     /// <summary>Gives the keyboard focus to the title bar's button named <paramref name="name"/>, such as "Settings…".</summary>
     public void FocusTitleBar(string name) => Settle(() => TitleBarButton(name).Focus(NavigationMethod.Tab));
 
+    /// <summary>Where the title bar's button named <paramref name="name"/>, such as "New", lies in the window.</summary>
+    public Rect TitleBarBounds(string name) => InWindow(TitleBarButton(name));
+
+    public double WindowWidth => _window.ClientSize.Width;
+
+    /// <summary>Each item the title bar's New button lists, in order.</summary>
+    public string[] NewMenu => [.. NewItems.Select(item => item.Header as string ?? "")];
+
+    public KeyGesture? NewMenuShortcut(string item) => NewItem(item).InputGesture;
+
+    public bool NewMenuOpen => TitleBarButton("New").Flyout?.IsOpen == true;
+
+    /// <summary>Clicks the title bar's New button, then <paramref name="item"/> in the list it opens.</summary>
+    public void ChooseNew(string item)
+    {
+        ClickTitleBar("New");
+        ClickAt(NewItem(item));
+    }
+
     public void Choose(string item) => ClickAt(OpenMenu(item));
 
     public bool CanChoose(string item)
@@ -550,6 +569,10 @@ sealed class BoardWindow : IDisposable
                 && AutomationProperties.GetName(button) == name
                 && !button.GetVisualAncestors().Contains(bar));
     }
+
+    IEnumerable<MenuItem> NewItems => ((MenuFlyout)TitleBarButton("New").Flyout!).Items.OfType<MenuItem>();
+
+    MenuItem NewItem(string item) => NewItems.Single(menuItem => Equals(menuItem.Header, item));
 
     IEnumerable<MenuItem> Submenus => ((MenuFlyout)TitleBarButton("Menu").Flyout!).Items.OfType<MenuItem>();
 

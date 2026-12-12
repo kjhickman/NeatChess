@@ -8,11 +8,14 @@ using Avalonia.Media;
 using Avalonia.Threading;
 
 /// <summary>
-/// The app's window: the title bar with the menu, Settings, and the <see cref="TabStrip"/>, the active tab's content under it,
-/// the toast, and the command palette over everything. It shows whatever its <see cref="TabList"/>'s active tab is. It opens on
-/// its <see cref="HomeTab"/> with no other tab, and shows it again whenever the last tab closes.
+/// The app's window: the title bar with the menu, Settings, the <see cref="TabStrip"/>, and the New button right after the strip's
+/// last tab, the active tab's content under it, the toast, and the command palette over everything. It shows whatever its
+/// <see cref="TabList"/>'s active tab is. It opens on its <see cref="HomeTab"/> with no other tab, and shows it again whenever the
+/// last tab closes.
 /// </summary>
 /// <remarks>
+/// The strip and the New button share the title bar's room but a drag room at its right. The button sits right after the strip,
+/// which is as wide as its tabs while they fit, so the button follows the last tab, and stays at the strip's end once it scrolls.
 /// The toast shows each notice the active tab gives once, when that tab raises the change that first gives it, so a tab that
 /// changes often never brings an old notice back. A null notice hides it, and so does a switch to another tab, so one tab's notice
 /// never shows over another. <see cref="Say"/> shows a notice no tab gives, such as why a file opened no game.
@@ -185,12 +188,15 @@ sealed class ChessWindow : Window
         var menu = InTitleBar(commands.MenuButton);
         menu.Bind(IsVisibleProperty, this.GetObservable(NativeMenu.IsNativeMenuExportedProperty, exported => !exported));
         var settings = InTitleBar(commands.IconButton(Commands.Settings));
-        var strip = new TabStrip(Tabs, commands.Close) { HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(6, 0, DragRoom, 0) };
+        var create = InTitleBar(commands.NewButton);
+        var tabs = new DockPanel { HorizontalAlignment = HorizontalAlignment.Left, HorizontalSpacing = 4, Margin = new Thickness(6, 0, DragRoom, 0) };
+        DockPanel.SetDock(create, Dock.Right);
+        tabs.Children.AddRange([create, new TabStrip(Tabs, commands.Close)]);
 
         var row = new DockPanel { HorizontalSpacing = 2, VerticalAlignment = VerticalAlignment.Center };
         DockPanel.SetDock(menu, Dock.Left);
         DockPanel.SetDock(settings, Dock.Left);
-        row.Children.AddRange([menu, settings, strip]);
+        row.Children.AddRange([menu, settings, tabs]);
         var bar = new Border { Name = "TitleBar", Classes = { NeatTheme.TitleBar }, Background = Brushes.Transparent, Padding = inset, Child = row };
         WindowDecorationProperties.SetElementRole(bar, WindowDecorationsElementRole.TitleBar);
         return bar;
