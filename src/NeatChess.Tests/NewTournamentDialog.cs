@@ -2,8 +2,10 @@ using System.Globalization;
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
 using Avalonia.Input;
+using Avalonia.LogicalTree;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 
@@ -11,7 +13,8 @@ namespace NeatChess.Tests;
 
 /// <summary>
 /// Drives the New Tournament dialog the way <see cref="NewGameDialog"/> drives New Game: it finds each control by its accessible
-/// name, scrolls it into view, and clicks it or types into it.
+/// name on whichever page holds it, goes to that page and scrolls the control into view, and clicks it or types into it. It reads
+/// a check box, a picker, or a problem without leaving the page it is on.
 /// </summary>
 sealed class NewTournamentDialog
 {
@@ -29,7 +32,22 @@ sealed class NewTournamentDialog
 
     public bool IsOpen => _window.IsVisible;
 
-    public bool CanStart => Named<Button>("Start").IsEffectivelyEnabled;
+    public bool CanStart => Find<Button>("Start").IsEffectivelyEnabled;
+
+    /// <summary>The title of each page in the nav, top to bottom.</summary>
+    public string[] Pages => [.. Links.Select(link => AutomationProperties.GetName(link) ?? "")];
+
+    /// <summary>The title of the page the dialog shows.</summary>
+    public string Page => AutomationProperties.GetName(Links.Single(link => link.IsChecked == true)) ?? "";
+
+    /// <summary>The problem the footer names after the title of its page, or null while nothing keeps Start off.</summary>
+    public string? Blocker => Find<Button>("Blocker") is { IsVisible: true } blocker ? AutomationProperties.GetName(blocker) : null;
+
+    public Size Size => _window.ClientSize;
+
+    /// <summary>Whether the page the dialog shows fits it whole, so it has nothing to scroll.</summary>
+    public bool PageFits => ShownPage.GetLogicalChildren().OfType<ScrollViewer>().Single() is var scroller
+        && scroller.Extent.Height <= scroller.Viewport.Height;
 
     public string? EntrantsProblem => Problem("EntrantsProblem");
 
@@ -47,7 +65,7 @@ sealed class NewTournamentDialog
     /// <summary>The engines whose check boxes are ticked, top to bottom.</summary>
     public string[] Playing => [.. EngineBoxes.Where(box => box.IsChecked == true).Select(box => AutomationProperties.GetName(box) ?? "")];
 
-    public string? Format => Named<ComboBox>(TournamentSetup.FormatLabel).SelectedItem as string;
+    public string? Format => Find<ComboBox>(TournamentSetup.FormatLabel).SelectedItem as string;
 
     public string[] Formats => Offered(Named<ComboBox>(TournamentSetup.FormatLabel));
 
@@ -72,9 +90,19 @@ sealed class NewTournamentDialog
         return this;
     }
 
-    public bool IsChecked(string name) => Named<CheckBox>(name).IsChecked == true;
+    public bool IsChecked(string name) => Find<CheckBox>(name).IsChecked == true;
 
-    public bool IsEnabled(string name) => Named<Control>(name).IsEffectivelyEnabled;
+    public bool IsEnabled(string name) => Find<Control>(name).IsEffectivelyEnabled;
+
+    /// <summary>Goes to the page titled <paramref name="page"/> by clicking its link in the nav.</summary>
+    public NewTournamentDialog Go(string page)
+    {
+        ClickAt(Links.Single(link => AutomationProperties.GetName(link) == page));
+        return this;
+    }
+
+    /// <summary>Clicks the problem the footer names, which goes to its page.</summary>
+    public void ClickBlocker() => ClickAt(Find<Button>("Blocker"));
 
     public NewTournamentDialog MoveUp(string engine) => Click($"Move {engine} up");
 
@@ -90,7 +118,7 @@ sealed class NewTournamentDialog
     public NewTournamentDialog PickFormat(string format) => Pick(Named<ComboBox>(TournamentSetup.FormatLabel), format);
 
     /// <summary>The kind shown by the time editor.</summary>
-    public string? TimeKind => Named<ComboBox>("Time").SelectedItem as string;
+    public string? TimeKind => Find<ComboBox>("Time").SelectedItem as string;
 
     public string[] TimeKinds => Offered(Named<ComboBox>("Time"));
 
@@ -133,7 +161,7 @@ sealed class NewTournamentDialog
 
     public string? Placeholder(string field) => FieldBox(field).PlaceholderText;
 
-    /// <summary>Whether the control a user knows by <paramref name="name"/> is shown, scrolled into view or not.</summary>
+    /// <summary>Whether the control a user knows by <paramref name="name"/> is shown on the page the dialog shows, scrolled into view or not.</summary>
     public bool Shows(string name) =>
         _window.GetVisualDescendants().OfType<Control>().Any(control => AutomationProperties.GetName(control) == name && control.IsEffectivelyVisible);
 
@@ -141,18 +169,25 @@ sealed class NewTournamentDialog
     public bool FitsTheScreen => _window.Screens.ScreenFromWindow(_window) is { } screen
         && _window.ClientSize.Height <= screen.WorkingArea.Height / screen.Scaling;
 
-    /// <summary>Whether the control a user knows by <paramref name="name"/> lies wholly inside the dialog's visible area.</summary>
+    /// <summary>
+    /// Whether the control a user knows by <paramref name="name"/> lies wholly inside the dialog's visible area, on the page the
+    /// dialog shows.
+    /// </summary>
     public bool InView(string name)
     {
-        var control = Named<Control>(name);
-        var form = Named<ScrollViewer>("Form");
-        Visual within = control.GetVisualAncestors().Contains(form) ? form : _window;
+        var control = Find<Control>(name);
+        if (!control.IsEffectivelyVisible)
+        {
+            return false;
+        }
+
+        Visual within = control.GetVisualAncestors().OfType<ScrollViewer>().FirstOrDefault() ?? (Visual)_window;
         return control.TranslatePoint(default, within) is { } origin && new Rect(within.Bounds.Size).Contains(new Rect(origin, control.Bounds.Size));
     }
 
-    public void Start() => ClickAt(Named<Button>("Start"));
+    public void Start() => ClickAt(Find<Button>("Start"));
 
-    public void Cancel() => ClickAt(Named<Button>("Cancel"));
+    public void Cancel() => ClickAt(Find<Button>("Cancel"));
 
     public void Press(Key key, KeyModifiers modifiers = KeyModifiers.None)
     {
@@ -164,9 +199,16 @@ sealed class NewTournamentDialog
         }
     }
 
-    IEnumerable<CheckBox> EngineBoxes => Named<Grid>("Entrants").Children.OfType<CheckBox>().OrderBy(Grid.GetRow);
+    IEnumerable<CheckBox> EngineBoxes => Find<Grid>("Entrants").Children.OfType<CheckBox>().OrderBy(Grid.GetRow);
 
-    string? Problem(string name) => Named<TextBlock>(name) is { IsEffectivelyVisible: true } problem ? problem.Text : null;
+    IEnumerable<ToggleButton> Links => Find<Control>("Pages").GetLogicalDescendants().OfType<ToggleButton>();
+
+    Panel PageContent => Find<Panel>("PageContent");
+
+    Control ShownPage => PageContent.Children.Single(page => page.IsVisible);
+
+    /// <summary>A problem as its page shows it, whichever page the dialog shows.</summary>
+    string? Problem(string name) => Find<TextBlock>(name) is { IsVisible: true } problem ? problem.Text : null;
 
     TextBox FieldBox(string field) =>
         Named<Control>(field) as TextBox ?? Named<Control>(field).GetVisualDescendants().OfType<TextBox>().First();
@@ -205,11 +247,30 @@ sealed class NewTournamentDialog
     static IEnumerable<ComboBoxItem> Items(ComboBox picker) =>
         picker.GetRealizedContainers().OfType<ComboBoxItem>().Where(item => item.IsEffectivelyVisible);
 
-    T Named<T>(string name) where T : Control =>
-        _window.GetVisualDescendants().OfType<T>().Single(control => control.Name == name || AutomationProperties.GetName(control) == name);
+    /// <summary>The control named <paramref name="name"/> on any page, on the page that holds it.</summary>
+    T Named<T>(string name) where T : Control
+    {
+        var control = Find<T>(name);
+        Reveal(control);
+        return control;
+    }
+
+    /// <summary>The control named <paramref name="name"/> on any page, without going to its page.</summary>
+    T Find<T>(string name) where T : Control =>
+        _window.GetLogicalDescendants().OfType<T>().Single(control => control.Name == name || AutomationProperties.GetName(control) == name);
+
+    /// <summary>Goes to the page that holds <paramref name="control"/> when the dialog shows another, as a user clicks its link.</summary>
+    void Reveal(Control control)
+    {
+        if (control.GetLogicalAncestors().OfType<Control>().FirstOrDefault(page => page.GetLogicalParent() == PageContent) is { IsVisible: false } page)
+        {
+            ClickAt(Links.ElementAt(PageContent.Children.IndexOf(page)));
+        }
+    }
 
     void ClickAt(Control control)
     {
+        Reveal(control);
         Settle(() => control.BringIntoView());
         var center = control.TranslatePoint(new Rect(control.Bounds.Size).Center, _window)
             ?? throw new InvalidOperationException($"{control} is not in the dialog.");

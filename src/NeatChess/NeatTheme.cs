@@ -75,6 +75,7 @@ static class NeatTheme
     public const string PageLink = "page-link";
     public const string PageTitle = "page-title";
     public const string DialogFooter = "dialog-footer";
+    public const string ProblemLink = "problem-link";
 
     public const double TitleBarHeight = 44;
     public const double HeaderHeight = 48;
@@ -522,6 +523,24 @@ static class NeatTheme
         Style(x => x.OfType<TextBlock>().Class(Caption), (TextBlock.FontSizeProperty, 11.5), (TextBlock.ForegroundProperty, Dynamic(SecondaryText))),
         Style(x => x.OfType<TextBlock>().Class(Emphasis), (TextBlock.FontSizeProperty, 12.5), (TextBlock.FontWeightProperty, FontWeight.SemiBold)),
         Style(x => x.OfType<TextBlock>().Class(Problem), (TextBlock.FontSizeProperty, 12.5), (TextBlock.ForegroundProperty, Dynamic(ProblemText))),
+        Style(
+            x => x.OfType<Button>().Class(ProblemLink),
+            [
+                .. Quiet,
+                (TemplatedControl.PaddingProperty, new Thickness(0)),
+                (TemplatedControl.FontSizeProperty, 12.5),
+                (TemplatedControl.ForegroundProperty, Dynamic(ProblemText)),
+                (ContentControl.HorizontalContentAlignmentProperty, HorizontalAlignment.Left),
+            ]),
+        Style(
+            x => Selectors.Or(
+                x.OfType<Button>().Class(ProblemLink).Class(":pointerover").Template().OfType<ContentPresenter>().Name("PART_ContentPresenter"),
+                x.OfType<Button>().Class(ProblemLink).Class(":pressed").Template().OfType<ContentPresenter>().Name("PART_ContentPresenter")),
+            (ContentPresenter.BackgroundProperty, Brushes.Transparent),
+            (ContentPresenter.ForegroundProperty, Dynamic(ProblemText))),
+        Style(
+            x => x.OfType<Button>().Class(ProblemLink).Class(":pointerover").Descendant().OfType<TextBlock>(),
+            (TextBlock.TextDecorationsProperty, TextDecorations.Underline)),
         Style(
             x => x.OfType<TextBlock>().Class(Cell),
             (TextBlock.FontSizeProperty, 12.5),

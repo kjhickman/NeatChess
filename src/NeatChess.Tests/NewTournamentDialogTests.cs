@@ -53,6 +53,73 @@ public class NewTournamentDialogTests
     }
 
     [Test]
+    public async Task Open_ListsItsSixPages_OnEngines_AndEachFitsAtSevenSixtyByFiveTwenty()
+    {
+        using var folder = new TestFolder();
+        var engines = Engines(folder, "Stockfish", "Komodo", "Ethereal");
+        using var board = BoardWindow.Open(engines);
+        var dialog = Open(board, engines);
+        var first = dialog.Page;
+
+        var scrolling = dialog.Pages.Where(page => !dialog.Go(page).PageFits).ToArray();
+
+        using (Assert.Multiple())
+        {
+            await Assert.That(dialog.Pages).IsEquivalentTo(["Engines", "Format", "Time", "Opening", "Adjudication", "Output"], CollectionOrdering.Matching);
+            await Assert.That(first).IsEqualTo("Engines");
+            await Assert.That(dialog.Size).IsEqualTo(new Avalonia.Size(760, 520));
+            await Assert.That(scrolling).IsEmpty();
+        }
+    }
+
+    [Test]
+    public async Task Blocker_NamesTheFirstProblemAfterItsPage_AndAClickGoesThere()
+    {
+        using var folder = new TestFolder();
+        var engines = Engines(folder, "A", "B");
+        using var board = BoardWindow.Open(engines);
+        var dialog = Open(board, engines);
+        var fresh = dialog.Blocker;
+        dialog.Toggle("A", "B");
+        var noFile = dialog.Blocker;
+        dialog.ClickBlocker();
+        var onOutput = dialog.Page;
+        dialog.TypePath("PGN file", Path.Combine(folder.Path, "games.pgn"))
+            .Opening("Opening suite").TypePath("Suite file", Path.Combine(folder.Path, "missing.pgn"))
+            .Go("Engines");
+        var suite = dialog.Blocker;
+
+        dialog.ClickBlocker();
+
+        using (Assert.Multiple())
+        {
+            await Assert.That(fresh).IsEqualTo("Engines: Choose at least two engines.");
+            await Assert.That(noFile).IsEqualTo("Output: Choose a PGN file for the games.");
+            await Assert.That(onOutput).IsEqualTo("Output");
+            await Assert.That(suite).IsEqualTo("Opening: There's no file at this path.");
+            await Assert.That(dialog.Page).IsEqualTo("Opening");
+            await Assert.That(dialog.Shows("Suite file")).IsTrue();
+            await Assert.That(dialog.CanStart).IsFalse();
+        }
+    }
+
+    [Test]
+    public async Task Blocker_None_LetsStartRun()
+    {
+        using var folder = new TestFolder();
+        var engines = Engines(folder, "A", "B");
+        using var board = BoardWindow.Open(engines);
+
+        var dialog = Open(board, engines).Toggle("A", "B").TypePath("PGN file", Path.Combine(folder.Path, "games.pgn"));
+
+        using (Assert.Multiple())
+        {
+            await Assert.That(dialog.Blocker).IsNull();
+            await Assert.That(dialog.CanStart).IsTrue();
+        }
+    }
+
+    [Test]
     public async Task Open_FewerThanTwoSavedEngines_SaysToAddThem()
     {
         using var folder = new TestFolder();

@@ -181,6 +181,51 @@ public class TournamentSetupTests
     }
 
     [Test]
+    public async Task Blocker_IsTheFirstProblemInPageOrder_WithItsPage()
+    {
+        using var folder = new TestFolder();
+        var setup = new TournamentSetup(Engines(folder, "A", "B"));
+        var fresh = (setup.Blocker, setup.BlockerText);
+        setup.Include(Id(setup, "A"), plays: true);
+        setup.Include(Id(setup, "B"), plays: true);
+        var noFile = setup.Blocker;
+        setup.Clock.Edit(setup.Clock.Draft with { Kind = ClockKind.WholeGame, Minutes = 0, Seconds = 0 });
+        var timeFirst = setup.Blocker;
+        setup.Clock.Edit(setup.Clock.Draft with { Minutes = 1 });
+        setup.Edit(setup.Draft with { PgnPath = "games.pgn" });
+
+        using (Assert.Multiple())
+        {
+            await Assert.That(fresh).IsEqualTo(((TournamentPage.Engines, "Choose at least two engines."), "Engines: Choose at least two engines."));
+            await Assert.That(noFile).IsEqualTo((TournamentPage.Output, "Choose a PGN file for the games."));
+            await Assert.That(timeFirst).IsEqualTo((TournamentPage.Time, "Set a time above zero to start."));
+            await Assert.That(setup.Blocker).IsNull();
+            await Assert.That(setup.BlockerText).IsNull();
+            await Assert.That(setup.CanStart).IsTrue();
+        }
+    }
+
+    [Test]
+    public async Task Show_GoesToAnotherPage_AndSaysSo()
+    {
+        using var folder = new TestFolder();
+        var setup = new TournamentSetup(Engines(folder, "A", "B"));
+        var changes = 0;
+        setup.Changed += () => changes++;
+        var first = setup.Page;
+
+        setup.Show(TournamentPage.Opening);
+        setup.Show(TournamentPage.Opening);
+
+        using (Assert.Multiple())
+        {
+            await Assert.That(first).IsEqualTo(TournamentPage.Engines);
+            await Assert.That(setup.Page).IsEqualTo(TournamentPage.Opening);
+            await Assert.That(changes).IsEqualTo(1);
+        }
+    }
+
+    [Test]
     public async Task TryBegin_SuitePathWaiting_ReadsItAndSaysWhy()
     {
         using var folder = new TestFolder();

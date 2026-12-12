@@ -86,19 +86,30 @@ sealed record TournamentDraft(
     }
 }
 
+/// <summary>The pages of the New Tournament dialog, in the order its nav lists them.</summary>
+enum TournamentPage : byte
+{
+    Engines,
+    Format,
+    Time,
+    Opening,
+    Adjudication,
+    Output,
+}
+
 /// <summary>One saved engine as the engine list shows it, and whether it plays in the tournament.</summary>
 sealed record RosterEntry(EngineEntry Engine, bool Plays);
 
 /// <summary>
-/// The New Tournament dialog's model, as <see cref="GameSetup"/> is New Game's: every saved engine in the order the user arranged,
-/// each with whether it plays, the format and the schedule in a <see cref="TournamentDraft"/>, the PGN file, one time editor that
-/// every engine plays on, one editor of every engine's pondering and limits, the opening and adjudication editors that New Game
-/// uses, and every sentence the dialog shows about them. It never starts anything. Start hands back the plan from
-/// <see cref="TryBegin"/>.
+/// The New Tournament dialog's model, as <see cref="GameSetup"/> is New Game's: the page the dialog shows, every saved engine in
+/// the order the user arranged, each with whether it plays, the format and the schedule in a <see cref="TournamentDraft"/>, the
+/// PGN file, one time editor that every engine plays on, one editor of every engine's pondering and limits, the opening and
+/// adjudication editors that New Game uses, and every sentence the dialog shows about them. Each problem that keeps Start off
+/// belongs to the page that shows it. It never starts anything. Start hands back the plan from <see cref="TryBegin"/>.
 /// </summary>
 sealed class TournamentSetup
 {
-    public const string EnginesLabel = "Engines";
+    public const string EntrantsDetail = "Tick each engine that plays. The order of the list is the seed order.";
     public const string NameLabel = "Name";
     public const string FormatLabel = "Format";
     public const string RoundsLabel = "Rounds";
@@ -119,6 +130,16 @@ sealed class TournamentSetup
     public const string PgnFileLabel = "PGN file";
     public const string BrowsePgnLabel = "Browse for a PGN file";
     public const string TuningName = "Each engine";
+
+    /// <summary>Each problem that keeps Start off, with the page that shows it, in the order of the pages.</summary>
+    static readonly (TournamentPage Page, Func<TournamentSetup, string?> Problem)[] ProblemPages =
+    [
+        (TournamentPage.Engines, setup => setup.EntrantsProblem),
+        (TournamentPage.Time, setup => setup.TimeProblem),
+        (TournamentPage.Opening, setup => setup.Opening.Problem),
+        (TournamentPage.Adjudication, setup => setup.Adjudication.Problem),
+        (TournamentPage.Output, setup => setup.PgnProblem),
+    ];
 
     /// <summary>
     /// Starts on <paramref name="previous"/>, so a tournament runs again with every choice it made, its suite and its cursor, its
@@ -154,13 +175,16 @@ sealed class TournamentSetup
     }
 
     /// <summary>
-    /// Raised when an engine starts or stops playing or moves in the list, the draft changes, or an editor changes, reads its file,
-    /// or reads its folder.
+    /// Raised when the dialog shows another page, an engine starts or stops playing or moves in the list, the draft changes, or an
+    /// editor changes, reads its file, or reads its folder.
     /// </summary>
     public event Action? Changed;
 
     public static ImmutableArray<FormatKind> Formats { get; } =
         [FormatKind.RoundRobin, FormatKind.Gauntlet, FormatKind.Knockout, FormatKind.Pyramid];
+
+    /// <summary>The page the dialog shows, the engines at first.</summary>
+    public TournamentPage Page { get; private set; }
 
     /// <summary>Every saved engine, in the order the user arranged.</summary>
     public ImmutableArray<RosterEntry> Roster { get; private set; }
@@ -202,14 +226,44 @@ sealed class TournamentSetup
     /// <summary>Why the time editor sets no clock: its base time is zero.</summary>
     public string? TimeProblem => Clock.Problem;
 
+    /// <summary>The first problem that keeps Start off, in the order of the pages, with the page that shows it, or null when none does.</summary>
+    public (TournamentPage Page, string Problem)? Blocker
+    {
+        get
+        {
+            foreach (var (page, problem) in ProblemPages)
+            {
+                if (problem(this) is { } text)
+                {
+                    return (page, text);
+                }
+            }
+
+            return null;
+        }
+    }
+
+    /// <summary>The <see cref="Blocker"/> after the title of its page, such as "Opening: There's no file at this path."</summary>
+    public string? BlockerText => Blocker is { } blocker ? $"{PageTitle(blocker.Page)}: {blocker.Problem}" : null;
+
     /// <summary>
     /// Whether nothing keeps Start off. A suite, book, or tablebase path waiting to be read doesn't, until
     /// <see cref="TryBegin"/> reads it.
     /// </summary>
-    public bool CanStart =>
-        EntrantsProblem is null && PgnProblem is null && TimeProblem is null && Opening.Problem is null && Adjudication.Problem is null;
+    public bool CanStart => Blocker is null;
 
     string PgnPath => Draft.PgnPath.Trim();
+
+    public static string PageTitle(TournamentPage page) => page switch
+    {
+        TournamentPage.Engines => "Engines",
+        TournamentPage.Format => "Format",
+        TournamentPage.Time => "Time",
+        TournamentPage.Opening => "Opening",
+        TournamentPage.Adjudication => "Adjudication",
+        TournamentPage.Output => "Output",
+        _ => throw new ArgumentOutOfRangeException(nameof(page), page, null),
+    };
 
     public static string FormatName(FormatKind format) => format switch
     {
@@ -219,6 +273,15 @@ sealed class TournamentSetup
         FormatKind.Pyramid => "Pyramid",
         _ => throw new ArgumentOutOfRangeException(nameof(format), format, null),
     };
+
+    public void Show(TournamentPage page)
+    {
+        if (page != Page)
+        {
+            Page = page;
+            Changed?.Invoke();
+        }
+    }
 
     public static string MoveUpName(EngineEntry engine) => $"Move {engine.Name} up";
 

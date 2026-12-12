@@ -6,7 +6,7 @@ using Avalonia.Layout;
 using Avalonia.Media;
 using Path = Avalonia.Controls.Shapes.Path;
 
-enum Icon : byte { Undo, ArrowDownUp, SquarePen, ChevronsLeft, ChevronLeft, ChevronRight, ChevronsRight, Handshake, History, Plus, Minus, Check, Search, X, ChevronUp, ChevronDown, LayoutGrid, Menu, Trophy, Settings, Cpu, SlidersHorizontal }
+enum Icon : byte { Undo, ArrowDownUp, SquarePen, ChevronsLeft, ChevronLeft, ChevronRight, ChevronsRight, Handshake, History, Plus, Minus, Check, Search, X, ChevronUp, ChevronDown, LayoutGrid, Menu, Trophy, Settings, Cpu, SlidersHorizontal, Timer, BookOpen, Scale, FileOutput }
 
 static class Icons
 {
@@ -36,6 +36,10 @@ static class Icons
             "M9.671 4.136a2.34 2.34 0 0 1 4.659 0a2.34 2.34 0 0 0 3.319 1.915a2.34 2.34 0 0 1 2.33 4.033a2.34 2.34 0 0 0 0 3.831a2.34 2.34 0 0 1 -2.33 4.033a2.34 2.34 0 0 0 -3.319 1.915a2.34 2.34 0 0 1 -4.659 0a2.34 2.34 0 0 0 -3.32 -1.915a2.34 2.34 0 0 1 -2.33 -4.033a2.34 2.34 0 0 0 0 -3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319 -1.915M9 12a3 3 0 1 0 6 0a3 3 0 1 0 -6 0",
             "M12 20v2M12 2v2M17 20v2M17 2v2M2 12h2M2 17h2M2 7h2M20 12h2M20 17h2M20 7h2M7 20v2M7 2v2M6 4h12a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-12a2 2 0 0 1 -2 -2v-12a2 2 0 0 1 2 -2zM9 8h6a1 1 0 0 1 1 1v6a1 1 0 0 1 -1 1h-6a1 1 0 0 1 -1 -1v-6a1 1 0 0 1 1 -1z",
             "M10 5H3M12 19H3M14 3v4M16 17v4M21 12h-9M21 19h-5M21 5h-7M8 10v4M8 12H3",
+            "M10 2h4M12 14l3 -3M4 14a8 8 0 1 0 16 0a8 8 0 1 0 -16 0",
+            "M12 5v16M20.001 19A2 2 0 0 0 22 17V5a2 2 0 0 0 -1.999 -2L16 3.002A5 5 0 0 0 12 5a5 5 0 0 0 -4 -2H4a2 2 0 0 0 -2 2v12a2 2 0 0 0 1.999 2H8a5 5 0 0 1 4 2a5 5 0 0 1 4 -2z",
+            "M12 3v18M19 8l3 8a5 5 0 0 1 -6 0zV7M3 7h1a17 17 0 0 0 8 -2a17 17 0 0 0 8 2h1M5 8l3 8a5 5 0 0 1 -6 0zV7M7 21h10",
+            "M14 2v5a1 1 0 0 0 1 1h5M4 9.344V4a2 2 0 0 1 2 -2h8a2.4 2.4 0 0 1 1.706 0.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1 -2 2H6a2 2 0 0 1 -1.821 -1.172M7 12l-3 3M7 18l-3 -3h8",
         ],
         Geometry.Parse);
 

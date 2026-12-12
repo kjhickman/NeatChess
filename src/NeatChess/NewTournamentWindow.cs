@@ -2,13 +2,16 @@ using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Layout;
+using Avalonia.Media;
 
 /// <summary>
-/// The New Tournament dialog: every saved engine with a check box and buttons that move it up or down the list, the tournament's
-/// name, the format with its rounds and seeds, the games and the schedule, the PGN file with Browse…, then the time editor with
-/// every engine's pondering and limits, the opening editor, and the adjudication editor, then Cancel and Start.
-/// <see cref="EditorRows"/> builds each editor's rows as New Game shows them. The form scrolls when it is taller than the screen,
-/// and Cancel and Start stay below it. Start closes with the <see cref="TournamentPlan"/> from
+/// The New Tournament dialog, a <see cref="PagedDialog{TPage}"/> over a <see cref="TournamentSetup"/>. Engines lists every saved
+/// engine with a check box and buttons that move it up or down the list. Format holds the tournament's name, the format with its
+/// rounds and seeds, and the games and the schedule. Time holds the time editor with every engine's pondering and limits, Opening
+/// and Adjudication their editors, and Output the PGN file with Browse… and what happens to crashes and unfinished games.
+/// <see cref="EditorRows"/> builds each editor's rows as New Game shows them, and a page titled for an editor shows its fields
+/// without its label. The footer names the first problem that keeps Start off, after the title of its page, and a click on it goes
+/// to that page. Cancel and Start sit at its right. Start closes with the <see cref="TournamentPlan"/> from
 /// <see cref="TournamentSetup.TryBegin"/>. Cancel, Escape, and the close button close with null. Its controls act only on the setup.
 /// </summary>
 sealed class NewTournamentWindow : Window
@@ -18,25 +21,13 @@ sealed class NewTournamentWindow : Window
     public NewTournamentWindow(TournamentSetup setup, IFileDialogs files)
     {
         Title = "New Tournament";
-        SizeToContent = SizeToContent.WidthAndHeight;
-        CanResize = false;
+        Width = 760;
+        Height = 520;
+        MinWidth = 680;
+        MinHeight = 440;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
 
         var timeProblem = EditorRows.Problem("TimeProblem");
-        var form = EditorRows.Form(
-        [
-            .. Entrants(setup),
-            .. NameAndFormat(setup),
-            .. Games(setup),
-            .. PgnFile(setup, () => files.AppendPgn(this, setup.SuggestedFileName)),
-            .. EditorRows.Clock(setup.Clock, GameSetup.EditorLabel(null), above: EditorRows.SectionGap),
-            (null, timeProblem),
-            .. EditorRows.Tuning(setup.Tuning, TournamentSetup.TuningName),
-            .. EditorRows.Opening(setup.Opening, above: EditorRows.SectionGap),
-            .. EditorRows.Adjudication(setup.Adjudication, above: EditorRows.SectionGap),
-        ]);
-        form.Margin = new Thickness(22, 20, 22, 0);
-
         var start = EditorRows.Action("Start", NeatTheme.Primary);
         start.IsDefault = true;
         start.Click += (_, _) =>
@@ -49,29 +40,70 @@ sealed class NewTournamentWindow : Window
         var cancel = EditorRows.Action("Cancel", NeatTheme.Secondary);
         cancel.IsCancel = true;
         cancel.Click += (_, _) => Close(null);
-        var actions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(22, 18, 22, 18) };
+        var actions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
         actions.Children.AddRange([cancel, start]);
+
+        var blockerText = new TextBlock { TextTrimming = TextTrimming.CharacterEllipsis };
+        var blocker = new Button { Name = "Blocker", Classes = { NeatTheme.ProblemLink }, Content = blockerText, VerticalAlignment = VerticalAlignment.Center };
+        blocker.Click += (_, _) =>
+        {
+            if (setup.Blocker is { } blocking)
+            {
+                setup.Show(blocking.Page);
+            }
+        };
+        var footer = new DockPanel { HorizontalSpacing = 16 };
+        DockPanel.SetDock(actions, Dock.Right);
+        footer.Children.AddRange([actions, blocker]);
+
+        var dialog = new PagedDialog<TournamentPage>(
+            [
+                Page(TournamentPage.Engines, global::Icon.Cpu, Entrants(setup)),
+                Page(TournamentPage.Format, global::Icon.Trophy, EditorRows.Form([.. NameAndFormat(setup), .. Games(setup)])),
+                Page(TournamentPage.Time, global::Icon.Timer, Fields(
+                [
+                    .. EditorRows.Clock(setup.Clock, GameSetup.EditorLabel(null), above: 0),
+                    (null, timeProblem),
+                    .. EditorRows.Tuning(setup.Tuning, TournamentSetup.TuningName),
+                ])),
+                Page(TournamentPage.Opening, global::Icon.BookOpen, Fields(EditorRows.Opening(setup.Opening, above: 0))),
+                Page(TournamentPage.Adjudication, global::Icon.Scale, Fields(EditorRows.Adjudication(setup.Adjudication, above: 0))),
+                Page(TournamentPage.Output, global::Icon.FileOutput, EditorRows.Form(Output(setup, () => files.AppendPgn(this, setup.SuggestedFileName)))),
+            ],
+            footer,
+            setup.Show);
 
         void Show()
         {
             EditorRows.ShowProblem(timeProblem, setup.TimeProblem);
             start.IsEnabled = setup.CanStart;
+            blockerText.Text = setup.BlockerText;
+            blocker.IsVisible = setup.BlockerText is not null;
+            AutomationProperties.SetName(blocker, setup.BlockerText);
+            ToolTip.SetTip(blocker, setup.BlockerText);
+            dialog.Show(setup.Page);
         }
 
         Show();
         setup.Changed += Show;
-
-        var layout = new DockPanel();
-        DockPanel.SetDock(actions, Dock.Bottom);
-        layout.Children.AddRange([actions, new ScrollViewer { Name = "Form", Content = form }]);
-        Content = new Border { Classes = { NeatTheme.Canvas }, Child = layout };
+        Content = new Border { Classes = { NeatTheme.Canvas }, Child = dialog };
         Opened += (_, _) => start.Focus();
     }
 
-    static (Control?, Control)[] Entrants(TournamentSetup setup)
+    static DialogPage<TournamentPage> Page(TournamentPage page, global::Icon icon, Control content) =>
+        new(page, TournamentSetup.PageTitle(page), icon, content);
+
+    /// <summary>An editor's fields, one under another, without its label, which the page's title stands in for.</summary>
+    static StackPanel Fields(IEnumerable<(Control? Label, Control Field)> rows)
     {
-        var label = EditorRows.Label(TournamentSetup.EnginesLabel, above: 0);
-        var labelBand = new Panel { Height = EntryHeight, VerticalAlignment = VerticalAlignment.Top, Children = { label } };
+        var fields = new StackPanel();
+        fields.Children.AddRange(rows.Select(row => row.Field));
+        return fields;
+    }
+
+    static StackPanel Entrants(TournamentSetup setup)
+    {
+        var detail = new TextBlock { Text = TournamentSetup.EntrantsDetail, Classes = { NeatTheme.Caption }, Margin = new Thickness(0, 0, 0, 8) };
         var list = new Grid
         {
             Name = "Entrants",
@@ -127,7 +159,9 @@ sealed class NewTournamentWindow : Window
 
         Show();
         setup.Changed += Show;
-        return [(labelBand, list), (null, problem)];
+        var page = new StackPanel();
+        page.Children.AddRange([detail, list, problem]);
+        return page;
     }
 
     static Button Mover(global::Icon icon, string name, Action move)
@@ -141,7 +175,7 @@ sealed class NewTournamentWindow : Window
 
     static (Control?, Control)[] NameAndFormat(TournamentSetup setup)
     {
-        var nameLabel = EditorRows.Label(TournamentSetup.NameLabel, EditorRows.SectionGap);
+        var nameLabel = EditorRows.Label(TournamentSetup.NameLabel, above: 0);
         var name = new TextBox { Width = EditorRows.PickerWidth, HorizontalAlignment = HorizontalAlignment.Left, Margin = nameLabel.Margin };
         AutomationProperties.SetName(name, TournamentSetup.NameLabel);
 
@@ -222,18 +256,12 @@ sealed class NewTournamentWindow : Window
         var waitGroup = EditorRows.Group(wait, EditorRows.Unit(TournamentSetup.WaitUnit));
         waitGroup.Margin = waitLabel.Margin;
 
-        var recover = EditorRows.Check(TournamentSetup.RecoverCrashesLabel, TournamentSetup.RecoverCrashesLabel);
-        recover.Margin = new Thickness(0, 6, 0, 0);
-        var saveUnfinished = EditorRows.Check(TournamentSetup.SaveUnfinishedLabel, TournamentSetup.SaveUnfinishedLabel);
-
         var showing = false;
         Bind(perPairing, (draft, value) => draft with { GamesPerPairing = (int)value });
         Bind(perOpening, (draft, value) => draft with { OpeningRepeats = (int)value });
         Bind(atOnce, (draft, value) => draft with { Concurrency = (int)value });
         Bind(wait, (draft, value) => draft with { Wait = TimeSpan.FromSeconds((double)value) });
         swapColors.IsCheckedChanged += (_, _) => Edit(draft => draft with { SwapColors = swapColors.IsChecked == true });
-        recover.IsCheckedChanged += (_, _) => Edit(draft => draft with { RecoverCrashes = recover.IsChecked == true });
-        saveUnfinished.IsCheckedChanged += (_, _) => Edit(draft => draft with { SaveUnfinished = saveUnfinished.IsChecked == true });
 
         void Bind(NumericUpDown field, Func<TournamentDraft, decimal, TournamentDraft> change)
         {
@@ -258,35 +286,31 @@ sealed class NewTournamentWindow : Window
             atOnce.Value = draft.Concurrency;
             swapColors.IsChecked = draft.SwapColors;
             wait.Value = (decimal)draft.Wait.TotalSeconds;
-            recover.IsChecked = draft.RecoverCrashes;
-            saveUnfinished.IsChecked = draft.SaveUnfinished;
             showing = false;
         }
 
         Show();
         setup.Changed += Show;
-        return [(gamesLabel, games), (null, swapColors), (waitLabel, waitGroup), (null, recover), (null, saveUnfinished)];
+        return [(gamesLabel, games), (null, swapColors), (waitLabel, waitGroup)];
     }
 
-    static (Control?, Control)[] PgnFile(TournamentSetup setup, Func<Task<string?>> pick)
+    static (Control?, Control)[] Output(TournamentSetup setup, Func<Task<string?>> pick)
     {
-        var label = EditorRows.Label(TournamentSetup.PgnFileLabel, EditorRows.SectionGap);
+        var label = EditorRows.Label(TournamentSetup.PgnFileLabel, above: 0);
         var path = new TextBox { Width = EditorRows.TextWidth };
         AutomationProperties.SetName(path, TournamentSetup.PgnFileLabel);
         var browse = new Button { Content = "Browse…", Classes = { NeatTheme.Secondary } };
         AutomationProperties.SetName(browse, TournamentSetup.BrowsePgnLabel);
         var row = EditorRows.Group(path, browse);
-        row.Margin = label.Margin;
         var problem = EditorRows.Problem("PgnProblem");
 
+        var recover = EditorRows.Check(TournamentSetup.RecoverCrashesLabel, TournamentSetup.RecoverCrashesLabel);
+        recover.Margin = new Thickness(0, EditorRows.SectionGap, 0, 0);
+        var saveUnfinished = EditorRows.Check(TournamentSetup.SaveUnfinishedLabel, TournamentSetup.SaveUnfinishedLabel);
+        saveUnfinished.Margin = new Thickness(0, 6, 0, 0);
+
         var showing = false;
-        path.TextChanged += (_, _) =>
-        {
-            if (!showing)
-            {
-                setup.Edit(setup.Draft with { PgnPath = path.Text ?? "" });
-            }
-        };
+        path.TextChanged += (_, _) => Edit(draft => draft with { PgnPath = path.Text ?? "" });
         browse.Click += async (_, _) =>
         {
             if (await pick() is { } chosen)
@@ -294,17 +318,30 @@ sealed class NewTournamentWindow : Window
                 setup.Edit(setup.Draft with { PgnPath = chosen });
             }
         };
+        recover.IsCheckedChanged += (_, _) => Edit(draft => draft with { RecoverCrashes = recover.IsChecked == true });
+        saveUnfinished.IsCheckedChanged += (_, _) => Edit(draft => draft with { SaveUnfinished = saveUnfinished.IsChecked == true });
+
+        void Edit(Func<TournamentDraft, TournamentDraft> change)
+        {
+            if (!showing)
+            {
+                setup.Edit(change(setup.Draft));
+            }
+        }
 
         void Show()
         {
             showing = true;
-            EditorRows.ShowText(path, setup.Draft.PgnPath);
+            var draft = setup.Draft;
+            EditorRows.ShowText(path, draft.PgnPath);
             EditorRows.ShowProblem(problem, setup.PgnProblem);
+            recover.IsChecked = draft.RecoverCrashes;
+            saveUnfinished.IsChecked = draft.SaveUnfinished;
             showing = false;
         }
 
         Show();
         setup.Changed += Show;
-        return [(label, row), (null, problem)];
+        return [(label, row), (null, problem), (null, recover), (null, saveUnfinished)];
     }
 }
