@@ -247,7 +247,23 @@ sealed class BoardWindow : IDisposable
 
     public void SwitchTo(string header) => ClickAt(Labelled<ToggleButton>(header));
 
-    public void ClickClose(string header) => ClickAt(Labelled<Button>($"Close {header}"));
+    public void ClickClose(string header)
+    {
+        HoverTab(header);
+        ClickAt(Labelled<Button>($"Close {header}"));
+    }
+
+    /// <summary>Moves the pointer onto the header of the tab named <paramref name="header"/>.</summary>
+    public void HoverTab(string header)
+    {
+        var tab = Labelled<ToggleButton>(header);
+        var center = tab.TranslatePoint(new Rect(tab.Bounds.Size).Center, _window)
+            ?? throw new InvalidOperationException($"{header} is not in the window.");
+        Settle(() => _window.MouseMove(center));
+    }
+
+    /// <summary>Whether the close button of the tab named <paramref name="header"/> shows and takes clicks.</summary>
+    public bool CloseShows(string header) => Labelled<Button>($"Close {header}") is { Opacity: > 0, IsHitTestVisible: true };
 
     public bool PaletteOpen => Labelled<TextBox>("Search Commands").IsEffectivelyVisible;
 

@@ -8,7 +8,8 @@ using Avalonia.Layout;
 using Avalonia.Media;
 
 /// <summary>
-/// A header for each of the window's tabs, in strip order, with a close button beside each tab that can close. A click on a header
+/// A header for each of the window's tabs, in strip order. A tab that can close has a close button inside its header's pill, which
+/// shows while the pointer is over the pill. A click on a header
 /// makes its tab active. The strip always shows, even while the game tab is the only one. Each header and close button takes clicks
 /// inside the title bar's drag region.
 /// </summary>
@@ -44,11 +45,15 @@ sealed class TabStrip : Border
             _row.Children.Clear();
             foreach (var (_, header, close) in _headers)
             {
-                _row.Children.Add(header);
+                var pill = new Grid { Classes = { NeatTheme.TabPill } };
+                pill.Children.Add(header);
                 if (close is not null)
                 {
-                    _row.Children.Add(close);
+                    header.Classes.Add(NeatTheme.Closable);
+                    pill.Children.Add(close);
                 }
+
+                _row.Children.Add(pill);
             }
         }
 
@@ -66,7 +71,7 @@ sealed class TabStrip : Border
 
     Button CloseButton(Tab tab)
     {
-        var close = new Button { Content = Icons.Create(Icon.X, 12), Classes = { NeatTheme.TabClose } };
+        var close = new Button { Content = Icons.Create(Icon.X, 12), Classes = { NeatTheme.TabClose }, HorizontalAlignment = HorizontalAlignment.Right };
         WindowDecorationProperties.SetElementRole(close, WindowDecorationsElementRole.User);
         close.Click += (_, _) => _tabs.Close(tab);
         return close;

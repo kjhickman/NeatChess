@@ -5,6 +5,7 @@ using Avalonia.Controls.Documents;
 using Avalonia.Controls.Presenters;
 using Avalonia.Controls.Primitives;
 using Avalonia.Controls.Shapes;
+using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Markup.Xaml.MarkupExtensions;
 using Avalonia.Media;
@@ -62,6 +63,8 @@ static class NeatTheme
     public const string Log = "log";
     public const string TabHeader = "tab-header";
     public const string TabClose = "tab-close";
+    public const string TabPill = "tab-pill";
+    public const string Closable = "closable";
     public const string Cell = "cell";
     public const string Figure = "figure";
     public const string Thumbnail = "thumbnail";
@@ -382,8 +385,11 @@ static class NeatTheme
                 (TemplatedControl.FontWeightProperty, FontWeight.Medium),
                 (TemplatedControl.ForegroundProperty, Dynamic(SecondaryText)),
             ]),
+        Style(x => x.OfType<ToggleButton>().Class(TabHeader).Class(Closable), (TemplatedControl.PaddingProperty, new Thickness(12, 0, 32, 0))),
         Style(
-            x => x.OfType<ToggleButton>().Class(TabHeader).Class(":pointerover").Template().OfType<ContentPresenter>().Name("PART_ContentPresenter"),
+            x => Selectors.Or(
+                x.OfType<Grid>().Class(TabPill).Class(":pointerover").Child().OfType<ToggleButton>().Class(TabHeader).Template().OfType<ContentPresenter>().Name("PART_ContentPresenter"),
+                x.OfType<Grid>().Class(TabPill).Child().OfType<ToggleButton>().Class(TabHeader).Class(":pointerover").Template().OfType<ContentPresenter>().Name("PART_ContentPresenter")),
             (ContentPresenter.BackgroundProperty, Dynamic(HairlineBrush)),
             (ContentPresenter.ForegroundProperty, Dynamic(PrimaryText))),
         Style(
@@ -401,10 +407,17 @@ static class NeatTheme
                 (ContentControl.HorizontalContentAlignmentProperty, HorizontalAlignment.Center),
                 (Layoutable.WidthProperty, 22.0),
                 (Layoutable.HeightProperty, 22.0),
+                (Layoutable.MarginProperty, new Thickness(0, 0, 5, 0)),
                 (TemplatedControl.CornerRadiusProperty, new CornerRadius(6)),
                 (Layoutable.VerticalAlignmentProperty, VerticalAlignment.Center),
                 (TemplatedControl.ForegroundProperty, Dynamic(SecondaryText)),
+                (Visual.OpacityProperty, 0.0),
+                (InputElement.IsHitTestVisibleProperty, false),
             ]),
+        Style(
+            x => x.OfType<Grid>().Class(TabPill).Class(":pointerover").Child().OfType<Button>().Class(TabClose),
+            (Visual.OpacityProperty, 1.0),
+            (InputElement.IsHitTestVisibleProperty, true)),
         Style(
             x => x.OfType<Border>().Class(TitleBar).Descendant().OfType<Button>().Class(Tool),
             (Layoutable.WidthProperty, 34.0),

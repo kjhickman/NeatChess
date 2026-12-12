@@ -171,6 +171,26 @@ public class TabTests
     }
 
     [Test]
+    public async Task CloseButton_ShowsOnlyWhileThePointerIsOverItsTab()
+    {
+        using var board = BoardWindow.Open();
+        board.OpenTab(new TestTab("Round robin"));
+        board.SwitchTo("Game");
+        var before = board.CloseShows("Round robin");
+
+        board.HoverTab("Round robin");
+        var over = board.CloseShows("Round robin");
+        board.HoverTab("Game");
+
+        using (Assert.Multiple())
+        {
+            await Assert.That(before).IsFalse();
+            await Assert.That(over).IsTrue();
+            await Assert.That(board.CloseShows("Round robin")).IsFalse();
+        }
+    }
+
+    [Test]
     public async Task CloseButton_ClosesAnInactiveTabAndKeepsTheActiveOne()
     {
         using var board = BoardWindow.Open();
