@@ -76,6 +76,8 @@ static class NeatTheme
     public const double HeaderHeight = 48;
     public const double PanelGap = 8;
     public const double SidebarWidth = 300;
+    public const double MinTabWidth = 96;
+    public const double MaxTabWidth = 200;
 
     const string ChromeBrush = "NeatChrome";
     const string TranslucentChromeBrush = "NeatTranslucentChrome";
@@ -405,14 +407,17 @@ static class NeatTheme
             [
                 .. Quiet,
                 (Layoutable.HeightProperty, 30.0),
-                (Layoutable.MaxWidthProperty, 200.0),
+                (Layoutable.HorizontalAlignmentProperty, HorizontalAlignment.Stretch),
+                (ContentControl.HorizontalContentAlignmentProperty, HorizontalAlignment.Left),
                 (TemplatedControl.CornerRadiusProperty, new CornerRadius(8)),
                 (TemplatedControl.PaddingProperty, new Thickness(12, 0)),
                 (TemplatedControl.FontSizeProperty, 13.0),
                 (TemplatedControl.FontWeightProperty, FontWeight.Medium),
                 (TemplatedControl.ForegroundProperty, Dynamic(SecondaryText)),
             ]),
-        Style(x => x.OfType<ToggleButton>().Class(TabHeader).Class(Closable), (TemplatedControl.PaddingProperty, new Thickness(12, 0, 32, 0))),
+        Style(
+            x => x.OfType<Grid>().Class(TabPill).Class(":pointerover").Child().OfType<ToggleButton>().Class(TabHeader).Class(Closable),
+            (TemplatedControl.PaddingProperty, new Thickness(12, 0, 32, 0))),
         Style(
             x => Selectors.Or(
                 x.OfType<Grid>().Class(TabPill).Class(":pointerover").Child().OfType<ToggleButton>().Class(TabHeader).Template().OfType<ContentPresenter>().Name("PART_ContentPresenter"),

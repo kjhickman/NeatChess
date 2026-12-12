@@ -23,6 +23,8 @@ using Avalonia.Threading;
 /// </remarks>
 sealed class ChessWindow : Window
 {
+    const double DragRoom = 48;
+
     static readonly TimeSpan ToastLifetime = TimeSpan.FromSeconds(4);
 
     readonly TextBlock _status = new() { Name = "Status", Classes = { NeatTheme.Status } };
@@ -191,7 +193,7 @@ sealed class ChessWindow : Window
     {
         var menu = InTitleBar(commands.MenuButton);
         menu.Bind(IsVisibleProperty, this.GetObservable(NativeMenu.IsNativeMenuExportedProperty, exported => !exported));
-        var strip = new TabStrip(Tabs, commands.Close) { HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(6, 0, 0, 0) };
+        var strip = new TabStrip(Tabs, commands.Close) { HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(6, 0, DragRoom, 0) };
 
         var row = new DockPanel { HorizontalSpacing = 2, VerticalAlignment = VerticalAlignment.Center };
         DockPanel.SetDock(menu, Dock.Left);

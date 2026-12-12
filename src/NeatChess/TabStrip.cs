@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Controls.Chrome;
@@ -8,17 +9,24 @@ using Avalonia.Layout;
 using Avalonia.Media;
 
 /// <summary>
-/// A header for each of the window's tabs, in strip order. A tab that can close has a close button inside its header's pill, which
-/// shows while the pointer is over the pill. A click on a header makes its tab active. The strip is empty while the home tab shows.
-/// Each header and close button takes clicks inside the title bar's drag region.
+/// A header for each of the window's tabs, in strip order, all as wide as each other. A tab that can close has a close button
+/// inside its header's pill, which shows while the pointer is over the pill, and the header's text makes room for it then. A click
+/// on a header makes its tab active. The strip is empty while the home tab shows. Each header and close button takes clicks inside
+/// the title bar's drag region.
 /// </summary>
+/// <remarks>
+/// The pills share the strip's room, each between <see cref="NeatTheme.MinTabWidth"/> and <see cref="NeatTheme.MaxTabWidth"/>, and
+/// a header too long for its pill ends in an ellipsis, with the whole header in its tooltip. When even the narrowest pills don't
+/// fit, the strip scrolls sideways under a wheel or a trackpad, and it scrolls a tab into view whenever that tab becomes active.
+/// </remarks>
 sealed class TabStrip : Border
 {
     readonly TabList _tabs;
     readonly Action<Tab> _close;
-    readonly StackPanel _row = new() { Orientation = Orientation.Horizontal, Spacing = 4 };
+    readonly TabRow _row = new();
     ImmutableArray<Tab> _shown = [];
     (Tab Tab, Header Header, Button? Close)[] _headers = [];
+    Tab? _revealed;
 
     /// <param name="close">Closes a tab when its close button is clicked, asking first when the tab asks to be asked.</param>
     public TabStrip(TabList tabs, Action<Tab> close)
@@ -26,12 +34,7 @@ sealed class TabStrip : Border
         _tabs = tabs;
         _close = close;
         Name = "TabStrip";
-        Child = new ScrollViewer
-        {
-            Content = _row,
-            HorizontalScrollBarVisibility = ScrollBarVisibility.Hidden,
-            VerticalScrollBarVisibility = ScrollBarVisibility.Disabled,
-        };
+        Child = _row;
         tabs.Changed += Show;
         Show();
     }
@@ -64,10 +67,17 @@ sealed class TabStrip : Border
             header.Title = tab.Header;
             header.IsChecked = tab == _tabs.Active;
             AutomationProperties.SetName(header, tab.Header);
+            ToolTip.SetTip(header, tab.Header);
             if (close is not null)
             {
                 AutomationProperties.SetName(close, $"Close {tab.Header}");
             }
+        }
+
+        if (_tabs.Active != _revealed)
+        {
+            _revealed = _tabs.Active;
+            _row.Reveal(Array.FindIndex(_headers, header => header.Tab == _revealed));
         }
     }
 
@@ -101,6 +111,79 @@ sealed class TabStrip : Border
 
         protected override void Toggle()
         {
+        }
+    }
+
+    /// <summary>
+    /// The pills, left to right, each as wide as the room shared among them allows within the tab widths. It is as wide as its pills
+    /// while they fit. Otherwise it fills its room and shows the part of the row it is scrolled to.
+    /// </summary>
+    sealed class TabRow : Panel
+    {
+        const double Gap = 4;
+        const double WheelStep = 50;
+
+        double _pillWidth;
+        double _offset;
+        int _reveal = -1;
+
+        public TabRow() => ClipToBounds = true;
+
+        double Extent => Children.Count == 0 ? 0 : (Children.Count * (_pillWidth + Gap)) - Gap;
+
+        /// <summary>Scrolls the pill at <paramref name="index"/> into view at the next arrange. A negative index reveals nothing.</summary>
+        public void Reveal(int index)
+        {
+            _reveal = index;
+            InvalidateArrange();
+        }
+
+        protected override Size MeasureOverride(Size availableSize)
+        {
+            var count = Children.Count;
+            _pillWidth = count == 0
+                ? 0
+                : Math.Clamp((availableSize.Width - (Gap * (count - 1))) / count, NeatTheme.MinTabWidth, NeatTheme.MaxTabWidth);
+            var height = 0.0;
+            foreach (var pill in Children)
+            {
+                pill.Measure(new Size(_pillWidth, availableSize.Height));
+                height = Math.Max(height, pill.DesiredSize.Height);
+            }
+
+            return new Size(Math.Min(Extent, availableSize.Width), height);
+        }
+
+        protected override Size ArrangeOverride(Size finalSize)
+        {
+            if (_reveal >= 0 && _reveal < Children.Count)
+            {
+                var left = _reveal * (_pillWidth + Gap);
+                _offset = Math.Min(Math.Max(_offset, left + _pillWidth - finalSize.Width), left);
+            }
+
+            _reveal = -1;
+            _offset = Math.Clamp(_offset, 0, Math.Max(0, Extent - finalSize.Width));
+            for (var index = 0; index < Children.Count; index++)
+            {
+                Children[index].Arrange(new Rect((index * (_pillWidth + Gap)) - _offset, 0, _pillWidth, finalSize.Height));
+            }
+
+            return finalSize;
+        }
+
+        protected override void OnPointerWheelChanged(PointerWheelEventArgs e)
+        {
+            base.OnPointerWheelChanged(e);
+            var delta = Math.Abs(e.Delta.X) > Math.Abs(e.Delta.Y) ? e.Delta.X : e.Delta.Y;
+            var offset = Math.Clamp(_offset - (delta * WheelStep), 0, Math.Max(0, Extent - Bounds.Width));
+            if (offset != _offset)
+            {
+                _offset = offset;
+                InvalidateArrange();
+            }
+
+            e.Handled = true;
         }
     }
 }
