@@ -26,12 +26,12 @@ sealed class GameViewer : IDisposable
     int? _pinned;
     bool _resultDismissed;
     bool _showsBestMoves = true;
-    PlayerColor _bottom = PlayerColor.White;
+    PlayerColor _bottom;
     ThinkingText? _whiteThinking;
     ThinkingText? _blackThinking;
     Move? _whiteNext;
     Move? _blackNext;
-    EvaluationPoint[] _evaluations = [];
+    EvaluationPoint[] _evaluations;
 
     /// <param name="nextFrame">
     /// Runs its argument on the window's next frame, as <c>TopLevel.RequestAnimationFrame</c> does. The engines report their
@@ -49,6 +49,8 @@ sealed class GameViewer : IDisposable
     {
         Game = game;
         Seats = seats;
+        _bottom = game.Players.LonePerson ?? PlayerColor.White;
+        _evaluations = Evaluation.Of(game.Plies);
         game.Changed += OnGameChanged;
         game.ClockTicked += OnClockTicked;
         seats.Changed += Publish;
