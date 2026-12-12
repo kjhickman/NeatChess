@@ -26,8 +26,8 @@ sealed class GameViewer : IDisposable
     bool _resultDismissed;
     bool _showsBestMoves = true;
     PlayerColor _bottom;
-    ThinkingText? _whiteThinking;
-    ThinkingText? _blackThinking;
+    SideThinking _whiteThinking;
+    SideThinking _blackThinking;
     Move? _whiteNext;
     Move? _blackNext;
     EvaluationPoint[] _evaluations;
@@ -122,7 +122,7 @@ sealed class GameViewer : IDisposable
     /// position, even while the board shows an earlier move. It is <see cref="ThinkingText.Nothing"/> before the engine reports,
     /// and after a change such as Take Back leaves the position the engine thought about out of the game.
     /// </summary>
-    public ThinkingText? Thinking(PlayerColor side) => side == PlayerColor.White ? _whiteThinking : _blackThinking;
+    public ThinkingText? Thinking(PlayerColor side) => side == PlayerColor.White ? _whiteThinking.Text : _blackThinking.Text;
 
     public bool ShowsBestMoves => _showsBestMoves;
 
@@ -298,6 +298,7 @@ sealed class GameViewer : IDisposable
 
         _resultDismissed = false;
         _evaluations = Evaluation.Of(Game.Plies);
+        (_whiteThinking, _blackThinking) = (default, default);
         ReadThinking();
         Publish();
         GameChanged?.Invoke(change);
@@ -318,25 +319,32 @@ sealed class GameViewer : IDisposable
             return;
         }
 
-        (_whiteThinking, var whiteNext) = ReadThinking(PlayerColor.White);
-        (_blackThinking, var blackNext) = ReadThinking(PlayerColor.Black);
+        _whiteThinking = ReadThinking(PlayerColor.White, _whiteThinking);
+        _blackThinking = ReadThinking(PlayerColor.Black, _blackThinking);
         var anEngineIsToMove = !Game.IsOver && Game.Players[Game.SideToMove] is EnginePlayer;
-        (_whiteNext, _blackNext) = anEngineIsToMove ? (whiteNext, blackNext) : (null, null);
+        (_whiteNext, _blackNext) = anEngineIsToMove ? (_whiteThinking.Next, _blackThinking.Next) : (null, null);
     }
 
-    (ThinkingText? Text, Move? Next) ReadThinking(PlayerColor side)
+    SideThinking ReadThinking(PlayerColor side, SideThinking last)
     {
         if (Seats.Feed(side) is not { } feed)
         {
-            return (null, null);
+            return default;
         }
 
-        if (feed.Thinking is not { } thinking || thinking.ContinuationOf(Game.Plies) is not { } line)
+        if (feed.Thinking is not { } thinking)
         {
-            return (ThinkingText.Nothing, null);
+            return new(null, ThinkingText.Nothing, null);
         }
 
-        return (ThinkingText.Of(thinking.Report, side, Numbered(line)), line is [var next, ..] ? next.Move : null);
+        if (ReferenceEquals(thinking, last.From))
+        {
+            return last;
+        }
+
+        return thinking.ContinuationOf(Game.Plies) is { } line
+            ? new(thinking, ThinkingText.Of(thinking.Report, side, Numbered(line)), line is [var next, ..] ? next.Move : null)
+            : new(thinking, ThinkingText.Nothing, null);
     }
 
     string Numbered(IReadOnlyList<LineMove> line)
@@ -364,6 +372,8 @@ sealed class GameViewer : IDisposable
     void Publish() => Changed?.Invoke();
 
     readonly record struct Verdict(string Line, ResultText Text);
+
+    readonly record struct SideThinking(LiveThinking? From, ThinkingText? Text, Move? Next);
 }
 
 sealed record ResultText(string Score, string Headline, string Detail);

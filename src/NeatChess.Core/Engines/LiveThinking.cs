@@ -34,8 +34,8 @@ sealed record LiveThinking(Thinking Report, string StartFen, IReadOnlyList<Move>
             }
         }
 
-        var ahead = new List<LineMove>();
-        var line = new Game(plies[Moves.Count].Position);
+        var ahead = new List<LineMove>(Report.Pv.Count);
+        var line = new Game(plies[Moves.Count].Position, historyCapacity: Report.Pv.Count);
         var at = Moves.Count;
         foreach (var text in Report.Pv)
         {
