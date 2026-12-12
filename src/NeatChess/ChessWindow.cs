@@ -8,7 +8,7 @@ using Avalonia.Media;
 using Avalonia.Threading;
 
 /// <summary>
-/// The app's window: the title bar with the menu and the <see cref="TabStrip"/>, the active tab's content under it
+/// The app's window: the title bar with the menu, Settings, and the <see cref="TabStrip"/>, the active tab's content under it
 /// with the game bar over the top of its main panel, the toast, and the command palette over everything. It shows whatever its
 /// <see cref="TabList"/>'s active tab is. It opens on its <see cref="HomeTab"/> with no other tab, and shows it again whenever the
 /// last tab closes.
@@ -68,7 +68,7 @@ sealed class ChessWindow : Window
 
         var chance = random ?? Random.Shared;
         Tabs = new TabList();
-        var commands = new CommandSet(this, Tabs, engines, chance, files ?? new FileDialogs(), confirmations ?? new Confirmations());
+        var commands = new CommandSet(this, Tabs, engines, settings, chance, files ?? new FileDialogs(), confirmations ?? new Confirmations());
         _frame = new TabFrame(commands, RequestAnimationFrame, time ?? TimeProvider.System, chance, settings);
         Tabs.Home = new HomeTab(_frame);
         NativeMenu.SetMenu(this, commands.MenuBar());
@@ -193,11 +193,13 @@ sealed class ChessWindow : Window
     {
         var menu = InTitleBar(commands.MenuButton);
         menu.Bind(IsVisibleProperty, this.GetObservable(NativeMenu.IsNativeMenuExportedProperty, exported => !exported));
+        var settings = InTitleBar(commands.IconButton(Commands.Settings));
         var strip = new TabStrip(Tabs, commands.Close) { HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(6, 0, DragRoom, 0) };
 
         var row = new DockPanel { HorizontalSpacing = 2, VerticalAlignment = VerticalAlignment.Center };
         DockPanel.SetDock(menu, Dock.Left);
-        row.Children.AddRange([menu, strip]);
+        DockPanel.SetDock(settings, Dock.Left);
+        row.Children.AddRange([menu, settings, strip]);
         var bar = new Border { Name = "TitleBar", Classes = { NeatTheme.TitleBar }, Background = Brushes.Transparent, Padding = inset, Child = row };
         WindowDecorationProperties.SetElementRole(bar, WindowDecorationsElementRole.TitleBar);
         return bar;

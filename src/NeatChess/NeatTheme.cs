@@ -71,6 +71,10 @@ static class NeatTheme
     public const string Figure = "figure";
     public const string Thumbnail = "thumbnail";
     public const string Tile = "tile";
+    public const string PageNav = "page-nav";
+    public const string PageLink = "page-link";
+    public const string PageTitle = "page-title";
+    public const string DialogFooter = "dialog-footer";
 
     public const double TitleBarHeight = 44;
     public const double HeaderHeight = 48;
@@ -176,9 +180,27 @@ static class NeatTheme
             [(Border.BackgroundProperty, Dynamic(SidebarBrush)), (Border.PaddingProperty, new Thickness(14)), .. Framed]),
         Style(
             x => x.OfType<Border>().Class(EngineRoster),
+            (Border.BackgroundProperty, Dynamic(CardBrush)),
+            (Border.BorderBrushProperty, Dynamic(HairlineBrush)),
+            (Border.BorderThicknessProperty, new Thickness(0.5)),
+            (Border.CornerRadiusProperty, new CornerRadius(10)),
+            (Border.ClipToBoundsProperty, true)),
+        Style(
+            x => x.OfType<Border>().Class(PageNav),
             (Border.BackgroundProperty, Dynamic(SidebarBrush)),
             (Border.BorderBrushProperty, Dynamic(HairlineBrush)),
-            (Border.BorderThicknessProperty, new Thickness(0, 0, 0.5, 0))),
+            (Border.BorderThicknessProperty, new Thickness(0, 0, 0.5, 0)),
+            (Border.PaddingProperty, new Thickness(10, 14))),
+        Style(
+            x => x.OfType<Border>().Class(DialogFooter),
+            (Border.BorderBrushProperty, Dynamic(HairlineBrush)),
+            (Border.BorderThicknessProperty, new Thickness(0, 0.5, 0, 0)),
+            (Border.PaddingProperty, new Thickness(24, 12))),
+        Style(
+            x => x.OfType<TextBlock>().Class(PageTitle),
+            (TextBlock.FontSizeProperty, 20.0),
+            (TextBlock.FontWeightProperty, FontWeight.Bold),
+            (Layoutable.MarginProperty, new Thickness(24, 18, 24, 16))),
         Style(
             x => x.OfType<Border>().Class(EngineRoster).Descendant().OfType<ListBox>(),
             (TemplatedControl.BackgroundProperty, Brushes.Transparent),
@@ -431,6 +453,30 @@ static class NeatTheme
             (ContentPresenter.BorderThicknessProperty, new Thickness(0.5)),
             (ContentPresenter.ForegroundProperty, Dynamic(PrimaryText))),
         Style(x => x.OfType<ToggleButton>().Class(TabHeader).Class(":checked"), (TemplatedControl.FontWeightProperty, FontWeight.SemiBold)),
+        Style(
+            x => x.OfType<ToggleButton>().Class(PageLink),
+            [
+                .. Quiet,
+                (Layoutable.HeightProperty, 32.0),
+                (Layoutable.HorizontalAlignmentProperty, HorizontalAlignment.Stretch),
+                (ContentControl.HorizontalContentAlignmentProperty, HorizontalAlignment.Left),
+                (TemplatedControl.CornerRadiusProperty, new CornerRadius(8)),
+                (TemplatedControl.PaddingProperty, new Thickness(10, 0)),
+                (TemplatedControl.FontSizeProperty, 13.0),
+                (TemplatedControl.FontWeightProperty, FontWeight.Medium),
+                (TemplatedControl.ForegroundProperty, Dynamic(SecondaryText)),
+            ]),
+        Style(
+            x => x.OfType<ToggleButton>().Class(PageLink).Class(":pointerover").Template().OfType<ContentPresenter>().Name("PART_ContentPresenter"),
+            (ContentPresenter.BackgroundProperty, Dynamic(HairlineBrush)),
+            (ContentPresenter.ForegroundProperty, Dynamic(PrimaryText))),
+        Style(
+            x => x.OfType<ToggleButton>().Class(PageLink).Class(":checked").Template().OfType<ContentPresenter>().Name("PART_ContentPresenter"),
+            (ContentPresenter.BackgroundProperty, Dynamic(ControlBrush)),
+            (ContentPresenter.BorderBrushProperty, Dynamic(HairlineBrush)),
+            (ContentPresenter.BorderThicknessProperty, new Thickness(0.5)),
+            (ContentPresenter.ForegroundProperty, Dynamic(PrimaryText))),
+        Style(x => x.OfType<ToggleButton>().Class(PageLink).Class(":checked"), (TemplatedControl.FontWeightProperty, FontWeight.SemiBold)),
         Style(
             x => x.OfType<Button>().Class(TabClose),
             [

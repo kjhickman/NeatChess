@@ -7,12 +7,17 @@ using Avalonia.Controls.Templates;
 using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
-using Avalonia.Platform.Storage;
 
-sealed class EnginesWindow : Window
+/// <summary>
+/// The Engines page of Settings: the engine list with its add and remove buttons, the launch form, and the option table of the
+/// selected engine, over an <see cref="EngineListEditor"/>. The list and the option table each scroll on their own, so the page
+/// fills its dialog.
+/// </summary>
+sealed class EnginesPage : DockPanel
 {
     public const double LabelWidth = 104;
     public const double Gap = 12;
+    const double RosterWidth = 190;
 
     readonly ListBox _list = new() { Name = "Engines", ItemTemplate = new FuncDataTemplate<EngineEntry>((entry, _) => Listing(entry)) };
     readonly Button _remove = ToolButton(global::Icon.Minus, "Remove Engine");
@@ -32,15 +37,10 @@ sealed class EnginesWindow : Window
     OptionTable? _table;
     bool _refreshing;
 
-    public EnginesWindow(EngineListEditor editor)
+    public EnginesPage(EngineListEditor editor)
     {
         Editor = editor;
-        Title = "Engines";
-        Width = 780;
-        Height = 560;
-        MinWidth = 640;
-        MinHeight = 420;
-        WindowStartupLocation = WindowStartupLocation.CenterOwner;
+        HorizontalSpacing = 16;
 
         var add = ToolButton(global::Icon.Plus, "Add Engine");
         add.Click += (_, _) =>
@@ -54,7 +54,7 @@ sealed class EnginesWindow : Window
         var roster = new DockPanel();
         DockPanel.SetDock(tools, Dock.Bottom);
         roster.Children.AddRange([tools, _list]);
-        var rosterPane = new Border { Classes = { NeatTheme.EngineRoster }, Width = 220, Child = roster };
+        var rosterPane = new Border { Classes = { NeatTheme.EngineRoster }, Width = RosterWidth, Child = roster };
 
         _list.ContainerPrepared += (_, e) => AutomationProperties.SetName(e.Container, _listed[e.Index].Name);
         _list.SelectionChanged += (_, _) =>
@@ -76,8 +76,8 @@ sealed class EnginesWindow : Window
         _arguments.TextChanged += (_, _) => EditDraft(draft => draft with { Arguments = _arguments.Text ?? "" });
         _folder.TextChanged += (_, _) => EditDraft(draft => draft with { WorkingDirectory = _folder.Text ?? "" });
 
-        var browseCommand = Browse(PathKind.File, path => editor.Edit(editor.Draft with { Command = path }));
-        var browseFolder = Browse(PathKind.Folder, path => editor.Edit(editor.Draft with { WorkingDirectory = path }));
+        var browseCommand = EditorRows.Browse(EditorRows.PathKind.File, path => editor.Edit(editor.Draft with { Command = path }));
+        var browseFolder = EditorRows.Browse(EditorRows.PathKind.Folder, path => editor.Edit(editor.Draft with { WorkingDirectory = path }));
         _nameRow = Labelled("Name", _name);
         var form = new StackPanel { Spacing = 10 };
         form.Children.AddRange(
@@ -93,21 +93,18 @@ sealed class EnginesWindow : Window
         var actions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Margin = new Thickness(LabelWidth + Gap, 0, 0, 0) };
         actions.Children.AddRange([_commit, _cancel, _progress]);
 
-        var details = new DockPanel { Margin = new Thickness(20, 18, 20, 20), VerticalSpacing = 12 };
+        var details = new DockPanel { VerticalSpacing = 12 };
         foreach (var part in (Control[])[form, actions, _problem, _optionsHeading])
         {
-            DockPanel.SetDock(part, Dock.Top);
+            SetDock(part, Dock.Top);
         }
 
         details.Children.AddRange([form, actions, _problem, _optionsHeading, _options]);
         _editable = [rosterPane, form, _options];
 
-        var layout = new DockPanel();
-        DockPanel.SetDock(rosterPane, Dock.Left);
-        layout.Children.AddRange([rosterPane, details]);
-        Content = new Border { Classes = { NeatTheme.Canvas }, Child = layout };
+        SetDock(rosterPane, Dock.Left);
+        Children.AddRange([rosterPane, details]);
 
-        Closed += (_, _) => editor.Dispose();
         editor.Changed += Refresh;
         Refresh();
     }
@@ -208,45 +205,17 @@ sealed class EnginesWindow : Window
     {
         var row = new DockPanel { HorizontalSpacing = Gap };
         var text = new TextBlock { Text = label, Classes = { NeatTheme.Caption }, Width = LabelWidth, VerticalAlignment = VerticalAlignment.Center };
-        DockPanel.SetDock(text, Dock.Left);
+        SetDock(text, Dock.Left);
         row.Children.AddRange([text, field]);
         return row;
     }
 
-    public static Control WithButton(Control field, Button button)
+    static Control WithButton(Control field, Button button)
     {
         var row = new DockPanel { HorizontalSpacing = 8 };
-        DockPanel.SetDock(button, Dock.Right);
+        SetDock(button, Dock.Right);
         row.Children.AddRange([button, field]);
         return row;
-    }
-
-    public enum PathKind : byte
-    {
-        File,
-        Folder,
-    }
-
-    /// <param name="types">The file types the file picker offers, or every file when null.</param>
-    public static Button Browse(PathKind kind, Action<string> choose, IReadOnlyList<FilePickerFileType>? types = null)
-    {
-        var button = new Button { Content = "Browse…", Classes = { NeatTheme.Secondary } };
-        button.Click += async (_, _) =>
-        {
-            if (TopLevel.GetTopLevel(button)?.StorageProvider is not { } storage)
-            {
-                return;
-            }
-
-            IReadOnlyList<IStorageItem> chosen = kind == PathKind.Folder
-                ? await storage.OpenFolderPickerAsync(new FolderPickerOpenOptions { AllowMultiple = false })
-                : await storage.OpenFilePickerAsync(new FilePickerOpenOptions { AllowMultiple = false, FileTypeFilter = types });
-            if (chosen is [var item] && item.TryGetLocalPath() is { } path)
-            {
-                choose(path);
-            }
-        };
-        return button;
     }
 }
 
@@ -259,8 +228,8 @@ sealed class OptionTable : Grid
     public OptionTable(EngineListEditor editor, EngineEntry entry)
     {
         _entry = entry;
-        ColumnDefinitions = [new ColumnDefinition { Width = GridLength.Auto, MinWidth = EnginesWindow.LabelWidth }, new ColumnDefinition(GridLength.Star)];
-        ColumnSpacing = EnginesWindow.Gap;
+        ColumnDefinitions = [new ColumnDefinition { Width = GridLength.Auto, MinWidth = EnginesPage.LabelWidth }, new ColumnDefinition(GridLength.Star)];
+        ColumnSpacing = EnginesPage.Gap;
         RowSpacing = 8;
         Margin = new Thickness(0, 0, 16, 0);
         foreach (var option in EngineListEditor.ShownOptions(entry))

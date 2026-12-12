@@ -57,6 +57,7 @@ public class CommandPaletteTests
             "Copy Position (FEN)",
             "Copy Game (PGN)",
             "Paste Position or Game",
+            "Settings…",
             "Engines…",
             "Engine Log…",
             "New Tournament…",
@@ -72,7 +73,7 @@ public class CommandPaletteTests
         board.TogglePalette();
 
         await Assert.That(board.PaletteRows).IsEquivalentTo(
-            ["Open…", "New Game…", "Paste Position or Game", "Engines…", "New Tournament…"],
+            ["Open…", "New Game…", "Paste Position or Game", "Settings…", "Engines…", "New Tournament…"],
             CollectionOrdering.Matching);
     }
 

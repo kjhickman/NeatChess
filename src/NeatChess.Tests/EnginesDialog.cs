@@ -8,11 +8,12 @@ using Avalonia.VisualTree;
 
 namespace NeatChess.Tests;
 
+/// <summary>Drives the Engines page of the Settings dialog, which Engines… opens on that page.</summary>
 sealed class EnginesDialog : IDisposable
 {
-    readonly EnginesWindow _window;
+    readonly SettingsWindow _window;
 
-    EnginesDialog(EnginesWindow window) => _window = window;
+    EnginesDialog(SettingsWindow window) => _window = window;
 
     public string[] EngineNames =>
         [.. Named<ListBox>("Engines").GetRealizedContainers().Select(row => AutomationProperties.GetName(row) ?? "")];
@@ -22,7 +23,7 @@ sealed class EnginesDialog : IDisposable
     public static EnginesDialog Open(BoardWindow board)
     {
         board.Choose("Engines…");
-        return new EnginesDialog(board.OwnedWindow<EnginesWindow>());
+        return new EnginesDialog(board.OwnedWindow<SettingsWindow>());
     }
 
     public void Type(string field, string text)
@@ -46,7 +47,7 @@ sealed class EnginesDialog : IDisposable
 
     public async Task Settled()
     {
-        await _window.Editor.Idle.WaitAsync(FakeEngine.Patience);
+        await _window.Settings.Engines.Idle.WaitAsync(FakeEngine.Patience);
         Dispatcher.UIThread.RunJobs();
     }
 

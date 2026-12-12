@@ -10,7 +10,7 @@ using Avalonia.Layout;
 using ChessLite;
 
 /// <summary>Where a command sits in the menus, which <see cref="CommandSet"/> lays out in the native menu bar and the title bar's menu alike.</summary>
-enum MenuSection : byte { None, File, Game, Board, Result, Clipboard, Engines, Tournament, Window }
+enum MenuSection : byte { None, File, Game, Board, Result, Clipboard, Settings, Engines, Tournament, Window }
 
 enum ToolbarGroup : byte { None, Board, Game }
 
@@ -54,6 +54,7 @@ readonly record struct CommandContext(
     ChessWindow Window,
     TabList Tabs,
     EngineList Engines,
+    AppSettings Settings,
     Random Random,
     CommandPalette Palette,
     IFileDialogs Files,
@@ -116,6 +117,7 @@ static class Commands
     public static readonly Command NewGame;
     public static readonly Command NewTournament;
     public static readonly Command Palette;
+    public static readonly Command Settings;
     public static readonly Command ClaimDraw;
     public static readonly Command First;
     public static readonly Command Previous;
@@ -166,8 +168,10 @@ static class Commands
             Always, CopyText(viewer => viewer.Game.Pgn)),
         OnTab("Paste Position or Game", Shortcut.Platform(hotkeys => hotkeys.Paste), null, MenuSection.Clipboard, ToolbarGroup.None,
             Always, PasteFrom),
+        Settings = OnTab("Settings…", Shortcut.Chord(Key.OemComma), Icon.Settings, MenuSection.Settings, ToolbarGroup.None,
+            Always, ShowSettings(SettingsPage.General)),
         OnTab("Engines…", Shortcut.None, null, MenuSection.Engines, ToolbarGroup.None,
-            Always, ShowEngines),
+            Always, ShowSettings(SettingsPage.Engines)),
         OnFocus("Engine Log…", Shortcut.Chord(Key.L), null, MenuSection.Engines, ToolbarGroup.None,
             Always, ShowEngineLog),
         NewTournament = OnTab("New Tournament…", Shortcut.Chord(Key.T), Icon.Trophy, MenuSection.Tournament, ToolbarGroup.None,
@@ -283,7 +287,7 @@ static class Commands
         {
             desk.SetAppendFinishedGamesTo(null);
         }
-        else if (await context.Files.AppendPgn(context.Window, "Finished games.pgn") is { } path)
+        else if (await context.Files.AppendPgn(context.Window, SettingsEditor.FinishedGamesFile) is { } path)
         {
             desk.SetAppendFinishedGamesTo(path);
         }
@@ -308,8 +312,8 @@ static class Commands
         }
     }
 
-    static Task ShowEngines(CommandContext context, Tab _) =>
-        new EnginesWindow(new EngineListEditor(context.Engines)).ShowDialog(context.Window);
+    static Func<CommandContext, Tab, Task> ShowSettings(SettingsPage page) => (context, _) =>
+        new SettingsWindow(new SettingsEditor(context.Settings, context.Engines, page), context.Files).ShowDialog(context.Window);
 
     static Task ShowEngineLog(CommandContext context, GameViewer _)
     {
@@ -363,7 +367,7 @@ sealed class CommandSet
     static readonly (string Title, MenuSection[] Sections)[] Menus =
     [
         ("File", [MenuSection.File]),
-        ("Edit", [MenuSection.Clipboard]),
+        ("Edit", [MenuSection.Clipboard, MenuSection.Settings]),
         ("Game", [MenuSection.Game, MenuSection.Board, MenuSection.Result, MenuSection.Engines]),
         ("Tournament", [MenuSection.Tournament]),
         ("Window", [MenuSection.Window]),
@@ -376,14 +380,21 @@ sealed class CommandSet
     readonly List<Action> _checkMarks = [];
     readonly List<(Border Capsule, (Button Tool, Bound Bound)[] Tools)> _capsules = [];
 
-    public CommandSet(ChessWindow window, TabList tabs, EngineList engines, Random random, IFileDialogs files, IConfirmations confirmations)
+    public CommandSet(
+        ChessWindow window,
+        TabList tabs,
+        EngineList engines,
+        AppSettings settings,
+        Random random,
+        IFileDialogs files,
+        IConfirmations confirmations)
     {
         _tabs = tabs;
         _hotkeys = Application.Current?.PlatformSettings?.HotkeyConfiguration
             ?? throw new InvalidOperationException("The platform has no hotkey configuration.");
         _bound = Array.ConvertAll(Commands.All, command => new Bound(this, command));
         Palette = new CommandPalette(_bound);
-        _context = new CommandContext(window, tabs, engines, random, Palette, files, confirmations);
+        _context = new CommandContext(window, tabs, engines, settings, random, Palette, files, confirmations);
         MenuButton = new Button { Content = Icons.Create(Icon.Menu), Flyout = Menu() };
         AutomationProperties.SetName(MenuButton, "Menu");
         ToolTip.SetTip(MenuButton, "Menu");

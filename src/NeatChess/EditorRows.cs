@@ -263,8 +263,8 @@ static class EditorRows
 
         var suitePath = new TextBox { Width = TextWidth };
         AutomationProperties.SetName(suitePath, SuiteFileLabel);
-        var browse = EnginesWindow.Browse(
-            EnginesWindow.PathKind.File,
+        var browse = Browse(
+            PathKind.File,
             path => Browsed(editor.Draft with { SuitePath = path }),
             [new FilePickerFileType(SuiteFilesLabel) { Patterns = ["*.pgn", "*.epd"] }, FilePickerFileTypes.All]);
         AutomationProperties.SetName(browse, BrowseSuiteLabel);
@@ -281,8 +281,8 @@ static class EditorRows
 
         var bookPath = new TextBox { Width = TextWidth };
         AutomationProperties.SetName(bookPath, BookFileLabel);
-        var browseBook = EnginesWindow.Browse(
-            EnginesWindow.PathKind.File,
+        var browseBook = Browse(
+            PathKind.File,
             path => Browsed(editor.Draft with { BookPath = path }),
             [new FilePickerFileType(BookFilesLabel) { Patterns = ["*.bin"] }, FilePickerFileTypes.All]);
         AutomationProperties.SetName(browseBook, BrowseBookLabel);
@@ -394,7 +394,7 @@ static class EditorRows
 
         var tablebasePath = new TextBox { Width = TextWidth };
         AutomationProperties.SetName(tablebasePath, TablebaseFolderName);
-        var browse = EnginesWindow.Browse(EnginesWindow.PathKind.Folder, path =>
+        var browse = Browse(PathKind.Folder, path =>
         {
             editor.Edit(editor.Draft with { TablebasePath = path });
             editor.ReadFolder();
@@ -541,6 +541,35 @@ static class EditorRows
                 e.Handled = true;
             }
         };
+    }
+
+    public enum PathKind : byte
+    {
+        File,
+        Folder,
+    }
+
+    /// <summary>A Browse… button that asks the platform's picker for a file or a folder, and hands a chosen local path to <paramref name="choose"/>.</summary>
+    /// <param name="types">The file types the file picker offers, or every file when null.</param>
+    public static Button Browse(PathKind kind, Action<string> choose, IReadOnlyList<FilePickerFileType>? types = null)
+    {
+        var button = new Button { Content = "Browse…", Classes = { NeatTheme.Secondary } };
+        button.Click += async (_, _) =>
+        {
+            if (TopLevel.GetTopLevel(button)?.StorageProvider is not { } storage)
+            {
+                return;
+            }
+
+            IReadOnlyList<IStorageItem> chosen = kind == PathKind.Folder
+                ? await storage.OpenFolderPickerAsync(new FolderPickerOpenOptions { AllowMultiple = false })
+                : await storage.OpenFilePickerAsync(new FilePickerOpenOptions { AllowMultiple = false, FileTypeFilter = types });
+            if (chosen is [var item] && item.TryGetLocalPath() is { } path)
+            {
+                choose(path);
+            }
+        };
+        return button;
     }
 
     public static StackPanel Group(params Control[] parts)

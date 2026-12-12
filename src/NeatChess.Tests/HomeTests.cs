@@ -30,7 +30,7 @@ public class HomeTests
     {
         using var board = BoardWindow.OpenHome();
         string[] needAGame = ["Save", "Save As…", "Take Back", "Game Tags…", "Flip Board", "Resign", "Adjudicate Draw", "Copy Game (PGN)", "Engine Log…", "All Games", "Close Tab"];
-        string[] needNone = ["Open…", "New Game…", "Paste Position or Game", "Engines…", "New Tournament…"];
+        string[] needNone = ["Open…", "New Game…", "Paste Position or Game", "Settings…", "Engines…", "New Tournament…"];
 
         var enabled = needAGame.Where(board.CanChoose).ToArray();
         var running = needNone.Where(board.CanChoose).ToArray();
