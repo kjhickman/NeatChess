@@ -1,7 +1,6 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Layout;
-using ChessLite.Primitives;
 
 /// <summary>
 /// The tab the window shows while no other tab is open: one panel with the app's name and a button for New Game… and one for New
@@ -12,9 +11,6 @@ sealed class HomeTab : Tab
 {
     public HomeTab(TabFrame frame)
     {
-        var knights = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4, HorizontalAlignment = HorizontalAlignment.Center };
-        knights.Children.AddRange([new PieceIcon(64) { Piece = PieceType.WhiteKnight }, new PieceIcon(64) { Piece = PieceType.BlackKnight }]);
-
         var newGame = frame.Commands.Button(Commands.NewGame, "New game");
         newGame.Classes.AddRange([NeatTheme.Primary, NeatTheme.Launch]);
         var newTournament = frame.Commands.Button(Commands.NewTournament, "New tournament");
@@ -25,8 +21,7 @@ sealed class HomeTab : Tab
         var welcome = new StackPanel { Spacing = 4, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
         welcome.Children.AddRange(
         [
-            knights,
-            new TextBlock { Text = "NeatChess", Classes = { NeatTheme.Headline }, Margin = new Thickness(0, 10, 0, 0) },
+            new TextBlock { Text = "NeatChess", Classes = { NeatTheme.Headline } },
             new TextBlock { Text = "Play a game, or run a tournament between engines.", Classes = { NeatTheme.Detail } },
             actions,
         ]);
