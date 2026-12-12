@@ -2,7 +2,6 @@ using System.Diagnostics.CodeAnalysis;
 using ChessLite;
 using ChessLite.Movement;
 using ChessLite.Parsing;
-using ChessLite.State;
 
 sealed partial class ChessGame : IReadOnlyChessGame, IDisposable
 {
@@ -10,10 +9,7 @@ sealed partial class ChessGame : IReadOnlyChessGame, IDisposable
 
     readonly TimeProvider _time;
     readonly SynchronizationContext? _thread;
-    Game _game;
-    Position _initial;
-    Ply[] _plyBuffer;
-    int _plyLength;
+    Scoresheet _sheet;
     GameResult? _result;
     Players _players = Players.TwoPeople;
     Opening _opening = Opening.Standard;
@@ -34,7 +30,7 @@ sealed partial class ChessGame : IReadOnlyChessGame, IDisposable
         _time = time ?? TimeProvider.System;
         _thread = SynchronizationContext.Current;
         _tags = FreshTags();
-        Reset(new Game(), GameStart.Standard.Initial, [], declared: null, GameChange.Started);
+        Reset(Scoresheet.Of(GameStart.Standard), declared: null, GameChange.Started);
     }
 
     /// <inheritdoc/>
@@ -57,15 +53,15 @@ sealed partial class ChessGame : IReadOnlyChessGame, IDisposable
     /// <inheritdoc/>
     public GameTags Tags => _tags;
 
-    public PlayerColor SideToMove => SideToMoveAt(PlyCount);
+    public PlayerColor SideToMove => _sheet.SideToMove;
 
-    public ReadOnlySpan<Ply> Plies => _plyBuffer.AsSpan(0, _plyLength);
+    public ReadOnlySpan<Ply> Plies => _sheet.Plies;
 
-    public int PlyCount => _plyLength - 1;
+    public int PlyCount => _sheet.PlyCount;
 
-    public bool StartsWithBlack => !_initial.WhiteToMove;
+    public bool StartsWithBlack => _sheet.StartsWithBlack;
 
-    public int FirstMoveNumber => _initial.FullmoveNumber;
+    public int FirstMoveNumber => _sheet.FirstMoveNumber;
 
     public GameResult? Result => _result;
 
@@ -91,7 +87,7 @@ sealed partial class ChessGame : IReadOnlyChessGame, IDisposable
                 return DrawClaim.None;
             }
 
-            var claims = _game.GetCurrentDrawClaims();
+            var claims = _sheet.DrawClaims;
             return claims.HasFlag(DrawClaim.ThreefoldRepetition) ? DrawClaim.ThreefoldRepetition : claims;
         }
     }
@@ -99,7 +95,7 @@ sealed partial class ChessGame : IReadOnlyChessGame, IDisposable
     public bool CanClaimDraw => AvailableClaim != DrawClaim.None;
 
     /// <inheritdoc/>
-    public string Pgn => ChessLite.Parsing.Pgn.Format(ChessLite.Parsing.Pgn.FromGame(_game, _result?.PgnResult, _tags.Headers, Comments()));
+    public string Pgn => _sheet.ToPgn(_result, _tags);
 
     public int MoveNumberAt(int ply) => FirstMoveNumber + (ply - 1 + (StartsWithBlack ? 1 : 0)) / 2;
 
@@ -126,13 +122,7 @@ sealed partial class ChessGame : IReadOnlyChessGame, IDisposable
             return;
         }
 
-        for (var ply = PlyCount; ply > target; ply--)
-        {
-            _game.UndoMove();
-        }
-
-        _plyBuffer = Plies[..(target + 1)].ToArray();
-        _plyLength = _plyBuffer.Length;
+        _sheet.TakeBackTo(target);
         Commit(declared: null, GameChange.TookBack, _time.GetTimestamp());
     }
 
@@ -159,17 +149,12 @@ sealed partial class ChessGame : IReadOnlyChessGame, IDisposable
             throw new InvalidOperationException("A game with a clock needs the thread that built it to have a synchronization context.");
         }
 
-        var game = new Game(start.Initial);
-        foreach (var move in start.Line)
-        {
-            game.MakeMove(move);
-        }
-
+        var sheet = Scoresheet.Of(start);
         _players = players;
         _opening = start.Opening;
         _adjudication = adjudication ?? Adjudication.None;
         _tags = FreshTags();
-        Reset(game, start.Initial, start.Line.Select(_ => new MoveOrigin.FromBook()), declared: null, GameChange.Started);
+        Reset(sheet, declared: null, GameChange.Started);
     }
 
     /// <summary>Resigns <see cref="ResigningSide"/>, unless the side to move has run out of time. The game then ends on time instead.</summary>
@@ -244,7 +229,7 @@ sealed partial class ChessGame : IReadOnlyChessGame, IDisposable
         if (Fen.TryParse(trimmed, out var position))
         {
             _tags = FreshTags();
-            Reset(new Game(position!), position!, [], declared: null, GameChange.Loaded);
+            Reset(Scoresheet.Of(position!), declared: null, GameChange.Loaded);
             return true;
         }
 
@@ -264,13 +249,7 @@ sealed partial class ChessGame : IReadOnlyChessGame, IDisposable
     /// <see cref="Tags"/> become the record's, as <see cref="GameTags.Read"/> reads them, Termination included.
     /// </summary>
     public void Load(PgnRecord record) =>
-        Reset(
-            record.CreateGame(),
-            record.InitialPosition,
-            record.Comments.Select(MoveComment.Read),
-            GameResult.FromPgn(record.Result),
-            GameChange.Loaded,
-            GameTags.Read(record.Headers));
+        Reset(Scoresheet.Of(record), GameResult.FromPgn(record.Result), GameChange.Loaded, GameTags.Read(record.Headers));
 
     int? TakeBackTarget
     {
@@ -278,7 +257,7 @@ sealed partial class ChessGame : IReadOnlyChessGame, IDisposable
         {
             for (var ply = _result is { IsDeclared: true } ? PlyCount : PlyCount - 1; ply >= 0; ply--)
             {
-                if (_players[SideToMoveAt(ply)] is Person)
+                if (_players[_sheet.SideToMoveAt(ply)] is Person)
                 {
                     return ply;
                 }
@@ -287,8 +266,6 @@ sealed partial class ChessGame : IReadOnlyChessGame, IDisposable
             return null;
         }
     }
-
-    PlayerColor SideToMoveAt(int ply) => Plies[ply].Position.WhiteToMove ? PlayerColor.White : PlayerColor.Black;
 
     Clocks ClocksAt(long now) => new(_players, SideToMove, _tally, _turn.UsedBy(now, _time), _turn.IsRunning);
 
@@ -300,21 +277,9 @@ sealed partial class ChessGame : IReadOnlyChessGame, IDisposable
             return false;
         }
 
-        var san = San.Format(_game.Position, move);
-        _game.MakeMove(move);
-        Append(Ply.After(_game, move, san, origin, origin is MoveOrigin.FromBook ? null : _turn.UsedBy(now, _time)));
+        _sheet.Append(move, origin, origin is MoveOrigin.FromBook ? null : _turn.UsedBy(now, _time));
         Commit(declared: null, GameChange.Moved, now);
         return true;
-    }
-
-    void Append(Ply ply)
-    {
-        if (_plyLength == _plyBuffer.Length)
-        {
-            Array.Resize(ref _plyBuffer, _plyBuffer.Length * 2);
-        }
-
-        _plyBuffer[_plyLength++] = ply;
     }
 
     bool Declare(GameResult result)
@@ -340,7 +305,7 @@ sealed partial class ChessGame : IReadOnlyChessGame, IDisposable
         var usedWhenTheFlagFell = _turn.UsedBy(now, _time) + untilFlag;
         _turn = TurnClock.Stopped(usedWhenTheFlagFell);
         Commit(
-            GameResult.OutOfTime(flagged, opponentCanMate: !_game.HasInsufficientMaterial(flagged.Opponent())),
+            GameResult.OutOfTime(flagged, opponentCanMate: !_sheet.HasInsufficientMaterial(flagged.Opponent())),
             GameChange.Declared,
             now);
         return true;
@@ -385,45 +350,16 @@ sealed partial class ChessGame : IReadOnlyChessGame, IDisposable
 
     GameTags FreshTags() => GameTags.Fresh(_players, _time.GetLocalNow());
 
-    [MemberNotNull(nameof(_game), nameof(_initial), nameof(_plyBuffer))]
-    void Reset(Game game, Position initial, IEnumerable<MoveOrigin> origins, GameResult? declared, GameChange change, GameTags? written = null)
+    [MemberNotNull(nameof(_sheet))]
+    void Reset(Scoresheet sheet, GameResult? declared, GameChange change, GameTags? written = null)
     {
-        _game = game;
-        _initial = initial;
-        _plyBuffer = Replay(game, initial, [.. origins]);
-        _plyLength = _plyBuffer.Length;
+        _sheet = sheet;
         Commit(declared, change, _time.GetTimestamp(), written);
-    }
-
-    static Ply[] Replay(Game game, Position initial, IReadOnlyList<MoveOrigin> origins)
-    {
-        var replay = new Game(initial);
-        var plies = new List<Ply> { Ply.After(replay, null, "", origin: null, spent: null) };
-        foreach (var move in game.GetMoveHistory())
-        {
-            var san = San.Format(replay.Position, move);
-            replay.MakeMove(move);
-            plies.Add(Ply.After(replay, move, san, origins[plies.Count - 1], spent: null));
-        }
-
-        return [.. plies];
-    }
-
-    string?[] Comments()
-    {
-        var plies = Plies;
-        var comments = new string?[PlyCount];
-        for (var ply = 1; ply < plies.Length; ply++)
-        {
-            comments[ply - 1] = MoveComment.Write(plies[ply].Origin!, plies[ply].Spent);
-        }
-
-        return comments;
     }
 
     void Commit(GameResult? declared, GameChange change, long now, GameTags? written = null)
     {
-        _result = _game.GetOutcome() is { } outcome ? GameResult.From(outcome) : declared ?? _adjudication.Judge(Plies);
+        _result = _sheet.Outcome is { } outcome ? GameResult.From(outcome) : declared ?? _adjudication.Judge(Plies);
         _tags = written ?? _tags.Terminated(_result);
         _tally = ClockTally.Of(Plies);
         _turn = (IsOver, change) switch

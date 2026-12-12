@@ -36,16 +36,12 @@ sealed partial class ChessGame
             return open;
         }
 
-        public bool IsMine(Square square)
-        {
-            var piece = _owner._game.Position.PieceAt(square);
-            return piece != PieceType.None && (piece <= PieceType.WhiteKing) == _owner._game.Position.WhiteToMove;
-        }
+        public bool IsMine(Square square) => _owner._sheet.IsMine(square);
 
-        public int WriteLegalMovesFrom(Square from, Span<Move> moves) => _owner._game.WriteLegalMovesFrom(from, moves);
+        public int WriteLegalMovesFrom(Square from, Span<Move> moves) => _owner._sheet.WriteLegalMovesFrom(from, moves);
 
         public bool TryGetLegalMove(Square from, Square to, PromotedPieceType promotion, out Move move) =>
-            _owner._game.TryGetLegalMove(from, to, promotion, out move);
+            _owner._sheet.TryGetLegalMove(from, to, promotion, out move);
 
         /// <summary>
         /// Plays <paramref name="move"/> as the person's, unless the person's time has run out. The game then ends on time instead.
@@ -67,7 +63,7 @@ sealed partial class ChessGame
         {
             _owner = owner;
             _change = owner._changes;
-            _line = owner._plyBuffer.AsMemory(0, owner._plyLength);
+            _line = owner._sheet.Line;
             Side = owner.SideToMove;
             Book = (owner._opening as Opening.FromBook)?.At(owner.PlyCount);
         }
