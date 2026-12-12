@@ -105,18 +105,26 @@ static class Uci
     /// </summary>
     public static string GoPonder(SearchLimit limit, PlayerColor side) => $"go ponder{Fields(limit, side)}";
 
-    public static UciMessage Parse(string line) => line.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries) switch
+    public static UciMessage Parse(string line)
     {
-        ["id", "name", _, ..] tokens => new UciMessage.IdName(string.Join(' ', tokens.AsSpan(2))),
-        ["id", "author", _, ..] tokens => new UciMessage.IdAuthor(string.Join(' ', tokens.AsSpan(2))),
-        ["option", ..] tokens when TryParseOption(tokens.AsSpan(1), out var declared) => new UciMessage.Option(declared),
-        ["uciok"] => new UciMessage.UciOk(),
-        ["readyok"] => new UciMessage.ReadyOk(),
-        ["info", ..] tokens when TryParseInfo(tokens.AsSpan(1), out var info) => info,
-        ["bestmove", var move, "ponder", var ponder, ..] => new UciMessage.BestMove(move, ponder),
-        ["bestmove", var move, ..] => new UciMessage.BestMove(move, null),
-        _ => new UciMessage.Other(line),
-    };
+        var words = new Words(line);
+        if (words.Next() is "info")
+        {
+            return TryParseInfo(words, out var info) ? info : new UciMessage.Other(line);
+        }
+
+        return line.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries) switch
+        {
+            ["id", "name", _, ..] tokens => new UciMessage.IdName(string.Join(' ', tokens.AsSpan(2))),
+            ["id", "author", _, ..] tokens => new UciMessage.IdAuthor(string.Join(' ', tokens.AsSpan(2))),
+            ["option", ..] tokens when TryParseOption(tokens.AsSpan(1), out var declared) => new UciMessage.Option(declared),
+            ["uciok"] => new UciMessage.UciOk(),
+            ["readyok"] => new UciMessage.ReadyOk(),
+            ["bestmove", var move, "ponder", var ponder, ..] => new UciMessage.BestMove(move, ponder),
+            ["bestmove", var move, ..] => new UciMessage.BestMove(move, null),
+            _ => new UciMessage.Other(line),
+        };
+    }
 
     static bool TryParseOption(ReadOnlySpan<string> tokens, [NotNullWhen(true)] out EngineOption? declared)
     {
@@ -176,7 +184,7 @@ static class Uci
         return declared is not null;
     }
 
-    static bool TryParseInfo(ReadOnlySpan<string> tokens, [NotNullWhen(true)] out UciMessage.Info? info)
+    static bool TryParseInfo(Words words, [NotNullWhen(true)] out UciMessage.Info? info)
     {
         int? depth = null;
         int? selectiveDepth = null;
@@ -187,24 +195,24 @@ static class Uci
         long? milliseconds = null;
         var bound = ScoreBound.Exact;
         string[]? pv = null;
-        for (var at = 0; at < tokens.Length; at++)
+        while (words.Next() is { IsEmpty: false } word)
         {
-            switch (tokens[at])
+            switch (word)
             {
                 case "depth":
-                    depth = (int?)Number(tokens, ++at);
+                    depth = (int?)Number(words.Next());
                     break;
                 case "seldepth":
-                    selectiveDepth = (int?)Number(tokens, ++at);
+                    selectiveDepth = (int?)Number(words.Next());
                     break;
                 case "multipv":
-                    multiPv = (int?)Number(tokens, ++at);
+                    multiPv = (int?)Number(words.Next());
                     break;
                 case "cp":
-                    centipawns = (int?)Number(tokens, ++at);
+                    centipawns = (int?)Number(words.Next());
                     break;
                 case "mate":
-                    mate = (int?)Number(tokens, ++at);
+                    mate = (int?)Number(words.Next());
                     break;
                 case "lowerbound":
                     bound = ScoreBound.Lower;
@@ -213,17 +221,16 @@ static class Uci
                     bound = ScoreBound.Upper;
                     break;
                 case "nodes":
-                    nodes = Number(tokens, ++at);
+                    nodes = Number(words.Next());
                     break;
                 case "time":
-                    milliseconds = Number(tokens, ++at);
+                    milliseconds = Number(words.Next());
                     break;
                 case "pv":
-                    pv = tokens[(at + 1)..].ToArray();
-                    at = tokens.Length;
+                    pv = words.TakeRest();
                     break;
                 case "string":
-                    at = tokens.Length;
+                    words = default;
                     break;
             }
         }
@@ -294,8 +301,47 @@ static class Uci
         }
     }
 
-    static long? Number(ReadOnlySpan<string> tokens, int at) => at < tokens.Length ? Number(tokens[at]) : null;
-
-    static long? Number(string? text) =>
+    static long? Number(ReadOnlySpan<char> text) =>
         long.TryParse(text, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out var number) ? number : null;
+
+    ref struct Words(ReadOnlySpan<char> text)
+    {
+        ReadOnlySpan<char> _rest = text;
+
+        public ReadOnlySpan<char> Next()
+        {
+            var start = 0;
+            while (start < _rest.Length && char.IsWhiteSpace(_rest[start]))
+            {
+                start++;
+            }
+
+            var end = start;
+            while (end < _rest.Length && !char.IsWhiteSpace(_rest[end]))
+            {
+                end++;
+            }
+
+            var word = _rest[start..end];
+            _rest = _rest[end..];
+            return word;
+        }
+
+        public string[] TakeRest()
+        {
+            var count = 0;
+            for (var counting = this; !counting.Next().IsEmpty;)
+            {
+                count++;
+            }
+
+            var words = new string[count];
+            for (var at = 0; at < count; at++)
+            {
+                words[at] = Next().ToString();
+            }
+
+            return words;
+        }
+    }
 }

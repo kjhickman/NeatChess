@@ -14,9 +14,9 @@ sealed partial class Engine
             _ponders = ponders;
             if (feed is not null)
             {
-                HeardOnReadingThread = line =>
+                HeardOnReadingThread = message =>
                 {
-                    if (ThinkingHeardOnReadingThread(line) is { } thinking)
+                    if (ThinkingHeardOnReadingThread(message) is { } thinking)
                     {
                         feed.Report(thinking);
                     }
@@ -24,7 +24,7 @@ sealed partial class Engine
             }
         }
 
-        public Action<string>? HeardOnReadingThread { get; }
+        public Action<UciMessage>? HeardOnReadingThread { get; }
 
         public string Quit => Uci.Quit;
 
@@ -39,7 +39,7 @@ sealed partial class Engine
             var options = new List<EngineOption>();
             while (true)
             {
-                switch (Uci.Parse(await wait.ReadLineAsync().ConfigureAwait(false)))
+                switch (await wait.ReadAsync().ConfigureAwait(false))
                 {
                     case UciMessage.IdName id:
                         name = id.Name;
@@ -136,8 +136,8 @@ sealed partial class Engine
             }
         }
 
-        LiveThinking? ThinkingHeardOnReadingThread(string line) =>
-            _watched is not { } watched || Uci.Parse(line) is not UciMessage.Info { MultiPv: 1 } info ? null
+        LiveThinking? ThinkingHeardOnReadingThread(UciMessage message) =>
+            _watched is not { } watched || message is not UciMessage.Info { MultiPv: 1 } info ? null
                 : watched.ExpectedReply is { } expected ? watched.Line.ThinkingAfter(info.Thinking, expected)
                 : watched.Line.Thinking(info.Thinking);
 
@@ -159,9 +159,9 @@ sealed partial class Engine
             try
             {
                 using var thinking = Process.Wait(limit.Budget + Process.Timeouts.SearchGrace, EngineFailure.DidNotStop, stop);
-                while (await thinking.TryReadLineAsync().ConfigureAwait(false) is { } line)
+                while (await thinking.TryReadAsync().ConfigureAwait(false) is { } message)
                 {
-                    switch (Uci.Parse(line))
+                    switch (message)
                     {
                         case UciMessage.Info { MultiPv: 1 } info:
                             final = info.Thinking;
@@ -184,7 +184,7 @@ sealed partial class Engine
         {
             using var wait = Process.Wait(Process.Timeouts.Ready, EngineFailure.NotReady, cancel);
             Process.Send(Uci.IsReady);
-            while (Uci.Parse(await wait.ReadLineAsync().ConfigureAwait(false)) is not UciMessage.ReadyOk)
+            while (await wait.ReadAsync().ConfigureAwait(false) is not UciMessage.ReadyOk)
             {
             }
         }
@@ -195,7 +195,7 @@ sealed partial class Engine
             Process.Send(Uci.Stop);
             while (true)
             {
-                switch (Uci.Parse(await wait.ReadLineAsync().ConfigureAwait(false)))
+                switch (await wait.ReadAsync().ConfigureAwait(false))
                 {
                     case UciMessage.Info { MultiPv: 1 } info:
                         final = info.Thinking;

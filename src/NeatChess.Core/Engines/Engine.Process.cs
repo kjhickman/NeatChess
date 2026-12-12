@@ -11,8 +11,8 @@ sealed partial class Engine
 
         readonly Process _process;
         readonly EngineLog? _log;
-        Action<string>? _heardOnReadingThread;
-        readonly Channel<string> _lines = Channel.CreateUnbounded<string>(new UnboundedChannelOptions { SingleReader = true, SingleWriter = true });
+        Action<UciMessage>? _heardOnReadingThread;
+        readonly Channel<UciMessage> _messages = Channel.CreateUnbounded<UciMessage>(new UnboundedChannelOptions { SingleReader = true, SingleWriter = true });
         readonly TaskCompletionSource<ProcessEnd> _ended = new(TaskCreationOptions.RunContinuationsAsynchronously);
         readonly CancellationTokenSource _closing = new();
         int _requested;
@@ -60,7 +60,7 @@ sealed partial class Engine
             return new EngineProcess(process, timeouts, log);
         }
 
-        public void BeginReading(Action<string>? heardOnReadingThread)
+        public void BeginReading(Action<UciMessage>? heardOnReadingThread)
         {
             _heardOnReadingThread = heardOnReadingThread;
             _process.OutputDataReceived += (_, output) => Hear(output.Data);
@@ -114,12 +114,13 @@ sealed partial class Engine
             if (line is not null)
             {
                 _log?.Append(LineDirection.FromEngine, line);
-                _heardOnReadingThread?.Invoke(line);
-                _lines.Writer.TryWrite(line);
+                var message = Uci.Parse(line);
+                _heardOnReadingThread?.Invoke(message);
+                _messages.Writer.TryWrite(message);
                 return;
             }
 
-            _lines.Writer.Complete();
+            _messages.Writer.Complete();
             _ = RecordEndAsync();
         }
 
@@ -194,22 +195,22 @@ sealed partial class Engine
                 _any = CancellationTokenSource.CreateLinkedTokenSource(cancel, owner._closing.Token, _deadline.Token);
             }
 
-            public async Task<string> ReadLineAsync()
+            public async Task<UciMessage> ReadAsync()
             {
-                if (await TryReadLineAsync().ConfigureAwait(false) is { } line)
+                if (await TryReadAsync().ConfigureAwait(false) is { } message)
                 {
-                    return line;
+                    return message;
                 }
 
                 await _owner.KillAsync().ConfigureAwait(false);
                 throw new EngineException(_onTimeout);
             }
 
-            public async Task<string?> TryReadLineAsync()
+            public async Task<UciMessage?> TryReadAsync()
             {
                 try
                 {
-                    return await _owner._lines.Reader.ReadAsync(_any.Token).ConfigureAwait(false);
+                    return await _owner._messages.Reader.ReadAsync(_any.Token).ConfigureAwait(false);
                 }
                 catch (ChannelClosedException)
                 {
