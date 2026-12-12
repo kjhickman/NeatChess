@@ -11,10 +11,10 @@ sealed class ChessGame : IReadOnlyChessGame, IDisposable
 
     readonly TimeProvider _time;
     readonly SynchronizationContext? _thread;
-    readonly List<Played> _played = [];
     Game _game;
     Position _initial;
-    Ply[] _plies;
+    Ply[] _plyBuffer;
+    int _plyLength;
     GameResult? _result;
     Players _players = Players.TwoPeople;
     Opening _opening = Opening.Standard;
@@ -60,9 +60,9 @@ sealed class ChessGame : IReadOnlyChessGame, IDisposable
 
     public PlayerColor SideToMove => SideToMoveAt(PlyCount);
 
-    public ReadOnlySpan<Ply> Plies => _plies;
+    public ReadOnlySpan<Ply> Plies => _plyBuffer.AsSpan(0, _plyLength);
 
-    public int PlyCount => _plies.Length - 1;
+    public int PlyCount => _plyLength - 1;
 
     public bool StartsWithBlack => !_initial.WhiteToMove;
 
@@ -100,11 +100,7 @@ sealed class ChessGame : IReadOnlyChessGame, IDisposable
     public bool CanClaimDraw => AvailableClaim != DrawClaim.None;
 
     /// <inheritdoc/>
-    public string Pgn => ChessLite.Parsing.Pgn.Format(ChessLite.Parsing.Pgn.FromGame(
-        _game,
-        _result?.PgnResult,
-        _tags.Headers,
-        [.. _played.Select(played => MoveComment.Write(played.Origin, played.Spent))]));
+    public string Pgn => ChessLite.Parsing.Pgn.Format(ChessLite.Parsing.Pgn.FromGame(_game, _result?.PgnResult, _tags.Headers, Comments()));
 
     public int MoveNumberAt(int ply) => FirstMoveNumber + (ply - 1 + (StartsWithBlack ? 1 : 0)) / 2;
 
@@ -136,7 +132,8 @@ sealed class ChessGame : IReadOnlyChessGame, IDisposable
             _game.UndoMove();
         }
 
-        _played.RemoveRange(target, _played.Count - target);
+        _plyBuffer = Plies[..(target + 1)].ToArray();
+        _plyLength = _plyBuffer.Length;
         Commit(declared: null, GameChange.TookBack, _time.GetTimestamp());
     }
 
@@ -292,7 +289,7 @@ sealed class ChessGame : IReadOnlyChessGame, IDisposable
         }
     }
 
-    PlayerColor SideToMoveAt(int ply) => _plies[ply].Position.WhiteToMove ? PlayerColor.White : PlayerColor.Black;
+    PlayerColor SideToMoveAt(int ply) => Plies[ply].Position.WhiteToMove ? PlayerColor.White : PlayerColor.Black;
 
     Clocks ClocksAt(long now) => new(_players, SideToMove, _tally, _turn.UsedBy(now, _time), _turn.IsRunning);
 
@@ -304,10 +301,21 @@ sealed class ChessGame : IReadOnlyChessGame, IDisposable
             return false;
         }
 
+        var san = San.Format(_game.Position, move);
         _game.MakeMove(move);
-        _played.Add(new Played(origin, origin is MoveOrigin.FromBook ? null : _turn.UsedBy(now, _time)));
+        Append(Ply.After(_game, move, san, origin, origin is MoveOrigin.FromBook ? null : _turn.UsedBy(now, _time)));
         Commit(declared: null, GameChange.Moved, now);
         return true;
+    }
+
+    void Append(Ply ply)
+    {
+        if (_plyLength == _plyBuffer.Length)
+        {
+            Array.Resize(ref _plyBuffer, _plyBuffer.Length * 2);
+        }
+
+        _plyBuffer[_plyLength++] = ply;
     }
 
     bool Declare(GameResult result)
@@ -378,33 +386,47 @@ sealed class ChessGame : IReadOnlyChessGame, IDisposable
 
     GameTags FreshTags() => GameTags.Fresh(_players, _time.GetLocalNow());
 
-    [MemberNotNull(nameof(_game), nameof(_initial), nameof(_plies))]
+    [MemberNotNull(nameof(_game), nameof(_initial), nameof(_plyBuffer))]
     void Reset(Game game, Position initial, IEnumerable<MoveOrigin> origins, GameResult? declared, GameChange change, GameTags? written = null)
     {
         _game = game;
         _initial = initial;
-        _played.Clear();
-        _played.AddRange(origins.Select(origin => new Played(origin, Spent: null)));
+        _plyBuffer = Replay(game, initial, [.. origins]);
+        _plyLength = _plyBuffer.Length;
         Commit(declared, change, _time.GetTimestamp(), written);
     }
 
-    [MemberNotNull(nameof(_plies))]
-    void Commit(GameResult? declared, GameChange change, long now, GameTags? written = null)
+    static Ply[] Replay(Game game, Position initial, IReadOnlyList<MoveOrigin> origins)
     {
-        var replay = new Game(_initial);
+        var replay = new Game(initial);
         var plies = new List<Ply> { Ply.After(replay, null, "", origin: null, spent: null) };
-        foreach (var move in _game.GetMoveHistory())
+        foreach (var move in game.GetMoveHistory())
         {
             var san = San.Format(replay.Position, move);
             replay.MakeMove(move);
-            var (origin, spent) = _played[plies.Count - 1];
-            plies.Add(Ply.After(replay, move, san, origin, spent));
+            plies.Add(Ply.After(replay, move, san, origins[plies.Count - 1], spent: null));
         }
 
-        _plies = [.. plies];
-        _result = _game.GetOutcome() is { } outcome ? GameResult.From(outcome) : declared ?? _adjudication.Judge(_plies);
+        return [.. plies];
+    }
+
+    string?[] Comments()
+    {
+        var plies = Plies;
+        var comments = new string?[PlyCount];
+        for (var ply = 1; ply < plies.Length; ply++)
+        {
+            comments[ply - 1] = MoveComment.Write(plies[ply].Origin!, plies[ply].Spent);
+        }
+
+        return comments;
+    }
+
+    void Commit(GameResult? declared, GameChange change, long now, GameTags? written = null)
+    {
+        _result = _game.GetOutcome() is { } outcome ? GameResult.From(outcome) : declared ?? _adjudication.Judge(Plies);
         _tags = written ?? _tags.Terminated(_result);
-        _tally = ClockTally.Of(_plies);
+        _tally = ClockTally.Of(Plies);
         _turn = (IsOver, change) switch
         {
             (true, GameChange.Declared) => TurnClock.Stopped(_turn.UsedBy(now, _time)),
@@ -434,8 +456,6 @@ sealed class ChessGame : IReadOnlyChessGame, IDisposable
 
         public TimeSpan UsedBy(long now, TimeProvider time) => _since is { } since ? time.GetElapsedTime(since, now) : _used;
     }
-
-    readonly record struct Played(MoveOrigin Origin, TimeSpan? Spent);
 
     public readonly ref struct Turn
     {
@@ -475,13 +495,13 @@ sealed class ChessGame : IReadOnlyChessGame, IDisposable
     {
         readonly ChessGame _owner;
         readonly long _change;
-        readonly Ply[] _line;
+        readonly ReadOnlyMemory<Ply> _line;
 
         internal HeldTurn(ChessGame owner)
         {
             _owner = owner;
             _change = owner._changes;
-            _line = owner._plies;
+            _line = owner._plyBuffer.AsMemory(0, owner._plyLength);
             Side = owner.SideToMove;
             Book = (owner._opening as Opening.FromBook)?.At(owner.PlyCount);
         }
@@ -495,7 +515,7 @@ sealed class ChessGame : IReadOnlyChessGame, IDisposable
         public PolyglotBook? Book { get; }
 
         /// <summary><see cref="ChessGame.Plies"/> as it was when the turn was held.</summary>
-        public ReadOnlySpan<Ply> Line => _line;
+        public ReadOnlySpan<Ply> Line => _line.Span;
 
         public bool IsCurrent => _owner._changes == _change;
 

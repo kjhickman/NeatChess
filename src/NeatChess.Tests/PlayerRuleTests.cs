@@ -98,6 +98,25 @@ public class PlayerRuleTests
     }
 
     [Test]
+    public async Task HeldTurn_AfterTakeBackAndAnotherMove_KeepsTheLineItHeld()
+    {
+        var game = Seated(PersonAsWhite);
+        game.Play("e2e4");
+        game.TryHoldTurn(out var turn);
+
+        game.TakeBack();
+        game.Play("d2d4");
+
+        using (Assert.Multiple())
+        {
+            await Assert.That(turn!.IsCurrent).IsFalse();
+            await Assert.That(turn.Line.Length).IsEqualTo(2);
+            await Assert.That(turn.Line[1].San).IsEqualTo("e4");
+            await Assert.That(game.Plies[1].San).IsEqualTo("d4");
+        }
+    }
+
+    [Test]
     public async Task HeldTurn_WhileCurrent_PlaysTheMove()
     {
         var game = Seated(PersonAsWhite);

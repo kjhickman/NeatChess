@@ -78,6 +78,58 @@ public class AllocationTests
         }
     }
 
+    [Test]
+    public async Task Move_AtPly120_AllocatesAtMostTwiceAMoveAtPly10()
+    {
+        var moves = RandomGame(plies: 130);
+        using var game = new ChessGame(new FakeTimeProvider());
+        var allocated = new long[moves.Length];
+        for (var ply = 0; ply < moves.Length; ply++)
+        {
+            game.TryTakeTurn(out var turn);
+            var before = GC.GetAllocatedBytesForCurrentThread();
+            turn.Play(moves[ply]);
+            allocated[ply] = GC.GetAllocatedBytesForCurrentThread() - before;
+        }
+
+        var early = Median(allocated.AsSpan(8, 7));
+        var late = Median(allocated.AsSpan(118, 7));
+
+        using (Assert.Multiple())
+        {
+            await Assert.That(game.PlyCount).IsEqualTo(130);
+            await Assert.That(late).IsLessThanOrEqualTo(2 * early);
+        }
+    }
+
+    static Move[] RandomGame(int plies)
+    {
+        Span<Move> legal = stackalloc Move[218];
+        for (var seed = 0; ; seed++)
+        {
+            var random = new Random(seed);
+            var game = new Game();
+            var moves = new List<Move>();
+            while (moves.Count < plies && game.GetOutcome() is null)
+            {
+                var move = legal[random.Next(game.WriteLegalMoves(legal))];
+                game.MakeMove(move);
+                moves.Add(move);
+            }
+
+            if (game.GetOutcome() is null)
+            {
+                return [.. moves];
+            }
+        }
+    }
+
+    static long Median(Span<long> values)
+    {
+        values.Sort();
+        return values[values.Length / 2];
+    }
+
     static LiveThinking Thought(IReadOnlyChessGame game, int depth)
     {
         var line = new Game(game.Plies[^1].Position);
