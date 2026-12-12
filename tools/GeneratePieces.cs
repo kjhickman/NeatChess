@@ -5,7 +5,7 @@ using System.Xml;
 using System.Xml.Linq;
 
 const string SourceDirectory = "src/NeatChess/pieces/cburnett";
-const string OutputPath = "src/NeatChess/PieceArt.cs";
+const string OutputPath = "src/NeatChess/Board/PieceArt.cs";
 
 try
 {
