@@ -8,7 +8,7 @@ using Avalonia.VisualTree;
 
 namespace NeatChess.Tests;
 
-/// <summary>Drives the Engine Log window the way a user does, after opening it from the More menu.</summary>
+/// <summary>Drives the Engine Log window the way a user does, after opening it from the title bar's menu.</summary>
 sealed class EngineLogView
 {
     readonly EngineLogWindow _window;

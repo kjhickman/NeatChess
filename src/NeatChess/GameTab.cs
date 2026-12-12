@@ -46,8 +46,9 @@ sealed class GameTab : Tab
 }
 
 /// <summary>
-/// One game at full size, laid out in the window's two columns: the board with the result card over it, and the sidebar beside it,
-/// under the title bar. With no desk, the board shows the game and takes no input.
+/// One game at full size, laid out in the window's two columns, each its own panel: the board with the result card over it, under
+/// the strip at the top of its panel that the window's game bar takes, and the sidebar beside it. With no desk, the
+/// board shows the game and takes no input.
 /// </summary>
 sealed class GamePane : Grid
 {
@@ -56,18 +57,15 @@ sealed class GamePane : Grid
     {
         Viewer = viewer;
         Board = new Board(viewer, desk);
-        var canvas = new Border { Classes = { NeatTheme.Canvas } };
-        var sidebar = new Sidebar(viewer, frame.Commands) { Padding = new Thickness(14, frame.TitleBarHeight, 14, 14) };
-        var result = new ResultCard(viewer, frame.Commands.Button(next, nextLabel), Board);
+        var stage = new Grid();
+        stage.Children.AddRange([Board, new ResultCard(viewer, frame.Commands.Button(next, nextLabel), Board)]);
+        var main = new Border { Classes = { NeatTheme.Panel }, Padding = new Thickness(0, NeatTheme.HeaderHeight, 0, 0), Child = stage };
+        var sidebar = new Sidebar(viewer, frame.Commands);
 
         ColumnDefinitions = [new ColumnDefinition(GridLength.Star), new ColumnDefinition(NeatTheme.SidebarWidth, GridUnitType.Pixel)];
-        RowDefinitions = [new RowDefinition(frame.TitleBarHeight, GridUnitType.Pixel), new RowDefinition(GridLength.Star)];
-        SetRowSpan(canvas, 2);
+        ColumnSpacing = NeatTheme.PanelGap;
         SetColumn(sidebar, 1);
-        SetRowSpan(sidebar, 2);
-        SetRow(Board, 1);
-        SetRow(result, 1);
-        Children.AddRange([canvas, sidebar, Board, result]);
+        Children.AddRange([main, sidebar]);
     }
 
     public GameViewer Viewer { get; }

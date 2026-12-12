@@ -9,7 +9,7 @@ public class TournamentTabTests
     const string Drawn = "½-½";
     const string AfterE4 = "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1";
 
-    static readonly string[] GameTools = ["Take Back", "Flip Board", "New Game…", "More"];
+    static readonly string[] GameTools = ["Take Back", "Flip Board", "New Game…"];
 
     static readonly string[] Thinks = ["--think", "60000"];
 
@@ -79,7 +79,7 @@ public class TournamentTabTests
             await Assert.That(active).IsEqualTo("Round robin");
             await Assert.That(headers).IsEquivalentTo(["Game", "Round robin"], CollectionOrdering.Matching);
             await Assert.That(status).IsEqualTo("Round robin · 0 of 2 games · 2 running");
-            await Assert.That(tools).IsEquivalentTo(["All Games", "More"], CollectionOrdering.Matching);
+            await Assert.That(tools).IsEquivalentTo(["All Games"], CollectionOrdering.Matching);
             await Assert.That(board.Status).IsEqualTo("Finished · 2 games");
             await Assert.That(board.ResultRows).IsEquivalentTo([$"1 1 A B {Drawn}", $"2 1 B A {Drawn}"], CollectionOrdering.Matching);
             await Assert.That(journals.AnyRunning).IsFalse();
@@ -163,12 +163,13 @@ public class TournamentTabTests
         await journals.Heard("go", processes: 2);
 
         board.ClickClose("Round robin");
-        var (active, stripShows) = (board.ActiveTab, board.TabStripVisible);
+        var (active, headers) = (board.ActiveTab, board.TabHeaders);
         await tab.Run.Ended.WaitAsync(FakeEngine.Patience);
 
         using (Assert.Multiple())
         {
-            await Assert.That((active, stripShows)).IsEqualTo(("Game", false));
+            await Assert.That(active).IsEqualTo("Game");
+            await Assert.That(headers).IsEquivalentTo(["Game"], CollectionOrdering.Matching);
             await Assert.That(tab.Run.End).IsEqualTo(new TournamentEnd.StoppedByUser());
             await Assert.That(journals.AnyRunning).IsFalse();
         }

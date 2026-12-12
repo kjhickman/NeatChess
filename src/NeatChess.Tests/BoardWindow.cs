@@ -70,14 +70,17 @@ sealed class BoardWindow : IDisposable
 
     public string ActiveTab => _window.Tabs.Active.Header;
 
-    /// <summary>The accessible name of each toolbar button the title bar shows, left to right.</summary>
+    /// <summary>The accessible name of each toolbar button the game bar shows, left to right.</summary>
     public string[] Tools =>
         [.. Named<Control>("Toolbar").GetVisualDescendants().OfType<Button>()
             .Where(button => button.IsEffectivelyVisible)
             .Select(button => AutomationProperties.GetName(button) ?? "")];
 
-    /// <summary>The More menu's items, in order, without its separators.</summary>
-    public string[] MoreMenu => [.. ((MenuFlyout)Tool("More").Flyout!).Items.OfType<MenuItem>().Select(item => (string)item.Header!)];
+    /// <summary>Each submenu of the title bar's menu as its title, then its items in order, without separators, as <see cref="MenuBar"/> reads.</summary>
+    public string[] Menu =>
+    [
+        .. Submenus.Select(menu => $"{menu.Header}: {string.Join(", ", menu.Items.OfType<MenuItem>().Select(item => item.Header))}"),
+    ];
 
     /// <summary>Each menu of the native menu bar as its title, then its items in order, without separators.</summary>
     public string[] MenuBar =>
@@ -377,6 +380,9 @@ sealed class BoardWindow : IDisposable
 
     public void ClickTool(string name) => ClickAt(Tool(name));
 
+    /// <summary>Clicks the title bar's button named <paramref name="name"/>, such as "Menu" or "Command Palette…".</summary>
+    public void ClickTitleBar(string name) => ClickAt(TitleBarButton(name));
+
     public bool IsToolEnabled(string name) => Tool(name).IsEffectivelyEnabled;
 
     public void FocusTool(string name) => Settle(() => Tool(name).Focus(NavigationMethod.Tab));
@@ -399,9 +405,9 @@ sealed class BoardWindow : IDisposable
         return shown;
     }
 
-    public void ClickButton(string name) => ClickAt(OutsideTitleBar(name));
+    public void ClickButton(string name) => ClickAt(OutsideTheBars(name));
 
-    public bool IsButtonEnabled(string name) => OutsideTitleBar(name).IsEffectivelyEnabled;
+    public bool IsButtonEnabled(string name) => OutsideTheBars(name).IsEffectivelyEnabled;
 
     /// <summary>Whether the window shows a button named <paramref name="name"/> anywhere.</summary>
     public bool ShowsButton(string name) =>
@@ -466,25 +472,33 @@ sealed class BoardWindow : IDisposable
 
     public void Dispose() => _window.Close();
 
-    Button Tool(string name) =>
-        Named<Control>("TitleBar").GetVisualDescendants().OfType<Button>()
+    Button Tool(string name) => ButtonIn("Toolbar", name);
+
+    Button TitleBarButton(string name) => ButtonIn("TitleBar", name);
+
+    Button ButtonIn(string bar, string name) =>
+        Named<Control>(bar).GetVisualDescendants().OfType<Button>()
             .Single(button => button.IsEffectivelyVisible && AutomationProperties.GetName(button) == name);
 
-    Button OutsideTitleBar(string name)
+    Button OutsideTheBars(string name)
     {
-        var titleBar = Named<Control>("TitleBar");
+        Control[] bars = [Named<Control>("TitleBar"), Named<Control>("Toolbar")];
         return _window.GetVisualDescendants().OfType<Button>()
             .Single(button => button.IsEffectivelyVisible
                 && AutomationProperties.GetName(button) == name
-                && !button.GetVisualAncestors().Contains(titleBar));
+                && !button.GetVisualAncestors().Any(bars.Contains));
     }
 
-    MenuItem MenuItem(string item) =>
-        ((MenuFlyout)Tool("More").Flyout!).Items.OfType<MenuItem>().Single(menuItem => Equals(menuItem.Header, item));
+    IEnumerable<MenuItem> Submenus => ((MenuFlyout)TitleBarButton("Menu").Flyout!).Items.OfType<MenuItem>();
+
+    MenuItem Submenu(string item) => Submenus.Single(menu => menu.Items.OfType<MenuItem>().Any(menuItem => Equals(menuItem.Header, item)));
+
+    MenuItem MenuItem(string item) => Submenu(item).Items.OfType<MenuItem>().Single(menuItem => Equals(menuItem.Header, item));
 
     MenuItem OpenMenu(string item)
     {
-        ClickAt(Tool("More"));
+        ClickTitleBar("Menu");
+        ClickAt(Submenu(item));
         return MenuItem(item);
     }
 

@@ -2,7 +2,6 @@ using System.Windows.Input;
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
-using Avalonia.Controls.Chrome;
 using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Input.Platform;
@@ -10,10 +9,7 @@ using Avalonia.Interactivity;
 using Avalonia.Layout;
 using ChessLite;
 
-/// <summary>
-/// Where a command sits in the menus. The More menu shows every section but <see cref="Window"/>, whose tab commands only the native
-/// menu bar lists, because the tab strip already shows each tab and its close button.
-/// </summary>
+/// <summary>Where a command sits in the menus, which <see cref="CommandSet"/> lays out in the native menu bar and the title bar's menu alike.</summary>
 enum MenuSection : byte { None, File, Game, Board, Result, Clipboard, Engines, Tournament, Window }
 
 enum ToolbarGroup : byte { None, Board, Game }
@@ -60,8 +56,8 @@ readonly record struct CommandContext(ChessWindow Window, TabList Tabs, EngineLi
 }
 
 /// <summary>
-/// One user action. Every surface derives from <see cref="Commands.All"/>: the key handler, the toolbar, the native menu, the More
-/// menu, the command palette, and every command button. A command acts on one receiver, which it finds in the active
+/// One user action. Every surface derives from <see cref="Commands.All"/>: the key handler, the toolbar, the native menu bar, the
+/// title bar's menu, the command palette, and every command button. A command acts on one receiver, which it finds in the active
 /// <see cref="Tab"/>: the tab's <see cref="Tab.Focus"/>, its <see cref="Tab.Desk"/>, the tab as a <see cref="TournamentTab"/>, or
 /// the tab itself. It <see cref="Reaches"/> a tab that has its receiver, and it <see cref="CanRun"/> when it reaches the tab and its
 /// own rule allows it now.
@@ -144,7 +140,7 @@ static class Commands
             Always, Sync<GameViewer>(viewer => viewer.Flip())),
         OnFocus("Best-Move Arrows", Shortcut.Plain(Key.A), null, MenuSection.Board, ToolbarGroup.None,
             Always, Sync<GameViewer>(viewer => viewer.ToggleBestMoves()), viewer => viewer.ShowsBestMoves),
-        Palette = OnTab("Command Palette…", Shortcut.Chord(Key.K), null, MenuSection.Board, ToolbarGroup.None,
+        Palette = OnTab("Command Palette…", Shortcut.Chord(Key.K), Icon.Search, MenuSection.Board, ToolbarGroup.None,
             Always, TogglePalette, inPalette: false),
         ClaimDraw = OnDesk("Claim Draw", Shortcut.None, null, MenuSection.Result, ToolbarGroup.None,
             desk => desk.Game.CanClaimDraw, Sync<GameDesk>(desk => desk.Game.ClaimDraw())),
@@ -332,7 +328,8 @@ static class Commands
 /// Binds every command in <see cref="Commands.All"/> once to the window. Each bound command reads the active tab of the window's
 /// <see cref="TabList"/> whenever a surface asks, and every surface follows it on each <see cref="TabList.Changed"/>: the toolbar
 /// shows only the buttons whose command reaches the active tab, the menus grey what can't run there, the palette lists what can,
-/// and the key handler runs the first command whose key matches and that reaches it.
+/// and the key handler runs the first command whose key matches and that reaches it. One table of menus lays out both the native
+/// menu bar and the title bar's menu behind <see cref="MenuButton"/>, so the two always list the same commands.
 /// </summary>
 /// <remarks>
 /// Nothing here reads the active tab while it is built, because the window's first tab is built with these commands and opens
@@ -353,7 +350,6 @@ sealed class CommandSet
     readonly CommandContext _context;
     readonly PlatformHotkeyConfiguration _hotkeys;
     readonly Bound[] _bound;
-    readonly Button _more;
     readonly List<Action> _checkMarks = [];
     readonly List<(Border Capsule, (Button Tool, Bound Bound)[] Tools)> _capsules = [];
 
@@ -365,10 +361,9 @@ sealed class CommandSet
         _bound = Array.ConvertAll(Commands.All, command => new Bound(this, command));
         Palette = new CommandPalette(_bound);
         _context = new CommandContext(window, tabs, engines, random, Palette, files);
-        _more = new Button { Content = Icons.Create(Icon.Ellipsis), Flyout = MoreMenu(), Classes = { NeatTheme.Tool } };
-        AutomationProperties.SetName(_more, "More");
-        ToolTip.SetTip(_more, "More");
-        WindowDecorationProperties.SetElementRole(_more, WindowDecorationsElementRole.User);
+        MenuButton = new Button { Content = Icons.Create(Icon.Menu), Flyout = Menu() };
+        AutomationProperties.SetName(MenuButton, "Menu");
+        ToolTip.SetTip(MenuButton, "Menu");
         Toolbar = BuildToolbar();
 
         tabs.Changed += OnTabsChanged;
@@ -376,6 +371,9 @@ sealed class CommandSet
     }
 
     public Control Toolbar { get; }
+
+    /// <summary>The button that opens the title bar's menu: a submenu for each menu of the native menu bar, with the same items.</summary>
+    public Button MenuButton { get; }
 
     public CommandPalette Palette { get; }
 
@@ -431,7 +429,6 @@ sealed class CommandSet
             {
                 var tool = CommandButton(bound, label: null);
                 tool.Classes.Add(NeatTheme.Tool);
-                WindowDecorationProperties.SetElementRole(tool, WindowDecorationsElementRole.User);
                 tools.Children.Add(tool);
                 buttons.Add((tool, bound));
             }
@@ -441,9 +438,6 @@ sealed class CommandSet
             toolbar.Children.Add(capsule);
         }
 
-        var more = new Border { Classes = { NeatTheme.Capsule }, Child = _more };
-        more.Bind(Visual.IsVisibleProperty, _context.Window.GetObservable(NativeMenu.IsNativeMenuExportedProperty, exported => !exported));
-        toolbar.Children.Add(more);
         return toolbar;
     }
 
@@ -463,30 +457,36 @@ sealed class CommandSet
         return button;
     }
 
-    MenuFlyout MoreMenu()
+    MenuFlyout Menu()
     {
-        var menu = new MenuFlyout { Placement = PlacementMode.BottomEdgeAlignedRight };
-        foreach (var section in Sections(Enum.GetValues<MenuSection>().Where(section => section != MenuSection.Window)))
+        var flyout = new MenuFlyout { Placement = PlacementMode.BottomEdgeAlignedLeft };
+        foreach (var (title, sections) in Menus)
         {
-            if (menu.Items.Count > 0)
+            var menu = new MenuItem { Header = title };
+            foreach (var section in Sections(sections))
             {
-                menu.Items.Add(new Separator());
-            }
-
-            foreach (var bound in section)
-            {
-                var item = new MenuItem { Header = bound.Command.Title, Command = bound, InputGesture = bound.Gesture };
-                if (bound.Command.Toggles)
+                if (menu.Items.Count > 0)
                 {
-                    item.ToggleType = MenuItemToggleType.CheckBox;
-                    ShowCheckMark(bound, on => item.IsChecked = on);
+                    menu.Items.Add(new Separator());
                 }
 
-                menu.Items.Add(item);
+                foreach (var bound in section)
+                {
+                    var item = new MenuItem { Header = bound.Command.Title, Command = bound, InputGesture = bound.Gesture };
+                    if (bound.Command.Toggles)
+                    {
+                        item.ToggleType = MenuItemToggleType.CheckBox;
+                        ShowCheckMark(bound, on => item.IsChecked = on);
+                    }
+
+                    menu.Items.Add(item);
+                }
             }
+
+            flyout.Items.Add(menu);
         }
 
-        return menu;
+        return flyout;
     }
 
     void ShowCheckMark(Bound bound, Action<bool> show) => _checkMarks.Add(() => show(bound.IsOn));
@@ -520,7 +520,7 @@ sealed class CommandSet
 
     void OnKeyDown(object? sender, KeyEventArgs e)
     {
-        if (_more.Flyout?.IsOpen == true)
+        if (MenuButton.Flyout?.IsOpen == true)
         {
             return;
         }

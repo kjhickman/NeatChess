@@ -20,11 +20,25 @@ public class CommandPaletteTests
     }
 
     [Test]
-    public async Task MoreMenu_OpensThePaletteWithTheSearchFocused()
+    public async Task Menu_OpensThePaletteWithTheSearchFocused()
     {
         using var board = BoardWindow.Open();
 
         board.Choose("Command Palette…");
+
+        using (Assert.Multiple())
+        {
+            await Assert.That(board.PaletteOpen).IsTrue();
+            await Assert.That(board.SearchFocused).IsTrue();
+        }
+    }
+
+    [Test]
+    public async Task TitleBarSearchButton_OpensThePaletteWithTheSearchFocused()
+    {
+        using var board = BoardWindow.Open();
+
+        board.ClickTitleBar("Command Palette…");
 
         using (Assert.Multiple())
         {

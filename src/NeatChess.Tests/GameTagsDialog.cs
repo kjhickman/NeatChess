@@ -24,7 +24,7 @@ sealed class GameTagsDialog
         ? [.. others.Children.OfType<TextBlock>().GroupBy(Grid.GetRow).OrderBy(row => row.Key).Select(row => string.Join(' ', row.OrderBy(Grid.GetColumn).Select(text => text.Text)))]
         : [];
 
-    /// <summary>Opens the dialog from the More menu of <paramref name="board"/>.</summary>
+    /// <summary>Opens the dialog from the title bar's menu of <paramref name="board"/>.</summary>
     public static GameTagsDialog Open(BoardWindow board)
     {
         board.Choose("Game Tags…");

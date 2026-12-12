@@ -100,7 +100,7 @@ public class TournamentGridTests
         {
             await Assert.That(opened).IsEqualTo(("Game 2 · A to move", "B", "A", 0));
             await Assert.That(rows).IsEquivalentTo(["1. e4 e5", "2. Nf3"], CollectionOrdering.Matching);
-            await Assert.That(tools).IsEquivalentTo(["Flip Board", "All Games", "More"], CollectionOrdering.Matching);
+            await Assert.That(tools).IsEquivalentTo(["Flip Board", "All Games"], CollectionOrdering.Matching);
             await Assert.That(focused).IsSameReferenceAs(tab.Run.Lanes[1]!.Game);
             await Assert.That(flipped).IsEqualTo(PlayerColor.Black);
             await Assert.That(previous).IsEqualTo(2);

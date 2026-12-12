@@ -1,13 +1,11 @@
 using System.Collections.Immutable;
 using Avalonia.Controls;
 
-/// <summary>What every tab is built with: the window's commands, its next frame, its title bar's height, its time, its chance, and its settings.</summary>
+/// <summary>What every tab is built with: the window's commands, its next frame, its time, its chance, and its settings.</summary>
 /// <param name="NextFrame">Runs its argument on the window's next frame. Every <see cref="GameViewer"/> a tab builds reads thinking through it.</param>
-/// <param name="TitleBarHeight">The height of the window's title bar, which a tab's side column leaves clear at its top.</param>
 sealed record TabFrame(
     CommandSet Commands,
     Action<Action<TimeSpan>> NextFrame,
-    double TitleBarHeight,
     TimeProvider Time,
     Random Random,
     AppSettings Settings);

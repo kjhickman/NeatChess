@@ -8,25 +8,25 @@ using Avalonia.Media;
 using Avalonia.Threading;
 
 /// <summary>
-/// The app's window: the title bar with the heading and the toolbar, the active tab's content under it, the toast, and the command
-/// palette over everything. It shows whatever its <see cref="TabList"/>'s active tab is, and its first tab, its
-/// <see cref="GameTab"/>, opens with it.
+/// The app's window: the title bar with the menu, the search, and the <see cref="TabStrip"/>, the active tab's content under it
+/// with the game bar over the top of its main panel, the toast, and the command palette over everything. It shows whatever its
+/// <see cref="TabList"/>'s active tab is, and its first tab, its <see cref="GameTab"/>, opens with it.
 /// </summary>
 /// <remarks>
-/// The heading has two lines. The first is the window's title while it has one tab, and the <see cref="TabStrip"/> once it has two
-/// or more. The second is the active tab's status. The toast shows each notice the active tab gives once, when that tab raises the
-/// change that first gives it, so a tab that changes often never brings an old notice back. A null notice hides it, and so does a
-/// switch to another tab, so one tab's notice never shows over another.
+/// The game bar is the active tab's status at the left and the toolbar at the right. The window lays it over the strip of
+/// <see cref="NeatTheme.HeaderHeight"/> that each tab leaves clear at the top of its main panel. The toast shows each notice the
+/// active tab gives once, when that tab raises the change that first gives it, so a tab that changes often never brings an old
+/// notice back. A null notice hides it, and so does a switch to another tab, so one tab's notice never shows over another.
 /// </remarks>
 sealed class ChessWindow : Window
 {
     static readonly TimeSpan ToastLifetime = TimeSpan.FromSeconds(4);
 
-    readonly TextBlock _status = new() { Name = "Status", Classes = { NeatTheme.Subtitle } };
+    readonly TextBlock _status = new() { Name = "Status", Classes = { NeatTheme.Status } };
     readonly TextBlock _notice = new() { Name = "Notice" };
     readonly Border _toast = new() { Name = "Toast", Classes = { NeatTheme.Toast }, IsHitTestVisible = false, IsVisible = false };
     readonly DispatcherTimer _toastTimer = new() { Interval = ToastLifetime };
-    readonly Border _content = new();
+    readonly Border _content = new() { Padding = new Thickness(NeatTheme.PanelGap, 0, NeatTheme.PanelGap, NeatTheme.PanelGap) };
     readonly TabFrame _frame;
     Tab _shown;
     Notice? _noticeShown;
@@ -48,7 +48,7 @@ sealed class ChessWindow : Window
 
         var chrome = Chrome.Current;
         ExtendClientAreaToDecorationsHint = chrome.Extends;
-        ExtendClientAreaTitleBarHeightHint = chrome.TitleBarHeight;
+        ExtendClientAreaTitleBarHeightHint = NeatTheme.TitleBarHeight;
         WindowDrawnDecorations.SetTitleBarDecorations(this, chrome.Drawn);
         TransparencyLevelHint = chrome.Backdrops;
         Background = Brushes.Transparent;
@@ -56,7 +56,7 @@ sealed class ChessWindow : Window
         var chance = random ?? Random.Shared;
         Tabs = new TabList();
         var commands = new CommandSet(this, Tabs, engines, chance, files ?? new FileDialogs());
-        _frame = new TabFrame(commands, RequestAnimationFrame, chrome.TitleBarHeight, time ?? TimeProvider.System, chance, settings);
+        _frame = new TabFrame(commands, RequestAnimationFrame, time ?? TimeProvider.System, chance, settings);
         GameTab = new GameTab(_frame);
         Tabs.Open(GameTab);
         NativeMenu.SetMenu(this, commands.MenuBar());
@@ -64,7 +64,8 @@ sealed class ChessWindow : Window
         _shown.Changed += ShowNotice;
         _content.Child = _shown.Content;
 
-        var titleBar = TitleBar(chrome, commands.Toolbar);
+        var titleBar = TitleBar(chrome.TitleInset, commands);
+        var gameBar = GameBar(commands.Toolbar);
         _toast.Child = _notice;
         _toast.HorizontalAlignment = HorizontalAlignment.Center;
         _toast.VerticalAlignment = VerticalAlignment.Bottom;
@@ -76,19 +77,13 @@ sealed class ChessWindow : Window
             Tabs.DisposeAsync().AsTask().Wait();
         };
 
-        var layout = new Grid
-        {
-            ColumnDefinitions = { new ColumnDefinition(GridLength.Star), new ColumnDefinition(NeatTheme.SidebarWidth, GridUnitType.Pixel) },
-            RowDefinitions = { new RowDefinition(chrome.TitleBarHeight, GridUnitType.Pixel), new RowDefinition(GridLength.Star) },
-        };
-        Grid.SetRowSpan(_content, 2);
-        Grid.SetColumnSpan(_content, 2);
-        Grid.SetColumnSpan(titleBar, 2);
+        var layout = new Grid { RowDefinitions = { new RowDefinition(NeatTheme.TitleBarHeight, GridUnitType.Pixel), new RowDefinition(GridLength.Star) } };
+        Grid.SetRow(_content, 1);
+        Grid.SetRow(gameBar, 1);
         Grid.SetRowSpan(_toast, 2);
         Grid.SetRowSpan(commands.Palette, 2);
-        Grid.SetColumnSpan(commands.Palette, 2);
-        layout.Children.AddRange([_content, titleBar, _toast, commands.Palette]);
-        Content = layout;
+        layout.Children.AddRange([titleBar, _content, gameBar, _toast, commands.Palette]);
+        Content = new Border { Classes = { NeatTheme.Chrome }, Child = layout };
 
         Tabs.Changed += Refresh;
         Refresh();
@@ -118,22 +113,43 @@ sealed class ChessWindow : Window
         }
     }
 
-    Border TitleBar(Chrome chrome, Control tools)
+    static Button InTitleBar(Button button)
     {
-        var strip = new TabStrip(Tabs);
-        var title = new TextBlock { Text = Title, Classes = { NeatTheme.Title } };
-        title.Bind(IsVisibleProperty, strip.GetObservable(IsVisibleProperty, stripShows => chrome.Extends && !stripShows));
-        var heading = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
-        heading.Children.AddRange([title, strip, _status]);
-        tools.HorizontalAlignment = HorizontalAlignment.Right;
-        tools.VerticalAlignment = VerticalAlignment.Center;
+        button.Classes.Add(NeatTheme.Tool);
+        WindowDecorationProperties.SetElementRole(button, WindowDecorationsElementRole.User);
+        return button;
+    }
 
-        var row = new DockPanel();
-        DockPanel.SetDock(tools, Dock.Right);
-        row.Children.AddRange([tools, heading]);
-        var bar = new Border { Name = "TitleBar", Background = Brushes.Transparent, Padding = chrome.TitleInset, Child = row };
+    Border TitleBar(Thickness inset, CommandSet commands)
+    {
+        var menu = InTitleBar(commands.MenuButton);
+        menu.Bind(IsVisibleProperty, this.GetObservable(NativeMenu.IsNativeMenuExportedProperty, exported => !exported));
+        var search = InTitleBar(commands.IconButton(Commands.Palette));
+        var strip = new TabStrip(Tabs) { HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(6, 0, 0, 0) };
+
+        var row = new DockPanel { HorizontalSpacing = 2, VerticalAlignment = VerticalAlignment.Center };
+        DockPanel.SetDock(menu, Dock.Left);
+        DockPanel.SetDock(search, Dock.Left);
+        row.Children.AddRange([menu, search, strip]);
+        var bar = new Border { Name = "TitleBar", Classes = { NeatTheme.TitleBar }, Background = Brushes.Transparent, Padding = inset, Child = row };
         WindowDecorationProperties.SetElementRole(bar, WindowDecorationsElementRole.TitleBar);
         return bar;
+    }
+
+    Border GameBar(Control tools)
+    {
+        tools.VerticalAlignment = VerticalAlignment.Center;
+        var row = new DockPanel();
+        DockPanel.SetDock(tools, Dock.Right);
+        row.Children.AddRange([tools, _status]);
+        return new Border
+        {
+            Height = NeatTheme.HeaderHeight,
+            VerticalAlignment = VerticalAlignment.Top,
+            Margin = new Thickness(NeatTheme.PanelGap, 0, NeatTheme.PanelGap + NeatTheme.SidebarWidth + NeatTheme.PanelGap, 0),
+            Padding = new Thickness(18, 0, 10, 0),
+            Child = row,
+        };
     }
 
     void Refresh()
@@ -179,26 +195,23 @@ sealed class ChessWindow : Window
 
     readonly record struct Chrome(
         bool Extends,
-        double TitleBarHeight,
         Thickness TitleInset,
         TitleBarDecorations Drawn,
         WindowTransparencyLevel[] Backdrops)
     {
         static readonly Chrome Mac = new(
             true,
-            52,
             new Thickness(78, 0, 12, 0),
             TitleBarDecorations.All,
             [WindowTransparencyLevel.AcrylicBlur, WindowTransparencyLevel.None]);
 
         static readonly Chrome Windows = new(
             true,
-            52,
-            new Thickness(16, 0, NeatTheme.SidebarWidth + 12, 0),
+            new Thickness(NeatTheme.PanelGap, 0, 144, 0),
             TitleBarDecorations.MinimizeButton | TitleBarDecorations.MaximizeButton | TitleBarDecorations.CloseButton,
             [WindowTransparencyLevel.Mica, WindowTransparencyLevel.AcrylicBlur, WindowTransparencyLevel.None]);
 
-        static readonly Chrome Plain = new(false, 44, new Thickness(16, 0, 12, 0), TitleBarDecorations.All, [WindowTransparencyLevel.None]);
+        static readonly Chrome Plain = new(false, new Thickness(NeatTheme.PanelGap, 0, NeatTheme.PanelGap, 0), TitleBarDecorations.All, [WindowTransparencyLevel.None]);
 
         public static Chrome Current =>
             RunsHeadless ? Plain

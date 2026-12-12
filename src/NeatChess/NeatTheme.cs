@@ -37,6 +37,9 @@ static class NeatTheme
     public const string Variation = "variation";
     public const string Rule = "rule";
     public const string Running = "running";
+    public const string Chrome = "chrome";
+    public const string TitleBar = "title-bar";
+    public const string Panel = "panel";
     public const string Sidebar = "sidebar";
     public const string Translucent = "translucent";
     public const string Tinted = "tinted";
@@ -49,7 +52,7 @@ static class NeatTheme
     public const string Book = "book";
     public const string MoveNumber = "number";
     public const string Title = "title";
-    public const string Subtitle = "subtitle";
+    public const string Status = "status";
     public const string Section = "section";
     public const string Caption = "caption";
     public const string Emphasis = "emphasis";
@@ -64,11 +67,15 @@ static class NeatTheme
     public const string Thumbnail = "thumbnail";
     public const string Tile = "tile";
 
+    public const double TitleBarHeight = 44;
+    public const double HeaderHeight = 48;
+    public const double PanelGap = 8;
     public const double SidebarWidth = 300;
 
+    const string ChromeBrush = "NeatChrome";
+    const string TranslucentChromeBrush = "NeatTranslucentChrome";
     const string CanvasBrush = "NeatCanvas";
     const string SidebarBrush = "NeatSidebar";
-    const string MaterialBrush = "NeatMaterial";
     const string CardBrush = "NeatCard";
     const string ControlBrush = "NeatControl";
     const string HairlineBrush = "NeatHairline";
@@ -94,9 +101,10 @@ static class NeatTheme
         app.Resources["TitleBarBackgroundBrush"] = Brushes.Transparent;
         app.Resources["ContentControlThemeFontFamily"] = FontFamily.Default;
         app.Resources.ThemeDictionaries[ThemeVariant.Light] = Palette(
+            chrome: Color.FromRgb(0xE3, 0xE3, 0xE7),
+            translucentChrome: Color.FromArgb(150, 0xE3, 0xE3, 0xE7),
             canvas: Color.FromRgb(0xF3, 0xF3, 0xF5),
             sidebar: Color.FromRgb(0xEB, 0xEB, 0xED),
-            material: Color.FromArgb(179, 238, 238, 242),
             card: Color.FromArgb(184, 255, 255, 255),
             control: Color.FromArgb(184, 255, 255, 255),
             hairline: Color.FromArgb(41, 60, 60, 67),
@@ -105,9 +113,10 @@ static class NeatTheme
             tertiary: Color.FromArgb(92, 60, 60, 67),
             problem: Color.FromRgb(0xD7, 0x00, 0x15));
         app.Resources.ThemeDictionaries[ThemeVariant.Dark] = Palette(
+            chrome: Color.FromRgb(0x14, 0x14, 0x16),
+            translucentChrome: Color.FromArgb(140, 0x14, 0x14, 0x16),
             canvas: Color.FromRgb(0x1E, 0x1E, 0x20),
             sidebar: Color.FromRgb(0x2E, 0x2E, 0x32),
-            material: Color.FromArgb(168, 42, 42, 46),
             card: Color.FromArgb(18, 255, 255, 255),
             control: Color.FromArgb(26, 255, 255, 255),
             hairline: Color.FromArgb(28, 255, 255, 255),
@@ -120,9 +129,10 @@ static class NeatTheme
     }
 
     static ResourceDictionary Palette(
+        Color chrome,
+        Color translucentChrome,
         Color canvas,
         Color sidebar,
-        Color material,
         Color card,
         Color control,
         Color hairline,
@@ -131,9 +141,10 @@ static class NeatTheme
         Color tertiary,
         Color problem) => new()
     {
+        [ChromeBrush] = new ImmutableSolidColorBrush(chrome),
+        [TranslucentChromeBrush] = new ImmutableSolidColorBrush(translucentChrome),
         [CanvasBrush] = new ImmutableSolidColorBrush(canvas),
         [SidebarBrush] = new ImmutableSolidColorBrush(sidebar),
-        [MaterialBrush] = new ImmutableSolidColorBrush(material),
         [CardBrush] = new ImmutableSolidColorBrush(card),
         [ControlBrush] = new ImmutableSolidColorBrush(control),
         [HairlineBrush] = new ImmutableSolidColorBrush(hairline),
@@ -146,14 +157,16 @@ static class NeatTheme
     static Styles ClassStyles() =>
     [
         Style(x => x.OfType<Border>().Class(Canvas), (Border.BackgroundProperty, Dynamic(CanvasBrush))),
+        Style(x => x.OfType<Border>().Class(Chrome), (Border.BackgroundProperty, Dynamic(ChromeBrush))),
+        Style(
+            x => x.OfType<Window>().Class(Translucent).Descendant().OfType<Border>().Class(Chrome),
+            (Border.BackgroundProperty, Dynamic(TranslucentChromeBrush))),
+        Style(
+            x => x.OfType<Border>().Class(Panel),
+            [(Border.BackgroundProperty, Dynamic(CanvasBrush)), (Border.ClipToBoundsProperty, true), .. Framed]),
         Style(
             x => x.OfType<Border>().Class(Sidebar),
-            (Border.BackgroundProperty, Dynamic(SidebarBrush)),
-            (Border.BorderBrushProperty, Dynamic(HairlineBrush)),
-            (Border.BorderThicknessProperty, new Thickness(0.5, 0, 0, 0))),
-        Style(
-            x => x.OfType<Window>().Class(Translucent).Descendant().OfType<Border>().Class(Sidebar),
-            (Border.BackgroundProperty, Dynamic(MaterialBrush))),
+            [(Border.BackgroundProperty, Dynamic(SidebarBrush)), (Border.PaddingProperty, new Thickness(14)), .. Framed]),
         Style(
             x => x.OfType<Border>().Class(EngineRoster),
             (Border.BackgroundProperty, Dynamic(SidebarBrush)),
@@ -361,14 +374,18 @@ static class NeatTheme
             x => x.OfType<ToggleButton>().Class(TabHeader),
             [
                 .. Quiet,
-                (Layoutable.HeightProperty, 24.0),
-                (Layoutable.MaxWidthProperty, 180.0),
-                (TemplatedControl.CornerRadiusProperty, new CornerRadius(12)),
-                (TemplatedControl.PaddingProperty, new Thickness(10, 0)),
-                (TemplatedControl.FontSizeProperty, 12.5),
+                (Layoutable.HeightProperty, 30.0),
+                (Layoutable.MaxWidthProperty, 200.0),
+                (TemplatedControl.CornerRadiusProperty, new CornerRadius(8)),
+                (TemplatedControl.PaddingProperty, new Thickness(12, 0)),
+                (TemplatedControl.FontSizeProperty, 13.0),
                 (TemplatedControl.FontWeightProperty, FontWeight.Medium),
                 (TemplatedControl.ForegroundProperty, Dynamic(SecondaryText)),
             ]),
+        Style(
+            x => x.OfType<ToggleButton>().Class(TabHeader).Class(":pointerover").Template().OfType<ContentPresenter>().Name("PART_ContentPresenter"),
+            (ContentPresenter.BackgroundProperty, Dynamic(HairlineBrush)),
+            (ContentPresenter.ForegroundProperty, Dynamic(PrimaryText))),
         Style(
             x => x.OfType<ToggleButton>().Class(TabHeader).Class(":checked").Template().OfType<ContentPresenter>().Name("PART_ContentPresenter"),
             (ContentPresenter.BackgroundProperty, Dynamic(ControlBrush)),
@@ -382,12 +399,17 @@ static class NeatTheme
                 .. Quiet,
                 (TemplatedControl.PaddingProperty, new Thickness(0)),
                 (ContentControl.HorizontalContentAlignmentProperty, HorizontalAlignment.Center),
-                (Layoutable.WidthProperty, 20.0),
-                (Layoutable.HeightProperty, 20.0),
-                (TemplatedControl.CornerRadiusProperty, new CornerRadius(10)),
+                (Layoutable.WidthProperty, 22.0),
+                (Layoutable.HeightProperty, 22.0),
+                (TemplatedControl.CornerRadiusProperty, new CornerRadius(6)),
                 (Layoutable.VerticalAlignmentProperty, VerticalAlignment.Center),
                 (TemplatedControl.ForegroundProperty, Dynamic(SecondaryText)),
             ]),
+        Style(
+            x => x.OfType<Border>().Class(TitleBar).Descendant().OfType<Button>().Class(Tool),
+            (Layoutable.WidthProperty, 34.0),
+            (TemplatedControl.CornerRadiusProperty, new CornerRadius(8)),
+            (TemplatedControl.ForegroundProperty, Dynamic(SecondaryText))),
         Style(
             x => x.OfType<TextBlock>().Class(MoveNumber),
             (TextBlock.FontSizeProperty, 12.0),
@@ -395,7 +417,12 @@ static class NeatTheme
             (Layoutable.MinWidthProperty, 30.0),
             (Layoutable.VerticalAlignmentProperty, VerticalAlignment.Center)),
         Style(x => x.OfType<TextBlock>().Class(Title), (TextBlock.FontSizeProperty, 13.0), (TextBlock.FontWeightProperty, FontWeight.Bold)),
-        Style(x => x.OfType<TextBlock>().Class(Subtitle), (TextBlock.FontSizeProperty, 11.0), (TextBlock.ForegroundProperty, Dynamic(SecondaryText))),
+        Style(
+            x => x.OfType<TextBlock>().Class(Status),
+            (TextBlock.FontSizeProperty, 13.0),
+            (TextBlock.FontWeightProperty, FontWeight.SemiBold),
+            (TextBlock.TextTrimmingProperty, TextTrimming.CharacterEllipsis),
+            (Layoutable.VerticalAlignmentProperty, VerticalAlignment.Center)),
         Style(
             x => Selectors.Or(x.OfType<TextBlock>().Class(Section), x.OfType<TextBlock>().Class(Lead)),
             (TextBlock.FontSizeProperty, 11.0),
@@ -485,7 +512,7 @@ static class NeatTheme
         Style(x => x.OfType<Button>().Class(Tile).Descendant().OfType<TextBlock>().Class(Clock), (TextBlock.FontSizeProperty, 12.5)),
         Style(
             x => x.OfType<WindowDrawnDecorations>().Template().OfType<StackPanel>().Name("PART_OverlayPanel").Child().OfType<Button>(),
-            (Layoutable.HeightProperty, 40.0),
+            (Layoutable.HeightProperty, TitleBarHeight),
             (Layoutable.VerticalAlignmentProperty, VerticalAlignment.Top)),
     ];
 
@@ -497,6 +524,13 @@ static class NeatTheme
         (Border.BorderBrushProperty, new ImmutableSolidColorBrush(Color.FromArgb(51, 0, 0, 0))),
         (Border.BorderThicknessProperty, new Thickness(0.5)),
         (Layoutable.VerticalAlignmentProperty, VerticalAlignment.Center),
+    ];
+
+    static (AvaloniaProperty, object?)[] Framed =>
+    [
+        (Border.BorderBrushProperty, Dynamic(HairlineBrush)),
+        (Border.BorderThicknessProperty, new Thickness(0.5)),
+        (Border.CornerRadiusProperty, new CornerRadius(12)),
     ];
 
     static (AvaloniaProperty, object?)[] Quiet =>

@@ -9,13 +9,13 @@ using Avalonia.Media;
 
 /// <summary>
 /// A header for each of the window's tabs, in strip order, with a close button beside each tab that can close. A click on a header
-/// makes its tab active. The strip shows only while the window has two or more tabs. Each header and close button takes clicks inside
-/// the title bar's drag region.
+/// makes its tab active. The strip always shows, even while the game tab is the only one. Each header and close button takes clicks
+/// inside the title bar's drag region.
 /// </summary>
 sealed class TabStrip : Border
 {
     readonly TabList _tabs;
-    readonly StackPanel _row = new() { Orientation = Orientation.Horizontal, Spacing = 2 };
+    readonly StackPanel _row = new() { Orientation = Orientation.Horizontal, Spacing = 4 };
     ImmutableArray<Tab> _shown = [];
     (Tab Tab, Header Header, Button? Close)[] _headers = [];
 
@@ -52,7 +52,6 @@ sealed class TabStrip : Border
             }
         }
 
-        IsVisible = _shown.Length > 1;
         foreach (var (tab, header, close) in _headers)
         {
             header.Title = tab.Header;

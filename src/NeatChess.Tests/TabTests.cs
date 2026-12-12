@@ -4,20 +4,9 @@ namespace NeatChess.Tests;
 
 public class TabTests
 {
-    static readonly string[] GameTools = ["Take Back", "Flip Board", "New Game…", "More"];
+    static readonly string[] GameTools = ["Take Back", "Flip Board", "New Game…"];
 
-    static readonly string[] MoreMenu =
-    [
-        "Open…", "Save", "Save As…", "Append Finished Games…",
-        "New Game…", "Take Back", "Game Tags…",
-        "Flip Board", "Best-Move Arrows", "Command Palette…",
-        "Claim Draw", "Resign", "Adjudicate Draw", "Adjudicate Win for White", "Adjudicate Win for Black",
-        "Copy Position (FEN)", "Copy Game (PGN)", "Paste Position or Game",
-        "Engines…", "Engine Log…",
-        "New Tournament…", "All Games", "Stop Tournament",
-    ];
-
-    static readonly string[] MenuBar =
+    static readonly string[] Menus =
     [
         "File: Open…, Save, Save As…, Append Finished Games…",
         "Edit: Copy Position (FEN), Copy Game (PGN), Paste Position or Game",
@@ -28,16 +17,17 @@ public class TabTests
     ];
 
     [Test]
-    public async Task OneTab_ShowsNoStripAndTheGamesToolbarAndMenus()
+    public async Task OneTab_ShowsTheGameTabInTheStripAndTheGamesToolbarAndMenus()
     {
         using var board = BoardWindow.Open();
 
         using (Assert.Multiple())
         {
-            await Assert.That(board.TabStripVisible).IsFalse();
+            await Assert.That(board.TabStripVisible).IsTrue();
+            await Assert.That(board.TabHeaders).IsEquivalentTo(["Game"], CollectionOrdering.Matching);
             await Assert.That(board.Tools).IsEquivalentTo(GameTools, CollectionOrdering.Matching);
-            await Assert.That(board.MoreMenu).IsEquivalentTo(MoreMenu, CollectionOrdering.Matching);
-            await Assert.That(board.MenuBar).IsEquivalentTo(MenuBar, CollectionOrdering.Matching);
+            await Assert.That(board.MenuBar).IsEquivalentTo(Menus, CollectionOrdering.Matching);
+            await Assert.That(board.Menu).IsEquivalentTo(Menus, CollectionOrdering.Matching);
         }
     }
 
@@ -116,7 +106,7 @@ public class TabTests
             await Assert.That(board.TabHeaders).IsEquivalentTo(["Game", "Round robin"], CollectionOrdering.Matching);
             await Assert.That(board.ActiveTab).IsEqualTo("Round robin");
             await Assert.That(board.Status).IsEqualTo("Round robin status");
-            await Assert.That(board.Tools).IsEquivalentTo(["More"], CollectionOrdering.Matching);
+            await Assert.That(board.Tools).IsEmpty();
             await Assert.That(board.CanChoose("Take Back")).IsFalse();
             await Assert.That(board.CanChoose("Engines…")).IsTrue();
         }
@@ -174,7 +164,7 @@ public class TabTests
         using (Assert.Multiple())
         {
             await Assert.That(board.ActiveTab).IsEqualTo("Game");
-            await Assert.That(board.TabStripVisible).IsFalse();
+            await Assert.That(board.TabHeaders).IsEquivalentTo(["Game"], CollectionOrdering.Matching);
             await Assert.That(tab.Disposals).IsEqualTo(1);
             await Assert.That(board.Tools).IsEquivalentTo(GameTools, CollectionOrdering.Matching);
         }
@@ -193,7 +183,7 @@ public class TabTests
         using (Assert.Multiple())
         {
             await Assert.That(board.ActiveTab).IsEqualTo("Game");
-            await Assert.That(board.TabStripVisible).IsFalse();
+            await Assert.That(board.TabHeaders).IsEquivalentTo(["Game"], CollectionOrdering.Matching);
             await Assert.That(tab.Disposals).IsEqualTo(1);
         }
     }
