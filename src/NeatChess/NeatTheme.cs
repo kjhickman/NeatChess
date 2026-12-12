@@ -44,7 +44,6 @@ static class NeatTheme
     public const string Sidebar = "sidebar";
     public const string Translucent = "translucent";
     public const string Tinted = "tinted";
-    public const string Capsule = "capsule";
     public const string Segmented = "segmented";
     public const string Tool = "tool";
     public const string Nav = "nav";
@@ -55,7 +54,6 @@ static class NeatTheme
     public const string Book = "book";
     public const string MoveNumber = "number";
     public const string Title = "title";
-    public const string Status = "status";
     public const string Section = "section";
     public const string Caption = "caption";
     public const string Emphasis = "emphasis";
@@ -78,7 +76,6 @@ static class NeatTheme
     public const string ProblemLink = "problem-link";
 
     public const double TitleBarHeight = 44;
-    public const double HeaderHeight = 48;
     public const double PanelGap = 8;
     public const double SidebarWidth = 300;
     public const double MinTabWidth = 96;
@@ -95,6 +92,8 @@ static class NeatTheme
     const string SecondaryText = "NeatSecondaryText";
     const string TertiaryText = "NeatTertiaryText";
     const string ProblemText = "NeatProblemText";
+    const string ProblemTint = "NeatProblemTint";
+    const string ProblemRing = "NeatProblemRing";
     const string PrimaryText = "TextFillColorPrimaryBrush";
     const string AccentColor = "NeatAccent";
     const string AccentBrush = "NeatAccentBrush";
@@ -164,6 +163,8 @@ static class NeatTheme
         [SecondaryText] = new ImmutableSolidColorBrush(secondary),
         [TertiaryText] = new ImmutableSolidColorBrush(tertiary),
         [ProblemText] = new ImmutableSolidColorBrush(problem),
+        [ProblemTint] = new ImmutableSolidColorBrush(problem, 0.12),
+        [ProblemRing] = new ImmutableSolidColorBrush(problem, 0.4),
     };
 
     static Styles ClassStyles() =>
@@ -318,12 +319,10 @@ static class NeatTheme
             (Border.CornerRadiusProperty, new CornerRadius(18)),
             (Border.PaddingProperty, new Thickness(12, 6, 6, 6))),
         Style(
-            x => x.OfType<Border>().Class(Capsule),
-            (Border.BackgroundProperty, Dynamic(ControlBrush)),
-            (Border.BorderBrushProperty, Dynamic(HairlineBrush)),
-            (Border.BorderThicknessProperty, new Thickness(0.5)),
-            (Border.CornerRadiusProperty, new CornerRadius(18)),
-            (Border.PaddingProperty, new Thickness(2))),
+            x => x.OfType<Border>().Class(Tinted).Class(Problem),
+            (Border.BackgroundProperty, Dynamic(ProblemTint)),
+            (Border.BorderBrushProperty, Dynamic(ProblemRing)),
+            (Border.PaddingProperty, new Thickness(12, 9))),
         Style(
             x => x.OfType<Border>().Class(Segmented),
             (Border.BackgroundProperty, Dynamic(CardBrush)),
@@ -510,12 +509,6 @@ static class NeatTheme
             (Layoutable.VerticalAlignmentProperty, VerticalAlignment.Center)),
         Style(x => x.OfType<TextBlock>().Class(Title), (TextBlock.FontSizeProperty, 13.0), (TextBlock.FontWeightProperty, FontWeight.Bold)),
         Style(
-            x => x.OfType<TextBlock>().Class(Status),
-            (TextBlock.FontSizeProperty, 13.0),
-            (TextBlock.FontWeightProperty, FontWeight.SemiBold),
-            (TextBlock.TextTrimmingProperty, TextTrimming.CharacterEllipsis),
-            (Layoutable.VerticalAlignmentProperty, VerticalAlignment.Center)),
-        Style(
             x => Selectors.Or(x.OfType<TextBlock>().Class(Section), x.OfType<TextBlock>().Class(Lead)),
             (TextBlock.FontSizeProperty, 11.0),
             (TextBlock.FontWeightProperty, FontWeight.Bold),
@@ -593,6 +586,7 @@ static class NeatTheme
             (Border.BackgroundProperty, Dynamic(HairlineBrush)),
             (Layoutable.HeightProperty, 0.5)),
         Style(x => x.OfType<Viewbox>().Class(Accent), (TextElement.ForegroundProperty, Dynamic(AccentBrush))),
+        Style(x => x.OfType<Viewbox>().Class(Problem), (TextElement.ForegroundProperty, Dynamic(ProblemText))),
         Style(
             x => x.OfType<Ellipse>().Class(Accent),
             (Shape.FillProperty, Dynamic(AccentBrush)),

@@ -16,8 +16,6 @@ sealed class TestTab(string header, bool canClose = true, Task? ending = null) :
 
     public override Control Content { get; } = new Border { Classes = { NeatTheme.Canvas } };
 
-    public override string Status => $"{header} status";
-
     public override Notice? Notice => _notice;
 
     public int Disposals { get; private set; }

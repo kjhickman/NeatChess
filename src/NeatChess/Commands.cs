@@ -12,8 +12,6 @@ using ChessLite;
 /// <summary>Where a command sits in the menus, which <see cref="CommandSet"/> lays out in the native menu bar and the title bar's menu alike.</summary>
 enum MenuSection : byte { None, File, Game, Board, Result, Clipboard, Settings, Engines, Tournament, Window }
 
-enum ToolbarGroup : byte { None, Board, Game }
-
 readonly struct Shortcut
 {
     readonly Func<PlatformHotkeyConfiguration, IReadOnlyList<KeyGesture>>? _gestures;
@@ -64,13 +62,13 @@ readonly record struct CommandContext(
 }
 
 /// <summary>
-/// One user action. Every surface derives from <see cref="Commands.All"/>: the key handler, the toolbar, the native menu bar, the
-/// title bar's menu, the command palette, and every command button. A command acts on one receiver, which it finds in the active
+/// One user action. Every surface derives from <see cref="Commands.All"/>: the key handler, the native menu bar, the title bar's
+/// menu, the command palette, and every command button. A command acts on one receiver, which it finds in the active
 /// <see cref="Tab"/>: the tab's <see cref="Tab.Focus"/>, its <see cref="Tab.Desk"/>, the tab as a <see cref="TournamentTab"/>, or
 /// the tab itself. It <see cref="Reaches"/> a tab that has its receiver, and it <see cref="CanRun"/> when it reaches the tab and its
 /// own rule allows it now.
 /// </summary>
-abstract record Command(string Title, Shortcut Shortcut, Icon? Icon, MenuSection Menu, ToolbarGroup Toolbar, bool InPalette)
+abstract record Command(string Title, Shortcut Shortcut, Icon? Icon, MenuSection Menu, bool InPalette)
 {
     /// <summary>Whether the command turns something on and off, so its menu items show a check mark.</summary>
     public abstract bool Toggles { get; }
@@ -92,12 +90,11 @@ sealed record Command<T>(
     Shortcut Shortcut,
     Icon? Icon,
     MenuSection Menu,
-    ToolbarGroup Toolbar,
     Func<Tab, T?> Receiver,
     Func<T, bool> CanRunOn,
     Func<CommandContext, T, Task> RunOn,
     Func<T, bool>? IsOnFor = null,
-    bool InPalette = true) : Command(Title, Shortcut, Icon, Menu, Toolbar, InPalette)
+    bool InPalette = true) : Command(Title, Shortcut, Icon, Menu, InPalette)
     where T : class
 {
     public override bool Toggles => IsOnFor is not null;
@@ -132,87 +129,87 @@ static class Commands
     /// </summary>
     public static readonly Command[] All =
     [
-        OnTab("Open…", Shortcut.Chord(Key.O), null, MenuSection.File, ToolbarGroup.None,
+        OnTab("Open…", Shortcut.Chord(Key.O), null, MenuSection.File,
             Always, OpenFile),
-        OnDesk("Save", Shortcut.Chord(Key.S), null, MenuSection.File, ToolbarGroup.None,
+        OnDesk("Save", Shortcut.Chord(Key.S), null, MenuSection.File,
             Always, SaveGame),
-        OnDesk("Save As…", Shortcut.Chord(Key.S, KeyModifiers.Shift), null, MenuSection.File, ToolbarGroup.None,
+        OnDesk("Save As…", Shortcut.Chord(Key.S, KeyModifiers.Shift), null, MenuSection.File,
             Always, SaveGameAs),
-        OnDesk("Append Finished Games…", Shortcut.None, null, MenuSection.File, ToolbarGroup.None,
+        OnDesk("Append Finished Games…", Shortcut.None, null, MenuSection.File,
             Always, ToggleAppending, desk => desk.AppendFinishedGamesTo is not null),
-        NewGame = OnTab("New Game…", Shortcut.Chord(Key.N), Icon.SquarePen, MenuSection.Game, ToolbarGroup.Game,
+        NewGame = OnTab("New Game…", Shortcut.Chord(Key.N), Icon.SquarePen, MenuSection.Game,
             Always, SetUpGame),
-        OnDesk("Take Back", Shortcut.Platform(hotkeys => hotkeys.Undo), Icon.Undo, MenuSection.Game, ToolbarGroup.Board,
+        OnDesk("Take Back", Shortcut.Platform(hotkeys => hotkeys.Undo), null, MenuSection.Game,
             desk => desk.Game.CanTakeBack, Sync<GameDesk>(desk => desk.Game.TakeBack())),
-        OnDesk("Game Tags…", Shortcut.None, null, MenuSection.Game, ToolbarGroup.None,
+        OnDesk("Game Tags…", Shortcut.None, null, MenuSection.Game,
             Always, EditTags),
-        OnFocus("Flip Board", Shortcut.Plain(Key.F), Icon.ArrowDownUp, MenuSection.Board, ToolbarGroup.Board,
+        OnFocus("Flip Board", Shortcut.Plain(Key.F), null, MenuSection.Board,
             Always, Sync<GameViewer>(viewer => viewer.Flip())),
-        OnFocus("Best-Move Arrows", Shortcut.Plain(Key.A), null, MenuSection.Board, ToolbarGroup.None,
+        OnFocus("Best-Move Arrows", Shortcut.Plain(Key.A), null, MenuSection.Board,
             Always, Sync<GameViewer>(viewer => viewer.ToggleBestMoves()), viewer => viewer.ShowsBestMoves),
-        Palette = OnTab("Command Palette…", Shortcut.Chord(Key.K), null, MenuSection.Board, ToolbarGroup.None,
+        Palette = OnTab("Command Palette…", Shortcut.Chord(Key.K), null, MenuSection.Board,
             Always, TogglePalette, inPalette: false),
-        ClaimDraw = OnDesk("Claim Draw", Shortcut.None, null, MenuSection.Result, ToolbarGroup.None,
+        ClaimDraw = OnDesk("Claim Draw", Shortcut.None, null, MenuSection.Result,
             desk => desk.Game.CanClaimDraw, Sync<GameDesk>(desk => desk.Game.ClaimDraw())),
-        OnDesk("Resign", Shortcut.None, null, MenuSection.Result, ToolbarGroup.None,
+        OnDesk("Resign", Shortcut.None, null, MenuSection.Result,
             desk => desk.Game.CanResign, Sync<GameDesk>(desk => desk.Game.Resign())),
-        OnDesk("Adjudicate Draw", Shortcut.None, null, MenuSection.Result, ToolbarGroup.None,
+        OnDesk("Adjudicate Draw", Shortcut.None, null, MenuSection.Result,
             InPlay, Adjudicate(winner: null)),
-        OnDesk("Adjudicate Win for White", Shortcut.None, null, MenuSection.Result, ToolbarGroup.None,
+        OnDesk("Adjudicate Win for White", Shortcut.None, null, MenuSection.Result,
             InPlay, Adjudicate(PlayerColor.White)),
-        OnDesk("Adjudicate Win for Black", Shortcut.None, null, MenuSection.Result, ToolbarGroup.None,
+        OnDesk("Adjudicate Win for Black", Shortcut.None, null, MenuSection.Result,
             InPlay, Adjudicate(PlayerColor.Black)),
-        OnFocus("Copy Position (FEN)", Shortcut.Chord(Key.C, KeyModifiers.Alt), null, MenuSection.Clipboard, ToolbarGroup.None,
+        OnFocus("Copy Position (FEN)", Shortcut.Chord(Key.C, KeyModifiers.Alt), null, MenuSection.Clipboard,
             Always, CopyText(viewer => viewer.ShownFen)),
-        OnFocus("Copy Game (PGN)", Shortcut.Chord(Key.C, KeyModifiers.Shift), null, MenuSection.Clipboard, ToolbarGroup.None,
+        OnFocus("Copy Game (PGN)", Shortcut.Chord(Key.C, KeyModifiers.Shift), null, MenuSection.Clipboard,
             Always, CopyText(viewer => viewer.Game.Pgn)),
-        OnTab("Paste Position or Game", Shortcut.Platform(hotkeys => hotkeys.Paste), null, MenuSection.Clipboard, ToolbarGroup.None,
+        OnTab("Paste Position or Game", Shortcut.Platform(hotkeys => hotkeys.Paste), null, MenuSection.Clipboard,
             Always, PasteFrom),
-        Settings = OnTab("Settings…", Shortcut.Chord(Key.OemComma), Icon.Settings, MenuSection.Settings, ToolbarGroup.None,
+        Settings = OnTab("Settings…", Shortcut.Chord(Key.OemComma), Icon.Settings, MenuSection.Settings,
             Always, ShowSettings(SettingsPage.General)),
-        OnTab("Engines…", Shortcut.None, null, MenuSection.Engines, ToolbarGroup.None,
+        OnTab("Engines…", Shortcut.None, null, MenuSection.Engines,
             Always, ShowSettings(SettingsPage.Engines)),
-        OnFocus("Engine Log…", Shortcut.Chord(Key.L), null, MenuSection.Engines, ToolbarGroup.None,
+        OnFocus("Engine Log…", Shortcut.Chord(Key.L), null, MenuSection.Engines,
             Always, ShowEngineLog),
-        NewTournament = OnTab("New Tournament…", Shortcut.Chord(Key.T), Icon.Trophy, MenuSection.Tournament, ToolbarGroup.None,
+        NewTournament = OnTab("New Tournament…", Shortcut.Chord(Key.T), Icon.Trophy, MenuSection.Tournament,
             Always, SetUpTournament),
-        AllGames = OnTournament("All Games", Shortcut.Plain(Key.Escape), Icon.LayoutGrid, MenuSection.Tournament, ToolbarGroup.Game,
+        AllGames = OnTournament("All Games", Shortcut.Plain(Key.Escape), Icon.ChevronLeft, MenuSection.Tournament,
             tab => tab.View.Opened is not null, Sync<TournamentTab>(tab => tab.View.ShowAll())),
-        StopTournament = OnTournament("Stop Tournament", Shortcut.None, null, MenuSection.Tournament, ToolbarGroup.None,
+        StopTournament = OnTournament("Stop Tournament", Shortcut.None, null, MenuSection.Tournament,
             tab => tab.Run.IsRunning, Sync<TournamentTab>(tab => tab.Run.Stop())),
-        OnTab("Next Tab", Shortcut.Exact(Key.Tab, KeyModifiers.Control), null, MenuSection.Window, ToolbarGroup.None,
+        OnTab("Next Tab", Shortcut.Exact(Key.Tab, KeyModifiers.Control), null, MenuSection.Window,
             Always, StepTabs(1), inPalette: false),
-        OnTab("Previous Tab", Shortcut.Exact(Key.Tab, KeyModifiers.Control | KeyModifiers.Shift), null, MenuSection.Window, ToolbarGroup.None,
+        OnTab("Previous Tab", Shortcut.Exact(Key.Tab, KeyModifiers.Control | KeyModifiers.Shift), null, MenuSection.Window,
             Always, StepTabs(-1), inPalette: false),
-        OnTab("Close Tab", Shortcut.Chord(Key.W), null, MenuSection.Window, ToolbarGroup.None,
+        OnTab("Close Tab", Shortcut.Chord(Key.W), null, MenuSection.Window,
             tab => tab.CanClose, Close),
-        First = OnFocus("First Move", Shortcut.Plain(Key.Home), Icon.ChevronsLeft, MenuSection.None, ToolbarGroup.None,
+        First = OnFocus("First Move", Shortcut.Plain(Key.Home), Icon.ChevronsLeft, MenuSection.None,
             viewer => viewer.Viewed > 0, Sync<GameViewer>(viewer => viewer.View(0))),
-        Previous = OnFocus("Previous Move", Shortcut.Plain(Key.Left), Icon.ChevronLeft, MenuSection.None, ToolbarGroup.None,
+        Previous = OnFocus("Previous Move", Shortcut.Plain(Key.Left), Icon.ChevronLeft, MenuSection.None,
             viewer => viewer.Viewed > 0, Sync<GameViewer>(viewer => viewer.View(viewer.Viewed - 1))),
-        Next = OnFocus("Next Move", Shortcut.Plain(Key.Right), Icon.ChevronRight, MenuSection.None, ToolbarGroup.None,
+        Next = OnFocus("Next Move", Shortcut.Plain(Key.Right), Icon.ChevronRight, MenuSection.None,
             viewer => viewer.IsReviewing, Sync<GameViewer>(viewer => viewer.View(viewer.Viewed + 1))),
-        Last = OnFocus("Last Move", Shortcut.Plain(Key.End), Icon.ChevronsRight, MenuSection.None, ToolbarGroup.None,
+        Last = OnFocus("Last Move", Shortcut.Plain(Key.End), Icon.ChevronsRight, MenuSection.None,
             viewer => viewer.IsReviewing, Sync<GameViewer>(viewer => viewer.View(viewer.Game.PlyCount))),
-        OnTab("Cancel Selection", Shortcut.Plain(Key.Escape), null, MenuSection.None, ToolbarGroup.None,
+        OnTab("Cancel Selection", Shortcut.Plain(Key.Escape), null, MenuSection.None,
             Always, (_, _) => Task.CompletedTask, inPalette: false),
     ];
 
-    static Command OnFocus(string title, Shortcut shortcut, Icon? icon, MenuSection menu, ToolbarGroup toolbar,
+    static Command OnFocus(string title, Shortcut shortcut, Icon? icon, MenuSection menu,
         Func<GameViewer, bool> canRun, Func<CommandContext, GameViewer, Task> run, Func<GameViewer, bool>? isOn = null) =>
-        new Command<GameViewer>(title, shortcut, icon, menu, toolbar, tab => tab.Focus, canRun, run, isOn);
+        new Command<GameViewer>(title, shortcut, icon, menu, tab => tab.Focus, canRun, run, isOn);
 
-    static Command OnDesk(string title, Shortcut shortcut, Icon? icon, MenuSection menu, ToolbarGroup toolbar,
+    static Command OnDesk(string title, Shortcut shortcut, Icon? icon, MenuSection menu,
         Func<GameDesk, bool> canRun, Func<CommandContext, GameDesk, Task> run, Func<GameDesk, bool>? isOn = null) =>
-        new Command<GameDesk>(title, shortcut, icon, menu, toolbar, tab => tab.Desk, canRun, run, isOn);
+        new Command<GameDesk>(title, shortcut, icon, menu, tab => tab.Desk, canRun, run, isOn);
 
-    static Command OnTournament(string title, Shortcut shortcut, Icon? icon, MenuSection menu, ToolbarGroup toolbar,
+    static Command OnTournament(string title, Shortcut shortcut, Icon? icon, MenuSection menu,
         Func<TournamentTab, bool> canRun, Func<CommandContext, TournamentTab, Task> run) =>
-        new Command<TournamentTab>(title, shortcut, icon, menu, toolbar, tab => tab as TournamentTab, canRun, run);
+        new Command<TournamentTab>(title, shortcut, icon, menu, tab => tab as TournamentTab, canRun, run);
 
-    static Command OnTab(string title, Shortcut shortcut, Icon? icon, MenuSection menu, ToolbarGroup toolbar,
+    static Command OnTab(string title, Shortcut shortcut, Icon? icon, MenuSection menu,
         Func<Tab, bool> canRun, Func<CommandContext, Tab, Task> run, bool inPalette = true) =>
-        new Command<Tab>(title, shortcut, icon, menu, toolbar, tab => tab, canRun, run, InPalette: inPalette);
+        new Command<Tab>(title, shortcut, icon, menu, tab => tab, canRun, run, InPalette: inPalette);
 
     static bool Always<T>(T _) => true;
 
@@ -353,9 +350,9 @@ static class Commands
 
 /// <summary>
 /// Binds every command in <see cref="Commands.All"/> once to the window. Each bound command reads the active tab of the window's
-/// <see cref="TabList"/> whenever a surface asks, and every surface follows it on each <see cref="TabList.Changed"/>: the toolbar
-/// shows only the buttons whose command reaches the active tab, the menus grey what can't run there, the palette lists what can,
-/// and the key handler runs the first command whose key matches and that reaches it. One table of menus lays out both the native
+/// <see cref="TabList"/> whenever a surface asks, and every surface follows it on each <see cref="TabList.Changed"/>: the menus
+/// and buttons grey what can't run there, the palette lists what can, and the key handler runs the first command whose key matches
+/// and that reaches it. One table of menus lays out both the native
 /// menu bar and the title bar's menu behind <see cref="MenuButton"/>, so the two always list the same commands.
 /// </summary>
 /// <remarks>
@@ -378,7 +375,6 @@ sealed class CommandSet
     readonly PlatformHotkeyConfiguration _hotkeys;
     readonly Bound[] _bound;
     readonly List<Action> _checkMarks = [];
-    readonly List<(Border Capsule, (Button Tool, Bound Bound)[] Tools)> _capsules = [];
 
     public CommandSet(
         ChessWindow window,
@@ -398,13 +394,10 @@ sealed class CommandSet
         MenuButton = new Button { Content = Icons.Create(Icon.Menu), Flyout = Menu() };
         AutomationProperties.SetName(MenuButton, "Menu");
         ToolTip.SetTip(MenuButton, "Menu");
-        Toolbar = BuildToolbar();
 
-        tabs.Changed += OnTabsChanged;
+        tabs.Changed += ShowCheckMarks;
         window.AddHandler(InputElement.KeyDownEvent, OnKeyDown, RoutingStrategies.Tunnel);
     }
-
-    public Control Toolbar { get; }
 
     /// <summary>The button that opens the title bar's menu: a submenu for each menu of the native menu bar, with the same items.</summary>
     public Button MenuButton { get; }
@@ -457,29 +450,6 @@ sealed class CommandSet
 
         ShowCheckMarks();
         return bar;
-    }
-
-    Control BuildToolbar()
-    {
-        var toolbar = new StackPanel { Name = "Toolbar", Orientation = Orientation.Horizontal, Spacing = 8 };
-        foreach (var group in _bound.Where(bound => bound.Command.Toolbar != ToolbarGroup.None).GroupBy(bound => bound.Command.Toolbar).OrderBy(group => group.Key))
-        {
-            var tools = new StackPanel { Orientation = Orientation.Horizontal };
-            var buttons = new List<(Button Tool, Bound Bound)>();
-            foreach (var bound in group)
-            {
-                var tool = CommandButton(bound, label: null);
-                tool.Classes.Add(NeatTheme.Tool);
-                tools.Children.Add(tool);
-                buttons.Add((tool, bound));
-            }
-
-            var capsule = new Border { Classes = { NeatTheme.Capsule }, Child = tools };
-            _capsules.Add((capsule, [.. buttons]));
-            toolbar.Children.Add(capsule);
-        }
-
-        return toolbar;
     }
 
     Bound Find(Command command) =>
@@ -540,19 +510,6 @@ sealed class CommandSet
         }
     }
 
-    void ShowReachableTools()
-    {
-        foreach (var (capsule, tools) in _capsules)
-        {
-            foreach (var (tool, bound) in tools)
-            {
-                tool.IsVisible = bound.Reaches;
-            }
-
-            capsule.IsVisible = Array.Exists(tools, tool => tool.Tool.IsVisible);
-        }
-    }
-
     IEnumerable<Bound[]> Sections(IEnumerable<MenuSection> sections) =>
         sections
             .Where(section => section != MenuSection.None)
@@ -575,12 +532,6 @@ sealed class CommandSet
                 return;
             }
         }
-    }
-
-    void OnTabsChanged()
-    {
-        ShowReachableTools();
-        ShowCheckMarks();
     }
 
     async void Run(Command command)

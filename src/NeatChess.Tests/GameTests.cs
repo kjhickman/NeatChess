@@ -9,13 +9,13 @@ public class GameTests
     static Rgb AboveKing(Frame frame, string square) => frame.At(square, 0, -29);
 
     [Test]
-    public async Task Play_FoolsMate_StatusAnnouncesBlackWins()
+    public async Task Play_FoolsMate_ResultCardAnnouncesBlackWins()
     {
         using var board = BoardWindow.Open();
 
         board.Play(FoolsMate);
 
-        await Assert.That(board.Status).IsEqualTo("Checkmate, Black wins");
+        await Assert.That(board.ResultCard).IsEqualTo(("0-1", "Checkmate", "Black wins"));
     }
 
     [Test]
@@ -27,18 +27,9 @@ public class GameTests
 
         board.Play("a2a3");
 
-        await Assert.That(board.Status).IsEqualTo("Checkmate, Black wins");
+        await Assert.That(board.MoveRows).IsEquivalentTo(["1. f3 e5", "2. g4 Qh4#"], CollectionOrdering.Matching);
     }
 
-    [Test]
-    public async Task Play_QueenChecksKing_StatusShowsCheck()
-    {
-        using var board = BoardWindow.Open();
-
-        board.Play("e2e4", "f7f6", "d1h5");
-
-        await Assert.That(board.Status).IsEqualTo("Black to move (check)");
-    }
 
     [Test]
     public async Task Render_NoCheck_KingHasNoGlow()
@@ -80,7 +71,7 @@ public class GameTests
 
         using (Assert.Multiple())
         {
-            await Assert.That(board.Status).IsEqualTo("Black to move");
+            await Assert.That(board.ToMove).IsEqualTo("Black");
             await Assert.That(castled.Piece("g1")).IsEquivalentTo(start.Piece("e1"), CollectionOrdering.Matching);
             await Assert.That(castled.Piece("f1")).IsEquivalentTo(start.Piece("h1"), CollectionOrdering.Matching);
         }

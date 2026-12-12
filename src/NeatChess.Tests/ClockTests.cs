@@ -31,14 +31,13 @@ public class ClockTests
         board.Play("e2e4");
 
         board.Advance(Milliseconds(59_900));
-        var nearTheEnd = (board.Status, board.Clock("Black"), board.ResultHeadline);
+        var nearTheEnd = (board.ToMove, board.Clock("Black"), board.ResultHeadline);
         board.Advance(Milliseconds(100));
 
         using (Assert.Multiple())
         {
-            await Assert.That(nearTheEnd).IsEqualTo(("Black to move", "0:00.1", null));
-            await Assert.That(board.Status).IsEqualTo("Black ran out of time, White wins");
-            await Assert.That(board.ResultHeadline).IsEqualTo("Out of time");
+            await Assert.That(nearTheEnd).IsEqualTo(("Black", "0:00.1", null));
+            await Assert.That(board.ResultCard).IsEqualTo(("1-0", "Out of time", "White wins"));
             await Assert.That(board.Clock("Black")).IsEqualTo("0:00.0");
             await Assert.That(board.Clock("White")).IsEqualTo("0:50");
         }
@@ -53,8 +52,7 @@ public class ClockTests
 
         using (Assert.Multiple())
         {
-            await Assert.That(board.Status).IsEqualTo("White ran out of time, Black wins");
-            await Assert.That(board.ResultHeadline).IsEqualTo("Out of time");
+            await Assert.That(board.ResultCard).IsEqualTo(("0-1", "Out of time", "Black wins"));
         }
     }
 
@@ -86,8 +84,7 @@ public class ClockTests
 
         using (Assert.Multiple())
         {
-            await Assert.That(board.Status).IsEqualTo("Draw, White ran out of time and Black can't checkmate");
-            await Assert.That(board.ResultHeadline).IsEqualTo("Draw");
+            await Assert.That(board.ResultCard).IsEqualTo(("½-½", "Draw", "Out of time, no checkmate possible"));
         }
     }
 

@@ -23,7 +23,6 @@ sealed class TournamentView : IDisposable
     readonly Action<Action<TimeSpan>> _nextFrame;
     ImmutableArray<TournamentGame> _lastGames = [];
     (LiveGame Live, GameViewer Viewer)? _opened;
-    string _progress = "";
 
     /// <param name="nextFrame">Runs its argument on the window's next frame. The viewer of the game open at full size reads thinking through it.</param>
     public TournamentView(TournamentRun run, Action<Action<TimeSpan>> nextFrame)
@@ -61,12 +60,13 @@ sealed class TournamentView : IDisposable
     public ImmutableArray<ResultRow> Results { get; private set; } = [];
 
     /// <summary>
-    /// The status line. While a game is open, it names the game and says what its viewer says, such as "Game 7 · Stockfish to
-    /// move" or "Game 7 · Checkmate, Black wins". Otherwise it is the tournament's progress, such as "Round robin · 12 of 30 games ·
-    /// 4 running", or how it ended, such as "Finished · 30 games" or "Stopped, Komodo quit with exit code 3 in game 7, and crash
-    /// recovery is off".
+    /// The tournament's progress, such as "Round robin · 12 of 30 games · 4 running", or how it ended, such as "Finished · 30
+    /// games" or "Stopped, Komodo quit with exit code 3 in game 7, and crash recovery is off".
     /// </summary>
-    public string Status => _opened is (var live, var viewer) ? $"Game {live.Slot.Number} · {viewer.Status}" : _progress;
+    public string Status { get; private set; } = "";
+
+    /// <summary>The game open at full size by its number and round, such as "Game 7 · Round 2", or null while the grid shows.</summary>
+    public string? OpenedHeading => _opened is (var live, _) ? Heading(live.Slot) : null;
 
     /// <summary>
     /// What the window says about the latest engine that failed while crash recovery let the tournament go on, such as "Komodo quit
@@ -77,6 +77,9 @@ sealed class TournamentView : IDisposable
 
     /// <summary>What to ask before the tournament is stopped for good: null once it has ended, however it ended.</summary>
     public Confirmation? EndConfirmation => Run.IsRunning ? EndTournament : null;
+
+    /// <summary>A game by its number and round, such as "Game 7 · Round 2", as its tile and the game open at full size name it.</summary>
+    public static string Heading(GameSlot slot) => $"Game {slot.Number} · Round {slot.Round}";
 
     /// <summary>Opens <paramref name="live"/> at full size, in a viewer of its own that reads its engines' thinking.</summary>
     public void Open(LiveGame live)
@@ -136,7 +139,7 @@ sealed class TournamentView : IDisposable
         Tiles = [.. Run.Lanes.OfType<LiveGame>()];
         Standings = [.. Run.Standings.Ranked.Select((standing, place) => Row(standing, place + 1))];
         Results = [.. games.Select(Row)];
-        _progress = Progress();
+        Status = Progress();
         Publish();
     }
 

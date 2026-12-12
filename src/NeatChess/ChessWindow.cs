@@ -8,18 +8,14 @@ using Avalonia.Media;
 using Avalonia.Threading;
 
 /// <summary>
-/// The app's window: the title bar with the menu, Settings, and the <see cref="TabStrip"/>, the active tab's content under it
-/// with the game bar over the top of its main panel, the toast, and the command palette over everything. It shows whatever its
-/// <see cref="TabList"/>'s active tab is. It opens on its <see cref="HomeTab"/> with no other tab, and shows it again whenever the
-/// last tab closes.
+/// The app's window: the title bar with the menu, Settings, and the <see cref="TabStrip"/>, the active tab's content under it,
+/// the toast, and the command palette over everything. It shows whatever its <see cref="TabList"/>'s active tab is. It opens on
+/// its <see cref="HomeTab"/> with no other tab, and shows it again whenever the last tab closes.
 /// </summary>
 /// <remarks>
-/// The game bar is the active tab's status at the left and the toolbar at the right. The window lays it over the strip of
-/// <see cref="NeatTheme.HeaderHeight"/> that each tab leaves clear at the top of its main panel, and hides it on the home tab, which
-/// has one panel and no game. The toast shows each notice the active tab gives once, when that tab raises the change that first
-/// gives it, so a tab that changes often never brings an old notice back. A null notice hides it, and so does a switch to another
-/// tab, so one tab's notice never shows over another. <see cref="Say"/> shows a notice no tab gives, such as why a file opened no
-/// game.
+/// The toast shows each notice the active tab gives once, when that tab raises the change that first gives it, so a tab that
+/// changes often never brings an old notice back. A null notice hides it, and so does a switch to another tab, so one tab's notice
+/// never shows over another. <see cref="Say"/> shows a notice no tab gives, such as why a file opened no game.
 /// </remarks>
 sealed class ChessWindow : Window
 {
@@ -27,12 +23,10 @@ sealed class ChessWindow : Window
 
     static readonly TimeSpan ToastLifetime = TimeSpan.FromSeconds(4);
 
-    readonly TextBlock _status = new() { Name = "Status", Classes = { NeatTheme.Status } };
     readonly TextBlock _notice = new() { Name = "Notice" };
     readonly Border _toast = new() { Name = "Toast", Classes = { NeatTheme.Toast }, IsHitTestVisible = false, IsVisible = false };
     readonly DispatcherTimer _toastTimer = new() { Interval = ToastLifetime };
     readonly Border _content = new() { Padding = new Thickness(NeatTheme.PanelGap, 0, NeatTheme.PanelGap, NeatTheme.PanelGap) };
-    readonly Border _gameBar;
     readonly TabFrame _frame;
     Tab _shown;
     Notice? _noticeShown;
@@ -77,7 +71,6 @@ sealed class ChessWindow : Window
         _content.Child = _shown.Content;
 
         var titleBar = TitleBar(chrome.TitleInset, commands);
-        _gameBar = GameBar(commands.Toolbar);
         _toast.Child = _notice;
         _toast.HorizontalAlignment = HorizontalAlignment.Center;
         _toast.VerticalAlignment = VerticalAlignment.Bottom;
@@ -91,14 +84,12 @@ sealed class ChessWindow : Window
 
         var layout = new Grid { RowDefinitions = { new RowDefinition(NeatTheme.TitleBarHeight, GridUnitType.Pixel), new RowDefinition(GridLength.Star) } };
         Grid.SetRow(_content, 1);
-        Grid.SetRow(_gameBar, 1);
         Grid.SetRowSpan(_toast, 2);
         Grid.SetRowSpan(commands.Palette, 2);
-        layout.Children.AddRange([titleBar, _content, _gameBar, _toast, commands.Palette]);
+        layout.Children.AddRange([titleBar, _content, _toast, commands.Palette]);
         Content = new Border { Classes = { NeatTheme.Chrome }, Child = layout };
 
-        Tabs.Changed += Refresh;
-        Refresh();
+        Tabs.Changed += ShowActiveTab;
     }
 
     public TabList Tabs { get; }
@@ -205,23 +196,7 @@ sealed class ChessWindow : Window
         return bar;
     }
 
-    Border GameBar(Control tools)
-    {
-        tools.VerticalAlignment = VerticalAlignment.Center;
-        var row = new DockPanel();
-        DockPanel.SetDock(tools, Dock.Right);
-        row.Children.AddRange([tools, _status]);
-        return new Border
-        {
-            Height = NeatTheme.HeaderHeight,
-            VerticalAlignment = VerticalAlignment.Top,
-            Margin = new Thickness(NeatTheme.PanelGap, 0, NeatTheme.PanelGap + NeatTheme.SidebarWidth + NeatTheme.PanelGap, 0),
-            Padding = new Thickness(18, 0, 10, 0),
-            Child = row,
-        };
-    }
-
-    void Refresh()
+    void ShowActiveTab()
     {
         if (Tabs.Active != _shown)
         {
@@ -232,9 +207,6 @@ sealed class ChessWindow : Window
             _noticeShown = _shown.Notice;
             HideToast();
         }
-
-        _gameBar.IsVisible = _shown != Tabs.Home;
-        _status.Text = _shown.Status;
     }
 
     void ShowNotice()

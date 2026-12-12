@@ -6,10 +6,8 @@ public class HomeTests
 {
     const string Game = "White vs Black";
 
-    static readonly string[] GameTools = ["Take Back", "Flip Board", "New Game…"];
-
     [Test]
-    public async Task Start_ShowsHomeWithAnEmptyStrip_ItsTwoButtons_AndNoTools()
+    public async Task Start_ShowsHomeWithAnEmptyStrip_AndItsTwoButtons()
     {
         using var board = BoardWindow.OpenHome();
 
@@ -20,8 +18,6 @@ public class HomeTests
             await Assert.That(board.TabHeaders).IsEmpty();
             await Assert.That(board.ShowsButton("New game")).IsTrue();
             await Assert.That(board.ShowsButton("New tournament")).IsTrue();
-            await Assert.That(board.Tools).IsEmpty();
-            await Assert.That(board.Status).IsEqualTo("");
         }
     }
 
@@ -50,15 +46,14 @@ public class HomeTests
 
         board.ClickButton("New game");
         NewGameDialog.Of(board).Start();
-        var opened = (board.ShowsHome, board.TabHeaders, board.ActiveTab, board.Status, board.Tools);
+        var opened = (board.ShowsHome, board.TabHeaders, board.ActiveTab, board.ToMove);
         board.CloseTab();
 
         using (Assert.Multiple())
         {
             await Assert.That(opened.ShowsHome).IsFalse();
             await Assert.That(opened.TabHeaders).IsEquivalentTo([Game], CollectionOrdering.Matching);
-            await Assert.That((opened.ActiveTab, opened.Status)).IsEqualTo((Game, "White to move"));
-            await Assert.That(opened.Tools).IsEquivalentTo(GameTools, CollectionOrdering.Matching);
+            await Assert.That((opened.ActiveTab, opened.ToMove)).IsEqualTo((Game, "White"));
             await Assert.That(board.ShowsHome).IsTrue();
             await Assert.That(board.TabHeaders).IsEmpty();
             await Assert.That(answers.Asked).IsEmpty();
@@ -115,7 +110,7 @@ public class HomeTests
             await Assert.That(board.ShowsHome).IsFalse();
             await Assert.That(board.TabHeaders).IsEquivalentTo([Game], CollectionOrdering.Matching);
             await Assert.That(board.MoveRows).IsEquivalentTo(["1. e4 e5", "2. Nf3"], CollectionOrdering.Matching);
-            await Assert.That(board.Status).IsEqualTo("Black to move");
+            await Assert.That(board.ToMove).IsEqualTo("Black");
             await Assert.That(board.Notice).IsNull();
         }
     }

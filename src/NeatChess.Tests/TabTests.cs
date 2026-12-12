@@ -6,8 +6,6 @@ public class TabTests
 {
     const string Game = "White vs Black";
 
-    static readonly string[] GameTools = ["Take Back", "Flip Board", "New Game…"];
-
     static readonly string[] Menus =
     [
         "File: Open…, Save, Save As…, Append Finished Games…",
@@ -19,7 +17,7 @@ public class TabTests
     ];
 
     [Test]
-    public async Task OneGame_ShowsItsPlayersInTheStripAndTheGamesToolbarAndMenus()
+    public async Task OneGame_ShowsItsPlayersInTheStripAndTheGamesMenus()
     {
         using var board = BoardWindow.Open();
 
@@ -27,7 +25,6 @@ public class TabTests
         {
             await Assert.That(board.TabStripVisible).IsTrue();
             await Assert.That(board.TabHeaders).IsEquivalentTo([Game], CollectionOrdering.Matching);
-            await Assert.That(board.Tools).IsEquivalentTo(GameTools, CollectionOrdering.Matching);
             await Assert.That(board.MenuBar).IsEquivalentTo(Menus, CollectionOrdering.Matching);
             await Assert.That(board.Menu).IsEquivalentTo(Menus, CollectionOrdering.Matching);
         }
@@ -47,7 +44,7 @@ public class TabTests
         {
             await Assert.That(board.ActiveTab).IsEqualTo(Game);
             await Assert.That(board.ViewerChanges).IsEqualTo(changes);
-            await Assert.That(board.Status).IsEqualTo("Black to move");
+            await Assert.That(board.ToMove).IsEqualTo("Black");
             await Assert.That(board.MoveRows).IsEquivalentTo(["1. e4"], CollectionOrdering.Matching);
         }
     }
@@ -64,7 +61,6 @@ public class TabTests
             await Assert.That(board.ShowsHome).IsTrue();
             await Assert.That(board.TabHeaders).IsEmpty();
             await Assert.That(board.ActiveTab).IsEqualTo("Home");
-            await Assert.That(board.Tools).IsEmpty();
         }
     }
 
@@ -93,7 +89,7 @@ public class TabTests
     }
 
     [Test]
-    public async Task SecondTab_ShowsTheStripItsStatusAndOnlyTheToolsThatReachIt()
+    public async Task SecondTab_ShowsTheStrip_AndOnlyTheCommandsThatReachItRun()
     {
         using var board = BoardWindow.Open();
 
@@ -104,15 +100,14 @@ public class TabTests
             await Assert.That(board.TabStripVisible).IsTrue();
             await Assert.That(board.TabHeaders).IsEquivalentTo([Game, "Round robin"], CollectionOrdering.Matching);
             await Assert.That(board.ActiveTab).IsEqualTo("Round robin");
-            await Assert.That(board.Status).IsEqualTo("Round robin status");
-            await Assert.That(board.Tools).IsEquivalentTo(["New Game…"], CollectionOrdering.Matching);
+            await Assert.That(board.CanChoose("New Game…")).IsTrue();
             await Assert.That(board.CanChoose("Take Back")).IsFalse();
             await Assert.That(board.CanChoose("Engines…")).IsTrue();
         }
     }
 
     [Test]
-    public async Task HeaderClick_ShowsTheGameAgainWithItsToolsAndStatus()
+    public async Task HeaderClick_ShowsTheGameAgainWithItsCommands()
     {
         using var board = BoardWindow.Open();
         board.Play("e2e4");
@@ -123,8 +118,8 @@ public class TabTests
         using (Assert.Multiple())
         {
             await Assert.That(board.ActiveTab).IsEqualTo(Game);
-            await Assert.That(board.Status).IsEqualTo("Black to move");
-            await Assert.That(board.Tools).IsEquivalentTo(GameTools, CollectionOrdering.Matching);
+            await Assert.That(board.ToMove).IsEqualTo("Black");
+            await Assert.That(board.CanChoose("Take Back")).IsTrue();
             await Assert.That(board.MoveRows).IsEquivalentTo(["1. e4"], CollectionOrdering.Matching);
         }
     }
@@ -165,7 +160,7 @@ public class TabTests
             await Assert.That(board.ActiveTab).IsEqualTo(Game);
             await Assert.That(board.TabHeaders).IsEquivalentTo([Game], CollectionOrdering.Matching);
             await Assert.That(tab.Disposals).IsEqualTo(1);
-            await Assert.That(board.Tools).IsEquivalentTo(GameTools, CollectionOrdering.Matching);
+            await Assert.That(board.ToMove).IsEqualTo("White");
         }
     }
 

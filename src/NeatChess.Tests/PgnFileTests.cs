@@ -35,7 +35,7 @@ public class PgnFileTests
         using var board = BoardWindow.Open(files: files);
         board.Play("e2e4", "e7e5", "g1f3");
         board.Choose("Resign");
-        var (rows, status, tags) = (board.MoveRows, board.Status, board.Viewer.Game.Tags.Pairs.ToArray());
+        var (rows, tags) = (board.MoveRows, board.Viewer.Game.Tags.Pairs.ToArray());
 
         board.Choose("Save");
         var saved = board.Notice;
@@ -47,8 +47,7 @@ public class PgnFileTests
             await Assert.That(files.SaveSuggestions).IsEquivalentTo(["White vs Black.pgn"], CollectionOrdering.Matching);
             await Assert.That(saved).IsEqualTo("Saved game.pgn.");
             await Assert.That(board.MoveRows).IsEquivalentTo(rows, CollectionOrdering.Matching);
-            await Assert.That(board.Status).IsEqualTo(status);
-            await Assert.That(board.Status).IsEqualTo("Black resigned, White wins");
+            await Assert.That(board.ResultCard).IsEqualTo(("1-0", "Resigned", "White wins"));
             await Assert.That(board.Viewer.Game.Tags.Pairs.ToArray()).IsEquivalentTo(tags, CollectionOrdering.Matching);
             await Assert.That(board.Desk.SavedTo).IsEqualTo(path);
             await Assert.That(board.Notice).IsNull();
@@ -88,7 +87,7 @@ public class PgnFileTests
         using var board = BoardWindow.Open(files: files);
 
         board.Choose("Open…");
-        var (rows, status) = (board.MoveRows, board.Status);
+        var (rows, card) = (board.MoveRows, board.ResultCard);
         board.Choose("Save");
         var saved = Pgn.Parse(File.ReadAllText(path));
         var exported = Pgn.Parse(Exported);
@@ -96,7 +95,7 @@ public class PgnFileTests
         using (Assert.Multiple())
         {
             await Assert.That(rows).IsEquivalentTo(["1. c4 e6", "2. Nf3 d5"], CollectionOrdering.Matching);
-            await Assert.That(status).IsEqualTo("Black resigned, White wins");
+            await Assert.That(card).IsEqualTo(("1-0", "Resigned", "White wins"));
             await Assert.That(files.SaveSuggestions).IsEmpty();
             await Assert.That(saved.Headers.ToArray()).IsEquivalentTo(exported.Headers.ToArray(), CollectionOrdering.Matching);
             await Assert.That(saved.Comments).IsEquivalentTo(exported.Comments, CollectionOrdering.Matching);

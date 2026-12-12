@@ -3,7 +3,6 @@ using System.Text;
 using ChessLite;
 using ChessLite.Movement;
 using ChessLite.Parsing;
-using ChessLite.Primitives;
 
 sealed class GameViewer : IDisposable
 {
@@ -99,24 +98,11 @@ sealed class GameViewer : IDisposable
         _ => FiftyMoveRule,
     };
 
-    public string Status
-    {
-        get
-        {
-            if (Seats.Trouble is { } trouble)
-            {
-                return Describe(PlayerName(trouble.Side), trouble);
-            }
+    /// <summary>What went wrong with an engine of the game, such as "Komodo quit with exit code 3", or null while nothing has.</summary>
+    public string? Trouble => Seats.Trouble is { } trouble ? Describe(PlayerName(trouble.Side), trouble) : null;
 
-            if (Ended is { } verdict)
-            {
-                return verdict.Status;
-            }
-
-            var side = $"{PlayerName(Game.SideToMove)} to move";
-            return Game.Plies[Game.PlyCount].CheckedKing == Square.None ? side : side + " (check)";
-        }
-    }
+    /// <summary>How the game ended in one line, such as "Checkmate, Black wins", or null while it goes on.</summary>
+    public string? Ending => Ended?.Line;
 
     public ResultText? ResultText => Ended?.Text;
 
@@ -377,7 +363,7 @@ sealed class GameViewer : IDisposable
 
     void Publish() => Changed?.Invoke();
 
-    readonly record struct Verdict(string Status, ResultText Text);
+    readonly record struct Verdict(string Line, ResultText Text);
 }
 
 sealed record ResultText(string Score, string Headline, string Detail);

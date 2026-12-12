@@ -43,7 +43,7 @@ public class ThinkingPanelTests
             await Assert.That((first?.Depth, first?.Score)).IsEqualTo(("Depth 1", "0.00"));
             await Assert.That((later?.Depth, later?.Score)).IsEqualTo(("Depth 3", "-0.20"));
             await Assert.That(later?.Effort).IsEqualTo("1 nodes · 1k/s · 0.00s");
-            await Assert.That(board.Status).IsEqualTo("Fake to move");
+            await Assert.That(board.ToMove).IsEqualTo("Fake");
             await Assert.That(board.MoveRows).IsEquivalentTo(["1. e4"], CollectionOrdering.Matching);
         }
     }
@@ -93,7 +93,7 @@ public class ThinkingPanelTests
 
         using (Assert.Multiple())
         {
-            await Assert.That(board.Status).IsEqualTo("White to move");
+            await Assert.That(board.ToMove).IsEqualTo("White");
             await Assert.That(board.Thinking("Black")?.Line).IsEqualTo($"2. {expected[0]} {expected[1]}");
             await Assert.That(board.Thinking("Black")?.Score).IsEqualTo("-0.07");
         }

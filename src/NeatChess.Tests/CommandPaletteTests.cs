@@ -165,7 +165,7 @@ public class CommandPaletteTests
         board.Type(Key.Up);
         board.Type(Key.Enter);
 
-        await Assert.That(board.Status).IsEqualTo("Adjudicated by the user, White wins");
+        await Assert.That(board.ResultCard).IsEqualTo(("1-0", "Adjudicated", "By the user"));
     }
 
     [Test]

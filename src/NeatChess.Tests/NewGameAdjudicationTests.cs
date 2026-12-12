@@ -152,7 +152,6 @@ public class NewGameAdjudicationTests
 
         using (Assert.Multiple())
         {
-            await Assert.That(board.Status).IsEqualTo("Draw by adjudication, engines agreed");
             await Assert.That(board.ResultCard).IsEqualTo(("½-½", "Adjudicated", "Engines agreed it is drawn"));
             await Assert.That(board.Viewer.Game.PlyCount).IsEqualTo(6);
         }
@@ -172,7 +171,7 @@ public class NewGameAdjudicationTests
 
         using (Assert.Multiple())
         {
-            await Assert.That(board.Status).IsEqualTo("Draw by adjudication, move limit");
+            await Assert.That(board.ResultCard).IsEqualTo(("½-½", "Adjudicated", "Move limit"));
             await Assert.That(board.MoveRows.Length).IsEqualTo(5);
             await Assert.That(board.Viewer.Game.PlyCount).IsEqualTo(10);
         }

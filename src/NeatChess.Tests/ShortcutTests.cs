@@ -10,7 +10,7 @@ public class ShortcutTests
     static Rgb Corner(Frame frame, string square) => frame.At(square, -30, -30);
 
     [Test]
-    public async Task Undo_AfterMove_RestoresPositionAndStatus()
+    public async Task Undo_AfterMove_RestoresPositionAndTurn()
     {
         using var board = BoardWindow.Open();
         var start = board.Capture();
@@ -21,7 +21,7 @@ public class ShortcutTests
 
         using (Assert.Multiple())
         {
-            await Assert.That(board.Status).IsEqualTo("White to move");
+            await Assert.That(board.ToMove).IsEqualTo("White");
             await Assert.That(frame.Piece("e2")).IsEquivalentTo(start.Piece("e2"), CollectionOrdering.Matching);
             await Assert.That(frame.Piece("e4")).IsEquivalentTo(start.Piece("e4"), CollectionOrdering.Matching);
         }
@@ -55,7 +55,7 @@ public class ShortcutTests
 
         using (Assert.Multiple())
         {
-            await Assert.That(board.Status).IsEqualTo("White to move");
+            await Assert.That(board.ToMove).IsEqualTo("White");
             await Assert.That(frame.Piece("e2")).IsEquivalentTo(start.Piece("e2"), CollectionOrdering.Matching);
             await Assert.That(Corner(frame, "e2")).IsEqualTo(Corner(start, "e2"));
         }
@@ -74,7 +74,7 @@ public class ShortcutTests
 
         using (Assert.Multiple())
         {
-            await Assert.That(board.Status).IsEqualTo("Black to move");
+            await Assert.That(board.ToMove).IsEqualTo("Black");
             await Assert.That(Corner(frame, "a1")).IsEqualTo(Corner(start, "a1"));
         }
     }
@@ -86,18 +86,18 @@ public class ShortcutTests
         board.Play(FoolsMate);
 
         board.Undo();
-        var title = board.Status;
+        var toMove = board.ToMove;
         board.Play("d8h4");
 
         using (Assert.Multiple())
         {
-            await Assert.That(title).IsEqualTo("Black to move");
-            await Assert.That(board.Status).IsEqualTo("Checkmate, Black wins");
+            await Assert.That(toMove).IsEqualTo("Black");
+            await Assert.That(board.ResultCard).IsEqualTo(("0-1", "Checkmate", "Black wins"));
         }
     }
 
     [Test]
-    public async Task NewGame_ResetsPositionStatusAndTint()
+    public async Task NewGame_ResetsPositionTurnAndTint()
     {
         using var board = BoardWindow.Open();
         var start = board.Capture();
@@ -108,7 +108,7 @@ public class ShortcutTests
 
         using (Assert.Multiple())
         {
-            await Assert.That(board.Status).IsEqualTo("White to move");
+            await Assert.That(board.ToMove).IsEqualTo("White");
             await Assert.That(frame.Piece("e2")).IsEquivalentTo(start.Piece("e2"), CollectionOrdering.Matching);
             await Assert.That(Corner(frame, "e2")).IsEqualTo(Corner(start, "e2"));
             await Assert.That(Corner(frame, "e4")).IsEqualTo(Corner(start, "e4"));
@@ -125,6 +125,6 @@ public class ShortcutTests
         board.NewGame().Cancel();
         board.Release(Center("e4"));
 
-        await Assert.That(board.Status).IsEqualTo("White to move");
+        await Assert.That(board.ToMove).IsEqualTo("White");
     }
 }

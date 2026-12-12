@@ -48,11 +48,11 @@ software, even if advised of the possibility of such damage.
 
 Icons
 
-The toolbar, menu, and navigation icons come from Lucide (https://lucide.dev).
-src/NeatChess/Icons.cs holds the path data of undo-2, arrow-down-up,
-square-pen, ellipsis, chevrons-left, chevron-left, chevron-right,
-chevrons-right, handshake, and history. Lucide is under the ISC license,
-reproduced below.
+The menu, button, and navigation icons come from Lucide (https://lucide.dev).
+src/NeatChess/Icons.cs holds the path data of square-pen, ellipsis,
+chevrons-left, chevron-left, chevron-right, chevrons-right, handshake,
+history, and triangle-alert. Lucide is under the ISC license, reproduced
+below.
 
 ISC License
 

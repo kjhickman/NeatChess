@@ -21,6 +21,8 @@ sealed class Sidebar : Border
     readonly Border _thinking;
     readonly MoveList _moves;
     readonly EvaluationGraph _evaluation;
+    readonly Border _trouble;
+    readonly TextBlock _troubleText = new() { Classes = { NeatTheme.Emphasis }, TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center };
     readonly Border _claim;
     readonly TextBlock _claimReason = new() { Classes = { NeatTheme.Caption } };
     readonly Border _review;
@@ -31,7 +33,8 @@ sealed class Sidebar : Border
         TextTrimming = TextTrimming.CharacterEllipsis,
     };
 
-    public Sidebar(GameViewer viewer, CommandSet commands)
+    /// <param name="heading">What shows above the players, such as the way back to a tournament's games, or null for nothing.</param>
+    public Sidebar(GameViewer viewer, CommandSet commands, Control? heading)
     {
         _viewer = viewer;
         _moves = new MoveList(viewer);
@@ -52,8 +55,9 @@ sealed class Sidebar : Border
 
         var claimText = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
         claimText.Children.AddRange([new TextBlock { Text = "Draw available", Classes = { NeatTheme.Title } }, _claimReason]);
-        _claim = Card("Claim", Icon.Handshake, claimText, Primary(commands.Button(Commands.ClaimDraw, "Claim")));
-        _review = Card("Review", Icon.History, _reviewing, Primary(commands.Button(Commands.Last, "Back to game")));
+        _trouble = Card("Trouble", Icon.TriangleAlert, _troubleText, action: null, NeatTheme.Problem);
+        _claim = Card("Claim", Icon.Handshake, claimText, Primary(commands.Button(Commands.ClaimDraw, "Claim")), NeatTheme.Accent);
+        _review = Card("Review", Icon.History, _reviewing, Primary(commands.Button(Commands.Last, "Back to game")), NeatTheme.Accent);
 
         var steps = new UniformGrid { Columns = 4 };
         foreach (var command in (Command[])[Commands.First, Commands.Previous, Commands.Next, Commands.Last])
@@ -64,16 +68,23 @@ sealed class Sidebar : Border
         }
 
         var navigation = new Border { Classes = { NeatTheme.Segmented }, Child = steps };
-        var heading = new TextBlock { Text = "Moves", Classes = { NeatTheme.Section }, Margin = new Thickness(6, 4, 0, 0) };
+        var moves = new TextBlock { Text = "Moves", Classes = { NeatTheme.Section }, Margin = new Thickness(6, 4, 0, 0) };
         var layout = new DockPanel { VerticalSpacing = Gap };
+        if (heading is not null)
+        {
+            DockPanel.SetDock(heading, Dock.Top);
+            layout.Children.Add(heading);
+        }
+
         DockPanel.SetDock(playersCard, Dock.Top);
+        DockPanel.SetDock(_trouble, Dock.Top);
         DockPanel.SetDock(_thinking, Dock.Top);
         DockPanel.SetDock(_claim, Dock.Top);
-        DockPanel.SetDock(heading, Dock.Top);
+        DockPanel.SetDock(moves, Dock.Top);
         DockPanel.SetDock(navigation, Dock.Bottom);
         DockPanel.SetDock(_review, Dock.Bottom);
         DockPanel.SetDock(_evaluation, Dock.Bottom);
-        layout.Children.AddRange([playersCard, _thinking, _claim, heading, navigation, _review, _evaluation, _moves.View]);
+        layout.Children.AddRange([playersCard, _trouble, _thinking, _claim, moves, navigation, _review, _evaluation, _moves.View]);
         Child = layout;
 
         viewer.Changed += Refresh;
@@ -90,15 +101,21 @@ sealed class Sidebar : Border
         return button;
     }
 
-    static Border Card(string name, Icon icon, Control text, Button action)
+    static Border Card(string name, Icon icon, Control text, Button? action, string tone)
     {
         var symbol = Icons.Create(icon, 16);
-        symbol.Classes.Add(NeatTheme.Accent);
+        symbol.Classes.Add(tone);
         var row = new DockPanel { HorizontalSpacing = CardGap };
         DockPanel.SetDock(symbol, Dock.Left);
-        DockPanel.SetDock(action, Dock.Right);
-        row.Children.AddRange([symbol, action, text]);
-        return new Border { Name = name, Classes = { NeatTheme.Tinted }, Child = row };
+        row.Children.Add(symbol);
+        if (action is not null)
+        {
+            DockPanel.SetDock(action, Dock.Right);
+            row.Children.Add(action);
+        }
+
+        row.Children.Add(text);
+        return new Border { Name = name, Classes = { NeatTheme.Tinted, tone }, Child = row };
     }
 
     void Refresh()
@@ -114,6 +131,9 @@ sealed class Sidebar : Border
         Grid.SetRow(_black, whiteOnTop ? 2 : 0);
         Grid.SetRow(_whiteThinking, whiteOnTop ? 0 : 2);
         Grid.SetRow(_blackThinking, whiteOnTop ? 2 : 0);
+        var trouble = _viewer.Trouble;
+        _trouble.IsVisible = trouble is not null;
+        _troubleText.Text = trouble;
         _thinking.IsVisible = _viewer.HasEngine;
         _evaluation.IsVisible = _viewer.HasEngine || !_viewer.Evaluations.IsEmpty;
         ShowThinking();
@@ -155,7 +175,7 @@ sealed class Sidebar : Border
         readonly TextBlock _lead = new() { Name = "Lead", Classes = { NeatTheme.Lead }, Margin = new Thickness(6, 0, 0, 0) };
         readonly TextBlock _clock = new() { Name = "Clock", Classes = { NeatTheme.Clock }, HorizontalAlignment = HorizontalAlignment.Right };
         readonly Ellipse _toMoveDot = new() { Classes = { NeatTheme.Accent } };
-        readonly TextBlock _toMoveText = new() { Classes = { NeatTheme.ToMove } };
+        readonly TextBlock _toMoveText = new() { Name = "ToMove", Classes = { NeatTheme.ToMove } };
 
         public PlayerRow(PlayerColor side)
         {

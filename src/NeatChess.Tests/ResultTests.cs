@@ -31,7 +31,7 @@ public class ResultTests
         {
             await Assert.That(dismissed).IsNull();
             await Assert.That(board.ResultHeadline).IsNull();
-            await Assert.That(board.Status).IsEqualTo("Checkmate, Black wins");
+            await Assert.That(board.Viewer.Ending).IsEqualTo("Checkmate, Black wins");
         }
     }
 
@@ -76,7 +76,7 @@ public class ResultTests
 
         using (Assert.Multiple())
         {
-            await Assert.That(board.Status).IsEqualTo("White to move");
+            await Assert.That(board.ToMove).IsEqualTo("White");
             await Assert.That(board.ResultHeadline).IsNull();
             await Assert.That(board.MoveRows.Length).IsEqualTo(0);
         }
@@ -94,10 +94,10 @@ public class ResultTests
     }
 
     [Test]
-    [Arguments("Adjudicate Draw", "½-½", "Draw adjudicated by the user")]
-    [Arguments("Adjudicate Win for White", "1-0", "Adjudicated by the user, White wins")]
-    [Arguments("Adjudicate Win for Black", "0-1", "Adjudicated by the user, Black wins")]
-    public async Task Adjudicate_EndsTheGameWithItsResultAndNamesTheAdjudication(string command, string score, string status)
+    [Arguments("Adjudicate Draw", "½-½")]
+    [Arguments("Adjudicate Win for White", "1-0")]
+    [Arguments("Adjudicate Win for Black", "0-1")]
+    public async Task Adjudicate_EndsTheGameWithItsResultAndNamesTheAdjudication(string command, string score)
     {
         using var board = BoardWindow.Open();
         board.Play("e2e4");
@@ -107,7 +107,6 @@ public class ResultTests
         using (Assert.Multiple())
         {
             await Assert.That(board.ResultCard).IsEqualTo((score, "Adjudicated", "By the user"));
-            await Assert.That(board.Status).IsEqualTo(status);
         }
     }
 
@@ -134,7 +133,7 @@ public class ResultTests
         using (Assert.Multiple())
         {
             await Assert.That(board.ResultCard).IsNull();
-            await Assert.That(board.Status).IsEqualTo("White to move");
+            await Assert.That(board.ToMove).IsEqualTo("White");
             await Assert.That(board.MoveRows.Length).IsEqualTo(1);
         }
     }
@@ -154,7 +153,7 @@ public class ResultTests
 
         using (Assert.Multiple())
         {
-            await Assert.That(board.Status).IsEqualTo("Adjudicated by the user, Black wins");
+            await Assert.That(board.ResultCard).IsEqualTo(("0-1", "Adjudicated", "By the user"));
             await Assert.That(board.MoveRows).IsEmpty();
         }
     }

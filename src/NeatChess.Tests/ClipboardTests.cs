@@ -143,27 +143,28 @@ public class ClipboardTests
         using (Assert.Multiple())
         {
             await Assert.That(board.MoveRows).IsEquivalentTo(["1. e4 e5", "2. Nf3 Nc6"], CollectionOrdering.Matching);
-            await Assert.That(board.Status).IsEqualTo("White to move");
+            await Assert.That(board.ToMove).IsEqualTo("White");
             await Assert.That(frame.Piece("f3")).IsEquivalentTo(start.Piece("g1"), CollectionOrdering.Matching);
             await Assert.That(frame.Piece("c6")).IsEquivalentTo(start.Piece("b8"), CollectionOrdering.Matching);
         }
     }
 
     [Test]
-    [Arguments("1-0", "Black resigned, White wins")]
-    [Arguments("0-1", "White resigned, Black wins")]
-    [Arguments("1/2-1/2", "Draw agreed")]
-    public async Task Paste_PgnResult_EndsGame(string result, string status)
+    [Arguments("1-0", "1-0", "Resigned", "White wins")]
+    [Arguments("0-1", "0-1", "Resigned", "Black wins")]
+    [Arguments("1/2-1/2", "½-½", "Draw", "By agreement")]
+    public async Task Paste_PgnResult_EndsGame(string result, string score, string headline, string detail)
     {
         using var board = await OpenWithClipboard($"1. e4 e5 {result}");
 
         board.Paste();
+        var card = board.ResultCard;
         board.ClickButton("Review");
         board.Play("g1f3");
 
         using (Assert.Multiple())
         {
-            await Assert.That(board.Status).IsEqualTo(status);
+            await Assert.That(card).IsEqualTo((score, headline, detail));
             await Assert.That(board.CanChoose("Resign")).IsFalse();
             await Assert.That(board.MoveRows).IsEquivalentTo(["1. e4 e5"], CollectionOrdering.Matching);
         }
@@ -174,14 +175,14 @@ public class ClipboardTests
     {
         using var board = await OpenWithClipboard("1. e4 e5 2. Nf3 Nc6 0-1");
         board.Paste();
-        var pasted = board.Status;
+        var pasted = board.ResultCard;
 
-        board.ClickTool("Take Back");
+        board.Choose("Take Back");
 
         using (Assert.Multiple())
         {
-            await Assert.That(pasted).IsEqualTo("White resigned, Black wins");
-            await Assert.That(board.Status).IsEqualTo("White to move");
+            await Assert.That(pasted).IsEqualTo(("0-1", "Resigned", "Black wins"));
+            await Assert.That(board.ToMove).IsEqualTo("White");
             await Assert.That(board.MoveRows).IsEquivalentTo(["1. e4 e5", "2. Nf3 Nc6"], CollectionOrdering.Matching);
         }
     }
@@ -192,13 +193,13 @@ public class ClipboardTests
         using var board = await OpenWithClipboard("1. f3 e5 2. g4 Qh4# 0-1");
 
         board.Paste();
-        var pasted = board.Status;
+        var pasted = board.ResultCard;
 
-        board.ClickTool("Take Back");
+        board.Choose("Take Back");
 
         using (Assert.Multiple())
         {
-            await Assert.That(pasted).IsEqualTo("Checkmate, Black wins");
+            await Assert.That(pasted).IsEqualTo(("0-1", "Checkmate", "Black wins"));
             await Assert.That(board.MoveRows).IsEquivalentTo(["1. f3 e5", "2. g4"], CollectionOrdering.Matching);
         }
     }
@@ -273,7 +274,7 @@ public class ClipboardTests
     public async Task Paste_WithButtonFocused_Pastes()
     {
         using var board = await OpenWithClipboard("1. d4 *");
-        board.FocusTool("Flip Board");
+        board.FocusTitleBar("Settings…");
 
         board.Paste();
 
@@ -292,7 +293,7 @@ public class ClipboardTests
         using (Assert.Multiple())
         {
             await Assert.That(claimable).IsTrue();
-            await Assert.That(board.Status).IsEqualTo("Draw by fifty-move rule");
+            await Assert.That(board.ResultCard).IsEqualTo(("½-½", "Draw", "Fifty-move rule"));
         }
     }
 
@@ -301,16 +302,16 @@ public class ClipboardTests
     {
         using var board = await OpenWithClipboard(BlackToMove);
         board.Paste();
-        var takeback = board.IsToolEnabled("Take Back");
+        var takeback = board.CanChoose("Take Back");
 
-        board.ClickTool("New Game…");
+        board.Choose("New Game…");
         NewGameDialog.Of(board).Start();
         board.Choose("Copy Position (FEN)");
 
         using (Assert.Multiple())
         {
             await Assert.That(takeback).IsFalse();
-            await Assert.That(board.Status).IsEqualTo("White to move");
+            await Assert.That(board.ToMove).IsEqualTo("White");
             await Assert.That(await board.ReadClipboard()).IsEqualTo("rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1");
         }
     }

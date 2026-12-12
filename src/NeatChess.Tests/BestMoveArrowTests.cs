@@ -80,7 +80,7 @@ public class BestMoveArrowTests
 
         using (Assert.Multiple())
         {
-            await Assert.That(board.Status).IsEqualTo("White to move");
+            await Assert.That(board.ToMove).IsEqualTo("White");
             await Assert.That(board.Thinking("Black")?.Line).StartsWith("2. ");
             await Assert.That(board.Viewer.BestMove(PlayerColor.Black)).IsNull();
             await Assert.That(BrightnessInsideTheArrowHead(board, expected)).IsEqualTo(bare);

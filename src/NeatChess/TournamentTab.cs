@@ -1,13 +1,16 @@
 using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Controls;
+using Avalonia.Layout;
 
 /// <summary>
 /// A tab that runs one tournament. It owns the <see cref="TournamentRun"/>, so it owns every game and engine the run starts, and the
 /// <see cref="TournamentView"/> its panels read. It lays them out in the window's two columns, each its own panel, as the game tab
 /// does. While no game is open, the main panel scrolls the <see cref="GameGrid"/> with the <see cref="ResultsList"/> under it, and
 /// the side column holds the <see cref="StandingsPanel"/>. A game opened from its tile takes both columns as a <see cref="GamePane"/> with no desk,
-/// and it is the tab's <see cref="Focus"/> until All Games brings the grid back. The tab holds no game the user plays, so no command
-/// that changes a game reaches it. Its games go on while another tab is active, and closing it stops the tournament.
+/// whose sidebar starts with a button back to all games and the game's number and round, and it is the tab's <see cref="Focus"/>
+/// until All Games brings the grid back. The tab holds no game the user plays, so no command that changes a game reaches it. Its
+/// games go on while another tab is active, and closing it stops the tournament.
 /// </summary>
 sealed class TournamentTab : Tab
 {
@@ -24,14 +27,9 @@ sealed class TournamentTab : Tab
         Run = new TournamentRun(plan, frame.Time, frame.Random);
         View = new TournamentView(Run, frame.NextFrame);
         _grid = new GameGrid(View);
-        var games = new StackPanel { Spacing = 24, Margin = new Thickness(16, 4, 16, 16) };
+        var games = new StackPanel { Spacing = 24, Margin = new Thickness(16) };
         games.Children.AddRange([_grid, new ResultsList(View)]);
-        var main = new Border
-        {
-            Classes = { NeatTheme.Panel },
-            Padding = new Thickness(0, NeatTheme.HeaderHeight, 0, 0),
-            Child = new ScrollViewer { Content = games },
-        };
+        var main = new Border { Classes = { NeatTheme.Panel }, Child = new ScrollViewer { Content = games } };
         var standings = new StandingsPanel(View, frame.Commands);
 
         _overview = new Grid
@@ -62,8 +60,6 @@ sealed class TournamentTab : Tab
 
     public override GameViewer? Focus => View.Opened;
 
-    public override string Status => View.Status;
-
     public override Notice? Notice => View.Notice;
 
     /// <summary>
@@ -81,10 +77,29 @@ sealed class TournamentTab : Tab
     {
         if (View.Opened != _pane?.Viewer)
         {
-            _pane = View.Opened is { } opened ? new GamePane(opened, desk: null, _frame, Commands.AllGames, "All games") : null;
+            _pane = View.Opened is { } opened ? new GamePane(opened, desk: null, _frame, Commands.AllGames, "All games", BackToAllGames()) : null;
             _content.Child = _pane ?? (Control)_overview;
         }
 
         Publish();
+    }
+
+    DockPanel BackToAllGames()
+    {
+        var back = _frame.Commands.Button(Commands.AllGames, "All games");
+        back.Classes.Add(NeatTheme.Secondary);
+        AutomationProperties.SetName(back, "Back to all games");
+        DockPanel.SetDock(back, Dock.Left);
+        var game = new TextBlock
+        {
+            Name = "OpenedGame",
+            Text = View.OpenedHeading,
+            Classes = { NeatTheme.Emphasis },
+            HorizontalAlignment = HorizontalAlignment.Right,
+            VerticalAlignment = VerticalAlignment.Center,
+        };
+        var row = new DockPanel { HorizontalSpacing = 8 };
+        row.Children.AddRange([back, game]);
+        return row;
     }
 }

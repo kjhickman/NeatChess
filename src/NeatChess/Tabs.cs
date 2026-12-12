@@ -22,7 +22,7 @@ sealed record TabFrame(
 /// </remarks>
 abstract class Tab : IAsyncDisposable
 {
-    /// <summary>Raised on the UI thread when anything the window shows for this tab changed, such as its status or its notice.</summary>
+    /// <summary>Raised on the UI thread when anything the window shows for this tab changed, such as its header or its notice.</summary>
     public event Action? Changed;
 
     /// <summary>The tab's name in the tab strip.</summary>
@@ -36,9 +36,6 @@ abstract class Tab : IAsyncDisposable
 
     /// <summary>The tab's layout, built once. The window shows it while the tab is active and takes it out of the window otherwise.</summary>
     public abstract Control Content { get; }
-
-    /// <summary>The status line while the tab is active.</summary>
-    public abstract string Status { get; }
 
     /// <summary>
     /// What the window says about the tab, or null. The window shows each notice once, when the tab first gives it, however often

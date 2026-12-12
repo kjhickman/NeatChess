@@ -290,8 +290,7 @@ public class NewGameTimeTests
 
         using (Assert.Multiple())
         {
-            await Assert.That(board.Status).IsEqualTo("White ran out of time, Black wins");
-            await Assert.That(board.ResultHeadline).IsEqualTo("Out of time");
+            await Assert.That(board.ResultCard).IsEqualTo(("0-1", "Out of time", "Black wins"));
         }
     }
 

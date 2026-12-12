@@ -1,4 +1,3 @@
-using Avalonia;
 using Avalonia.Controls;
 
 /// <summary>
@@ -34,8 +33,6 @@ sealed class GameTab : Tab
 
     public override GameDesk Desk { get; }
 
-    public override string Status => Focus.Status;
-
     public override Notice? Notice => Desk.Notice;
 
     public override void CancelInput() => _pane.Board.Cancel();
@@ -50,21 +47,21 @@ sealed class GameTab : Tab
 }
 
 /// <summary>
-/// One game at full size, laid out in the window's two columns, each its own panel: the board with the result card over it, under
-/// the strip at the top of its panel that the window's game bar takes, and the sidebar beside it. With no desk, the
-/// board shows the game and takes no input.
+/// One game at full size, laid out in the window's two columns, each its own panel: the board with the result card over it, and
+/// the sidebar beside it. With no desk, the board shows the game and takes no input.
 /// </summary>
 sealed class GamePane : Grid
 {
     /// <param name="next">The command the result card offers beside Review once the game is over, shown as <paramref name="nextLabel"/>.</param>
-    public GamePane(GameViewer viewer, GameDesk? desk, TabFrame frame, Command next, string nextLabel)
+    /// <param name="heading">What the sidebar shows above the players, such as the way back to a tournament's games, or null for nothing.</param>
+    public GamePane(GameViewer viewer, GameDesk? desk, TabFrame frame, Command next, string nextLabel, Control? heading = null)
     {
         Viewer = viewer;
         Board = new Board(viewer, desk);
         var stage = new Grid();
         stage.Children.AddRange([Board, new ResultCard(viewer, frame.Commands.Button(next, nextLabel), Board)]);
-        var main = new Border { Classes = { NeatTheme.Panel }, Padding = new Thickness(0, NeatTheme.HeaderHeight, 0, 0), Child = stage };
-        var sidebar = new Sidebar(viewer, frame.Commands);
+        var main = new Border { Classes = { NeatTheme.Panel }, Child = stage };
+        var sidebar = new Sidebar(viewer, frame.Commands, heading);
 
         ColumnDefinitions = [new ColumnDefinition(GridLength.Star), new ColumnDefinition(NeatTheme.SidebarWidth, GridUnitType.Pixel)];
         ColumnSpacing = NeatTheme.PanelGap;

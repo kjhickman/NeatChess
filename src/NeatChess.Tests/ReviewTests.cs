@@ -69,7 +69,7 @@ public class ReviewTests
         {
             await Assert.That(board.HighlightedPly).IsEqualTo(2);
             await Assert.That(board.ReviewBarVisible).IsTrue();
-            await Assert.That(board.Status).IsEqualTo("Black to move");
+            await Assert.That(board.ToMove).IsNull();
             await Assert.That(frame.Piece("g1")).IsEquivalentTo(start.Piece("g1"), CollectionOrdering.Matching);
             await Assert.That(frame.Piece("f3")).IsEquivalentTo(start.Piece("f3"), CollectionOrdering.Matching);
             await Assert.That(Corner(frame, "e7")).IsNotEqualTo(Corner(start, "e7"));
@@ -107,7 +107,7 @@ public class ReviewTests
         {
             await Assert.That(board.ReviewBarVisible).IsFalse();
             await Assert.That(board.HighlightedPly).IsEqualTo(4);
-            await Assert.That(board.Status).IsEqualTo("White to move");
+            await Assert.That(board.ToMove).IsEqualTo("White");
         }
     }
 
@@ -276,14 +276,14 @@ public class ReviewTests
         board.Play("e2e4", "e7e5", "g1f3");
         board.ClickMove(1);
 
-        board.ClickTool("Take Back");
+        board.Choose("Take Back");
 
         using (Assert.Multiple())
         {
             await Assert.That(board.MoveRows).IsEquivalentTo(["1. e4 e5"], CollectionOrdering.Matching);
             await Assert.That(board.ReviewBarVisible).IsFalse();
             await Assert.That(board.HighlightedPly).IsEqualTo(2);
-            await Assert.That(board.Status).IsEqualTo("White to move");
+            await Assert.That(board.ToMove).IsEqualTo("White");
         }
     }
 
@@ -295,7 +295,7 @@ public class ReviewTests
         board.Play("e2e4", "e7e5");
         board.ClickMove(1);
 
-        board.ClickTool("Flip Board");
+        board.Choose("Flip Board");
         var frame = board.Capture();
 
         using (Assert.Multiple())
@@ -314,7 +314,7 @@ public class ReviewTests
         board.Play(LongGame);
         board.ScrollMovesToTop();
 
-        board.ClickTool("Flip Board");
+        board.Choose("Flip Board");
 
         using (Assert.Multiple())
         {

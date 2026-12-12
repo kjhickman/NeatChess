@@ -39,7 +39,7 @@ public class EngineGameTests
             await Assert.That(board.Flipped).IsFalse();
             await Assert.That(board.MoveRows.Length).IsEqualTo(2);
             await Assert.That(board.MoveRows.All(HasBothMoves)).IsTrue();
-            await Assert.That(board.IsToolEnabled("Take Back")).IsTrue();
+            await Assert.That(board.CanChoose("Take Back")).IsTrue();
         }
     }
 
@@ -54,10 +54,9 @@ public class EngineGameTests
 
         using (Assert.Multiple())
         {
-            await Assert.That(board.Status).IsEqualTo("Draw by fivefold repetition");
-            await Assert.That(board.ResultHeadline).IsEqualTo("Draw");
+            await Assert.That(board.ResultCard).IsEqualTo(("½-½", "Draw", "Fivefold repetition"));
             await Assert.That(board.MoveRows.Length).IsEqualTo(59);
-            await Assert.That(board.IsToolEnabled("Take Back")).IsFalse();
+            await Assert.That(board.CanChoose("Take Back")).IsFalse();
             await Assert.That(board.CanChoose("Resign")).IsFalse();
         }
     }
@@ -91,14 +90,14 @@ public class EngineGameTests
 
         board.Undo();
         await board.EnginesSettled();
-        var (rows, status) = (board.MoveRows.Length, board.Status);
+        var (rows, toMove) = (board.MoveRows.Length, board.ToMove);
         board.Play("d2d4");
 
         using (Assert.Multiple())
         {
             await Assert.That(journal.Received).Contains("stop");
             await Assert.That(rows).IsEqualTo(0);
-            await Assert.That(status).IsEqualTo("White to move");
+            await Assert.That(toMove).IsEqualTo("White");
             await Assert.That(board.MoveRows).IsEquivalentTo(["1. d4"], CollectionOrdering.Matching);
         }
     }
@@ -121,21 +120,21 @@ public class EngineGameTests
     }
 
     [Test]
-    public async Task Status_WhileTheEngineThinks_NamesTheEngine()
+    public async Task ToMove_WhileTheEngineThinks_NamesTheEngine()
     {
         using var folder = new TestFolder();
         using var journal = new FakeEngine.Journal();
         using var board = BoardWindow.Open(TestEngines.List(folder, ("Stockfish Test", Thinking(journal))));
         board.NewGame().Choose("Black", "Stockfish Test").Start();
-        var before = board.Status;
+        var before = board.ToMove;
 
         board.Play("e2e4");
         await journal.Heard("go");
 
         using (Assert.Multiple())
         {
-            await Assert.That(before).IsEqualTo("White to move");
-            await Assert.That(board.Status).IsEqualTo("Stockfish Test to move");
+            await Assert.That(before).IsEqualTo("White");
+            await Assert.That(board.ToMove).IsEqualTo("Stockfish Test");
         }
     }
 
@@ -226,7 +225,7 @@ public class EngineGameTests
 
         using (Assert.Multiple())
         {
-            await Assert.That(board.Status).IsEqualTo("White resigned, Black wins");
+            await Assert.That(board.ResultCard).IsEqualTo(("0-1", "Resigned", "Black wins"));
             await Assert.That(journal.Received).Contains("stop");
             await Assert.That(board.MoveRows).IsEquivalentTo(["1. e4"], CollectionOrdering.Matching);
         }
@@ -248,7 +247,7 @@ public class EngineGameTests
 
         using (Assert.Multiple())
         {
-            await Assert.That(board.Status).IsEqualTo("White to move");
+            await Assert.That(board.ToMove).IsEqualTo("White");
             await Assert.That(board.ResultHeadline).IsNull();
             await Assert.That(board.MoveRows).IsEmpty();
         }
@@ -362,7 +361,7 @@ public class EngineGameTests
         {
             await Assert.That(HeardSincePondering(journal)).Contains("stop");
             await Assert.That(board.MoveRows).IsEmpty();
-            await Assert.That(board.Status).IsEqualTo("White to move");
+            await Assert.That(board.ToMove).IsEqualTo("White");
         }
     }
 
@@ -382,7 +381,7 @@ public class EngineGameTests
         using (Assert.Multiple())
         {
             await Assert.That(HeardSincePondering(journal)).Contains("stop");
-            await Assert.That(board.Status).IsEqualTo("White resigned, Black wins");
+            await Assert.That(board.ResultCard).IsEqualTo(("0-1", "Resigned", "Black wins"));
         }
     }
 

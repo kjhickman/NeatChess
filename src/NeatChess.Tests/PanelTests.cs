@@ -16,15 +16,15 @@ public class PanelTests
     }
 
     [Test]
-    public async Task Open_TakebackDisabledNewGameEnabled()
+    public async Task Open_TakeBackCantRun_NewGameAndFlipCan()
     {
         using var board = BoardWindow.Open();
 
         using (Assert.Multiple())
         {
-            await Assert.That(board.IsToolEnabled("Take Back")).IsFalse();
-            await Assert.That(board.IsToolEnabled("New Game…")).IsTrue();
-            await Assert.That(board.IsToolEnabled("Flip Board")).IsTrue();
+            await Assert.That(board.CanChoose("Take Back")).IsFalse();
+            await Assert.That(board.CanChoose("New Game…")).IsTrue();
+            await Assert.That(board.CanChoose("Flip Board")).IsTrue();
         }
     }
 
@@ -35,22 +35,22 @@ public class PanelTests
 
         board.Play("e2e4");
 
-        await Assert.That(board.IsToolEnabled("Take Back")).IsTrue();
+        await Assert.That(board.CanChoose("Take Back")).IsTrue();
     }
 
     [Test]
-    public async Task ClickButton_Takeback_RestoresPositionAndTint()
+    public async Task ChooseTakeBack_RestoresPositionAndTint()
     {
         using var board = BoardWindow.Open();
         var start = board.Capture();
         board.Play("e2e4", "e7e5");
 
-        board.ClickTool("Take Back");
+        board.Choose("Take Back");
         var frame = board.Capture();
 
         using (Assert.Multiple())
         {
-            await Assert.That(board.Status).IsEqualTo("Black to move");
+            await Assert.That(board.ToMove).IsEqualTo("Black");
             await Assert.That(frame.Piece("e7")).IsEquivalentTo(start.Piece("e7"), CollectionOrdering.Matching);
             await Assert.That(Corner(frame, "e7")).IsEqualTo(Corner(start, "e7"));
             await Assert.That(Corner(frame, "e2")).IsNotEqualTo(Corner(start, "e2"));
@@ -58,31 +58,31 @@ public class PanelTests
     }
 
     [Test]
-    public async Task ClickButton_NewGame_ResetsStatus()
+    public async Task ChooseNewGame_StartsFromTheStandardPosition()
     {
         using var board = BoardWindow.Open();
         var start = board.Capture();
         board.Play("e2e4");
 
-        board.ClickTool("New Game…");
+        board.Choose("New Game…");
         NewGameDialog.Of(board).Start();
         var frame = board.Capture();
 
         using (Assert.Multiple())
         {
-            await Assert.That(board.Status).IsEqualTo("White to move");
+            await Assert.That(board.ToMove).IsEqualTo("White");
             await Assert.That(frame.Piece("e2")).IsEquivalentTo(start.Piece("e2"), CollectionOrdering.Matching);
-            await Assert.That(board.IsToolEnabled("Take Back")).IsFalse();
+            await Assert.That(board.CanChoose("Take Back")).IsFalse();
         }
     }
 
     [Test]
-    public async Task ClickButton_Flip_DrawsBoardRotated()
+    public async Task ChooseFlipBoard_DrawsBoardRotated()
     {
         using var board = BoardWindow.Open();
         var start = board.Capture();
 
-        board.ClickTool("Flip Board");
+        board.Choose("Flip Board");
         var flipped = board.Capture();
 
         using (Assert.Multiple())
@@ -94,11 +94,11 @@ public class PanelTests
     }
 
     [Test]
-    public async Task F_WithFlipButtonFocused_FlipsOnce()
+    public async Task F_WithAButtonFocused_FlipsOnce()
     {
         using var board = BoardWindow.Open();
         var start = board.Capture();
-        board.FocusTool("Flip Board");
+        board.FocusTitleBar("Settings…");
 
         board.Flip();
         var flipped = board.Capture();
@@ -111,34 +111,34 @@ public class PanelTests
     }
 
     [Test]
-    public async Task Undo_WithTakebackFocused_TakesBackOnce()
+    public async Task Undo_WithAButtonFocused_TakesBackOnce()
     {
         using var board = BoardWindow.Open();
         board.Play("e2e4", "e7e5");
-        board.FocusTool("Take Back");
+        board.FocusTitleBar("Settings…");
 
         board.Undo();
 
-        await Assert.That(board.Status).IsEqualTo("Black to move");
+        await Assert.That(board.ToMove).IsEqualTo("Black");
     }
 
     [Test]
     [Arguments(Key.Space)]
     [Arguments(Key.Enter)]
-    public async Task Key_AfterTakebackClickThenBoardMove_KeepsMove(Key key)
+    public async Task Key_AfterTakeBackThenBoardMove_KeepsMove(Key key)
     {
         using var board = BoardWindow.Open();
         board.Play("e2e4", "e7e5");
-        board.ClickTool("Take Back");
+        board.Choose("Take Back");
         board.Play("e7e5");
 
         board.Type(key);
 
-        await Assert.That(board.Status).IsEqualTo("White to move");
+        await Assert.That(board.ToMove).IsEqualTo("White");
     }
 
     [Test]
-    public async Task Status_AfterMoves_TitleStaysNeatChess()
+    public async Task Moves_TitleStaysNeatChess()
     {
         using var board = BoardWindow.Open();
 
@@ -146,7 +146,7 @@ public class PanelTests
 
         using (Assert.Multiple())
         {
-            await Assert.That(board.Status).IsEqualTo("Black to move (check)");
+            await Assert.That(board.ToMove).IsEqualTo("Black");
             await Assert.That(board.WindowTitle).IsEqualTo("NeatChess");
         }
     }

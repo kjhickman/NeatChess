@@ -45,7 +45,22 @@ sealed class BoardWindow : IDisposable
 
     public string? WindowTitle => _window.Title;
 
-    public string? Status => Named<TextBlock>("Status").Text;
+    /// <summary>
+    /// The name of the player the sidebar marks as to move, or null while it marks neither, as when the game is over or the board
+    /// shows an earlier move.
+    /// </summary>
+    public string? ToMove => ((string[])["White", "Black"]).Where(side => Shown(Named<Control>(side), "ToMove") != "").Select(PlayerName).SingleOrDefault();
+
+    /// <summary>What the sidebar's trouble card says went wrong with an engine, or null while the card is hidden.</summary>
+    public string? Trouble => Named<Control>("Trouble") is { IsEffectivelyVisible: true } card
+        ? card.GetVisualDescendants().OfType<TextBlock>().Single().Text
+        : null;
+
+    /// <summary>The line under the tournament's name in the active tab's standings panel, such as "Round robin · 0 of 6 games · 4 running".</summary>
+    public string? TournamentStatus => Named<TextBlock>("TournamentStatus").Text;
+
+    /// <summary>The number and round the sidebar names beside the way back to all games, such as "Game 2 · Round 1".</summary>
+    public string? OpenedGame => Named<TextBlock>("OpenedGame").Text;
 
     public Board Board => _window.GetVisualDescendants().OfType<Board>().Single();
 
@@ -76,12 +91,6 @@ sealed class BoardWindow : IDisposable
         [.. Named<Control>("TabStrip").GetVisualDescendants().OfType<ToggleButton>().Select(header => AutomationProperties.GetName(header) ?? "")];
 
     public string ActiveTab => _window.Tabs.Active.Header;
-
-    /// <summary>The accessible name of each toolbar button the game bar shows, left to right.</summary>
-    public string[] Tools =>
-        [.. Named<Control>("Toolbar").GetVisualDescendants().OfType<Button>()
-            .Where(button => button.IsEffectivelyVisible)
-            .Select(button => AutomationProperties.GetName(button) ?? "")];
 
     /// <summary>Each submenu of the title bar's menu as its title, then its items in order, without separators, as <see cref="MenuBar"/> reads.</summary>
     public string[] Menu =>
@@ -438,14 +447,11 @@ sealed class BoardWindow : IDisposable
 
     public Task<string?> ReadClipboard() => Clipboard.TryGetTextAsync();
 
-    public void ClickTool(string name) => ClickAt(Tool(name));
-
     /// <summary>Clicks the title bar's button named <paramref name="name"/>, such as "Menu".</summary>
     public void ClickTitleBar(string name) => ClickAt(TitleBarButton(name));
 
-    public bool IsToolEnabled(string name) => Tool(name).IsEffectivelyEnabled;
-
-    public void FocusTool(string name) => Settle(() => Tool(name).Focus(NavigationMethod.Tab));
+    /// <summary>Gives the keyboard focus to the title bar's button named <paramref name="name"/>, such as "Settings…".</summary>
+    public void FocusTitleBar(string name) => Settle(() => TitleBarButton(name).Focus(NavigationMethod.Tab));
 
     public void Choose(string item) => ClickAt(OpenMenu(item));
 
@@ -465,9 +471,9 @@ sealed class BoardWindow : IDisposable
         return shown;
     }
 
-    public void ClickButton(string name) => ClickAt(OutsideTheBars(name));
+    public void ClickButton(string name) => ClickAt(OutsideTheTitleBar(name));
 
-    public bool IsButtonEnabled(string name) => OutsideTheBars(name).IsEffectivelyEnabled;
+    public bool IsButtonEnabled(string name) => OutsideTheTitleBar(name).IsEffectivelyEnabled;
 
     /// <summary>Whether the window shows a button named <paramref name="name"/> anywhere.</summary>
     public bool ShowsButton(string name) =>
@@ -532,21 +538,17 @@ sealed class BoardWindow : IDisposable
 
     public void Dispose() => _window.Close();
 
-    Button Tool(string name) => ButtonIn("Toolbar", name);
-
-    Button TitleBarButton(string name) => ButtonIn("TitleBar", name);
-
-    Button ButtonIn(string bar, string name) =>
-        Named<Control>(bar).GetVisualDescendants().OfType<Button>()
+    Button TitleBarButton(string name) =>
+        Named<Control>("TitleBar").GetVisualDescendants().OfType<Button>()
             .Single(button => button.IsEffectivelyVisible && AutomationProperties.GetName(button) == name);
 
-    Button OutsideTheBars(string name)
+    Button OutsideTheTitleBar(string name)
     {
-        Control[] bars = [Named<Control>("TitleBar"), Named<Control>("Toolbar")];
+        var bar = Named<Control>("TitleBar");
         return _window.GetVisualDescendants().OfType<Button>()
             .Single(button => button.IsEffectivelyVisible
                 && AutomationProperties.GetName(button) == name
-                && !button.GetVisualAncestors().Any(bars.Contains));
+                && !button.GetVisualAncestors().Contains(bar));
     }
 
     IEnumerable<MenuItem> Submenus => ((MenuFlyout)TitleBarButton("Menu").Flyout!).Items.OfType<MenuItem>();

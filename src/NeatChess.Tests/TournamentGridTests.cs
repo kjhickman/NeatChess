@@ -49,7 +49,7 @@ public class TournamentGridTests
             await Assert.That(tab.Run.Lanes.Count(lane => lane is { IsRunning: true })).IsEqualTo(4);
             await Assert.That(board.Tiles).IsEquivalentTo(["Game 1", "Game 2", "Game 3", "Game 4"], CollectionOrdering.Matching);
             await Assert.That(board.TilesInView).IsEquivalentTo(board.Tiles, CollectionOrdering.Matching);
-            await Assert.That(board.Status).IsEqualTo("Round robin · 0 of 6 games · 4 running");
+            await Assert.That(board.TournamentStatus).IsEqualTo("Round robin · 0 of 6 games · 4 running");
         }
     }
 
@@ -82,8 +82,8 @@ public class TournamentGridTests
         await board.SetClipboard("8/8/8/8/8/8/1k6/3QK3 w - - 0 1");
 
         board.OpenTile("Game 2");
-        var opened = (board.Status, board.PlayerName("White"), board.PlayerName("Black"), board.Tiles.Length);
-        var (rows, tools, focused) = (board.MoveRows, board.Tools, tab.Focus?.Game);
+        var opened = (board.OpenedGame, board.ToMove, board.PlayerName("White"), board.PlayerName("Black"), board.Tiles.Length);
+        var (rows, back, focused) = (board.MoveRows, board.IsButtonEnabled("Back to all games"), tab.Focus?.Game);
         board.Flip();
         var flipped = tab.Focus?.Bottom;
         board.Type(Key.Left);
@@ -97,9 +97,9 @@ public class TournamentGridTests
 
         using (Assert.Multiple())
         {
-            await Assert.That(opened).IsEqualTo(("Game 2 · A to move", "B", "A", 0));
+            await Assert.That(opened).IsEqualTo(("Game 2 · Round 1", "A", "B", "A", 0));
             await Assert.That(rows).IsEquivalentTo(["1. e4 e5", "2. Nf3"], CollectionOrdering.Matching);
-            await Assert.That(tools).IsEquivalentTo(["Flip Board", "New Game…", "All Games"], CollectionOrdering.Matching);
+            await Assert.That(back).IsTrue();
             await Assert.That(focused).IsSameReferenceAs(tab.Run.Lanes[1]!.Game);
             await Assert.That(flipped).IsEqualTo(PlayerColor.Black);
             await Assert.That(previous).IsEqualTo(2);
@@ -119,25 +119,25 @@ public class TournamentGridTests
         using var journals = new FakeEngine.JournalFolder();
         using var board = BoardWindow.Open(Engines(folder, Thinkers(journals)));
         var tab = await TwoGamesHeld(board, folder, journals);
-        var allGamesInTheGrid = board.IsToolEnabled("All Games");
+        var allGamesInTheGrid = (board.CanChoose("All Games"), board.ShowsButton("Back to all games"));
 
         board.OpenTile("Game 1");
         var openedByTheTile = tab.Focus is not null;
         board.Escape();
-        var afterEscape = (tab.Focus, board.Tiles, board.Status);
+        var afterEscape = (tab.Focus, board.Tiles, board.TournamentStatus);
         board.OpenTile("Game 2");
-        board.ClickTool("All Games");
+        board.ClickButton("Back to all games");
 
         using (Assert.Multiple())
         {
-            await Assert.That(allGamesInTheGrid).IsFalse();
+            await Assert.That(allGamesInTheGrid).IsEqualTo((false, false));
             await Assert.That(openedByTheTile).IsTrue();
             await Assert.That(afterEscape.Focus).IsNull();
             await Assert.That(afterEscape.Tiles).IsEquivalentTo(["Game 1", "Game 2"], CollectionOrdering.Matching);
-            await Assert.That(afterEscape.Status).IsEqualTo("Round robin · 0 of 2 games · 2 running");
+            await Assert.That(afterEscape.TournamentStatus).IsEqualTo("Round robin · 0 of 2 games · 2 running");
             await Assert.That(tab.Focus).IsNull();
             await Assert.That(board.Tiles).IsEquivalentTo(["Game 1", "Game 2"], CollectionOrdering.Matching);
-            await Assert.That(board.IsToolEnabled("All Games")).IsFalse();
+            await Assert.That(board.CanChoose("All Games")).IsFalse();
         }
     }
 
@@ -154,13 +154,13 @@ public class TournamentGridTests
 
         board.Advance(TimeSpan.FromMinutes(1) + TimeSpan.FromSeconds(1));
         await BoardWindow.Until(tab, () => tab.Run.Games.Length == 2);
-        var (status, card, focused) = (board.Status, board.ResultCard, tab.Focus?.Game);
+        var (game, card, focused) = (board.OpenedGame, board.ResultCard, tab.Focus?.Game);
         var (allGames, newGame) = (board.IsButtonEnabled("All games"), board.ShowsButton("New game"));
         board.ClickButton("All games");
 
         using (Assert.Multiple())
         {
-            await Assert.That(status).IsEqualTo("Game 1 · White ran out of time, Black wins");
+            await Assert.That(game).IsEqualTo("Game 1 · Round 1");
             await Assert.That(card).IsEqualTo(("0-1", "Out of time", "Black wins"));
             await Assert.That(focused).IsNotSameReferenceAs(tab.Run.Lanes[0]!.Game);
             await Assert.That((allGames, newGame)).IsEqualTo((true, false));
@@ -203,7 +203,7 @@ public class TournamentGridTests
         var tabs = log.Tabs;
         log.ChooseTab("Black · A");
         var sent = log.Sent;
-        board.ClickTool("All Games");
+        board.ClickButton("Back to all games");
         BoardWindow.RunFrame();
         var inTheGrid = log.EmptyText;
         board.OpenTile("Game 1");

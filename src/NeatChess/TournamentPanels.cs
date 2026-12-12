@@ -4,13 +4,15 @@ using Avalonia.Layout;
 using Avalonia.Media;
 
 /// <summary>
-/// The standings in a tournament tab's side column, with the sidebar's look: a line for each entrant, ranked as
-/// <see cref="Standings"/> ranks them, with its rank, name, and points, and under its name its games, score, and Elo with its
-/// margin, after a knockout entrant's round. Stop Tournament sits below them. It reads only the <see cref="TournamentView"/>.
+/// The standings in a tournament tab's side column, with the sidebar's look, under the tournament's name and its
+/// <see cref="TournamentView.Status"/>: a line for each entrant, ranked as <see cref="Standings"/> ranks them, with its rank, name,
+/// and points, and under its name its games, score, and Elo with its margin, after a knockout entrant's round. Stop Tournament sits
+/// below them. It reads only the <see cref="TournamentView"/>.
 /// </summary>
 sealed class StandingsPanel : Border
 {
     readonly TournamentView _view;
+    readonly TextBlock _status = new() { Name = "TournamentStatus", Classes = { NeatTheme.Caption }, TextWrapping = TextWrapping.Wrap };
     readonly StandingLine[] _lines;
 
     public StandingsPanel(TournamentView view, CommandSet commands)
@@ -27,6 +29,8 @@ sealed class StandingsPanel : Border
         table.Children.AddRange(_lines);
         var card = new Border { Classes = { NeatTheme.Card }, Padding = new Thickness(14, 12), Child = table };
 
+        var title = new StackPanel { Spacing = 2, Margin = new Thickness(6, 2, 6, 6) };
+        title.Children.AddRange([new TextBlock { Text = view.Run.Plan.Name, Classes = { NeatTheme.Title }, TextTrimming = TextTrimming.CharacterEllipsis }, _status]);
         var heading = new TextBlock { Text = "Standings", Classes = { NeatTheme.Section }, Margin = new Thickness(6, 4, 0, 0) };
         var stop = commands.Button(Commands.StopTournament, "Stop Tournament");
         stop.Classes.Add(NeatTheme.Secondary);
@@ -34,9 +38,10 @@ sealed class StandingsPanel : Border
         stop.HorizontalContentAlignment = HorizontalAlignment.Center;
 
         var layout = new DockPanel { VerticalSpacing = 10 };
+        DockPanel.SetDock(title, Dock.Top);
         DockPanel.SetDock(heading, Dock.Top);
         DockPanel.SetDock(stop, Dock.Bottom);
-        layout.Children.AddRange([heading, stop, new ScrollViewer { Content = card, VerticalAlignment = VerticalAlignment.Top }]);
+        layout.Children.AddRange([title, heading, stop, new ScrollViewer { Content = card, VerticalAlignment = VerticalAlignment.Top }]);
         Child = layout;
 
         view.Changed += Refresh;
@@ -47,6 +52,7 @@ sealed class StandingsPanel : Border
 
     void Refresh()
     {
+        _status.Text = _view.Status;
         var rows = _view.Standings;
         for (var place = 0; place < _lines.Length; place++)
         {

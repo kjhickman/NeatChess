@@ -47,7 +47,7 @@ sealed class GameTile : Button, IDisposable
 
     void Refresh()
     {
-        _heading.Text = _viewer.Game.IsOver ? _viewer.Status : $"Game {Live.Slot.Number} · Round {Live.Slot.Round}";
+        _heading.Text = _viewer.Ending ?? TournamentView.Heading(Live.Slot);
         _white.ShowName(_viewer.PlayerName(PlayerColor.White));
         _black.ShowName(_viewer.PlayerName(PlayerColor.Black));
         var whiteOnTop = _viewer.Bottom == PlayerColor.Black;
