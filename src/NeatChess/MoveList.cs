@@ -1,6 +1,7 @@
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Layout;
+using ChessLite.State;
 
 sealed class MoveList
 {
@@ -9,6 +10,7 @@ sealed class MoveList
     readonly ScrollViewer _scroll;
     readonly List<MoveCell> _cells = [];
     readonly List<TextBlock> _numbers = [];
+    int _checked;
     (int Viewed, int Plies) _scrolledTo;
 
     public MoveList(GameViewer viewer)
@@ -25,6 +27,8 @@ sealed class MoveList
         var plies = game.PlyCount;
         var skipped = game.StartsWithBlack ? 1 : 0;
         var rows = plies == 0 ? 0 : (plies + skipped + 1) / 2;
+        var keptCells = KeptCells(game.Plies);
+        var keptRows = keptCells == 0 ? 0 : Math.Min(_numbers.Count, rows);
 
         while (_grid.RowDefinitions.Count < rows)
         {
@@ -37,7 +41,7 @@ sealed class MoveList
         }
 
         Resize(_numbers, rows, _ => new TextBlock { Classes = { NeatTheme.MoveNumber } });
-        for (var row = 0; row < rows; row++)
+        for (var row = keptRows; row < rows; row++)
         {
             var number = _numbers[row];
             number.Text = row == 0 && skipped == 1 ? $"{game.FirstMoveNumber}..." : $"{game.FirstMoveNumber + row}.";
@@ -45,17 +49,18 @@ sealed class MoveList
         }
 
         Resize(_cells, plies, NewCell);
-        for (var ply = 1; ply <= plies; ply++)
+        for (var ply = keptCells + 1; ply <= plies; ply++)
         {
             var cell = _cells[ply - 1];
             var slot = ply - 1 + skipped;
+            cell.After = game.Plies[ply].Position;
             cell.Content = game.Plies[ply].San;
-            cell.IsChecked = ply == _viewer.Viewed;
             cell.Classes.Set(NeatTheme.Book, game.Plies[ply].Origin is MoveOrigin.FromBook);
             Grid.SetRow(cell, slot / 2);
             Grid.SetColumn(cell, 1 + slot % 2);
         }
 
+        Check(_viewer.Viewed);
         var view = (_viewer.Viewed, plies);
         if (view == _scrolledTo)
         {
@@ -70,6 +75,26 @@ sealed class MoveList
         else
         {
             _cells[_viewer.Viewed - 1].BringIntoView();
+        }
+    }
+
+    int KeptCells(ReadOnlySpan<Ply> plies)
+    {
+        var common = Math.Min(_cells.Count, plies.Length - 1);
+        return common > 0 && ReferenceEquals(_cells[common - 1].After, plies[common].Position) ? common : 0;
+    }
+
+    void Check(int viewed)
+    {
+        if (_checked != viewed && _checked >= 1 && _checked <= _cells.Count)
+        {
+            _cells[_checked - 1].IsChecked = false;
+        }
+
+        _checked = viewed;
+        if (viewed >= 1)
+        {
+            _cells[viewed - 1].IsChecked = true;
         }
     }
 
@@ -98,6 +123,8 @@ sealed class MoveList
 
     sealed class MoveCell : ToggleButton
     {
+        public Position? After { get; set; }
+
         protected override Type StyleKeyOverride => typeof(ToggleButton);
 
         protected override void Toggle()

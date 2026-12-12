@@ -102,6 +102,47 @@ public class AllocationTests
         }
     }
 
+    [Test]
+    public async Task MoveListStep_At160Plies_AllocatesNoMoreThanAt20Plies()
+    {
+        var moves = RandomGame(plies: 160);
+        using var game = new ChessGame(new FakeTimeProvider());
+        await using var seats = new EngineSeats(game, FakeEngine.Timeouts);
+        using var viewer = GameViewer.WithoutThinking(game, seats);
+        var list = new MoveList(viewer);
+        list.Show();
+
+        long Step(int plies)
+        {
+            while (game.PlyCount < plies)
+            {
+                game.TryTakeTurn(out var turn);
+                turn.Play(moves[game.PlyCount]);
+                list.Show();
+            }
+
+            var allocated = new long[9];
+            for (var step = 0; step < allocated.Length; step++)
+            {
+                viewer.View(plies - 1 - step % 2);
+                var before = GC.GetAllocatedBytesForCurrentThread();
+                list.Show();
+                allocated[step] = GC.GetAllocatedBytesForCurrentThread() - before;
+            }
+
+            return Median(allocated);
+        }
+
+        var early = Step(20);
+        var late = Step(160);
+
+        using (Assert.Multiple())
+        {
+            await Assert.That(viewer.Viewed).IsEqualTo(159);
+            await Assert.That(late).IsLessThan(early + 512);
+        }
+    }
+
     static Move[] RandomGame(int plies)
     {
         Span<Move> legal = stackalloc Move[218];

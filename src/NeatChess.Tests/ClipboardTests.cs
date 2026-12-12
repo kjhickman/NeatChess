@@ -271,6 +271,22 @@ public class ClipboardTests
     }
 
     [Test]
+    public async Task Paste_GameWithAsManyMoves_ShowsOnlyThePastedMoves()
+    {
+        using var board = await OpenWithClipboard("1. d4 d5 2. c4 *");
+        board.Play("e2e4", "e7e5", "g1f3");
+        board.ClickMove(1);
+
+        board.Paste();
+
+        using (Assert.Multiple())
+        {
+            await Assert.That(board.MoveRows).IsEquivalentTo(["1. d4 d5", "2. c4"], CollectionOrdering.Matching);
+            await Assert.That(board.HighlightedPly).IsEqualTo(3);
+        }
+    }
+
+    [Test]
     public async Task Paste_WithButtonFocused_Pastes()
     {
         using var board = await OpenWithClipboard("1. d4 *");
