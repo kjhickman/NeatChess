@@ -96,10 +96,10 @@ sealed partial class Board
             radiusX: radius,
             radiusY: radius);
 
-        using var target = new RenderTargetBitmap(new PixelSize(Cell * pixelsPerUnit, Cell * pixelsPerUnit), new Vector(96, 96) * pixelsPerUnit);
+        using var target = new RenderTargetBitmap(new PixelSize(BoardMap.Cell * pixelsPerUnit, BoardMap.Cell * pixelsPerUnit), new Vector(96, 96) * pixelsPerUnit);
         using (var context = target.CreateDrawingContext())
         {
-            context.FillRectangle(glow, new Rect(0, 0, Cell, Cell));
+            context.FillRectangle(glow, new Rect(0, 0, BoardMap.Cell, BoardMap.Cell));
         }
 
         return ToImmutableBitmap(target);

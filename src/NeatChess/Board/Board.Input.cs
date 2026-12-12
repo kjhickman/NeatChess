@@ -14,7 +14,7 @@ sealed partial class Board
             return;
         }
 
-        var target = SquareAt(press.Position);
+        var target = Map.SquareAt(press.Position);
         if (_interaction.TryGetPromotion(out var from, out var to))
         {
             var choice = PickerChoiceAt(to, target);
@@ -64,7 +64,7 @@ sealed partial class Board
         }
 
         var pointer = e.GetPosition(this);
-        var moved = drag.MoveTo(pointer, overOrigin: SquareAt(pointer) == _interaction.Selected);
+        var moved = drag.MoveTo(pointer, overOrigin: Map.SquareAt(pointer) == _interaction.Selected);
         _interaction = _interaction.WithDrag(moved);
         if (moved.Started)
         {
@@ -85,7 +85,7 @@ sealed partial class Board
         var from = _interaction.Selected;
         _interaction = Interaction.Select(from);
         var pointer = e.GetPosition(this);
-        var dest = SquareAt(pointer);
+        var dest = Map.SquareAt(pointer);
         var drag = current.MoveTo(pointer, overOrigin: dest == from);
 
         if (drag.Started && dest != Square.None && dest != from)

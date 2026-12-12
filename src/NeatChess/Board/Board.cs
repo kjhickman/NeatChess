@@ -11,30 +11,25 @@ using ChessLite.Primitives;
 
 sealed partial class Board : Control
 {
-    public const double UnitsPerSide = Cell * 8;
-
-    const int Cell = 64;
-    const double FullInset = 32;
-    const double CompactInset = 2;
     const double CornerExtent = 20;
     const double GhostOpacity = 0.3;
-    const double TargetDotRadius = Cell * 0.15;
-    const double CaptureRingWidth = Cell * 0.085;
-    const double CaptureRingRadius = Cell * 0.46 - CaptureRingWidth / 2;
-    const double LabelSize = Cell * 0.17;
-    const double LabelInsetX = Cell * 0.06;
-    const double LabelInsetY = Cell * 0.05;
+    const double TargetDotRadius = BoardMap.Cell * 0.15;
+    const double CaptureRingWidth = BoardMap.Cell * 0.085;
+    const double CaptureRingRadius = BoardMap.Cell * 0.46 - CaptureRingWidth / 2;
+    const double LabelSize = BoardMap.Cell * 0.17;
+    const double LabelInsetX = BoardMap.Cell * 0.06;
+    const double LabelInsetY = BoardMap.Cell * 0.05;
     const double PickerPadding = 5;
     const double PickerCancelHeight = 24;
     const double PickerRadius = 22;
     const double PickerSlotRadius = 16;
     const double PickerCrossReach = 4;
     const double ShadowReach = 48;
-    const double ArrowWidth = Cell * 0.15;
-    const double ArrowHeadLength = Cell * 0.4;
-    const double ArrowHeadWidth = Cell * 0.44;
+    const double ArrowWidth = BoardMap.Cell * 0.15;
+    const double ArrowHeadLength = BoardMap.Cell * 0.4;
+    const double ArrowHeadWidth = BoardMap.Cell * 0.44;
     const double ArrowEdge = 1.25;
-    const double ArrowRim = Cell * 0.07;
+    const double ArrowRim = BoardMap.Cell * 0.07;
     const double ArrowOpacity = 0.85;
 
     public static readonly StyledProperty<Color> AccentProperty =
@@ -60,12 +55,12 @@ sealed partial class Board : Control
     static readonly PromotedPieceType[] PickerChoices =
         [PromotedPieceType.Queen, PromotedPieceType.Knight, PromotedPieceType.Rook, PromotedPieceType.Bishop];
 
-    static readonly Size PickerSize = new(Cell + 2 * PickerPadding, PickerChoices.Length * Cell + PickerCancelHeight + 2 * PickerPadding);
-    static readonly Geometry Outline = Squircle(new Rect(0, 0, UnitsPerSide, UnitsPerSide), CornerExtent);
+    static readonly Size PickerSize = new(BoardMap.Cell + 2 * PickerPadding, PickerChoices.Length * BoardMap.Cell + PickerCancelHeight + 2 * PickerPadding);
+    static readonly Geometry Outline = Squircle(new Rect(0, 0, BoardMap.Side, BoardMap.Side), CornerExtent);
     static readonly Bitmap CheckGlow = RasterizeCheckGlow(pixelsPerUnit: 2);
 
     static readonly Bitmap BoardShadow = RasterizeShadow(
-        new Size(UnitsPerSide, UnitsPerSide),
+        new Size(BoardMap.Side, BoardMap.Side),
         CornerExtent,
         new BoxShadows(
             new BoxShadow { OffsetY = 2, Blur = 4, Color = Color.FromArgb(15, 0, 0, 0) },
@@ -80,7 +75,7 @@ sealed partial class Board : Control
 
     static readonly Geometry[] FileLabels = LayOutLabels(
         "abcdefgh",
-        text => new Point(Cell - LabelInsetX - text.Width, Cell - LabelInsetY - text.Height));
+        text => new Point(BoardMap.Cell - LabelInsetX - text.Width, BoardMap.Cell - LabelInsetY - text.Height));
 
     readonly GameViewer _viewer;
     readonly GameDesk? _desk;
@@ -124,22 +119,8 @@ sealed partial class Board : Control
 
     internal int Renders { get; private set; }
 
-    public Rect SquaresBounds
-    {
-        get
-        {
-            var scaling = TopLevel.GetTopLevel(this)?.RenderScaling ?? 1;
-            var inset = Compact ? CompactInset : FullInset;
-            var fit = Math.Max(0, Math.Min(Bounds.Width, Bounds.Height) - 2 * inset);
-            var pixelsPerSquare = Math.Floor(fit * scaling / 8);
-            var side = pixelsPerSquare * 8 / scaling;
-            return new Rect(SnapToDevicePixels((Bounds.Width - side) / 2), SnapToDevicePixels((Bounds.Height - side) / 2), side, side);
-
-            double SnapToDevicePixels(double offset) => Math.Round(offset * scaling) / scaling;
-        }
-    }
-
-    public Point ToControl(Point onBoard) => onBoard.Transform(BoardTransform());
+    /// <summary>Where the board's squares lie in the control as it is laid out now, seen from the side the viewer shows at the bottom.</summary>
+    public BoardMap Map => BoardMap.Fit(Bounds.Size, TopLevel.GetTopLevel(this)?.RenderScaling ?? 1, Compact, _viewer.Bottom);
 
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
@@ -165,38 +146,6 @@ sealed partial class Board : Control
             (_whiteBest, _blackBest) = (white, black);
             InvalidateVisual();
         }
-    }
-
-    Point ToBoard(Point control) =>
-        BoardTransform().TryInvert(out var toBoard) ? control.Transform(toBoard) : new Point(double.NaN, double.NaN);
-
-    Square SquareAt(Point control)
-    {
-        var point = ToBoard(control);
-        if (point.X < 0 || point.Y < 0 || point.X >= UnitsPerSide || point.Y >= UnitsPerSide)
-        {
-            return Square.None;
-        }
-
-        var (column, row) = ((int)(point.X / Cell), (int)(point.Y / Cell));
-        return _viewer.Bottom == PlayerColor.White
-            ? SquareExtensions.FromRankFile(7 - row, column)
-            : SquareExtensions.FromRankFile(row, 7 - column);
-    }
-
-    Matrix BoardTransform()
-    {
-        var area = SquaresBounds;
-        var scale = area.Width / UnitsPerSide;
-        return Matrix.CreateScale(scale, scale) * Matrix.CreateTranslation(area.X, area.Y);
-    }
-
-    Rect CellRect(Square square)
-    {
-        var (column, row) = _viewer.Bottom == PlayerColor.White
-            ? (square.GetFile(), 7 - square.GetRank())
-            : (7 - square.GetFile(), square.GetRank());
-        return new(column * Cell, row * Cell, Cell, Cell);
     }
 
     [MemberNotNull(nameof(_selection), nameof(_queenTint), nameof(_popover))]

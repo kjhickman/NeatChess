@@ -13,7 +13,7 @@ namespace NeatChess.Tests;
 
 sealed partial class BoardWindow : IDisposable
 {
-    internal const double Size = Board.UnitsPerSide;
+    internal const double Size = BoardMap.Side;
     const double Cell = Size / 8;
 
     static readonly TimeSpan WholeTournament = TimeSpan.FromSeconds(60);
@@ -215,7 +215,7 @@ sealed partial class BoardWindow : IDisposable
     }
 
     Point ToWindow(Point onBoard) =>
-        Board.TranslatePoint(Board.ToControl(onBoard), _window) ?? throw new InvalidOperationException("The board is not in the window.");
+        Board.TranslatePoint(Board.Map.ToControl(onBoard), _window) ?? throw new InvalidOperationException("The board is not in the window.");
 
     static void Settle(Action input)
     {

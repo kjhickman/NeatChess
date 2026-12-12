@@ -63,7 +63,7 @@ sealed class TileWindow : IDisposable
         using var bitmap = _window.CaptureRenderedFrame()
             ?? throw new InvalidOperationException("The headless window rendered no frame.");
         var pixelsPerUnit = bitmap.PixelSize.Width / _window.ClientSize.Width;
-        var squares = Board.SquaresBounds;
+        var squares = Board.Map.Squares;
         var origin = Board.TranslatePoint(squares.Position, _window) ?? throw new InvalidOperationException("The board is not in the window.");
         return Frame.From(bitmap, new Rect(origin * pixelsPerUnit, squares.Size * pixelsPerUnit), flipped: false);
     }

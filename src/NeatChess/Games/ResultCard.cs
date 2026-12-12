@@ -39,7 +39,7 @@ sealed class ResultCard : Border
         content.Children.AddRange([_score, _headline, _detail, actions]);
         Child = content;
 
-        board.SizeChanged += (_, _) => Width = board.SquaresBounds.Width * BoardShare;
+        board.SizeChanged += (_, _) => Width = board.Map.Squares.Width * BoardShare;
         viewer.Changed += Refresh;
         Refresh();
     }
