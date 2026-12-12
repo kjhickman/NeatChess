@@ -11,8 +11,9 @@ sealed record TabFrame(
     AppSettings Settings);
 
 /// <summary>
-/// One tab of a <see cref="ChessWindow"/>. Its kind decides what it owns and how it lays that out: <see cref="GameTab"/> owns the
-/// user's game, and <see cref="TournamentTab"/> owns a tournament. The window, the tab strip, and the commands see only this type.
+/// One tab of a <see cref="ChessWindow"/>. Its kind decides what it owns and how it lays that out: <see cref="GameTab"/> owns one
+/// of the user's games, <see cref="TournamentTab"/> owns a tournament, and <see cref="HomeTab"/> owns nothing. The window, the tab
+/// strip, and the commands see only this type.
 /// </summary>
 /// <remarks>
 /// A tab keeps running while another tab is active: its games go on, its clocks run, and its engines think. Only its content leaves
@@ -27,8 +28,11 @@ abstract class Tab : IAsyncDisposable
     /// <summary>The tab's name in the tab strip.</summary>
     public abstract string Header { get; }
 
-    /// <summary>Whether the user can close the tab. The window's game tab can't be closed.</summary>
+    /// <summary>Whether the user can close the tab. Only the home tab can't.</summary>
     public abstract bool CanClose { get; }
+
+    /// <summary>What to ask before the tab closes, or null to close it at once, as while nothing it runs would be lost.</summary>
+    public virtual Confirmation? CloseConfirmation => null;
 
     /// <summary>The tab's layout, built once. The window shows it while the tab is active and takes it out of the window otherwise.</summary>
     public abstract Control Content { get; }
@@ -63,21 +67,41 @@ abstract class Tab : IAsyncDisposable
 
 /// <summary>
 /// The window's tabs, in strip order, and which one is active. The tab strip, the commands, and the window read it and ask it to
-/// change. A tab closed here is gone from the list at once, and everything it owns ends in the background, so closing a tab never
-/// blocks the UI thread. <see cref="DisposeAsync"/> waits for those too.
+/// change. While no tab is open, the active tab is <see cref="Home"/>, which is never in the strip. A tab closed here is gone from
+/// the list at once, and everything it owns ends in the background, so closing a tab never blocks the UI thread.
+/// <see cref="DisposeAsync"/> waits for those too.
 /// </summary>
 sealed class TabList : IAsyncDisposable
 {
     readonly List<Task> _ending = [];
+    Tab? _home;
     Tab? _active;
 
     /// <summary>Raised when a tab opens or closes, another tab becomes active, or the active tab raises its own Changed.</summary>
     public event Action? Changed;
 
+    /// <summary>The tabs in the strip, in strip order. <see cref="Home"/> is never one of them.</summary>
     public ImmutableArray<Tab> All { get; private set; } = [];
 
-    /// <summary>The tab the window shows. The window opens its first tab before anything reads this.</summary>
-    public Tab Active => _active ?? throw new InvalidOperationException("No tab is open yet.");
+    /// <summary>
+    /// The tab the window shows while no other tab is open. The window sets it once, right after it builds the commands that the
+    /// home tab's buttons run, and before anything reads <see cref="Active"/>.
+    /// </summary>
+    public Tab Home
+    {
+        get => _home ?? throw new InvalidOperationException("The window has no home tab yet.");
+        set
+        {
+            _home = value;
+            if (All.IsEmpty)
+            {
+                Follow(value);
+            }
+        }
+    }
+
+    /// <summary>The tab the window shows: the active tab of the strip, or <see cref="Home"/> while the strip is empty.</summary>
+    public Tab Active => _active ?? Home;
 
     /// <summary>Adds <paramref name="tab"/> at the end of the strip and makes it active.</summary>
     public void Open(Tab tab)
@@ -97,16 +121,22 @@ sealed class TabList : IAsyncDisposable
         Changed?.Invoke();
     }
 
-    /// <summary>Activates the tab <paramref name="steps"/> after the active one, wrapping at either end: 1 for Next Tab, -1 for Previous Tab.</summary>
+    /// <summary>
+    /// Activates the tab <paramref name="steps"/> after the active one, wrapping at either end: 1 for Next Tab, -1 for Previous Tab.
+    /// Does nothing while the strip is empty.
+    /// </summary>
     public void Step(int steps)
     {
         var count = All.Length;
-        Activate(All[((All.IndexOf(Active) + steps) % count + count) % count]);
+        if (count > 0)
+        {
+            Activate(All[((All.IndexOf(Active) + steps) % count + count) % count]);
+        }
     }
 
     /// <summary>
-    /// Takes <paramref name="tab"/> out of the strip, activates the tab to its left when it was active, and starts ending everything
-    /// it owns. Does nothing for a tab that can't close.
+    /// Takes <paramref name="tab"/> out of the strip, activates the tab to its left when it was active, or <see cref="Home"/> when
+    /// it was the last, and starts ending everything it owns. Does nothing for a tab that can't close.
     /// </summary>
     public void Close(Tab tab)
     {
@@ -119,7 +149,7 @@ sealed class TabList : IAsyncDisposable
         All = All.RemoveAt(index);
         if (tab == _active)
         {
-            Follow(All[Math.Max(0, index - 1)]);
+            Follow(All.IsEmpty ? Home : All[Math.Max(0, index - 1)]);
         }
 
         _ending.RemoveAll(ending => ending.IsCompleted);

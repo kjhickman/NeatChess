@@ -10,13 +10,16 @@ using Avalonia.Threading;
 /// <summary>
 /// The app's window: the title bar with the menu, the search, and the <see cref="TabStrip"/>, the active tab's content under it
 /// with the game bar over the top of its main panel, the toast, and the command palette over everything. It shows whatever its
-/// <see cref="TabList"/>'s active tab is, and its first tab, its <see cref="GameTab"/>, opens with it.
+/// <see cref="TabList"/>'s active tab is. It opens on its <see cref="HomeTab"/> with no other tab, and shows it again whenever the
+/// last tab closes.
 /// </summary>
 /// <remarks>
 /// The game bar is the active tab's status at the left and the toolbar at the right. The window lays it over the strip of
-/// <see cref="NeatTheme.HeaderHeight"/> that each tab leaves clear at the top of its main panel. The toast shows each notice the
-/// active tab gives once, when that tab raises the change that first gives it, so a tab that changes often never brings an old
-/// notice back. A null notice hides it, and so does a switch to another tab, so one tab's notice never shows over another.
+/// <see cref="NeatTheme.HeaderHeight"/> that each tab leaves clear at the top of its main panel, and hides it on the home tab, which
+/// has one panel and no game. The toast shows each notice the active tab gives once, when that tab raises the change that first
+/// gives it, so a tab that changes often never brings an old notice back. A null notice hides it, and so does a switch to another
+/// tab, so one tab's notice never shows over another. <see cref="Say"/> shows a notice no tab gives, such as why a file opened no
+/// game.
 /// </remarks>
 sealed class ChessWindow : Window
 {
@@ -27,18 +30,26 @@ sealed class ChessWindow : Window
     readonly Border _toast = new() { Name = "Toast", Classes = { NeatTheme.Toast }, IsHitTestVisible = false, IsVisible = false };
     readonly DispatcherTimer _toastTimer = new() { Interval = ToastLifetime };
     readonly Border _content = new() { Padding = new Thickness(NeatTheme.PanelGap, 0, NeatTheme.PanelGap, NeatTheme.PanelGap) };
+    readonly Border _gameBar;
     readonly TabFrame _frame;
     Tab _shown;
     Notice? _noticeShown;
 
     /// <param name="settings">The settings the window reads and sets, such as the file finished games are appended to.</param>
-    /// <param name="time">Where the game's clocks take the time from, <see cref="TimeProvider.System"/> by default.</param>
+    /// <param name="time">Where the games' clocks take the time from, <see cref="TimeProvider.System"/> by default.</param>
     /// <param name="random">
     /// Where the window's chance comes from, <see cref="Random.Shared"/> by default: a suite drawn at random in New Game, and each
     /// move an engine takes from a book.
     /// </param>
     /// <param name="files">The pickers Open and Save ask for a file, the platform's own by default.</param>
-    public ChessWindow(EngineList engines, AppSettings settings, TimeProvider? time = null, Random? random = null, IFileDialogs? files = null)
+    /// <param name="confirmations">Where closing a running game or tournament asks first, a small dialog by default.</param>
+    public ChessWindow(
+        EngineList engines,
+        AppSettings settings,
+        TimeProvider? time = null,
+        Random? random = null,
+        IFileDialogs? files = null,
+        IConfirmations? confirmations = null)
     {
         Title = "NeatChess";
         Width = 1000;
@@ -55,17 +66,16 @@ sealed class ChessWindow : Window
 
         var chance = random ?? Random.Shared;
         Tabs = new TabList();
-        var commands = new CommandSet(this, Tabs, engines, chance, files ?? new FileDialogs());
+        var commands = new CommandSet(this, Tabs, engines, chance, files ?? new FileDialogs(), confirmations ?? new Confirmations());
         _frame = new TabFrame(commands, RequestAnimationFrame, time ?? TimeProvider.System, chance, settings);
-        GameTab = new GameTab(_frame);
-        Tabs.Open(GameTab);
+        Tabs.Home = new HomeTab(_frame);
         NativeMenu.SetMenu(this, commands.MenuBar());
-        _shown = GameTab;
+        _shown = Tabs.Home;
         _shown.Changed += ShowNotice;
         _content.Child = _shown.Content;
 
         var titleBar = TitleBar(chrome.TitleInset, commands);
-        var gameBar = GameBar(commands.Toolbar);
+        _gameBar = GameBar(commands.Toolbar);
         _toast.Child = _notice;
         _toast.HorizontalAlignment = HorizontalAlignment.Center;
         _toast.VerticalAlignment = VerticalAlignment.Bottom;
@@ -79,10 +89,10 @@ sealed class ChessWindow : Window
 
         var layout = new Grid { RowDefinitions = { new RowDefinition(NeatTheme.TitleBarHeight, GridUnitType.Pixel), new RowDefinition(GridLength.Star) } };
         Grid.SetRow(_content, 1);
-        Grid.SetRow(gameBar, 1);
+        Grid.SetRow(_gameBar, 1);
         Grid.SetRowSpan(_toast, 2);
         Grid.SetRowSpan(commands.Palette, 2);
-        layout.Children.AddRange([titleBar, _content, gameBar, _toast, commands.Palette]);
+        layout.Children.AddRange([titleBar, _content, _gameBar, _toast, commands.Palette]);
         Content = new Border { Classes = { NeatTheme.Chrome }, Child = layout };
 
         Tabs.Changed += Refresh;
@@ -91,11 +101,65 @@ sealed class ChessWindow : Window
 
     public TabList Tabs { get; }
 
-    /// <summary>The window's first tab, which the user plays in. It can't be closed.</summary>
-    public GameTab GameTab { get; }
+    /// <summary>
+    /// The plan of the last game New Game… started, which New Game… opens on from a tab with no game of its own, or
+    /// <see cref="GamePlan.Fresh"/> before the first.
+    /// </summary>
+    public GamePlan LastGame { get; private set; } = GamePlan.Fresh;
 
     /// <summary>The plan of the last tournament the window started, which New Tournament… opens on, or null before the first.</summary>
     public TournamentPlan? LastTournament { get; private set; }
+
+    /// <summary>
+    /// Seats <paramref name="players"/> at <paramref name="start"/>, judged by <paramref name="rules"/>, in a new
+    /// <see cref="GameTab"/> at the end of the strip, and makes it active. The game becomes <see cref="LastGame"/>.
+    /// </summary>
+    public void OpenGame(Players players, GameStart start, Adjudication rules)
+    {
+        var game = new ChessGame(_frame.Time);
+        game.NewGame(players, start, rules);
+        LastGame = GamePlan.Of(game);
+        Tabs.Open(new GameTab(_frame, game));
+    }
+
+    /// <summary>
+    /// Opens the first game of the PGN file at <paramref name="path"/> that reads, between two people, in a new
+    /// <see cref="GameTab"/> at the end of the strip, and makes it active. A file that opens no game opens no tab, and the window
+    /// says why.
+    /// </summary>
+    public void OpenFile(string path)
+    {
+        if (!PgnFile.TryRead(path, out var file, out var problem))
+        {
+            Say(GameDesk.CantOpen(path, problem));
+            return;
+        }
+
+        var game = new ChessGame(_frame.Time);
+        game.Load(file.Record);
+        Tabs.Open(new GameTab(_frame, game, file.Count == 1 ? path : null));
+        if (GameDesk.Opened(path, file) is { } notice)
+        {
+            Say(notice);
+        }
+    }
+
+    /// <summary>
+    /// Opens the FEN or PGN in <paramref name="text"/>, between two people, in a new <see cref="GameTab"/> at the end of the strip,
+    /// and makes it active. Text that holds neither opens no tab, and the window says so.
+    /// </summary>
+    public void OpenPasted(string? text)
+    {
+        var game = new ChessGame(_frame.Time);
+        if (game.TryLoad(text.AsSpan()))
+        {
+            Tabs.Open(new GameTab(_frame, game));
+            return;
+        }
+
+        game.Dispose();
+        Say(GameDesk.NoGameOnClipboard);
+    }
 
     /// <summary>Starts <paramref name="plan"/> in a new <see cref="TournamentTab"/> at the end of the strip and makes it active.</summary>
     public void OpenTournament(TournamentPlan plan)
@@ -103,6 +167,9 @@ sealed class ChessWindow : Window
         LastTournament = plan;
         Tabs.Open(new TournamentTab(plan, _frame));
     }
+
+    /// <summary>Shows <paramref name="notice"/> as a toast over whatever tab is active, as a tab's own notice shows.</summary>
+    public void Say(string notice) => ShowToast(notice);
 
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
@@ -125,7 +192,7 @@ sealed class ChessWindow : Window
         var menu = InTitleBar(commands.MenuButton);
         menu.Bind(IsVisibleProperty, this.GetObservable(NativeMenu.IsNativeMenuExportedProperty, exported => !exported));
         var search = InTitleBar(commands.IconButton(Commands.Palette));
-        var strip = new TabStrip(Tabs) { HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(6, 0, 0, 0) };
+        var strip = new TabStrip(Tabs, commands.Close) { HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(6, 0, 0, 0) };
 
         var row = new DockPanel { HorizontalSpacing = 2, VerticalAlignment = VerticalAlignment.Center };
         DockPanel.SetDock(menu, Dock.Left);
@@ -164,6 +231,7 @@ sealed class ChessWindow : Window
             HideToast();
         }
 
+        _gameBar.IsVisible = _shown != Tabs.Home;
         _status.Text = _shown.Status;
     }
 

@@ -255,7 +255,7 @@ public class EngineGameTests
     }
 
     [Test]
-    public async Task NewGame_DuringAnEngineGame_EndsTheOldEngines()
+    public async Task NewGame_DuringAnEngineGame_OpensANewTab_AndTheOldEnginesRunUntilTheirTabCloses()
     {
         using var folder = new TestFolder();
         using var white = new FakeEngine.Journal();
@@ -270,11 +270,15 @@ public class EngineGameTests
 
         board.NewGame().Choose("White", "Person").Choose("Black", "Person").Start();
         await board.EnginesSettled();
+        var runningBesideTheNewGame = (white.EngineIsRunning, black.EngineIsRunning);
+        board.ClickClose("Thinker vs Waiter");
+        await white.EngineEnded();
+        await black.EngineEnded();
 
         using (Assert.Multiple())
         {
-            await Assert.That(white.EngineIsRunning).IsFalse();
-            await Assert.That(black.EngineIsRunning).IsFalse();
+            await Assert.That(runningBesideTheNewGame).IsEqualTo((true, true));
+            await Assert.That(board.TabHeaders).IsEquivalentTo(["White vs Black", "White vs Black"], CollectionOrdering.Matching);
             await Assert.That(board.MoveRows).IsEmpty();
         }
     }

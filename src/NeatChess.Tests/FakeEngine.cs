@@ -106,6 +106,9 @@ static class FakeEngine
 
         public Task EngineStarted() => Until(() => HasStarted);
 
+        /// <summary>Completes once the process that started with this journal has exited.</summary>
+        public Task EngineEnded() => Until(() => HasStarted && !EngineIsRunning);
+
         public void KillEngine()
         {
             using var engine = Process.GetProcessById(ProcessId);

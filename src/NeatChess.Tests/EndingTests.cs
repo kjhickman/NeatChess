@@ -1,3 +1,4 @@
+using ChessLite;
 using TUnit.Assertions.Enums;
 
 namespace NeatChess.Tests;
@@ -176,13 +177,14 @@ public class EndingTests
     }
 
     [Test]
-    public async Task NewGame_AfterResign_ClearsResultKeepsOrientation()
+    public async Task NewGame_AfterResign_StartsInANewTab_AndTheResignedGameKeepsItsTabAndOrientation()
     {
         using var board = BoardWindow.Open();
         var start = board.Capture();
         board.Flip();
         board.Play("e2e4");
         board.Choose("Resign");
+        var resigned = board.GameTab;
 
         board.ClickTool("New Game…");
         NewGameDialog.Of(board).Start();
@@ -190,7 +192,11 @@ public class EndingTests
 
         using (Assert.Multiple())
         {
-            await Assert.That(board.Flipped).IsTrue();
+            await Assert.That(board.GameTab).IsNotSameReferenceAs(resigned);
+            await Assert.That(board.Games.Length).IsEqualTo(2);
+            await Assert.That(resigned.Focus.Status).IsEqualTo("Black resigned, White wins");
+            await Assert.That(resigned.Focus.Bottom).IsEqualTo(PlayerColor.Black);
+            await Assert.That(board.Flipped).IsFalse();
             await Assert.That(board.Status).IsEqualTo("White to move");
             await Assert.That(board.CanChoose("Resign")).IsTrue();
             await Assert.That(board.IsToolEnabled("Take Back")).IsFalse();

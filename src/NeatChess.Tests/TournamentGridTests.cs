@@ -90,9 +90,8 @@ public class TournamentGridTests
         var previous = board.HighlightedPly;
         board.Type(Key.Home);
         var first = tab.Focus?.Viewed;
-        string[] gameCommands = ["New Game…", "Take Back", "Paste Position or Game", "Adjudicate Draw", "Adjudicate Win for White", "Adjudicate Win for Black"];
+        string[] gameCommands = ["Save", "Take Back", "Game Tags…", "Resign", "Adjudicate Draw", "Adjudicate Win for White", "Adjudicate Win for Black"];
         var enabled = gameCommands.Where(board.CanChoose).ToArray();
-        board.Chord(Key.N);
         board.Undo();
         board.Paste();
 
@@ -100,13 +99,14 @@ public class TournamentGridTests
         {
             await Assert.That(opened).IsEqualTo(("Game 2 · A to move", "B", "A", 0));
             await Assert.That(rows).IsEquivalentTo(["1. e4 e5", "2. Nf3"], CollectionOrdering.Matching);
-            await Assert.That(tools).IsEquivalentTo(["Flip Board", "All Games"], CollectionOrdering.Matching);
+            await Assert.That(tools).IsEquivalentTo(["Flip Board", "New Game…", "All Games"], CollectionOrdering.Matching);
             await Assert.That(focused).IsSameReferenceAs(tab.Run.Lanes[1]!.Game);
             await Assert.That(flipped).IsEqualTo(PlayerColor.Black);
             await Assert.That(previous).IsEqualTo(2);
             await Assert.That(first).IsEqualTo(0);
             await Assert.That(enabled).IsEmpty();
-            await Assert.That(board.Shows<NewGameWindow>()).IsFalse();
+            await Assert.That(board.Games.Length).IsEqualTo(2);
+            await Assert.That(board.Viewer.ShownFen).IsEqualTo("8/8/8/8/8/8/1k6/3QK3 w - - 0 1");
             await Assert.That(tab.Run.Lanes.Select(lane => lane!.Game.PlyCount)).IsEquivalentTo([3, 3], CollectionOrdering.Matching);
             await Assert.That(tab.Run.IsRunning).IsTrue();
         }
@@ -183,7 +183,7 @@ public class TournamentGridTests
 
         using (Assert.Multiple())
         {
-            await Assert.That(board.ActiveTab).IsEqualTo("Game");
+            await Assert.That(board.ActiveTab).IsEqualTo("White vs Black");
             await Assert.That(tab.Focus).IsNull();
             await Assert.That(journals.Journals.Length).IsEqualTo(4);
             await Assert.That(journals.AnyRunning).IsFalse();

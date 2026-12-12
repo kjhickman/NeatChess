@@ -27,12 +27,19 @@ sealed class BoardWindow : IDisposable
     {
         _window = window;
         _time = time;
-        window.GameTab.Focus.Changed += () => ViewerChanges++;
     }
 
-    public GameViewer Viewer => _window.GameTab.Focus;
+    /// <summary>The game tab the lookups that read a game read: the active tab when it is a game's, or else the first game tab in the strip.</summary>
+    public GameTab GameTab => _window.Tabs.Active as GameTab
+        ?? _window.Tabs.All.OfType<GameTab>().FirstOrDefault()
+        ?? throw new InvalidOperationException("No game tab is open.");
 
-    public GameDesk Desk => _window.GameTab.Desk;
+    public GameViewer Viewer => GameTab.Focus;
+
+    public GameDesk Desk => GameTab.Desk;
+
+    /// <summary>Whether the window shows its home tab.</summary>
+    public bool ShowsHome => _window.GetVisualDescendants().OfType<Control>().Any(control => control.Name == "Home" && control.IsEffectivelyVisible);
 
     public int ViewerChanges { get; private set; }
 
@@ -141,18 +148,38 @@ sealed class BoardWindow : IDisposable
         (MoveCells[ply - 1].GetVisualDescendants().OfType<TextBlock>().Single().Foreground as ISolidColorBrush)?.Color;
 
     /// <summary>
-    /// Opens a window whose game takes the time from <paramref name="time"/>, or from a clock that never moves, so no engine runs
-    /// out of time while a test waits for it. It takes its chance from <paramref name="random"/>, or from <c>new Random(0)</c>, so
-    /// a suite drawn at random draws the same every run. Its file pickers answer from <paramref name="files"/>, or cancel, so no
-    /// test opens a real picker. It reads its settings from <paramref name="settings"/>, or from a fresh temporary folder, so no
-    /// test reads or writes the user's settings.
+    /// Opens a window on its home tab, then opens a game between two people in a tab of its own, which <see cref="Viewer"/> and
+    /// <see cref="Desk"/> read and <see cref="ViewerChanges"/> counts the changes of. See <see cref="OpenHome"/> for the rest.
     /// </summary>
     public static BoardWindow Open(
         EngineList? engines = null,
         FakeTimeProvider? time = null,
         Random? random = null,
         FilePicks? files = null,
-        AppSettings? settings = null)
+        AppSettings? settings = null,
+        Answers? answers = null)
+    {
+        var board = OpenHome(engines, time, random, files, settings, answers);
+        Settle(() => board._window.OpenGame(Players.TwoPeople, GameStart.Standard, Adjudication.None));
+        board.Viewer.Changed += () => board.ViewerChanges++;
+        return board;
+    }
+
+    /// <summary>
+    /// Opens a window on its home tab, with no other tab, whose games take the time from <paramref name="time"/>, or from a clock
+    /// that never moves, so no engine runs out of time while a test waits for it. It takes its chance from
+    /// <paramref name="random"/>, or from <c>new Random(0)</c>, so a suite drawn at random draws the same every run. Its file
+    /// pickers answer from <paramref name="files"/>, or cancel, so no test opens a real picker. It reads its settings from
+    /// <paramref name="settings"/>, or from a fresh temporary folder, so no test reads or writes the user's settings. It asks
+    /// <paramref name="answers"/> before it closes a running game or tournament, or agrees, so no test opens a real dialog.
+    /// </summary>
+    public static BoardWindow OpenHome(
+        EngineList? engines = null,
+        FakeTimeProvider? time = null,
+        Random? random = null,
+        FilePicks? files = null,
+        AppSettings? settings = null,
+        Answers? answers = null)
     {
         time ??= new FakeTimeProvider();
         var window = new ChessWindow(
@@ -160,7 +187,8 @@ sealed class BoardWindow : IDisposable
             settings ?? AppSettings.Load(ThrowawayFile("settings.json")),
             time,
             random ?? new Random(0),
-            files ?? new FilePicks());
+            files ?? new FilePicks(),
+            answers ?? new Answers());
         window.Show();
         Dispatcher.UIThread.RunJobs();
         return new BoardWindow(window, time);
@@ -242,8 +270,11 @@ sealed class BoardWindow : IDisposable
 
     public void CloseTab() => Type(Key.W, Hotkeys.CommandModifiers);
 
-    /// <summary>Opens <paramref name="tab"/> beside the window's game tab, as New Tournament… opens a tournament's.</summary>
+    /// <summary>Opens <paramref name="tab"/> at the end of the strip and makes it active, as New Tournament… opens a tournament's.</summary>
     public void OpenTab(Tab tab) => Settle(() => _window.Tabs.Open(tab));
+
+    /// <summary>The window's game tabs, in strip order.</summary>
+    public GameTab[] Games => [.. _window.Tabs.All.OfType<GameTab>()];
 
     public void SwitchTo(string header) => ClickAt(Labelled<ToggleButton>(header));
 

@@ -154,7 +154,7 @@ public class EngineLogWindowTests
 
         board.OpenTab(new TestTab("Round robin"));
         var elsewhere = (log.EmptyText, log.ShowsTabs, log.ShowsButton("Copy"));
-        board.SwitchTo("Game");
+        board.SwitchTo("White vs Fake");
 
         using (Assert.Multiple())
         {

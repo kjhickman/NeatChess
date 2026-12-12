@@ -2,27 +2,31 @@ using Avalonia;
 using Avalonia.Controls;
 
 /// <summary>
-/// The tab the user plays in. It builds and owns one <see cref="ChessGame"/>, its <see cref="EngineSeats"/>, the
+/// A tab the user plays one game in. It owns the <see cref="ChessGame"/> it is built over, its <see cref="EngineSeats"/>, the
 /// <see cref="GameViewer"/> that shows it, and the <see cref="GameDesk"/> that changes it, and shows them in a <see cref="GamePane"/>.
-/// Its engines and clocks keep running while another tab is active. It is the window's first tab, and it can't be closed.
+/// Its header names the players. Its engines and clocks keep running while another tab is active, and closing it ends them.
 /// </summary>
 sealed class GameTab : Tab
 {
     readonly ChessGame _game;
     readonly GamePane _pane;
 
-    public GameTab(TabFrame frame)
+    /// <summary>Shows <paramref name="game"/>, already set up, and seats its engines, so an engine to move starts at once.</summary>
+    /// <param name="savedTo">The file the game was opened from, which Save writes to, or null when Save should ask for one.</param>
+    public GameTab(TabFrame frame, ChessGame game, string? savedTo = null)
     {
-        _game = new ChessGame(frame.Time);
-        Focus = new GameViewer(_game, new EngineSeats(_game, random: frame.Random), frame.NextFrame);
-        Desk = new GameDesk(_game, Focus, frame.Settings);
+        _game = game;
+        Focus = new GameViewer(game, new EngineSeats(game, random: frame.Random), frame.NextFrame);
+        Desk = new GameDesk(game, Focus, frame.Settings, savedTo);
         _pane = new GamePane(Focus, Desk, frame, Commands.NewGame, "New game");
         Desk.Changed += Publish;
     }
 
-    public override string Header => "Game";
+    public override string Header => Desk.Title;
 
-    public override bool CanClose => false;
+    public override bool CanClose => true;
+
+    public override Confirmation? CloseConfirmation => Desk.EndConfirmation;
 
     public override Control Content => _pane;
 

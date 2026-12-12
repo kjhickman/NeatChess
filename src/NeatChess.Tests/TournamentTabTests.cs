@@ -1,4 +1,3 @@
-using Avalonia.Input;
 using ChessLite.Parsing;
 using TUnit.Assertions.Enums;
 
@@ -8,6 +7,7 @@ public class TournamentTabTests
 {
     const string Drawn = "½-½";
     const string AfterE4 = "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1";
+    const string Game = "White vs Black";
 
     static readonly string[] GameTools = ["Take Back", "Flip Board", "New Game…"];
 
@@ -77,9 +77,9 @@ public class TournamentTabTests
             await Assert.That(opened).IsTrue();
             await Assert.That(dialog.IsOpen).IsFalse();
             await Assert.That(active).IsEqualTo("Round robin");
-            await Assert.That(headers).IsEquivalentTo(["Game", "Round robin"], CollectionOrdering.Matching);
+            await Assert.That(headers).IsEquivalentTo([Game, "Round robin"], CollectionOrdering.Matching);
             await Assert.That(status).IsEqualTo("Round robin · 0 of 2 games · 2 running");
-            await Assert.That(tools).IsEquivalentTo(["All Games"], CollectionOrdering.Matching);
+            await Assert.That(tools).IsEquivalentTo(["New Game…", "All Games"], CollectionOrdering.Matching);
             await Assert.That(board.Status).IsEqualTo("Finished · 2 games");
             await Assert.That(board.ResultRows).IsEquivalentTo([$"1 1 A B {Drawn}", $"2 1 B A {Drawn}"], CollectionOrdering.Matching);
             await Assert.That(journals.AnyRunning).IsFalse();
@@ -168,8 +168,8 @@ public class TournamentTabTests
 
         using (Assert.Multiple())
         {
-            await Assert.That(active).IsEqualTo("Game");
-            await Assert.That(headers).IsEquivalentTo(["Game"], CollectionOrdering.Matching);
+            await Assert.That(active).IsEqualTo(Game);
+            await Assert.That(headers).IsEquivalentTo([Game], CollectionOrdering.Matching);
             await Assert.That(tab.Run.End).IsEqualTo(new TournamentEnd.StoppedByUser());
             await Assert.That(journals.AnyRunning).IsFalse();
         }
@@ -206,7 +206,7 @@ public class TournamentTabTests
         Ready(board.NewTournament(), PgnIn(folder), "A", "B").Start();
         var tab = board.Tournaments.Single();
 
-        board.SwitchTo("Game");
+        board.SwitchTo(Game);
         board.Play("e2e4");
         var (status, tools, rows) = (board.Status, board.Tools, board.MoveRows);
         await BoardWindow.Ended(tab);
@@ -218,44 +218,46 @@ public class TournamentTabTests
             await Assert.That(status).IsEqualTo("Black to move");
             await Assert.That(tools).IsEquivalentTo(GameTools, CollectionOrdering.Matching);
             await Assert.That(rows).IsEquivalentTo(["1. e4"], CollectionOrdering.Matching);
-            await Assert.That(finishedWhileAway).IsEqualTo(("Game", (TournamentEnd?)new TournamentEnd.Completed()));
+            await Assert.That(finishedWhileAway).IsEqualTo((Game, (TournamentEnd?)new TournamentEnd.Completed()));
             await Assert.That(board.Status).IsEqualTo("Finished · 2 games");
             await Assert.That(ReadBack(PgnIn(folder)).Length).IsEqualTo(2);
         }
     }
 
     [Test]
-    public async Task TournamentTab_GameCommands_CantRunAndReachNoGame()
+    public async Task TournamentTab_CommandsThatChangeAGame_CantRun_AndPasteOpensItsGameInANewTab()
     {
         using var folder = new TestFolder();
         var engines = Engines(folder, ("A", Thinks), ("B", Thinks));
         using var board = BoardWindow.Open(engines);
         board.Play("e2e4");
+        var played = board.GameTab;
         Ready(board.NewTournament(), PgnIn(folder), "A", "B").Start();
         var tab = board.Tournaments.Single();
         await board.SetClipboard(AfterE4);
-        string[] gameCommands = ["New Game…", "Take Back", "Paste Position or Game", "Adjudicate Draw", "Adjudicate Win for White", "Adjudicate Win for Black"];
+        string[] gameCommands = ["Save", "Take Back", "Game Tags…", "Resign", "Adjudicate Draw", "Adjudicate Win for White", "Adjudicate Win for Black"];
 
         var enabled = gameCommands.Where(board.CanChoose).ToArray();
-        board.Chord(Key.N);
-        var newGameOpened = board.Shows<NewGameWindow>();
         board.Undo();
-        board.Paste();
         board.TogglePalette();
         var listed = board.PaletteRows;
         board.TogglePalette();
+        board.Paste();
         var games = tab.Run.Games;
-        board.SwitchTo("Game");
 
         using (Assert.Multiple())
         {
             await Assert.That(enabled).IsEmpty();
-            await Assert.That(newGameOpened).IsFalse();
-            await Assert.That(listed).IsEquivalentTo(["Engines…", "New Tournament…", "Stop Tournament", "Close Tab"], CollectionOrdering.Matching);
+            await Assert.That(listed).IsEquivalentTo(
+                ["Open…", "New Game…", "Paste Position or Game", "Engines…", "New Tournament…", "Stop Tournament", "Close Tab"],
+                CollectionOrdering.Matching);
             await Assert.That(games.Select(game => game.Result)).IsEquivalentTo(new GameResult?[] { null, null }, CollectionOrdering.Matching);
             await Assert.That(tab.Run.IsRunning).IsTrue();
-            await Assert.That(board.MoveRows).IsEquivalentTo(["1. e4"], CollectionOrdering.Matching);
-            await Assert.That(board.Status).IsEqualTo("Black to move");
+            await Assert.That(board.TabHeaders).IsEquivalentTo([Game, "Round robin", Game], CollectionOrdering.Matching);
+            await Assert.That(board.GameTab).IsNotSameReferenceAs(played);
+            await Assert.That(board.Viewer.ShownFen).IsEqualTo(AfterE4);
+            await Assert.That(board.MoveRows).IsEmpty();
+            await Assert.That(played.Focus.Game.PlyCount).IsEqualTo(1);
         }
     }
 
@@ -372,7 +374,7 @@ public class TournamentTabTests
             await Assert.That(playing).IsEquivalentTo(["A", "C"], CollectionOrdering.Matching);
             await Assert.That(shown).IsEqualTo(("Spring cup", "1", PgnIn(folder), true, "1"));
             await Assert.That(board.Tournaments).IsEmpty();
-            await Assert.That(board.ActiveTab).IsEqualTo("Game");
+            await Assert.That(board.ActiveTab).IsEqualTo(Game);
         }
     }
 }

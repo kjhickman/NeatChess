@@ -18,6 +18,8 @@ sealed record ResultRow(string Number, string Round, string White, string Black,
 /// </summary>
 sealed class TournamentView : IDisposable
 {
+    static readonly Confirmation EndTournament = new("End this tournament?", "End tournament");
+
     readonly Action<Action<TimeSpan>> _nextFrame;
     ImmutableArray<TournamentGame> _lastGames = [];
     (LiveGame Live, GameViewer Viewer)? _opened;
@@ -72,6 +74,9 @@ sealed class TournamentView : IDisposable
     /// one once, so the games that start and end after it never bring its toast back.
     /// </summary>
     public Notice? Notice { get; private set; }
+
+    /// <summary>What to ask before the tournament is stopped for good: null once it has ended, however it ended.</summary>
+    public Confirmation? EndConfirmation => Run.IsRunning ? EndTournament : null;
 
     /// <summary>Opens <paramref name="live"/> at full size, in a viewer of its own that reads its engines' thinking.</summary>
     public void Open(LiveGame live)

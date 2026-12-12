@@ -56,6 +56,8 @@ sealed class TournamentTab : Tab
 
     public override bool CanClose => true;
 
+    public override Confirmation? CloseConfirmation => View.EndConfirmation;
+
     public override Control Content => _content;
 
     public override GameViewer? Focus => View.Opened;

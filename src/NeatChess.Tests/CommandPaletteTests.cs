@@ -74,7 +74,20 @@ public class CommandPaletteTests
             "Engines…",
             "Engine Log…",
             "New Tournament…",
+            "Close Tab",
         ], CollectionOrdering.Matching);
+    }
+
+    [Test]
+    public async Task EmptySearch_OnHome_ListsOnlyTheCommandsThatNeedNoGame()
+    {
+        using var board = BoardWindow.OpenHome();
+
+        board.TogglePalette();
+
+        await Assert.That(board.PaletteRows).IsEquivalentTo(
+            ["Open…", "New Game…", "Paste Position or Game", "Engines…", "New Tournament…"],
+            CollectionOrdering.Matching);
     }
 
     [Test]

@@ -3,6 +3,18 @@ using System.Diagnostics.CodeAnalysis;
 using ChessLite;
 
 /// <summary>
+/// What a game was set up with, which New Game… opens on so that Start plays a rematch: its players with their clocks, pondering,
+/// and limits, the opening it keeps, which carries a suite's cursor, and the rules it is judged by.
+/// </summary>
+sealed record GamePlan(Players Players, Opening Opening, Adjudication Adjudication)
+{
+    /// <summary>The plan a fresh game has: two people with no clocks, the standard position, and no adjudication.</summary>
+    public static readonly GamePlan Fresh = new(Players.TwoPeople, Opening.Standard, Adjudication.None);
+
+    public static GamePlan Of(IReadOnlyChessGame game) => new(game.Players, game.Opening, game.Adjudication);
+}
+
+/// <summary>
 /// The New Game dialog's model, as <see cref="EngineListEditor"/> is to the Engines dialog: what each side's picker offers, what
 /// it shows, each side's time control and the editors that set it, the editor of an engine side's pondering and limits, the opening
 /// editor, the adjudication editor, and every sentence the dialog shows about its sides. It never touches a game. Start hands back
@@ -33,25 +45,24 @@ sealed class GameSetup
     bool _arranging;
 
     /// <summary>
-    /// Starts on <paramref name="current"/>, <paramref name="opening"/>, and <paramref name="adjudication"/>, the game's players,
-    /// opening, and rules, so starting at once is a rematch that opens and ends the same way, with each player's clock, pondering,
-    /// and limits. The editors start split when the two clocks differ. An engine shows as the list saves it now, so edits made
-    /// since the last game apply. An engine that left the list becomes a person on its clock.
+    /// Starts on <paramref name="plan"/>, so starting at once is a rematch that opens and ends the same way, with each player's
+    /// clock, pondering, and limits. The editors start split when the two clocks differ. An engine shows as the list saves it now,
+    /// so edits made since the last game apply. An engine that left the list becomes a person on its clock.
     /// </summary>
     /// <param name="random">Where a suite drawn at random takes its chance from.</param>
-    public GameSetup(EngineList engines, Players current, Opening opening, Adjudication adjudication, Random random)
+    public GameSetup(EngineList engines, GamePlan plan, Random random)
     {
         _random = random;
         Choices = [new Person(), .. engines.Entries.Select(entry => new EnginePlayer(entry, Ponders: false, EnginePace))];
-        _players = new Players(Offered(current.White), Offered(current.Black));
+        _players = new Players(Offered(plan.Players.White), Offered(plan.Players.Black));
         var white = ClockDraft.Fresh.Showing(_players.Clock(PlayerColor.White));
         var black = ClockDraft.Fresh.Showing(_players.Clock(PlayerColor.Black));
         _ownTimes = _players.Clock(PlayerColor.White) != _players.Clock(PlayerColor.Black);
         _sharedClock = new ClockEditor(white, KindsFor(null));
         _whiteClock = new ClockEditor(white, KindsFor(PlayerColor.White));
         _blackClock = new ClockEditor(black, KindsFor(PlayerColor.Black));
-        Opening = new OpeningEditor(opening);
-        Adjudication = new AdjudicationEditor(adjudication);
+        Opening = new OpeningEditor(plan.Opening);
+        Adjudication = new AdjudicationEditor(plan.Adjudication);
 
         foreach (var editor in (PlayerColor?[])[null, PlayerColor.White, PlayerColor.Black])
         {

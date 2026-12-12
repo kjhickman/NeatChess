@@ -278,16 +278,17 @@ public class NewGameBookTests
             ("Thinker", FakeEngine.Launch(["--think", "60000", .. FakeEngine.Reporting(2)])));
         using var board = BoardWindow.Open(engines);
         (ThinkingText? Thinking, Move? BestMove)? asTheBookMoveLands = null;
-        board.Viewer.Changed += () =>
-        {
-            if (board.Viewer.Game.PlyCount == 3)
-            {
-                asTheBookMoveLands ??= (board.Viewer.Thinking(PlayerColor.White), board.Viewer.BestMove(PlayerColor.White));
-            }
-        };
 
         var dialog = FromBook(board, book).Choose("White", "Searcher").Choose("Black", "Thinker");
         (ponders ? dialog.TogglePonder("White") : dialog).Start();
+        var viewer = board.Viewer;
+        viewer.Changed += () =>
+        {
+            if (viewer.Game.PlyCount == 3)
+            {
+                asTheBookMoveLands ??= (viewer.Thinking(PlayerColor.White), viewer.BestMove(PlayerColor.White));
+            }
+        };
         await board.Thought("Black", depth: 2);
 
         var plies = board.Viewer.Game.Plies.ToArray();

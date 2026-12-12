@@ -49,6 +49,8 @@ static class NeatTheme
     public const string Tool = "tool";
     public const string Nav = "nav";
     public const string Primary = "primary";
+    public const string Destructive = "destructive";
+    public const string Launch = "launch";
     public const string Ply = "ply";
     public const string Book = "book";
     public const string MoveNumber = "number";
@@ -355,6 +357,31 @@ static class NeatTheme
             (TemplatedControl.PaddingProperty, new Thickness(10, 7)),
             (TemplatedControl.FontSizeProperty, 13.0),
             (TemplatedControl.FontWeightProperty, FontWeight.SemiBold)),
+        Style(
+            x => x.OfType<Button>().Class(Destructive),
+            (TemplatedControl.BackgroundProperty, Dynamic(ProblemText)),
+            (TemplatedControl.ForegroundProperty, Brushes.White),
+            (TemplatedControl.BorderThicknessProperty, new Thickness(0)),
+            (TemplatedControl.CornerRadiusProperty, new CornerRadius(14)),
+            (TemplatedControl.PaddingProperty, new Thickness(10, 7)),
+            (TemplatedControl.FontSizeProperty, 13.0),
+            (TemplatedControl.FontWeightProperty, FontWeight.SemiBold)),
+        Style(
+            x => x.OfType<Button>().Class(Destructive).Class(":pointerover").Template().OfType<ContentPresenter>().Name("PART_ContentPresenter"),
+            (ContentPresenter.BackgroundProperty, Dynamic(ProblemText)),
+            (ContentPresenter.ForegroundProperty, Brushes.White)),
+        Style(
+            x => x.OfType<Button>().Class(Destructive).Class(":pressed").Template().OfType<ContentPresenter>().Name("PART_ContentPresenter"),
+            (ContentPresenter.BackgroundProperty, Dynamic(ProblemText)),
+            (ContentPresenter.ForegroundProperty, Brushes.White),
+            (Visual.OpacityProperty, 0.85)),
+        Style(
+            x => x.OfType<Button>().Class(Launch),
+            (TemplatedControl.CornerRadiusProperty, new CornerRadius(20)),
+            (TemplatedControl.PaddingProperty, new Thickness(22, 12)),
+            (TemplatedControl.FontSizeProperty, 14.0),
+            (Layoutable.MinWidthProperty, 190.0),
+            (ContentControl.HorizontalContentAlignmentProperty, HorizontalAlignment.Center)),
         Style(
             x => x.OfType<ToggleButton>().Class(Ply),
             [

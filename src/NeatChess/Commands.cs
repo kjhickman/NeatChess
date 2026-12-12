@@ -50,7 +50,14 @@ readonly struct Shortcut
 /// What a command runs with besides its receiver. The receiver comes from the active tab when the command runs, so a command never
 /// keeps a viewer or a desk of its own.
 /// </summary>
-readonly record struct CommandContext(ChessWindow Window, TabList Tabs, EngineList Engines, Random Random, CommandPalette Palette, IFileDialogs Files)
+readonly record struct CommandContext(
+    ChessWindow Window,
+    TabList Tabs,
+    EngineList Engines,
+    Random Random,
+    CommandPalette Palette,
+    IFileDialogs Files,
+    IConfirmations Confirmations)
 {
     public IClipboard? Clipboard => Window.Clipboard;
 }
@@ -107,6 +114,7 @@ sealed record Command<T>(
 static class Commands
 {
     public static readonly Command NewGame;
+    public static readonly Command NewTournament;
     public static readonly Command Palette;
     public static readonly Command ClaimDraw;
     public static readonly Command First;
@@ -122,15 +130,15 @@ static class Commands
     /// </summary>
     public static readonly Command[] All =
     [
-        OnDesk("Open…", Shortcut.Chord(Key.O), null, MenuSection.File, ToolbarGroup.None,
-            Always, OpenGame),
+        OnTab("Open…", Shortcut.Chord(Key.O), null, MenuSection.File, ToolbarGroup.None,
+            Always, OpenFile),
         OnDesk("Save", Shortcut.Chord(Key.S), null, MenuSection.File, ToolbarGroup.None,
             Always, SaveGame),
         OnDesk("Save As…", Shortcut.Chord(Key.S, KeyModifiers.Shift), null, MenuSection.File, ToolbarGroup.None,
             Always, SaveGameAs),
         OnDesk("Append Finished Games…", Shortcut.None, null, MenuSection.File, ToolbarGroup.None,
             Always, ToggleAppending, desk => desk.AppendFinishedGamesTo is not null),
-        NewGame = OnDesk("New Game…", Shortcut.Chord(Key.N), Icon.SquarePen, MenuSection.Game, ToolbarGroup.Game,
+        NewGame = OnTab("New Game…", Shortcut.Chord(Key.N), Icon.SquarePen, MenuSection.Game, ToolbarGroup.Game,
             Always, SetUpGame),
         OnDesk("Take Back", Shortcut.Platform(hotkeys => hotkeys.Undo), Icon.Undo, MenuSection.Game, ToolbarGroup.Board,
             desk => desk.Game.CanTakeBack, Sync<GameDesk>(desk => desk.Game.TakeBack())),
@@ -156,13 +164,13 @@ static class Commands
             Always, CopyText(viewer => viewer.ShownFen)),
         OnFocus("Copy Game (PGN)", Shortcut.Chord(Key.C, KeyModifiers.Shift), null, MenuSection.Clipboard, ToolbarGroup.None,
             Always, CopyText(viewer => viewer.Game.Pgn)),
-        OnDesk("Paste Position or Game", Shortcut.Platform(hotkeys => hotkeys.Paste), null, MenuSection.Clipboard, ToolbarGroup.None,
+        OnTab("Paste Position or Game", Shortcut.Platform(hotkeys => hotkeys.Paste), null, MenuSection.Clipboard, ToolbarGroup.None,
             Always, PasteFrom),
         OnTab("Engines…", Shortcut.None, null, MenuSection.Engines, ToolbarGroup.None,
             Always, ShowEngines),
         OnFocus("Engine Log…", Shortcut.Chord(Key.L), null, MenuSection.Engines, ToolbarGroup.None,
             Always, ShowEngineLog),
-        OnTab("New Tournament…", Shortcut.Chord(Key.T), null, MenuSection.Tournament, ToolbarGroup.None,
+        NewTournament = OnTab("New Tournament…", Shortcut.Chord(Key.T), Icon.Trophy, MenuSection.Tournament, ToolbarGroup.None,
             Always, SetUpTournament),
         AllGames = OnTournament("All Games", Shortcut.Plain(Key.Escape), Icon.LayoutGrid, MenuSection.Tournament, ToolbarGroup.Game,
             tab => tab.View.Opened is not null, Sync<TournamentTab>(tab => tab.View.ShowAll())),
@@ -173,7 +181,7 @@ static class Commands
         OnTab("Previous Tab", Shortcut.Exact(Key.Tab, KeyModifiers.Control | KeyModifiers.Shift), null, MenuSection.Window, ToolbarGroup.None,
             Always, StepTabs(-1), inPalette: false),
         OnTab("Close Tab", Shortcut.Chord(Key.W), null, MenuSection.Window, ToolbarGroup.None,
-            tab => tab.CanClose, CloseTab),
+            tab => tab.CanClose, Close),
         First = OnFocus("First Move", Shortcut.Plain(Key.Home), Icon.ChevronsLeft, MenuSection.None, ToolbarGroup.None,
             viewer => viewer.Viewed > 0, Sync<GameViewer>(viewer => viewer.View(0))),
         Previous = OnFocus("Previous Move", Shortcut.Plain(Key.Left), Icon.ChevronLeft, MenuSection.None, ToolbarGroup.None,
@@ -217,14 +225,36 @@ static class Commands
     static Func<CommandContext, GameViewer, Task> CopyText(Func<GameViewer, string> text) =>
         (context, viewer) => context.Clipboard?.SetTextAsync(text(viewer)) ?? Task.CompletedTask;
 
-    static async Task PasteFrom(CommandContext context, GameDesk desk) =>
-        desk.Paste(context.Clipboard is { } clipboard ? await clipboard.TryGetTextAsync() : null);
+    /// <summary>
+    /// Closes <paramref name="tab"/>, as Close Tab and the tab strip's close buttons do: at once, or after the user agrees when the
+    /// tab asks first, as a running game or tournament does.
+    /// </summary>
+    public static async Task Close(CommandContext context, Tab tab)
+    {
+        if (tab.CloseConfirmation is not { } confirmation || await context.Confirmations.Confirm(context.Window, confirmation))
+        {
+            context.Tabs.Close(tab);
+        }
+    }
 
-    static async Task OpenGame(CommandContext context, GameDesk desk)
+    static async Task PasteFrom(CommandContext context, Tab tab)
+    {
+        var text = context.Clipboard is { } clipboard ? await clipboard.TryGetTextAsync() : null;
+        if (tab.Desk is { } desk)
+        {
+            desk.Paste(text);
+        }
+        else
+        {
+            context.Window.OpenPasted(text);
+        }
+    }
+
+    static async Task OpenFile(CommandContext context, Tab _)
     {
         if (await context.Files.OpenPgn(context.Window) is { } path)
         {
-            desk.Open(path);
+            context.Window.OpenFile(path);
         }
     }
 
@@ -259,23 +289,22 @@ static class Commands
         }
     }
 
-    static async Task SetUpGame(CommandContext context, GameDesk desk)
+    static async Task SetUpGame(CommandContext context, Tab tab)
     {
-        var game = desk.Game;
-        var setup = new GameSetup(context.Engines, game.Players, game.Opening, game.Adjudication, context.Random);
+        var plan = tab.Desk is { } desk ? GamePlan.Of(desk.Game) : context.Window.LastGame;
+        var setup = new GameSetup(context.Engines, plan, context.Random);
         if (await new NewGameWindow(setup).ShowDialog<GameStart?>(context.Window) is { } start)
         {
-            game.NewGame(setup.Players, start, setup.Rules);
+            context.Window.OpenGame(setup.Players, start, setup.Rules);
         }
     }
 
     static async Task EditTags(CommandContext context, GameDesk desk)
     {
-        var game = desk.Game;
-        var draft = new GameTagsDraft(game.Tags);
+        var draft = new GameTagsDraft(desk.Game.Tags);
         if (await new GameTagsWindow(draft).ShowDialog<bool>(context.Window))
         {
-            game.EditTags(draft.Apply(game.Tags));
+            desk.EditTags(draft.Apply(desk.Game.Tags));
         }
     }
 
@@ -316,12 +345,6 @@ static class Commands
         context.Tabs.Step(steps);
         return Task.CompletedTask;
     };
-
-    static Task CloseTab(CommandContext context, Tab tab)
-    {
-        context.Tabs.Close(tab);
-        return Task.CompletedTask;
-    }
 }
 
 /// <summary>
@@ -332,8 +355,8 @@ static class Commands
 /// menu bar and the title bar's menu behind <see cref="MenuButton"/>, so the two always list the same commands.
 /// </summary>
 /// <remarks>
-/// Nothing here reads the active tab while it is built, because the window's first tab is built with these commands and opens
-/// after them. The one exception is <see cref="MenuBar"/>, which the window builds once its first tab is open.
+/// Nothing here reads the active tab while it is built, because the window's home tab is built with these commands and joins the
+/// tab list after them. The one exception is <see cref="MenuBar"/>, which the window builds once the home tab is in place.
 /// </remarks>
 sealed class CommandSet
 {
@@ -353,14 +376,14 @@ sealed class CommandSet
     readonly List<Action> _checkMarks = [];
     readonly List<(Border Capsule, (Button Tool, Bound Bound)[] Tools)> _capsules = [];
 
-    public CommandSet(ChessWindow window, TabList tabs, EngineList engines, Random random, IFileDialogs files)
+    public CommandSet(ChessWindow window, TabList tabs, EngineList engines, Random random, IFileDialogs files, IConfirmations confirmations)
     {
         _tabs = tabs;
         _hotkeys = Application.Current?.PlatformSettings?.HotkeyConfiguration
             ?? throw new InvalidOperationException("The platform has no hotkey configuration.");
         _bound = Array.ConvertAll(Commands.All, command => new Bound(this, command));
         Palette = new CommandPalette(_bound);
-        _context = new CommandContext(window, tabs, engines, random, Palette, files);
+        _context = new CommandContext(window, tabs, engines, random, Palette, files, confirmations);
         MenuButton = new Button { Content = Icons.Create(Icon.Menu), Flyout = Menu() };
         AutomationProperties.SetName(MenuButton, "Menu");
         ToolTip.SetTip(MenuButton, "Menu");
@@ -380,6 +403,13 @@ sealed class CommandSet
     public Button IconButton(Command command) => CommandButton(Find(command), label: null);
 
     public Button Button(Command command, string label) => CommandButton(Find(command), label);
+
+    /// <summary>Closes <paramref name="tab"/>, active or not, the way Close Tab closes the active one, so a running one asks first.</summary>
+    public async void Close(Tab tab)
+    {
+        await Commands.Close(_context, tab);
+        ShowCheckMarks();
+    }
 
     /// <summary>
     /// The native menu bar for the window. A native menu item asks its command whether it can run as soon as it is built, so the

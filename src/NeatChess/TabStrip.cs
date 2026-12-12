@@ -9,20 +9,22 @@ using Avalonia.Media;
 
 /// <summary>
 /// A header for each of the window's tabs, in strip order. A tab that can close has a close button inside its header's pill, which
-/// shows while the pointer is over the pill. A click on a header
-/// makes its tab active. The strip always shows, even while the game tab is the only one. Each header and close button takes clicks
-/// inside the title bar's drag region.
+/// shows while the pointer is over the pill. A click on a header makes its tab active. The strip is empty while the home tab shows.
+/// Each header and close button takes clicks inside the title bar's drag region.
 /// </summary>
 sealed class TabStrip : Border
 {
     readonly TabList _tabs;
+    readonly Action<Tab> _close;
     readonly StackPanel _row = new() { Orientation = Orientation.Horizontal, Spacing = 4 };
     ImmutableArray<Tab> _shown = [];
     (Tab Tab, Header Header, Button? Close)[] _headers = [];
 
-    public TabStrip(TabList tabs)
+    /// <param name="close">Closes a tab when its close button is clicked, asking first when the tab asks to be asked.</param>
+    public TabStrip(TabList tabs, Action<Tab> close)
     {
         _tabs = tabs;
+        _close = close;
         Name = "TabStrip";
         Child = new ScrollViewer
         {
@@ -73,7 +75,7 @@ sealed class TabStrip : Border
     {
         var close = new Button { Content = Icons.Create(Icon.X, 12), Classes = { NeatTheme.TabClose }, HorizontalAlignment = HorizontalAlignment.Right };
         WindowDecorationProperties.SetElementRole(close, WindowDecorationsElementRole.User);
-        close.Click += (_, _) => _tabs.Close(tab);
+        close.Click += (_, _) => _close(tab);
         return close;
     }
 
