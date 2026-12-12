@@ -148,7 +148,7 @@ static class Commands
             Always, Sync<GameViewer>(viewer => viewer.Flip())),
         OnFocus("Best-Move Arrows", Shortcut.Plain(Key.A), null, MenuSection.Board, ToolbarGroup.None,
             Always, Sync<GameViewer>(viewer => viewer.ToggleBestMoves()), viewer => viewer.ShowsBestMoves),
-        Palette = OnTab("Command Palette…", Shortcut.Chord(Key.K), Icon.Search, MenuSection.Board, ToolbarGroup.None,
+        Palette = OnTab("Command Palette…", Shortcut.Chord(Key.K), null, MenuSection.Board, ToolbarGroup.None,
             Always, TogglePalette, inPalette: false),
         ClaimDraw = OnDesk("Claim Draw", Shortcut.None, null, MenuSection.Result, ToolbarGroup.None,
             desk => desk.Game.CanClaimDraw, Sync<GameDesk>(desk => desk.Game.ClaimDraw())),

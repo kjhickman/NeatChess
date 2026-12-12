@@ -427,7 +427,7 @@ sealed class BoardWindow : IDisposable
 
     public void ClickTool(string name) => ClickAt(Tool(name));
 
-    /// <summary>Clicks the title bar's button named <paramref name="name"/>, such as "Menu" or "Command Palette…".</summary>
+    /// <summary>Clicks the title bar's button named <paramref name="name"/>, such as "Menu".</summary>
     public void ClickTitleBar(string name) => ClickAt(TitleBarButton(name));
 
     public bool IsToolEnabled(string name) => Tool(name).IsEffectivelyEnabled;

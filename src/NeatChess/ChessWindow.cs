@@ -8,7 +8,7 @@ using Avalonia.Media;
 using Avalonia.Threading;
 
 /// <summary>
-/// The app's window: the title bar with the menu, the search, and the <see cref="TabStrip"/>, the active tab's content under it
+/// The app's window: the title bar with the menu and the <see cref="TabStrip"/>, the active tab's content under it
 /// with the game bar over the top of its main panel, the toast, and the command palette over everything. It shows whatever its
 /// <see cref="TabList"/>'s active tab is. It opens on its <see cref="HomeTab"/> with no other tab, and shows it again whenever the
 /// last tab closes.
@@ -191,13 +191,11 @@ sealed class ChessWindow : Window
     {
         var menu = InTitleBar(commands.MenuButton);
         menu.Bind(IsVisibleProperty, this.GetObservable(NativeMenu.IsNativeMenuExportedProperty, exported => !exported));
-        var search = InTitleBar(commands.IconButton(Commands.Palette));
         var strip = new TabStrip(Tabs, commands.Close) { HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(6, 0, 0, 0) };
 
         var row = new DockPanel { HorizontalSpacing = 2, VerticalAlignment = VerticalAlignment.Center };
         DockPanel.SetDock(menu, Dock.Left);
-        DockPanel.SetDock(search, Dock.Left);
-        row.Children.AddRange([menu, search, strip]);
+        row.Children.AddRange([menu, strip]);
         var bar = new Border { Name = "TitleBar", Classes = { NeatTheme.TitleBar }, Background = Brushes.Transparent, Padding = inset, Child = row };
         WindowDecorationProperties.SetElementRole(bar, WindowDecorationsElementRole.TitleBar);
         return bar;
