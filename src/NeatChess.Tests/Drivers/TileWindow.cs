@@ -2,7 +2,6 @@ using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Headless;
-using Avalonia.Input;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 
@@ -19,11 +18,13 @@ sealed class TileWindow : IDisposable
 
     readonly Window _window;
     readonly GameTile _tile;
+    readonly Ui _ui;
 
     TileWindow(Window window, GameTile tile)
     {
         _window = window;
         _tile = tile;
+        _ui = new Ui(window).Within(tile);
         tile.Click += (_, _) => Clicks++;
     }
 
@@ -34,21 +35,21 @@ sealed class TileWindow : IDisposable
 
     public string? Name => AutomationProperties.GetName(_tile);
 
-    public string? Heading => Named<TextBlock>(_tile, "Heading").Text;
+    public string? Heading => _ui.Named<TextBlock>("Heading").Text;
 
-    public string? PlayerName(string side) => Named<TextBlock>(Row(side), "PlayerName").Text;
+    public string? PlayerName(string side) => Row(side).Named<TextBlock>("PlayerName").Text;
 
-    public string? Clock(string side) => Named<TextBlock>(Row(side), "Clock") is { IsEffectivelyVisible: true } clock ? clock.Text : null;
+    public string? Clock(string side) => Row(side).Named<TextBlock>("Clock") is { IsEffectivelyVisible: true } clock ? clock.Text : null;
 
     /// <summary>The side whose row is above the board, "White" or "Black".</summary>
-    public string TopSide => Row("White").Bounds.Top < Row("Black").Bounds.Top ? "White" : "Black";
+    public string TopSide => RowControl("White").Bounds.Top < RowControl("Black").Bounds.Top ? "White" : "Black";
 
     public static TileWindow Open(LiveGame live)
     {
         var tile = new GameTile(live);
         var window = new Window { Width = CellWidth, Height = CellHeight, Content = tile };
         window.Show();
-        BoardWindow.RunFrame();
+        Ui.RunFrame();
         return new TileWindow(window, tile);
     }
 
@@ -68,9 +69,9 @@ sealed class TileWindow : IDisposable
         return Frame.From(bitmap, new Rect(origin * pixelsPerUnit, squares.Size * pixelsPerUnit), flipped: false);
     }
 
-    public void ClickBoard() => ClickAt(Board);
+    public void ClickBoard() => _ui.Click(Board);
 
-    public void ClickRow(string side) => ClickAt(Row(side));
+    public void ClickRow(string side) => _ui.Click(RowControl(side));
 
     public void Dispose()
     {
@@ -79,18 +80,7 @@ sealed class TileWindow : IDisposable
         Dispatcher.UIThread.RunJobs();
     }
 
-    Control Row(string side) => Named<Control>(_tile, side);
+    Control RowControl(string side) => _ui.Named<Control>(side);
 
-    static T Named<T>(Control within, string name) where T : Control =>
-        within.GetVisualDescendants().OfType<T>().Single(control => control.Name == name);
-
-    void ClickAt(Control control)
-    {
-        var center = control.TranslatePoint(new Rect(control.Bounds.Size).Center, _window)
-            ?? throw new InvalidOperationException($"{control} is not in the window.");
-        _window.MouseDown(center, MouseButton.Left);
-        Dispatcher.UIThread.RunJobs();
-        _window.MouseUp(center, MouseButton.Left);
-        Dispatcher.UIThread.RunJobs();
-    }
+    Ui Row(string side) => _ui.Within(RowControl(side));
 }

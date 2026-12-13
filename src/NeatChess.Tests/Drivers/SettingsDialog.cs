@@ -1,11 +1,4 @@
-using Avalonia;
-using Avalonia.Automation;
 using Avalonia.Controls;
-using Avalonia.Controls.Primitives;
-using Avalonia.Headless;
-using Avalonia.Input;
-using Avalonia.Threading;
-using Avalonia.VisualTree;
 
 namespace NeatChess.Tests;
 
@@ -13,17 +6,24 @@ namespace NeatChess.Tests;
 sealed class SettingsDialog : IDisposable
 {
     readonly SettingsWindow _window;
+    readonly Ui _ui;
+    readonly DialogPages _pages;
 
-    SettingsDialog(SettingsWindow window) => _window = window;
+    SettingsDialog(SettingsWindow window)
+    {
+        _window = window;
+        _ui = new Ui(window);
+        _pages = new DialogPages(_ui);
+    }
 
     /// <summary>The title of each page in the nav, top to bottom.</summary>
-    public string[] Pages => [.. Links.Select(link => AutomationProperties.GetName(link) ?? "")];
+    public string[] Pages => _pages.Titles;
 
     /// <summary>The title of the page the dialog shows.</summary>
-    public string Page => AutomationProperties.GetName(Links.Single(link => link.IsChecked == true)) ?? "";
+    public string Page => _pages.Current;
 
     /// <summary>The finished games file the General page shows, or "" when it shows none.</summary>
-    public string FinishedGames => Labelled<TextBox>(SettingsEditor.FinishedGamesName).Text ?? "";
+    public string FinishedGames => _ui.Showing<TextBox>(SettingsEditor.FinishedGamesName).Text ?? "";
 
     public bool IsOpen => _window.IsVisible;
 
@@ -37,35 +37,14 @@ sealed class SettingsDialog : IDisposable
     /// <summary>The Settings dialog a command opened over <paramref name="board"/>.</summary>
     public static SettingsDialog Of(BoardWindow board) => new(board.OwnedWindow<SettingsWindow>());
 
-    public void Go(string page) => ClickAt(Links.Single(link => AutomationProperties.GetName(link) == page));
+    public void Go(string page) => _pages.Go(page);
 
     /// <summary>Whether the dialog shows a control named <paramref name="name"/> on its page.</summary>
-    public bool Shows(string name) =>
-        _window.GetVisualDescendants().OfType<Control>().Any(control => AutomationProperties.GetName(control) == name && control.IsEffectivelyVisible);
+    public bool Shows(string name) => _ui.Shows(name);
 
-    public bool IsEnabled(string name) => Labelled<Button>(name).IsEffectivelyEnabled;
+    public bool IsEnabled(string name) => _ui.Showing<Button>(name).IsEffectivelyEnabled;
 
-    public void ClickButton(string name) => ClickAt(Labelled<Button>(name));
+    public void ClickButton(string name) => _ui.Click(_ui.Showing<Button>(name));
 
     public void Dispose() => _window.Close();
-
-    IEnumerable<ToggleButton> Links =>
-        _window.GetVisualDescendants().OfType<Control>().Single(control => control.Name == "Pages").GetVisualDescendants().OfType<ToggleButton>();
-
-    T Labelled<T>(string name) where T : Control =>
-        _window.GetVisualDescendants().OfType<T>().Single(control => AutomationProperties.GetName(control) == name && control.IsEffectivelyVisible);
-
-    void ClickAt(Control control)
-    {
-        var center = control.TranslatePoint(new Rect(control.Bounds.Size).Center, _window)
-            ?? throw new InvalidOperationException($"{control} is not in the dialog.");
-        Settle(() => _window.MouseDown(center, MouseButton.Left));
-        Settle(() => _window.MouseUp(center, MouseButton.Left));
-    }
-
-    static void Settle(Action input)
-    {
-        input();
-        Dispatcher.UIThread.RunJobs();
-    }
 }

@@ -1,8 +1,5 @@
 using Avalonia;
-using Avalonia.Automation;
 using Avalonia.Controls;
-using Avalonia.Headless;
-using Avalonia.Input;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 
@@ -12,8 +9,9 @@ namespace NeatChess.Tests;
 sealed class EngineLogView
 {
     readonly EngineLogWindow _window;
+    readonly Ui _ui;
 
-    EngineLogView(EngineLogWindow window) => _window = window;
+    EngineLogView(EngineLogWindow window) => (_window, _ui) = (window, new Ui(window));
 
     public string[] Tabs => [.. Headers.Select(tab => (string)tab.Header!)];
 
@@ -32,23 +30,14 @@ sealed class EngineLogView
             .Select(row => (string)((ListBoxItem)row).Content!),
     ];
 
-    public string? EmptyText => Named<TextBlock>("Empty") is { IsEffectivelyVisible: true } empty ? empty.Text : null;
+    public string? EmptyText => _ui.Named<TextBlock>("Empty") is { IsEffectivelyVisible: true } empty ? empty.Text : null;
 
-    public double EmptyTextDistanceFromTheWindowsCenter
-    {
-        get
-        {
-            var empty = Named<TextBlock>("Empty");
-            var middle = empty.TranslatePoint(new Rect(empty.Bounds.Size).Center, _window)
-                ?? throw new InvalidOperationException("The empty-state sentence is not in the window.");
-            return ((Vector)(middle - new Rect(_window.ClientSize).Center)).Length;
-        }
-    }
+    public double EmptyTextDistanceFromTheWindowsCenter =>
+        ((Vector)(_ui.Bounds(_ui.Named<TextBlock>("Empty")).Center - new Rect(_window.ClientSize).Center)).Length;
 
-    public bool ShowsTabs => Named<TabControl>("Engines").IsEffectivelyVisible;
+    public bool ShowsTabs => _ui.Named<TabControl>("Engines").IsEffectivelyVisible;
 
-    public bool ShowsButton(string name) =>
-        _window.GetVisualDescendants().OfType<Button>().Any(button => button.IsEffectivelyVisible && AutomationProperties.GetName(button) == name);
+    public bool ShowsButton(string name) => _ui.Shows<Button>(name);
 
     public (double Offset, double Furthest) SidewaysScroll
     {
@@ -64,14 +53,14 @@ sealed class EngineLogView
     public static EngineLogView Open(BoardWindow board)
     {
         board.Choose("Engine Log…");
-        BoardWindow.RunFrame();
+        Ui.RunFrame();
         return new EngineLogView(board.OwnedWindow<EngineLogWindow>());
     }
 
     public void ChooseTab(string title)
     {
-        ClickAt(Headers.Single(tab => Equals(tab.Header, title)));
-        BoardWindow.RunFrame();
+        _ui.Click(Headers.Single(tab => Equals(tab.Header, title)));
+        Ui.RunFrame();
     }
 
     public void ScrollToTop() => Wheel(new Vector(0, 100_000));
@@ -84,30 +73,15 @@ sealed class EngineLogView
         Dispatcher.UIThread.RunJobs();
     }
 
-    public void ClickButton(string name) => ClickAt(
-        _window.GetVisualDescendants().OfType<Button>().Single(button => button.IsEffectivelyVisible && AutomationProperties.GetName(button) == name));
+    public void ClickButton(string name) => _ui.Click(_ui.Showing<Button>(name));
 
-    IEnumerable<TabItem> Headers => Named<TabControl>("Engines").GetVisualDescendants().OfType<TabItem>().Where(tab => tab.IsEffectivelyVisible);
+    IEnumerable<TabItem> Headers => _ui.Within(_ui.Named<TabControl>("Engines")).All<TabItem>().Where(tab => tab.IsEffectivelyVisible);
 
-    ListBox OpenList => _window.GetVisualDescendants().OfType<ListBox>().Single(list => list.IsEffectivelyVisible);
+    ListBox OpenList => _ui.All<ListBox>().Single(list => list.IsEffectivelyVisible);
 
     void Wheel(Vector turn)
     {
-        var center = OpenList.TranslatePoint(new Rect(OpenList.Bounds.Size).Center, _window)
-            ?? throw new InvalidOperationException("The log is not in the window.");
-        _window.MouseWheel(center, turn);
-        BoardWindow.RunFrame();
-    }
-
-    T Named<T>(string name) where T : Control => _window.GetVisualDescendants().OfType<T>().Single(control => control.Name == name);
-
-    void ClickAt(Control control)
-    {
-        var center = control.TranslatePoint(new Rect(control.Bounds.Size).Center, _window)
-            ?? throw new InvalidOperationException($"{control} is not in the window.");
-        _window.MouseDown(center, MouseButton.Left);
-        Dispatcher.UIThread.RunJobs();
-        _window.MouseUp(center, MouseButton.Left);
-        Dispatcher.UIThread.RunJobs();
+        _ui.Wheel(OpenList, turn);
+        Ui.RunFrame();
     }
 }
