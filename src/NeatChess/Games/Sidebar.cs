@@ -19,6 +19,7 @@ sealed class Sidebar : Border
     readonly ThinkingBlock _blackThinking = new(PlayerColor.Black);
     readonly Border _thinkingRule = new() { Classes = { NeatTheme.Rule }, UseLayoutRounding = false };
     readonly Border _thinking;
+    readonly AnalysisCard _analysis;
     readonly MoveList _moves;
     readonly EvaluationGraph _evaluation;
     readonly Border _trouble;
@@ -52,6 +53,7 @@ sealed class Sidebar : Border
         var thinking = new Grid { RowDefinitions = new RowDefinitions("Auto,Auto,Auto") };
         thinking.Children.AddRange([_whiteThinking, _thinkingRule, _blackThinking]);
         _thinking = new Border { Name = "Thinking", Classes = { NeatTheme.Card }, Child = thinking };
+        _analysis = new AnalysisCard(commands.Button(Commands.StopAnalysis, Commands.StopAnalysis.Title));
 
         var claimText = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
         claimText.Children.AddRange([new TextBlock { Text = "Draw available", Classes = { NeatTheme.Title } }, _claimReason]);
@@ -79,12 +81,13 @@ sealed class Sidebar : Border
         DockPanel.SetDock(playersCard, Dock.Top);
         DockPanel.SetDock(_trouble, Dock.Top);
         DockPanel.SetDock(_thinking, Dock.Top);
+        DockPanel.SetDock(_analysis, Dock.Top);
         DockPanel.SetDock(_claim, Dock.Top);
         DockPanel.SetDock(moves, Dock.Top);
         DockPanel.SetDock(navigation, Dock.Bottom);
         DockPanel.SetDock(_review, Dock.Bottom);
         DockPanel.SetDock(_evaluation, Dock.Bottom);
-        layout.Children.AddRange([playersCard, _trouble, _thinking, _claim, moves, navigation, _review, _evaluation, _moves.View]);
+        layout.Children.AddRange([playersCard, _trouble, _thinking, _analysis, _claim, moves, navigation, _review, _evaluation, _moves.View]);
         Child = layout;
 
         viewer.Changed += Refresh;
@@ -134,7 +137,7 @@ sealed class Sidebar : Border
         var trouble = _viewer.Trouble;
         _trouble.IsVisible = trouble is not null;
         _troubleText.Text = trouble;
-        _thinking.IsVisible = _viewer.HasEngine;
+        _thinking.IsVisible = _viewer.HasEngine && _viewer.Analysis is null;
         _evaluation.IsVisible = _viewer.HasEngine || !_viewer.Evaluations.IsEmpty;
         ShowThinking();
 
@@ -153,6 +156,7 @@ sealed class Sidebar : Border
         _whiteThinking.Show(_viewer.PlayerName(PlayerColor.White), white);
         _blackThinking.Show(_viewer.PlayerName(PlayerColor.Black), black);
         _thinkingRule.IsVisible = white is not null && black is not null;
+        _analysis.Show(_viewer.Analysis);
     }
 
     void ShowClocks()

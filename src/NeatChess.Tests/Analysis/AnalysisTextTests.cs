@@ -116,6 +116,22 @@ public class AnalysisTextTests
     }
 
     [Test]
+    public async Task MoreLinesThanAnAnalysisShows_KeepsTheBestOnes()
+    {
+        var ranked = Enumerable.Range(1, AnalysisText.MostLines + 2).Select(rank => Line(Score.Centipawns(-rank), "e2e3")).ToArray();
+
+        var text = Of(WhiteToMove, About(WhiteToMove, ranked));
+
+        using (Assert.Multiple())
+        {
+            await Assert.That(text.Lines.Select(line => line.Score)).IsEquivalentTo(
+                ["-0.01", "-0.02", "-0.03", "-0.04", "-0.05"],
+                CollectionOrdering.Matching);
+            await Assert.That(text.BestMoves.Length).IsEqualTo(AnalysisText.MostLines);
+        }
+    }
+
+    [Test]
     public async Task LineThatOpensWithAnIllegalMove_IsShownWithoutMovesAndGivesNoBestMove()
     {
         var thinking = About(WhiteToMove, Line(Score.Centipawns(10), "e2e3"), Line(Score.Centipawns(0), "e2e5 e8d7"));
