@@ -67,6 +67,13 @@ sealed class NewGameDialog
         return this;
     }
 
+    /// <summary>Clicks the button a user knows by <paramref name="name"/>, such as "Browse for a suite file".</summary>
+    public NewGameDialog Click(string name)
+    {
+        _ui.Click(_ui.Labelled<Button>(name));
+        return this;
+    }
+
     public bool IsChecked(string name) => _ui.Labelled<CheckBox>(name).IsChecked == true;
 
     public bool IsEnabled(string name) => _ui.Labelled<Control>(name).IsEffectivelyEnabled;

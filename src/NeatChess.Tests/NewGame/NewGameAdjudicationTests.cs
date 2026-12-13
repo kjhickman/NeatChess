@@ -119,6 +119,24 @@ public class NewGameAdjudicationTests
     }
 
     [Test]
+    public async Task TablebaseBrowse_PickedFolder_FillsThePathAndReadsIt()
+    {
+        using var folder = new TestFolder();
+        var missing = Path.Combine(folder.Path, "missing");
+        using var board = BoardWindow.Open(
+            TestEngines.List(folder, ("Fake", FakeEngine.Launch())),
+            files: new FilePicks().PickingFolder(missing));
+
+        var dialog = board.NewGame().Choose("Black", "Fake").Click("Browse for a tablebase folder");
+
+        using (Assert.Multiple())
+        {
+            await Assert.That(dialog.Text("Tablebase folder")).IsEqualTo(missing);
+            await Assert.That(dialog.AdjudicationProblem).IsEqualTo("There's no folder at this path.");
+        }
+    }
+
+    [Test]
     [Arguments(Key.Tab)]
     [Arguments(Key.Enter)]
     public async Task TablebaseFolder_IsReadOnceTheUserLeavesItOrPressesEnter(Key commit)

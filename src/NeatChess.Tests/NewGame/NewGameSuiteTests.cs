@@ -84,6 +84,37 @@ public class NewGameSuiteTests
     }
 
     [Test]
+    public async Task SuiteBrowse_PickedFile_FillsThePathAndReadsIt()
+    {
+        using var folder = new TestFolder();
+        var path = Positions(folder, After("e2e4"));
+        using var board = BoardWindow.Open(files: new FilePicks().PickingFile(path));
+
+        var dialog = board.NewGame().Opening("Opening suite").Click("Browse for a suite file");
+
+        using (Assert.Multiple())
+        {
+            await Assert.That(dialog.Text("Suite file")).IsEqualTo(path);
+            await Assert.That(dialog.OpeningProblem).IsNull();
+            await Assert.That(dialog.CanStart).IsTrue();
+        }
+    }
+
+    [Test]
+    public async Task SuiteBrowse_Cancelled_LeavesThePathEmpty()
+    {
+        using var board = BoardWindow.Open(files: new FilePicks());
+
+        var dialog = board.NewGame().Opening("Opening suite").Click("Browse for a suite file");
+
+        using (Assert.Multiple())
+        {
+            await Assert.That(dialog.Text("Suite file")).IsEqualTo("");
+            await Assert.That(dialog.OpeningProblem).IsEqualTo("Choose a suite file.");
+        }
+    }
+
+    [Test]
     public async Task SuitePath_Enter_ReadsTheFileWithoutStarting()
     {
         using var folder = new TestFolder();
