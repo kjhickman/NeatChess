@@ -23,7 +23,7 @@ sealed class CommandSet
     [
         ("File", [MenuSection.File]),
         ("Edit", [MenuSection.Clipboard, MenuSection.Settings]),
-        ("Game", [MenuSection.Game, MenuSection.Board, MenuSection.Result, MenuSection.Engines]),
+        ("Game", [MenuSection.Game, MenuSection.Board, MenuSection.Analysis, MenuSection.Result, MenuSection.Engines]),
         ("Tournament", [MenuSection.Tournament]),
         ("Window", [MenuSection.Window]),
     ];

@@ -14,9 +14,9 @@ namespace NeatChess.Tests;
 /// <summary>
 /// Drives one <see cref="ChessWindow"/> the way a user does. It owns the window, its time, and its board: opening, the pointer on
 /// the board's squares, the keys, the clipboard, waiting for engines, and the dialogs it opens. Each other surface is a driver of
-/// its own, reached through a property: <see cref="Sidebar"/>, <see cref="Moves"/>, <see cref="Menu"/>, <see cref="Palette"/>,
-/// <see cref="Strip"/>, <see cref="Tournament"/>, and <see cref="Look"/>. A feature with a new surface adds a driver and one
-/// property here.
+/// its own, reached through a property: <see cref="Sidebar"/>, <see cref="Analysis"/>, <see cref="Moves"/>, <see cref="Menu"/>,
+/// <see cref="Palette"/>, <see cref="Strip"/>, <see cref="Tournament"/>, and <see cref="Look"/>. A feature with a new surface adds a
+/// driver and one property here.
 /// </summary>
 sealed class BoardWindow : IDisposable
 {
@@ -29,13 +29,14 @@ sealed class BoardWindow : IDisposable
     readonly FakeTimeProvider _time;
     readonly Ui _ui;
 
-    BoardWindow(ChessWindow window, FakeTimeProvider time, TournamentFolder tournaments)
+    BoardWindow(ChessWindow window, FakeTimeProvider time, TournamentFolder tournaments, EngineList engines)
     {
         _window = window;
         _time = time;
         Tournaments = tournaments;
         _ui = new Ui(window);
         Sidebar = new SidebarDriver(_ui, () => Viewer);
+        Analysis = new AnalysisDriver(_ui, () => GameTab, engines);
         Moves = new MovesDriver(_ui);
         Menu = new MenuDriver(_ui);
         Palette = new PaletteDriver(_ui);
@@ -45,6 +46,8 @@ sealed class BoardWindow : IDisposable
     }
 
     public SidebarDriver Sidebar { get; }
+
+    public AnalysisDriver Analysis { get; }
 
     public MovesDriver Moves { get; }
 
@@ -126,8 +129,9 @@ sealed class BoardWindow : IDisposable
     {
         time ??= new FakeTimeProvider();
         var tournaments = new TournamentFolder(ThrowawayFile("Tournaments"), time);
+        engines ??= EngineList.Load(ThrowawayFile("engines.json"));
         var window = new ChessWindow(
-            engines ?? EngineList.Load(ThrowawayFile("engines.json")),
+            engines,
             settings ?? AppSettings.Load(ThrowawayFile("settings.json")),
             time,
             random ?? new Random(0),
@@ -136,7 +140,7 @@ sealed class BoardWindow : IDisposable
             tournaments);
         window.Show();
         Dispatcher.UIThread.RunJobs();
-        return new BoardWindow(window, time, tournaments);
+        return new BoardWindow(window, time, tournaments, engines);
     }
 
     public static string ThrowawayFile(string name) => Path.Combine(Path.GetTempPath(), "NeatChess.Tests", Guid.NewGuid().ToString("N"), name);

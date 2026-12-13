@@ -1,7 +1,7 @@
 using Avalonia.Input.Platform;
 
 /// <summary>Where a command sits in the menus, which <see cref="CommandSet"/> lays out in the native menu bar and the title bar's menu alike.</summary>
-enum MenuSection : byte { None, File, Game, Board, Result, Clipboard, Settings, Engines, Tournament, Window }
+enum MenuSection : byte { None, File, Game, Board, Analysis, Result, Clipboard, Settings, Engines, Tournament, Window }
 
 /// <summary>
 /// What a command runs with besides its receiver. The receiver comes from the active tab when the command runs, so a command never

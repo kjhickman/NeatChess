@@ -24,6 +24,9 @@ sealed record AnalysisText(
     ImmutableArray<Move> BestMoves,
     double? Bar)
 {
+    /// <summary>The most lines an analysis shows. A report that ranks more shows its best ones.</summary>
+    public const int MostLines = 5;
+
     public const string Thinking = "Thinking…";
     public const string Checkmate = "Checkmate";
     public const string Stalemate = "Stalemate";
@@ -54,9 +57,10 @@ sealed record AnalysisText(
         }
 
         var mover = position.WhiteToMove ? PlayerColor.White : PlayerColor.Black;
-        var lines = ImmutableArray.CreateBuilder<ThinkingText>(thinking.Ranked.Length);
-        var bestMoves = ImmutableArray.CreateBuilder<Move>(thinking.Ranked.Length);
-        for (var rank = 1; rank <= thinking.Ranked.Length; rank++)
+        var ranks = Math.Min(thinking.Ranked.Length, MostLines);
+        var lines = ImmutableArray.CreateBuilder<ThinkingText>(ranks);
+        var bestMoves = ImmutableArray.CreateBuilder<Move>(ranks);
+        for (var rank = 1; rank <= ranks; rank++)
         {
             var moves = thinking.Line(rank, position);
             lines.Add(ThinkingText.Of(thinking.Ranked[rank - 1], mover, ThinkingText.Numbered(position, moves)));

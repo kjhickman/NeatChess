@@ -9,6 +9,7 @@ static class Commands
     public static readonly Command Palette;
     public static readonly Command Settings;
     public static readonly Command ClaimDraw;
+    public static readonly Command StopAnalysis;
     public static readonly Command First;
     public static readonly Command Previous;
     public static readonly Command Next;
@@ -42,6 +43,8 @@ static class Commands
             Always, Sync<GameViewer>(viewer => viewer.ToggleBestMoves()), viewer => viewer.ShowsBestMoves),
         Palette = OnTab("Command Palette…", Shortcut.Chord(Key.K), null, MenuSection.Board,
             Always, TogglePalette, inPalette: false),
+        StopAnalysis = OnFocus("Stop Analysis", Shortcut.None, null, MenuSection.Analysis,
+            viewer => viewer.Analysis is not null, Sync<GameViewer>(viewer => viewer.Analyst?.Stop())),
         ClaimDraw = OnDesk("Claim Draw", Shortcut.None, null, MenuSection.Result,
             desk => desk.Game.CanClaimDraw, Sync<GameDesk>(desk => desk.Game.ClaimDraw())),
         OnDesk("Resign", Shortcut.None, null, MenuSection.Result,
