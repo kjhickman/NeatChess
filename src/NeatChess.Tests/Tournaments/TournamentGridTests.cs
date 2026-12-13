@@ -113,6 +113,56 @@ public class TournamentGridTests
     }
 
     [Test]
+    public async Task ClickAFinishedResult_WhoseLaneMovedOn_OpensItWithItsMovesResultAndEvaluations_AndStartsNoEngine()
+    {
+        using var folder = new TestFolder();
+        using var journals = new FakeEngine.JournalFolder();
+        string[] reporting = [.. journals.Flags, .. FakeEngine.Reporting(1)];
+        using var board = BoardWindow.Open(Engines(folder, ("A", reporting), ("B", reporting)));
+        Ready(board.NewTournament().Toggle("Move limit").Enter("Move limit moves", 1).Enter("Games at once", 1), PgnIn(folder), "A", "B").Start();
+        var tab = board.Strip.Tournaments.Single();
+        await BoardWindow.Ended(tab);
+        var (tiles, opens, processes) = (board.Tournament.Tiles, board.Tournament.ResultOpens(1), journals.Journals.Length);
+        var line = new ChessGame().FirstLegalLine(2);
+
+        board.Tournament.OpenResult(1);
+        var opened = (board.Tournament.OpenedGame, board.Sidebar.PlayerName("White"), board.Sidebar.PlayerName("Black"));
+        var (rows, card, evaluations) = (board.Moves.Rows, board.ResultCard, tab.Focus?.Evaluations.Length);
+        board.Menu.ClickButton("Back to all games");
+
+        using (Assert.Multiple())
+        {
+            await Assert.That(tiles).IsEquivalentTo(["Game 2"], CollectionOrdering.Matching);
+            await Assert.That(opens).IsTrue();
+            await Assert.That(opened).IsEqualTo(("Game 1 · Round 1", "A", "B"));
+            await Assert.That(rows).IsEquivalentTo([$"1. {line[0]} {line[1]}"], CollectionOrdering.Matching);
+            await Assert.That(card).IsEqualTo((Drawn, "Adjudicated", "Move limit"));
+            await Assert.That(evaluations).IsEqualTo(2);
+            await Assert.That((journals.Journals.Length, journals.AnyRunning)).IsEqualTo((processes, false));
+            await Assert.That(tab.Focus).IsNull();
+        }
+    }
+
+    [Test]
+    public async Task ClickAPlayingResult_OpensItsLiveGame()
+    {
+        using var folder = new TestFolder();
+        using var journals = new FakeEngine.JournalFolder();
+        using var board = BoardWindow.Open(Engines(folder, Thinkers(journals)));
+        var tab = await TwoGamesHeld(board, folder, journals);
+
+        board.Tournament.OpenResult(2);
+
+        using (Assert.Multiple())
+        {
+            await Assert.That(board.Tournament.OpenedGame).IsEqualTo("Game 2 · Round 1");
+            await Assert.That(tab.Focus?.Game).IsSameReferenceAs(tab.Run.Lanes[1]!.Game);
+            await Assert.That(board.Moves.Rows).IsEquivalentTo(["1. e4 e5", "2. Nf3"], CollectionOrdering.Matching);
+            await Assert.That(journals.Journals.Length).IsEqualTo(4);
+        }
+    }
+
+    [Test]
     public async Task EscapeAndAllGames_ReturnToTheGrid_AndClearTheFocus()
     {
         using var folder = new TestFolder();

@@ -8,8 +8,11 @@ using ChessLite;
 /// </summary>
 sealed record StandingRow(string Rank, string Name, string Points, string Detail);
 
-/// <summary>One line of the results list, as text: the game's number, its round, its players, and its result or "Playing".</summary>
-sealed record ResultRow(string Number, string Round, string White, string Black, string Result);
+/// <summary>
+/// One line of the results list, as text: the game's number, its round, its players, and its result or "Playing". It
+/// <see cref="Opens"/> its game through <see cref="TournamentView.Open(int)"/> while a lane holds the game or once it has a result.
+/// </summary>
+sealed record ResultRow(string Number, string Round, string White, string Black, string Result, bool Opens);
 
 /// <summary>
 /// The model a tournament tab's panels read, as <see cref="GameViewer"/> is the model a game's panels read: the game each tile
@@ -22,7 +25,7 @@ sealed class TournamentView : IDisposable
 
     readonly Action<Action<TimeSpan>> _nextFrame;
     ImmutableArray<TournamentGame> _lastGames = [];
-    (LiveGame Live, GameViewer Viewer)? _opened;
+    (GameSlot Slot, GameViewer Viewer, ChessGame? Replay)? _opened;
 
     /// <param name="nextFrame">Runs its argument on the window's next frame. The viewer of the game open at full size reads thinking through it.</param>
     public TournamentView(TournamentRun run, Action<Action<TimeSpan>> nextFrame)
@@ -49,7 +52,8 @@ sealed class TournamentView : IDisposable
 
     /// <summary>
     /// The viewer of the game open at full size, which reads its engines' thinking, or null while the grid shows. It keeps showing
-    /// its game after the game ends, while its lane plays the next one, until <see cref="ShowAll"/>.
+    /// its game after the game ends, while its lane plays the next one, until <see cref="ShowAll"/>. A game opened from its row
+    /// once its lane moved on is a replay between two people, which the view owns.
     /// </summary>
     public GameViewer? Opened => _opened?.Viewer;
 
@@ -66,7 +70,7 @@ sealed class TournamentView : IDisposable
     public string Status { get; private set; } = "";
 
     /// <summary>The game open at full size by its number and round, such as "Game 7 · Round 2", or null while the grid shows.</summary>
-    public string? OpenedHeading => _opened is (var live, _) ? Heading(live.Slot) : null;
+    public string? OpenedHeading => _opened is (var slot, _, _) ? Heading(slot) : null;
 
     /// <summary>
     /// What the window says about the latest engine that failed while crash recovery let the tournament go on, such as "Komodo quit
@@ -82,13 +86,23 @@ sealed class TournamentView : IDisposable
     public static string Heading(GameSlot slot) => $"Game {slot.Number} · Round {slot.Round}";
 
     /// <summary>Opens <paramref name="live"/> at full size, in a viewer of its own that reads its engines' thinking.</summary>
-    public void Open(LiveGame live)
+    public void Open(LiveGame live) => Show(live.Slot, new GameViewer(live.Game, live.Seats, _nextFrame), replay: null);
+
+    /// <summary>
+    /// Opens game <paramref name="number"/> at full size from its row in the results: the game a lane holds, as its tile would, or
+    /// else a replay of it between two people, as the run kept it, which starts no engine.
+    /// </summary>
+    /// <exception cref="InvalidOperationException">No lane holds the game and it has no result.</exception>
+    public void Open(int number)
     {
-        Close();
-        var viewer = new GameViewer(live.Game, live.Seats, _nextFrame);
-        viewer.Changed += Publish;
-        _opened = (live, viewer);
-        Publish();
+        if (LaneOf(number) is { } live)
+        {
+            Open(live);
+            return;
+        }
+
+        var replay = Run.Replay(number);
+        Show(Run.Games[number - 1].Slot, new GameViewer(replay, new EngineSeats(replay), _nextFrame), replay);
     }
 
     /// <summary>Closes the game open at full size and stops its viewer, so the grid shows again. Does nothing while the grid shows.</summary>
@@ -107,18 +121,34 @@ sealed class TournamentView : IDisposable
         Close();
     }
 
+    void Show(GameSlot slot, GameViewer viewer, ChessGame? replay)
+    {
+        Close();
+        viewer.Changed += Publish;
+        _opened = (slot, viewer, replay);
+        Publish();
+    }
+
     bool Close()
     {
-        if (_opened is not (_, var viewer))
+        if (_opened is not (_, var viewer, var replay))
         {
             return false;
         }
 
         viewer.Changed -= Publish;
         viewer.Dispose();
+        if (replay is not null)
+        {
+            replay.Dispose();
+            _ = viewer.Seats.DisposeAsync();
+        }
+
         _opened = null;
         return true;
     }
+
+    LiveGame? LaneOf(int number) => Run.Lanes.FirstOrDefault(lane => lane?.Slot.Number == number);
 
     void Publish() => Changed?.Invoke();
 
@@ -219,7 +249,8 @@ sealed class TournamentView : IDisposable
             { Winner: PlayerColor.White } => "1-0",
             { Winner: PlayerColor.Black } => "0-1",
             _ => "½-½",
-        });
+        },
+        LaneOf(game.Slot.Number) is not null || game.Pgn is not null);
 
     static string Count(int games) => games == 1 ? "1 game" : $"{games} games";
 
