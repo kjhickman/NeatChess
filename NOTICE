@@ -51,8 +51,8 @@ Icons
 The menu, button, and navigation icons come from Lucide (https://lucide.dev).
 src/NeatChess/Icons.cs holds the path data of square-pen, ellipsis,
 chevrons-left, chevron-left, chevron-right, chevrons-right, handshake,
-history, and triangle-alert. Lucide is under the ISC license, reproduced
-below.
+history, triangle-alert, and palette. Lucide is under the ISC license,
+reproduced below.
 
 ISC License
 

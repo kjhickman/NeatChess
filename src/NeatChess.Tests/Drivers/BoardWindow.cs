@@ -15,7 +15,8 @@ namespace NeatChess.Tests;
 /// Drives one <see cref="ChessWindow"/> the way a user does. It owns the window, its time, and its board: opening, the pointer on
 /// the board's squares, the keys, the clipboard, waiting for engines, and the dialogs it opens. Each other surface is a driver of
 /// its own, reached through a property: <see cref="Sidebar"/>, <see cref="Moves"/>, <see cref="Menu"/>, <see cref="Palette"/>,
-/// <see cref="Strip"/>, and <see cref="Tournament"/>. A feature with a new surface adds a driver and one property here.
+/// <see cref="Strip"/>, <see cref="Tournament"/>, and <see cref="Look"/>. A feature with a new surface adds a driver and one
+/// property here.
 /// </summary>
 sealed class BoardWindow : IDisposable
 {
@@ -39,6 +40,7 @@ sealed class BoardWindow : IDisposable
         Palette = new PaletteDriver(_ui);
         Strip = new StripDriver(_ui, window.Tabs);
         Tournament = new TournamentDriver(_ui);
+        Look = new LookDriver(_ui);
     }
 
     public SidebarDriver Sidebar { get; }
@@ -52,6 +54,8 @@ sealed class BoardWindow : IDisposable
     public StripDriver Strip { get; }
 
     public TournamentDriver Tournament { get; }
+
+    public LookDriver Look { get; }
 
     /// <summary>The game tab the lookups that read a game read: the active tab when it is a game's, or else the first game tab in the strip.</summary>
     public GameTab GameTab => _window.Tabs.Active as GameTab

@@ -52,15 +52,23 @@ sealed class Frame
             Marshal.Copy(buffer.Address + y * buffer.RowBytes, row, 0, row.Length);
             for (var x = 0; x < width; x++)
             {
-                var p = x * 4;
-                pixels[y * width + x] = rgba
-                    ? new Rgb(row[p], row[p + 1], row[p + 2])
-                    : new Rgb(row[p + 2], row[p + 1], row[p]);
+                pixels[y * width + x] = Decode(row.AsSpan(x * 4), rgba);
             }
         }
 
         return new Frame(pixels, width, boardPixels, flipped);
     }
+
+    /// <summary>The color of one pixel of <paramref name="bitmap"/>.</summary>
+    public static Rgb Pixel(WriteableBitmap bitmap, PixelPoint pixel)
+    {
+        using var buffer = bitmap.Lock();
+        var bytes = new byte[4];
+        Marshal.Copy(buffer.Address + pixel.Y * buffer.RowBytes + pixel.X * 4, bytes, 0, bytes.Length);
+        return Decode(bytes, buffer.Format == PixelFormat.Rgba8888);
+    }
+
+    static Rgb Decode(ReadOnlySpan<byte> p, bool rgba) => rgba ? new Rgb(p[0], p[1], p[2]) : new Rgb(p[2], p[1], p[0]);
 
     public Rgb At(string square, double dx = 0, double dy = 0)
     {

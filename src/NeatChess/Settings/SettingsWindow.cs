@@ -6,8 +6,9 @@ using Avalonia.Media;
 
 /// <summary>
 /// The Settings dialog, a <see cref="PagedDialog{TPage}"/> over a <see cref="SettingsEditor"/>. Its General page holds the file
-/// finished games are appended to, with Browse… and Clear, and its Engines page is the <see cref="EnginesPage"/>. Each change applies
-/// at once, so its footer holds only Done. Done, Escape, and the close button close it.
+/// finished games are appended to, with Browse… and Clear, its Appearance page is the <see cref="AppearancePage"/>, and its Engines
+/// page is the <see cref="EnginesPage"/>. Each change applies at once, so its footer holds only Done. Done, Escape, and the close
+/// button close it.
 /// </summary>
 sealed class SettingsWindow : Window
 {
@@ -29,6 +30,7 @@ sealed class SettingsWindow : Window
         var dialog = new PagedDialog<SettingsPage>(
             [
                 new(SettingsPage.General, SettingsEditor.GeneralTitle, global::Icon.SlidersHorizontal, General(settings, files)),
+                new(SettingsPage.Appearance, SettingsEditor.AppearanceTitle, global::Icon.Palette, new AppearancePage(settings)),
                 new(SettingsPage.Engines, SettingsEditor.EnginesTitle, global::Icon.Cpu, new EnginesPage(settings.Engines, files), Scrolls: false),
             ],
             done,

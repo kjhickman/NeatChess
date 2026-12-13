@@ -272,6 +272,24 @@ public class RenderAllocationTests
     }
 
     [Test]
+    public async Task Render_ThemeSwatch_AllocatesNothing()
+    {
+        var swatch = new ThemeSwatch(Themes.Find("catppuccin"));
+        var window = new Window { Width = 200, Height = 100, Content = swatch };
+        window.Show();
+        BoardWindow.RunFrame();
+
+        var allocated = BytesAllocatedAfterFirstRender(swatch);
+        window.Close();
+
+        using (Assert.Multiple())
+        {
+            await Assert.That(swatch.Bounds.Width).IsGreaterThan(0);
+            await Assert.That(allocated).IsEqualTo(0);
+        }
+    }
+
+    [Test]
     public async Task Render_EvaluationGraphAfterThemeSwap_AllocatesNothing()
     {
         using var folder = new TestFolder();

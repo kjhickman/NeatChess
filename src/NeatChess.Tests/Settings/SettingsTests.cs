@@ -16,7 +16,7 @@ public class SettingsTests
 
         using (Assert.Multiple())
         {
-            await Assert.That(settings.Pages).IsEquivalentTo(["General", "Engines"], CollectionOrdering.Matching);
+            await Assert.That(settings.Pages).IsEquivalentTo(["General", "Appearance", "Engines"], CollectionOrdering.Matching);
             await Assert.That(settings.Page).IsEqualTo("General");
             await Assert.That(settings.Shows(SettingsEditor.FinishedGamesName)).IsTrue();
             await Assert.That(settings.FinishedGames).IsEqualTo("");

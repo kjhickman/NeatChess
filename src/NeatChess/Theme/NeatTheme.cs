@@ -50,6 +50,8 @@ static class NeatTheme
     public const string Translucent = "translucent";
     public const string Tinted = "tinted";
     public const string Segmented = "segmented";
+    public const string Segment = "segment";
+    public const string ThemeTile = "theme-tile";
     public const string Tool = "tool";
     public const string Nav = "nav";
     public const string Primary = "primary";
@@ -107,6 +109,13 @@ static class NeatTheme
     const string OnProblemBrush = "NeatOnProblem";
     const string LookKey = "NeatLook";
 
+    static readonly (string Background, string Border)[] FloatingSurfaces =
+    [
+        ("MenuFlyoutPresenterBackground", "MenuFlyoutPresenterBorderBrush"),
+        ("ComboBoxDropDownBackground", "ComboBoxDropDownBorderBrush"),
+        ("ToolTipBackground", "ToolTipBorderBrush"),
+    ];
+
     /// <summary>Adds the class styles and the resources no theme changes, such as the corner radii. Fluent2 is already installed.</summary>
     public static void Install(Application app)
     {
@@ -119,14 +128,15 @@ static class NeatTheme
 
     /// <summary>
     /// The theme dictionary for one variant of <paramref name="theme"/>: every <c>Neat*</c> brush the class styles read, the
-    /// translucent chrome, which is opaque unless the theme is native, and the problem's tint, ring, and the ink legible on it.
+    /// translucent chrome, which is opaque unless the theme is native, and the problem's tint, ring, and the ink legible on it. A
+    /// painted theme also paints the menus, dropdowns, and tooltips Fluent2 floats, which its palettes can't reach.
     /// </summary>
     public static ResourceDictionary Resources(Theme theme, ThemeVariant variant)
     {
         var palette = theme.For(variant);
         var chrome = palette.Chrome;
         var translucentChrome = theme.Native ? Color.FromArgb(variant == ThemeVariant.Dark ? (byte)140 : (byte)150, chrome.R, chrome.G, chrome.B) : chrome;
-        return new()
+        var resources = new ResourceDictionary
         {
             [ChromeBrush] = new ImmutableSolidColorBrush(chrome),
             [TranslucentChromeBrush] = new ImmutableSolidColorBrush(translucentChrome),
@@ -143,6 +153,16 @@ static class NeatTheme
             [ProblemRing] = new ImmutableSolidColorBrush(palette.Problem, 0.4),
             [OnProblemBrush] = new ImmutableSolidColorBrush(palette.InkOn(palette.Problem)),
         };
+        if (!theme.Native)
+        {
+            foreach (var (background, border) in FloatingSurfaces)
+            {
+                resources[background] = new ImmutableSolidColorBrush(palette.Popover);
+                resources[border] = new ImmutableSolidColorBrush(palette.Hairline);
+            }
+        }
+
+        return resources;
     }
 
     /// <summary>
@@ -533,6 +553,26 @@ static class NeatTheme
             (ContentPresenter.ForegroundProperty, Dynamic(PrimaryText))),
         Style(x => x.OfType<ToggleButton>().Class(PageLink).Class(":checked"), (TemplatedControl.FontWeightProperty, FontWeight.SemiBold)),
         Style(
+            x => x.OfType<ToggleButton>().Class(Segment),
+            [
+                .. Quiet,
+                (Layoutable.HeightProperty, 30.0),
+                (TemplatedControl.CornerRadiusProperty, new CornerRadius(15)),
+                (TemplatedControl.PaddingProperty, new Thickness(16, 0)),
+                (TemplatedControl.FontSizeProperty, 13.0),
+                (TemplatedControl.FontWeightProperty, FontWeight.Medium),
+                (TemplatedControl.ForegroundProperty, Dynamic(SecondaryText)),
+            ]),
+        Style(
+            x => x.OfType<ToggleButton>().Class(Segment).Class(":pointerover").Template().OfType<ContentPresenter>().Name("PART_ContentPresenter"),
+            (ContentPresenter.BackgroundProperty, Dynamic(HairlineBrush)),
+            (ContentPresenter.ForegroundProperty, Dynamic(PrimaryText))),
+        Style(
+            x => x.OfType<ToggleButton>().Class(Segment).Class(":checked").Template().OfType<ContentPresenter>().Name("PART_ContentPresenter"),
+            (ContentPresenter.BackgroundProperty, Dynamic(AccentBrush)),
+            (ContentPresenter.ForegroundProperty, Dynamic(OnAccentBrush))),
+        Style(x => x.OfType<ToggleButton>().Class(Segment).Class(":checked"), (TemplatedControl.FontWeightProperty, FontWeight.SemiBold)),
+        Style(
             x => x.OfType<Button>().Class(TabClose),
             [
                 .. Quiet,
@@ -661,6 +701,33 @@ static class NeatTheme
     [
         Style(x => x.OfType<Board>(), (Board.LookProperty, Dynamic(LookKey))),
         Style(x => x.OfType<EvaluationGraph>(), (EvaluationGraph.LookProperty, Dynamic(LookKey))),
+        Style(x => x.OfType<ThemeSwatch>(), (ThemeSwatch.LookProperty, Dynamic(LookKey))),
+        Style(
+            x => x.OfType<ToggleButton>().Class(ThemeTile),
+            (TemplatedControl.BackgroundProperty, Dynamic(CardBrush)),
+            (TemplatedControl.BorderBrushProperty, Dynamic(HairlineBrush)),
+            (TemplatedControl.BorderThicknessProperty, new Thickness(1)),
+            (TemplatedControl.CornerRadiusProperty, new CornerRadius(12)),
+            (TemplatedControl.PaddingProperty, new Thickness(6, 6, 6, 8)),
+            (TemplatedControl.FontSizeProperty, 12.5),
+            (TemplatedControl.FontWeightProperty, FontWeight.Medium),
+            (Layoutable.MarginProperty, new Thickness(4)),
+            (Layoutable.HorizontalAlignmentProperty, HorizontalAlignment.Stretch),
+            (ContentControl.HorizontalContentAlignmentProperty, HorizontalAlignment.Stretch)),
+        Style(
+            x => Selectors.Or(
+                x.OfType<ToggleButton>().Class(ThemeTile).Class(":pointerover").Template().OfType<ContentPresenter>().Name("PART_ContentPresenter"),
+                x.OfType<ToggleButton>().Class(ThemeTile).Class(":pressed").Template().OfType<ContentPresenter>().Name("PART_ContentPresenter")),
+            (ContentPresenter.BackgroundProperty, Dynamic(CardBrush)),
+            (ContentPresenter.BorderBrushProperty, Dynamic(AccentRing)),
+            (ContentPresenter.ForegroundProperty, Dynamic(PrimaryText))),
+        Style(
+            x => x.OfType<ToggleButton>().Class(ThemeTile).Class(":checked").Template().OfType<ContentPresenter>().Name("PART_ContentPresenter"),
+            (ContentPresenter.BackgroundProperty, Dynamic(CardBrush)),
+            (ContentPresenter.BorderBrushProperty, Dynamic(AccentBrush)),
+            (ContentPresenter.BorderThicknessProperty, new Thickness(2)),
+            (ContentPresenter.ForegroundProperty, Dynamic(PrimaryText))),
+        Style(x => x.OfType<ToggleButton>().Class(ThemeTile).Class(":checked"), (TemplatedControl.FontWeightProperty, FontWeight.SemiBold)),
         Style(x => x.OfType<Board>().Class(Thumbnail), (Board.CompactProperty, true)),
         Style(
             x => x.OfType<Button>().Class(Tile),
