@@ -55,8 +55,8 @@ sealed class GameTab : Tab
 }
 
 /// <summary>
-/// One game at full size, laid out in the window's two columns, each its own panel: the board with the result card over it, and
-/// the sidebar beside it. With no desk, the board shows the game and takes no input.
+/// One game at full size, laid out in the window's two columns, each its own panel: the board with the eval bar and the result
+/// card over it, and the sidebar beside it. With no desk, the board shows the game and takes no input.
 /// </summary>
 sealed class GamePane : Grid
 {
@@ -71,7 +71,7 @@ sealed class GamePane : Grid
         Board = new Board(viewer, desk);
         var stage = new Grid();
         var analyze = viewer.Analyst is null ? null : frame.Commands.Button(Commands.AnalyzeGame, "Analyze");
-        stage.Children.AddRange([Board, new ResultCard(viewer, analyze, frame.Commands.Button(next, nextLabel), Board)]);
+        stage.Children.AddRange([Board, new EvalBar(viewer, Board), new ResultCard(viewer, analyze, frame.Commands.Button(next, nextLabel), Board)]);
         var main = new Border { Classes = { NeatTheme.Panel }, Child = stage };
         var sidebar = new Sidebar(viewer, frame.Commands, heading);
 
