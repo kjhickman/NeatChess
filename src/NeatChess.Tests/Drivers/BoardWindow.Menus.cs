@@ -1,7 +1,5 @@
 using Avalonia;
-using Avalonia.Automation;
 using Avalonia.Controls;
-using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.VisualTree;
 
@@ -22,40 +20,34 @@ sealed partial class BoardWindow
             $"{menu.Header}: {string.Join(", ", menu.Menu!.Items.OfType<NativeMenuItem>().Where(item => item is not NativeMenuItemSeparator).Select(item => item.Header))}"),
     ];
 
-    public void TogglePalette() => Type(Key.K, Hotkeys.CommandModifiers);
+    public void TogglePalette() => Type(Key.K, Ui.Hotkeys.CommandModifiers);
 
-    public bool PaletteOpen => Labelled<TextBox>("Search Commands").IsEffectivelyVisible;
+    public bool PaletteOpen => _ui.Labelled<TextBox>("Search Commands").IsEffectivelyVisible;
 
-    public bool SearchFocused => _window.FocusManager?.GetFocusedElement() == Labelled<TextBox>("Search Commands");
+    public bool SearchFocused => _window.FocusManager?.GetFocusedElement() == _ui.Labelled<TextBox>("Search Commands");
 
-    public string? SearchText => Labelled<TextBox>("Search Commands").Text;
+    public string? SearchText => _ui.Labelled<TextBox>("Search Commands").Text;
 
-    public string[] PaletteRows => [.. PaletteRowControls.Select(row => AutomationProperties.GetName(row) ?? "")];
+    public string[] PaletteRows => [.. PaletteRowControls.Select(Ui.LabelOf)];
 
     public string[] PaletteKeys(string title) =>
-        [.. PaletteRow(title).GetVisualDescendants().OfType<Control>().Single(control => control.Name == "Keybind")
-            .GetVisualDescendants().OfType<TextBlock>().Where(cap => cap.IsEffectivelyVisible).Select(cap => cap.Text ?? "")];
+        [.. _ui.Within(_ui.Within(PaletteRow(title)).Named<Control>("Keybind")).All<TextBlock>().Where(cap => cap.IsEffectivelyVisible).Select(cap => cap.Text ?? "")];
 
     public bool PaletteShowsOn(string title) =>
-        PaletteRow(title).GetVisualDescendants().OfType<Control>().Single(control => control.Name == "On").IsEffectivelyVisible;
+        _ui.Within(PaletteRow(title)).Named<Control>("On").IsEffectivelyVisible;
 
-    public void ClickPaletteRow(string title) => ClickAt(PaletteRow(title));
+    public void ClickPaletteRow(string title) => _ui.Click(PaletteRow(title));
 
-    public void ClickBesidePalette()
-    {
-        var corner = new Point(20, _window.ClientSize.Height - 20);
-        Settle(() => _window.MouseDown(corner, MouseButton.Left));
-        Settle(() => _window.MouseUp(corner, MouseButton.Left));
-    }
+    public void ClickBesidePalette() => _ui.Click(new Point(20, _window.ClientSize.Height - 20));
 
     /// <summary>Clicks the title bar's button named <paramref name="name"/>, such as "Menu".</summary>
-    public void ClickTitleBar(string name) => ClickAt(TitleBarButton(name));
+    public void ClickTitleBar(string name) => _ui.Click(TitleBarButton(name));
 
     /// <summary>Gives the keyboard focus to the title bar's button named <paramref name="name"/>, such as "Settings…".</summary>
-    public void FocusTitleBar(string name) => Settle(() => TitleBarButton(name).Focus(NavigationMethod.Tab));
+    public void FocusTitleBar(string name) => Ui.Settle(() => TitleBarButton(name).Focus(NavigationMethod.Tab));
 
     /// <summary>Where the title bar's button named <paramref name="name"/>, such as "New", lies in the window.</summary>
-    public Rect TitleBarBounds(string name) => InWindow(TitleBarButton(name));
+    public Rect TitleBarBounds(string name) => _ui.Bounds(TitleBarButton(name));
 
     public double WindowWidth => _window.ClientSize.Width;
 
@@ -70,10 +62,10 @@ sealed partial class BoardWindow
     public void ChooseNew(string item)
     {
         ClickTitleBar("New");
-        ClickAt(NewItem(item));
+        _ui.Click(NewItem(item));
     }
 
-    public void Choose(string item) => ClickAt(OpenMenu(item));
+    public void Choose(string item) => _ui.Click(OpenMenu(item));
 
     public bool CanChoose(string item)
     {
@@ -91,24 +83,21 @@ sealed partial class BoardWindow
         return shown;
     }
 
-    public void ClickButton(string name) => ClickAt(OutsideTheTitleBar(name));
+    public void ClickButton(string name) => _ui.Click(OutsideTheTitleBar(name));
 
     public bool IsButtonEnabled(string name) => OutsideTheTitleBar(name).IsEffectivelyEnabled;
 
     /// <summary>Whether the window shows a button named <paramref name="name"/> anywhere.</summary>
-    public bool ShowsButton(string name) =>
-        _window.GetVisualDescendants().OfType<Button>().Any(button => button.IsEffectivelyVisible && AutomationProperties.GetName(button) == name);
+    public bool ShowsButton(string name) => _ui.Shows<Button>(name);
 
-    Button TitleBarButton(string name) =>
-        Named<Control>("TitleBar").GetVisualDescendants().OfType<Button>()
-            .Single(button => button.IsEffectivelyVisible && AutomationProperties.GetName(button) == name);
+    Button TitleBarButton(string name) => _ui.Within(_ui.Named<Control>("TitleBar")).Showing<Button>(name);
 
     Button OutsideTheTitleBar(string name)
     {
-        var bar = Named<Control>("TitleBar");
-        return _window.GetVisualDescendants().OfType<Button>()
+        var bar = _ui.Named<Control>("TitleBar");
+        return _ui.All<Button>()
             .Single(button => button.IsEffectivelyVisible
-                && AutomationProperties.GetName(button) == name
+                && Ui.LabelOf(button) == name
                 && !button.GetVisualAncestors().Contains(bar));
     }
 
@@ -125,13 +114,13 @@ sealed partial class BoardWindow
     MenuItem OpenMenu(string item)
     {
         ClickTitleBar("Menu");
-        ClickAt(Submenu(item));
+        _ui.Click(Submenu(item));
         return MenuItem(item);
     }
 
-    IEnumerable<Control> PaletteRowControls => Labelled<ListBox>("Commands") is { IsEffectivelyVisible: true } list
+    IEnumerable<Control> PaletteRowControls => _ui.Labelled<ListBox>("Commands") is { IsEffectivelyVisible: true } list
         ? list.GetRealizedContainers().OrderBy(list.IndexFromContainer)
         : [];
 
-    Control PaletteRow(string title) => PaletteRowControls.Single(row => AutomationProperties.GetName(row) == title);
+    Control PaletteRow(string title) => PaletteRowControls.Single(row => Ui.LabelOf(row) == title);
 }

@@ -1,22 +1,20 @@
 using Avalonia;
-using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Input;
-using Avalonia.VisualTree;
 
 namespace NeatChess.Tests;
 
 sealed partial class BoardWindow
 {
     /// <summary>The line under the tournament's name in the active tab's standings panel, such as "Round robin · 0 of 6 games · 4 running".</summary>
-    public string? TournamentStatus => Named<TextBlock>("TournamentStatus").Text;
+    public string? TournamentStatus => _ui.Named<TextBlock>("TournamentStatus").Text;
 
     /// <summary>The number and round the sidebar names beside the way back to all games, such as "Game 2 · Round 1".</summary>
-    public string? OpenedGame => Named<TextBlock>("OpenedGame").Text;
+    public string? OpenedGame => _ui.Named<TextBlock>("OpenedGame").Text;
 
     public NewTournamentDialog NewTournament()
     {
-        Type(Key.T, Hotkeys.CommandModifiers);
+        Type(Key.T, Ui.Hotkeys.CommandModifiers);
         return NewTournamentDialog.Of(this);
     }
 
@@ -25,28 +23,28 @@ sealed partial class BoardWindow
 
     /// <summary>Each line of the active tab's standings panel, best first, as it reads.</summary>
     public StandingRow[] Standings =>
-        [.. Lines("Standing ").Select(line => new StandingRow(Shown(line, "Rank"), Shown(line, "Engine"), Shown(line, "Points"), Shown(line, "Detail")))];
+        [.. Lines("Standing ").Select(line => new StandingRow(line.Text("Rank"), line.Text("Engine"), line.Text("Points"), line.Text("Detail")))];
 
     /// <summary>Each line of the active tab's results list, in game order, as its number, round, White, Black, and result.</summary>
     public string[] ResultRows =>
-        [.. Lines("Game ").Select(line => string.Join(' ', ((string[])["Number", "Round", "White", "Black", "Result"]).Select(cell => Shown(line, cell))))];
+        [.. Lines("Game ").Select(line => string.Join(' ', ((string[])["Number", "Round", "White", "Black", "Result"]).Select(line.Text)))];
 
     /// <summary>The accessible name of each tile in the active tab's grid of games, in lane order, such as "Game 3".</summary>
-    public string[] Tiles => [.. TileControls.Select(tile => AutomationProperties.GetName(tile) ?? "")];
+    public string[] Tiles => [.. TileControls.Select(Ui.LabelOf)];
 
     /// <summary>The tiles of <see cref="Tiles"/> that lie wholly inside the window, so a user sees them without scrolling.</summary>
     public string[] TilesInView =>
     [
         .. TileControls
-            .Where(tile => tile.TranslatePoint(default, _window) is { } origin && new Rect(_window.ClientSize).Contains(new Rect(origin, tile.Bounds.Size)))
-            .Select(tile => AutomationProperties.GetName(tile) ?? ""),
+            .Where(tile => new Rect(_window.ClientSize).Contains(_ui.Bounds(tile)))
+            .Select(Ui.LabelOf),
     ];
 
     /// <summary>The board of the tile named <paramref name="tile"/>, such as "Game 3".</summary>
-    public Board TileBoard(string tile) => Labelled<GameTile>(tile).GetVisualDescendants().OfType<Board>().Single();
+    public Board TileBoard(string tile) => _ui.Within(_ui.Labelled<GameTile>(tile)).All<Board>().Single();
 
     /// <summary>Clicks the tile named <paramref name="tile"/>, such as "Game 3", which opens its game at full size.</summary>
-    public void OpenTile(string tile) => ClickAt(Labelled<GameTile>(tile));
+    public void OpenTile(string tile) => _ui.Click(_ui.Labelled<GameTile>(tile));
 
     /// <summary>
     /// Waits until <paramref name="tab"/>'s tournament has ended and every engine it started has quit, then lets the window show
@@ -77,8 +75,8 @@ sealed partial class BoardWindow
         }
     }
 
-    IEnumerable<GameTile> TileControls => _window.GetVisualDescendants().OfType<GameTile>();
+    IEnumerable<GameTile> TileControls => _ui.All<GameTile>();
 
-    IEnumerable<Grid> Lines(string prefix) =>
-        _window.GetVisualDescendants().OfType<Grid>().Where(line => line.Name?.StartsWith(prefix, StringComparison.Ordinal) == true);
+    IEnumerable<Ui> Lines(string prefix) =>
+        _ui.All<Grid>().Where(line => line.Name?.StartsWith(prefix, StringComparison.Ordinal) == true).Select(_ui.Within);
 }
