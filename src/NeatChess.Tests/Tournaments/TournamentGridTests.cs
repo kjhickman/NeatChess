@@ -82,7 +82,7 @@ public class TournamentGridTests
         await board.SetClipboard("8/8/8/8/8/8/1k6/3QK3 w - - 0 1");
 
         board.OpenTile("Game 2");
-        var opened = (board.OpenedGame, board.ToMove, board.PlayerName("White"), board.PlayerName("Black"), board.Tiles.Length);
+        var opened = (board.OpenedGame, board.Sidebar.ToMove, board.Sidebar.PlayerName("White"), board.Sidebar.PlayerName("Black"), board.Tiles.Length);
         var (rows, back, focused) = (board.MoveRows, board.IsButtonEnabled("Back to all games"), tab.Focus?.Game);
         board.Flip();
         var flipped = tab.Focus?.Bottom;

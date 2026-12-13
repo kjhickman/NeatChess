@@ -76,7 +76,7 @@ public class ResultTests
 
         using (Assert.Multiple())
         {
-            await Assert.That(board.ToMove).IsEqualTo("White");
+            await Assert.That(board.Sidebar.ToMove).IsEqualTo("White");
             await Assert.That(board.ResultHeadline).IsNull();
             await Assert.That(board.MoveRows.Length).IsEqualTo(0);
         }
@@ -133,7 +133,7 @@ public class ResultTests
         using (Assert.Multiple())
         {
             await Assert.That(board.ResultCard).IsNull();
-            await Assert.That(board.ToMove).IsEqualTo("White");
+            await Assert.That(board.Sidebar.ToMove).IsEqualTo("White");
             await Assert.That(board.MoveRows.Length).IsEqualTo(1);
         }
     }

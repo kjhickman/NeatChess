@@ -60,7 +60,7 @@ public class EndingTests
 
         using (Assert.Multiple())
         {
-            await Assert.That(board.ReviewBarVisible).IsFalse();
+            await Assert.That(board.Sidebar.ReviewBarVisible).IsFalse();
             await Assert.That(board.HighlightedPly).IsEqualTo(3);
             await Assert.That(board.ResultCard).IsEqualTo(("1-0", "Resigned", "White wins"));
         }
@@ -71,9 +71,9 @@ public class EndingTests
     {
         using var board = BoardWindow.Open();
         board.Play(KnightsDance[..7]);
-        var early = board.ClaimCardVisible;
+        var early = board.Sidebar.ClaimCardVisible;
         board.Play(KnightsDance[7..]);
-        var available = board.ClaimCardVisible;
+        var available = board.Sidebar.ClaimCardVisible;
 
         board.ClickButton("Claim");
 
@@ -82,7 +82,7 @@ public class EndingTests
             await Assert.That(early).IsFalse();
             await Assert.That(available).IsTrue();
             await Assert.That(board.ResultCard).IsEqualTo(("½-½", "Draw", "Threefold repetition"));
-            await Assert.That(board.ClaimCardVisible).IsFalse();
+            await Assert.That(board.Sidebar.ClaimCardVisible).IsFalse();
         }
     }
 
@@ -131,7 +131,7 @@ public class EndingTests
         using (Assert.Multiple())
         {
             await Assert.That(board.MoveRows).IsEquivalentTo(["1. e4 e5", "2. Nf3"], CollectionOrdering.Matching);
-            await Assert.That(board.ToMove).IsEqualTo("Black");
+            await Assert.That(board.Sidebar.ToMove).IsEqualTo("Black");
         }
     }
 
@@ -143,14 +143,14 @@ public class EndingTests
         board.Choose("Claim Draw");
 
         board.Choose("Take Back");
-        var (toMove, claimable) = (board.ToMove, board.CanChoose("Claim Draw"));
+        var (toMove, claimable) = (board.Sidebar.ToMove, board.CanChoose("Claim Draw"));
         board.Choose("Take Back");
 
         using (Assert.Multiple())
         {
             await Assert.That(toMove).IsEqualTo("White");
             await Assert.That(claimable).IsTrue();
-            await Assert.That(board.ToMove).IsEqualTo("Black");
+            await Assert.That(board.Sidebar.ToMove).IsEqualTo("Black");
             await Assert.That(board.MoveRows[^1]).IsEqualTo("4. Ng1");
             await Assert.That(board.CanChoose("Claim Draw")).IsFalse();
         }
@@ -198,7 +198,7 @@ public class EndingTests
             await Assert.That(resigned.Focus.Ending).IsEqualTo("Black resigned, White wins");
             await Assert.That(resigned.Focus.Bottom).IsEqualTo(PlayerColor.Black);
             await Assert.That(board.Flipped).IsFalse();
-            await Assert.That(board.ToMove).IsEqualTo("White");
+            await Assert.That(board.Sidebar.ToMove).IsEqualTo("White");
             await Assert.That(board.CanChoose("Resign")).IsTrue();
             await Assert.That(board.CanChoose("Take Back")).IsFalse();
             await Assert.That(frame.Piece("a1")).IsEquivalentTo(start.Piece("a1"), CollectionOrdering.Matching);

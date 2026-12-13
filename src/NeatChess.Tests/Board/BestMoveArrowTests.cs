@@ -80,8 +80,8 @@ public class BestMoveArrowTests
 
         using (Assert.Multiple())
         {
-            await Assert.That(board.ToMove).IsEqualTo("White");
-            await Assert.That(board.Thinking("Black")?.Line).StartsWith("2. ");
+            await Assert.That(board.Sidebar.ToMove).IsEqualTo("White");
+            await Assert.That(board.Sidebar.Thinking("Black")?.Line).StartsWith("2. ");
             await Assert.That(board.Viewer.BestMove(PlayerColor.Black)).IsNull();
             await Assert.That(BrightnessInsideTheArrowHead(board, expected)).IsEqualTo(bare);
         }
@@ -206,7 +206,7 @@ public class BestMoveArrowTests
         var shown = BrightnessInsideTheArrowHead(board, best);
 
         board.Type(Key.Home);
-        var reviewing = (board.ReviewBarVisible, board.Viewer.BestMove(PlayerColor.Black));
+        var reviewing = (board.Sidebar.ReviewBarVisible, board.Viewer.BestMove(PlayerColor.Black));
         var bare = BrightnessInsideTheArrowHead(board, best);
         board.Type(Key.End);
 
@@ -247,7 +247,7 @@ public class BestMoveArrowTests
         board.Play("e2e4");
         await board.Thought("Black", depth: 1);
         board.Capture();
-        var (renders, shallow) = (board.Board.Renders, board.Thinking("Black")?.Depth);
+        var (renders, shallow) = (board.Board.Renders, board.Sidebar.Thinking("Black")?.Depth);
 
         File.WriteAllText(hold, "");
         await board.Thought("Black", depth: 3);
@@ -256,7 +256,7 @@ public class BestMoveArrowTests
         using (Assert.Multiple())
         {
             await Assert.That(shallow).IsEqualTo("Depth 1");
-            await Assert.That(board.Thinking("Black")?.Depth).IsEqualTo("Depth 3");
+            await Assert.That(board.Sidebar.Thinking("Black")?.Depth).IsEqualTo("Depth 3");
             await Assert.That(board.Board.Renders).IsEqualTo(renders);
         }
     }

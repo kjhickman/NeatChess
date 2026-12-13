@@ -12,7 +12,7 @@ public class NewGameTests
     {
         using var board = BoardWindow.Open();
 
-        await Assert.That(board.ToMove).IsEqualTo("White");
+        await Assert.That(board.Sidebar.ToMove).IsEqualTo("White");
     }
 
     [Test]

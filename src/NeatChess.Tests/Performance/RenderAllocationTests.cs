@@ -250,12 +250,12 @@ public class RenderAllocationTests
         }
 
         board.ClickMove(2);
-        var allocated = BytesAllocatedAfterFirstRender(board.Graph);
+        var allocated = BytesAllocatedAfterFirstRender(board.Sidebar.Graph);
 
         using (Assert.Multiple())
         {
-            await Assert.That(board.GraphPlies.Length).IsEqualTo(3);
-            await Assert.That(board.ReviewBarVisible).IsTrue();
+            await Assert.That(board.Sidebar.GraphPlies.Length).IsEqualTo(3);
+            await Assert.That(board.Sidebar.ReviewBarVisible).IsTrue();
             await Assert.That(allocated).IsEqualTo(0);
         }
     }

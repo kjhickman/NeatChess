@@ -32,7 +32,7 @@ public class GameTabTests
             await Assert.That(board.TabHeaders).IsEquivalentTo([Game, Game], CollectionOrdering.Matching);
             await Assert.That(board.GameTab).IsNotSameReferenceAs(first);
             await Assert.That(board.MoveRows).IsEmpty();
-            await Assert.That(board.ToMove).IsEqualTo("White");
+            await Assert.That(board.Sidebar.ToMove).IsEqualTo("White");
             await Assert.That(first.Focus.Game.PlyCount).IsEqualTo(1);
         }
     }
@@ -57,7 +57,7 @@ public class GameTabTests
             await Assert.That(board.TabHeaders).IsEquivalentTo([Game, "White vs Fake", "White vs Fake"], CollectionOrdering.Matching);
             await Assert.That(board.GameTab).IsNotSameReferenceAs(finished);
             await Assert.That(board.ResultCard).IsNull();
-            await Assert.That(board.ToMove).IsEqualTo("White");
+            await Assert.That(board.Sidebar.ToMove).IsEqualTo("White");
             await Assert.That(finished.Focus.Ending).IsEqualTo("White resigned, Black wins");
         }
     }

@@ -71,7 +71,7 @@ public class GameTests
 
         using (Assert.Multiple())
         {
-            await Assert.That(board.ToMove).IsEqualTo("Black");
+            await Assert.That(board.Sidebar.ToMove).IsEqualTo("Black");
             await Assert.That(castled.Piece("g1")).IsEquivalentTo(start.Piece("e1"), CollectionOrdering.Matching);
             await Assert.That(castled.Piece("f1")).IsEquivalentTo(start.Piece("h1"), CollectionOrdering.Matching);
         }

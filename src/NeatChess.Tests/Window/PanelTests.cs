@@ -50,7 +50,7 @@ public class PanelTests
 
         using (Assert.Multiple())
         {
-            await Assert.That(board.ToMove).IsEqualTo("Black");
+            await Assert.That(board.Sidebar.ToMove).IsEqualTo("Black");
             await Assert.That(frame.Piece("e7")).IsEquivalentTo(start.Piece("e7"), CollectionOrdering.Matching);
             await Assert.That(Corner(frame, "e7")).IsEqualTo(Corner(start, "e7"));
             await Assert.That(Corner(frame, "e2")).IsNotEqualTo(Corner(start, "e2"));
@@ -70,7 +70,7 @@ public class PanelTests
 
         using (Assert.Multiple())
         {
-            await Assert.That(board.ToMove).IsEqualTo("White");
+            await Assert.That(board.Sidebar.ToMove).IsEqualTo("White");
             await Assert.That(frame.Piece("e2")).IsEquivalentTo(start.Piece("e2"), CollectionOrdering.Matching);
             await Assert.That(board.CanChoose("Take Back")).IsFalse();
         }
@@ -119,7 +119,7 @@ public class PanelTests
 
         board.Undo();
 
-        await Assert.That(board.ToMove).IsEqualTo("Black");
+        await Assert.That(board.Sidebar.ToMove).IsEqualTo("Black");
     }
 
     [Test]
@@ -134,7 +134,7 @@ public class PanelTests
 
         board.Type(key);
 
-        await Assert.That(board.ToMove).IsEqualTo("White");
+        await Assert.That(board.Sidebar.ToMove).IsEqualTo("White");
     }
 
     [Test]
@@ -146,7 +146,7 @@ public class PanelTests
 
         using (Assert.Multiple())
         {
-            await Assert.That(board.ToMove).IsEqualTo("Black");
+            await Assert.That(board.Sidebar.ToMove).IsEqualTo("Black");
             await Assert.That(board.WindowTitle).IsEqualTo("NeatChess");
         }
     }

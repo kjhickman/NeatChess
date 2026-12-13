@@ -46,7 +46,7 @@ public class HomeTests
 
         board.ClickButton("New game");
         NewGameDialog.Of(board).Start();
-        var opened = (board.ShowsHome, board.TabHeaders, board.ActiveTab, board.ToMove);
+        var opened = (board.ShowsHome, board.TabHeaders, board.ActiveTab, board.Sidebar.ToMove);
         board.CloseTab();
 
         using (Assert.Multiple())
@@ -110,7 +110,7 @@ public class HomeTests
             await Assert.That(board.ShowsHome).IsFalse();
             await Assert.That(board.TabHeaders).IsEquivalentTo([Game], CollectionOrdering.Matching);
             await Assert.That(board.MoveRows).IsEquivalentTo(["1. e4 e5", "2. Nf3"], CollectionOrdering.Matching);
-            await Assert.That(board.ToMove).IsEqualTo("Black");
+            await Assert.That(board.Sidebar.ToMove).IsEqualTo("Black");
             await Assert.That(board.Notice).IsNull();
         }
     }

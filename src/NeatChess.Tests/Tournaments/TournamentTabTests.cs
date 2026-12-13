@@ -205,7 +205,7 @@ public class TournamentTabTests
 
         board.SwitchTo(Game);
         board.Play("e2e4");
-        var (toMove, rows) = (board.ToMove, board.MoveRows);
+        var (toMove, rows) = (board.Sidebar.ToMove, board.MoveRows);
         await BoardWindow.Ended(tab);
         var finishedWhileAway = (board.ActiveTab, tab.Run.End);
         board.SwitchTo("Round robin");

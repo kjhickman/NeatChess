@@ -11,8 +11,8 @@ public class MaterialTests
 
         using (Assert.Multiple())
         {
-            await Assert.That(board.Lead("White")).IsEqualTo("+1");
-            await Assert.That(board.Lead("Black")).IsNull();
+            await Assert.That(board.Sidebar.Lead("White")).IsEqualTo("+1");
+            await Assert.That(board.Sidebar.Lead("Black")).IsNull();
         }
     }
 
@@ -25,8 +25,8 @@ public class MaterialTests
 
         using (Assert.Multiple())
         {
-            await Assert.That(board.Lead("White")).IsNull();
-            await Assert.That(board.Lead("Black")).IsNull();
+            await Assert.That(board.Sidebar.Lead("White")).IsNull();
+            await Assert.That(board.Sidebar.Lead("Black")).IsNull();
         }
     }
 
@@ -38,7 +38,7 @@ public class MaterialTests
 
         board.ClickMove(2);
 
-        await Assert.That(board.Lead("White")).IsNull();
+        await Assert.That(board.Sidebar.Lead("White")).IsNull();
     }
 
     [Test]
@@ -50,6 +50,6 @@ public class MaterialTests
         board.Play("h7g8");
         board.Click("g8");
 
-        await Assert.That(board.Lead("White")).IsEqualTo("+13");
+        await Assert.That(board.Sidebar.Lead("White")).IsEqualTo("+13");
     }
 }

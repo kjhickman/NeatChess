@@ -90,7 +90,7 @@ public class EngineGameTests
 
         board.Undo();
         await board.EnginesSettled();
-        var (rows, toMove) = (board.MoveRows.Length, board.ToMove);
+        var (rows, toMove) = (board.MoveRows.Length, board.Sidebar.ToMove);
         board.Play("d2d4");
 
         using (Assert.Multiple())
@@ -107,15 +107,15 @@ public class EngineGameTests
     {
         using var folder = new TestFolder();
         using var board = BoardWindow.Open(TestEngines.List(folder, ("Stockfish Test", FakeEngine.Launch())));
-        var (white, black) = (board.PlayerName("White"), board.PlayerName("Black"));
+        var (white, black) = (board.Sidebar.PlayerName("White"), board.Sidebar.PlayerName("Black"));
 
         board.NewGame().Choose("Black", "Stockfish Test").Start();
 
         using (Assert.Multiple())
         {
             await Assert.That((white, black)).IsEqualTo(("White", "Black"));
-            await Assert.That(board.PlayerName("White")).IsEqualTo("White");
-            await Assert.That(board.PlayerName("Black")).IsEqualTo("Stockfish Test");
+            await Assert.That(board.Sidebar.PlayerName("White")).IsEqualTo("White");
+            await Assert.That(board.Sidebar.PlayerName("Black")).IsEqualTo("Stockfish Test");
         }
     }
 
@@ -126,7 +126,7 @@ public class EngineGameTests
         using var journal = new FakeEngine.Journal();
         using var board = BoardWindow.Open(TestEngines.List(folder, ("Stockfish Test", Thinking(journal))));
         board.NewGame().Choose("Black", "Stockfish Test").Start();
-        var before = board.ToMove;
+        var before = board.Sidebar.ToMove;
 
         board.Play("e2e4");
         await journal.Heard("go");
@@ -134,7 +134,7 @@ public class EngineGameTests
         using (Assert.Multiple())
         {
             await Assert.That(before).IsEqualTo("White");
-            await Assert.That(board.ToMove).IsEqualTo("Stockfish Test");
+            await Assert.That(board.Sidebar.ToMove).IsEqualTo("Stockfish Test");
         }
     }
 
@@ -158,7 +158,7 @@ public class EngineGameTests
             await Assert.That((whileThinking, awaitingReply)).IsEqualTo((2, true));
             await Assert.That(board.MoveRows.All(HasBothMoves)).IsTrue();
             await Assert.That(board.HighlightedPly).IsEqualTo(1);
-            await Assert.That(board.ReviewBarVisible).IsTrue();
+            await Assert.That(board.Sidebar.ReviewBarVisible).IsTrue();
         }
     }
 
@@ -247,7 +247,7 @@ public class EngineGameTests
 
         using (Assert.Multiple())
         {
-            await Assert.That(board.ToMove).IsEqualTo("White");
+            await Assert.That(board.Sidebar.ToMove).IsEqualTo("White");
             await Assert.That(board.ResultHeadline).IsNull();
             await Assert.That(board.MoveRows).IsEmpty();
         }
@@ -361,7 +361,7 @@ public class EngineGameTests
         {
             await Assert.That(HeardSincePondering(journal)).Contains("stop");
             await Assert.That(board.MoveRows).IsEmpty();
-            await Assert.That(board.ToMove).IsEqualTo("White");
+            await Assert.That(board.Sidebar.ToMove).IsEqualTo("White");
         }
     }
 

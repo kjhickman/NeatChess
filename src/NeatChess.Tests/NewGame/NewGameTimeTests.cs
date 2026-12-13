@@ -55,8 +55,8 @@ public class NewGameTimeTests
 
         using (Assert.Multiple())
         {
-            await Assert.That(board.Clock("White")).IsEqualTo("1:00");
-            await Assert.That(board.Clock("Black")).IsEqualTo("1:00");
+            await Assert.That(board.Sidebar.Clock("White")).IsEqualTo("1:00");
+            await Assert.That(board.Sidebar.Clock("Black")).IsEqualTo("1:00");
         }
     }
 
@@ -73,8 +73,8 @@ public class NewGameTimeTests
 
         using (Assert.Multiple())
         {
-            await Assert.That(board.Clock("White")).IsEqualTo("5:00");
-            await Assert.That(board.Clock("Black")).IsEqualTo("0:01.0");
+            await Assert.That(board.Sidebar.Clock("White")).IsEqualTo("5:00");
+            await Assert.That(board.Sidebar.Clock("Black")).IsEqualTo("0:01.0");
         }
     }
 
@@ -94,8 +94,8 @@ public class NewGameTimeTests
         using (Assert.Multiple())
         {
             await Assert.That(shared).IsEqualTo(("Hourglass", "3"));
-            await Assert.That(board.Clock("White")).IsEqualTo("3:00");
-            await Assert.That(board.Clock("Black")).IsEqualTo("3:00");
+            await Assert.That(board.Sidebar.Clock("White")).IsEqualTo("3:00");
+            await Assert.That(board.Sidebar.Clock("Black")).IsEqualTo("3:00");
         }
     }
 
@@ -128,8 +128,8 @@ public class NewGameTimeTests
 
         using (Assert.Multiple())
         {
-            await Assert.That(board.Clock("White")).IsEqualTo("2:00");
-            await Assert.That(board.Clock("Black")).IsEqualTo("2:00");
+            await Assert.That(board.Sidebar.Clock("White")).IsEqualTo("2:00");
+            await Assert.That(board.Sidebar.Clock("Black")).IsEqualTo("2:00");
         }
     }
 
@@ -256,8 +256,8 @@ public class NewGameTimeTests
         {
             await Assert.That(shown).IsEqualTo((true, "Whole game", "Per move", "3", "250"));
             await Assert.That(board.Viewer.Game.Players).IsEqualTo(first);
-            await Assert.That(board.Clock("White")).IsEqualTo("5:00");
-            await Assert.That(board.Clock("Black")).IsEqualTo("0:02.0");
+            await Assert.That(board.Sidebar.Clock("White")).IsEqualTo("5:00");
+            await Assert.That(board.Sidebar.Clock("Black")).IsEqualTo("0:02.0");
         }
     }
 
@@ -276,7 +276,7 @@ public class NewGameTimeTests
         using (Assert.Multiple())
         {
             await Assert.That(shown).IsEqualTo(("0", "10", 0.1m.ToString(CultureInfo.CurrentCulture)));
-            await Assert.That(board.Clock("White")).IsEqualTo("0:09.1");
+            await Assert.That(board.Sidebar.Clock("White")).IsEqualTo("0:09.1");
         }
     }
 
@@ -303,6 +303,6 @@ public class NewGameTimeTests
         board.Advance(TimeSpan.FromSeconds(5));
         board.Play("e2e4");
 
-        await Assert.That(board.Clock("White")).IsEqualTo("0:57");
+        await Assert.That(board.Sidebar.Clock("White")).IsEqualTo("0:57");
     }
 }

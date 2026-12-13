@@ -42,8 +42,8 @@ public class EvaluationGraphTests
         using (Assert.Multiple())
         {
             await Assert.That(board.ResultHeadline).IsEqualTo("Draw");
-            await Assert.That(board.GraphPlies).IsEquivalentTo(Enumerable.Range(1, board.Viewer.Game.PlyCount), CollectionOrdering.Matching);
-            await Assert.That(board.GraphPlies.Length).IsEqualTo(117);
+            await Assert.That(board.Sidebar.GraphPlies).IsEquivalentTo(Enumerable.Range(1, board.Viewer.Game.PlyCount), CollectionOrdering.Matching);
+            await Assert.That(board.Sidebar.GraphPlies.Length).IsEqualTo(117);
         }
     }
 
@@ -58,7 +58,7 @@ public class EvaluationGraphTests
         board.Play("d2d4");
         await board.EnginesSettled();
 
-        await Assert.That(board.GraphPlies).IsEquivalentTo([2, 4], CollectionOrdering.Matching);
+        await Assert.That(board.Sidebar.GraphPlies).IsEquivalentTo([2, 4], CollectionOrdering.Matching);
     }
 
     [Test]
@@ -71,12 +71,12 @@ public class EvaluationGraphTests
         board.Play("d2d4");
         await board.EnginesSettled();
 
-        board.ClickGraphPoint(0);
+        board.Sidebar.ClickGraphPoint(0);
 
         using (Assert.Multiple())
         {
             await Assert.That(board.HighlightedPly).IsEqualTo(2);
-            await Assert.That(board.ReviewBarVisible).IsTrue();
+            await Assert.That(board.Sidebar.ReviewBarVisible).IsTrue();
             await Assert.That(board.Viewer.Shown).IsEqualTo(board.Viewer.Game.Plies[2]);
         }
     }
@@ -86,15 +86,15 @@ public class EvaluationGraphTests
     {
         using var folder = new TestFolder();
         using var board = BoardWindow.Open(TestEngines.List(folder, ("Fake", FakeEngine.Launch("--think", "60000"))));
-        var twoPeople = board.GraphVisible;
+        var twoPeople = board.Sidebar.GraphVisible;
 
         board.NewGame().Choose("Black", "Fake").Start();
 
         using (Assert.Multiple())
         {
             await Assert.That(twoPeople).IsFalse();
-            await Assert.That(board.GraphVisible).IsTrue();
-            await Assert.That(board.GraphPlies).IsEmpty();
+            await Assert.That(board.Sidebar.GraphVisible).IsTrue();
+            await Assert.That(board.Sidebar.GraphPlies).IsEmpty();
         }
     }
 
@@ -108,8 +108,8 @@ public class EvaluationGraphTests
 
         using (Assert.Multiple())
         {
-            await Assert.That(board.GraphVisible).IsTrue();
-            await Assert.That(board.GraphPlies).IsEquivalentTo([3, 4], CollectionOrdering.Matching);
+            await Assert.That(board.Sidebar.GraphVisible).IsTrue();
+            await Assert.That(board.Sidebar.GraphPlies).IsEquivalentTo([3, 4], CollectionOrdering.Matching);
             await Assert.That(board.MoveColor(1)).IsNotEqualTo(board.MoveColor(3));
             await Assert.That(board.MoveColor(2)).IsEqualTo(board.MoveColor(1));
             await Assert.That(board.MoveColor(4)).IsEqualTo(board.MoveColor(3));

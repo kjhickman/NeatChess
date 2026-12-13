@@ -140,7 +140,7 @@ public class NewGameDialogTests
         using (Assert.Multiple())
         {
             await Assert.That(board.MoveRows).IsEmpty();
-            await Assert.That(board.ToMove).IsEqualTo("White");
+            await Assert.That(board.Sidebar.ToMove).IsEqualTo("White");
         }
     }
 }

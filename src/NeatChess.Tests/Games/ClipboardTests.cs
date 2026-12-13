@@ -143,7 +143,7 @@ public class ClipboardTests
         using (Assert.Multiple())
         {
             await Assert.That(board.MoveRows).IsEquivalentTo(["1. e4 e5", "2. Nf3 Nc6"], CollectionOrdering.Matching);
-            await Assert.That(board.ToMove).IsEqualTo("White");
+            await Assert.That(board.Sidebar.ToMove).IsEqualTo("White");
             await Assert.That(frame.Piece("f3")).IsEquivalentTo(start.Piece("g1"), CollectionOrdering.Matching);
             await Assert.That(frame.Piece("c6")).IsEquivalentTo(start.Piece("b8"), CollectionOrdering.Matching);
         }
@@ -182,7 +182,7 @@ public class ClipboardTests
         using (Assert.Multiple())
         {
             await Assert.That(pasted).IsEqualTo(("0-1", "Resigned", "Black wins"));
-            await Assert.That(board.ToMove).IsEqualTo("White");
+            await Assert.That(board.Sidebar.ToMove).IsEqualTo("White");
             await Assert.That(board.MoveRows).IsEquivalentTo(["1. e4 e5", "2. Nf3 Nc6"], CollectionOrdering.Matching);
         }
     }
@@ -264,7 +264,7 @@ public class ClipboardTests
 
         using (Assert.Multiple())
         {
-            await Assert.That(board.ReviewBarVisible).IsFalse();
+            await Assert.That(board.Sidebar.ReviewBarVisible).IsFalse();
             await Assert.That(board.HighlightedPly).IsEqualTo(3);
             await Assert.That(board.MoveRows).IsEquivalentTo(["1. d4 d5", "2. c4"], CollectionOrdering.Matching);
         }
@@ -327,7 +327,7 @@ public class ClipboardTests
         using (Assert.Multiple())
         {
             await Assert.That(takeback).IsFalse();
-            await Assert.That(board.ToMove).IsEqualTo("White");
+            await Assert.That(board.Sidebar.ToMove).IsEqualTo("White");
             await Assert.That(await board.ReadClipboard()).IsEqualTo("rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1");
         }
     }

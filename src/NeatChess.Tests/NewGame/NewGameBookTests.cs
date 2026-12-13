@@ -225,8 +225,8 @@ public class NewGameBookTests
         {
             await Assert.That(plies[1..3].All(ply => ply.Origin is MoveOrigin.FromBook)).IsTrue();
             await Assert.That(plies[3].Origin).IsTypeOf<MoveOrigin.ByEngine>();
-            await Assert.That(board.GraphPlies).IsEquivalentTo([3], CollectionOrdering.Matching);
-            await Assert.That(board.Thinking("Black")?.Depth).IsEqualTo("Depth 2");
+            await Assert.That(board.Sidebar.GraphPlies).IsEquivalentTo([3], CollectionOrdering.Matching);
+            await Assert.That(board.Sidebar.Thinking("Black")?.Depth).IsEqualTo("Depth 2");
             await Assert.That(board.Viewer.BestMove(PlayerColor.Black)).IsNotNull();
         }
     }
@@ -239,12 +239,12 @@ public class NewGameBookTests
         board.NewGame().Choose("Black", "Thinker").Start();
         board.Play("e2e4");
         await board.Thought("Black", depth: 2);
-        var lastGame = board.Thinking("Black")?.Depth;
+        var lastGame = board.Sidebar.Thinking("Black")?.Depth;
 
         FromBook(board, BookFile.WriteLines(folder, RuyLopez)).Start();
         board.Play("e2e4");
         await board.EnginesSettled();
-        var inTheBook = (board.Viewer.Game.Plies[2].Origin, board.Thinking("Black"), board.GraphVisible, board.GraphPlies.Length);
+        var inTheBook = (board.Viewer.Game.Plies[2].Origin, board.Sidebar.Thinking("Black"), board.Sidebar.GraphVisible, board.Sidebar.GraphPlies.Length);
 
         board.Play("d2d4");
         await board.Thought("Black", depth: 2);
@@ -253,7 +253,7 @@ public class NewGameBookTests
         {
             await Assert.That(lastGame).IsEqualTo("Depth 2");
             await Assert.That(inTheBook).IsEqualTo((new MoveOrigin.FromBook(), ThinkingText.Nothing, true, 0));
-            await Assert.That(board.Thinking("Black")?.Depth).IsEqualTo("Depth 2");
+            await Assert.That(board.Sidebar.Thinking("Black")?.Depth).IsEqualTo("Depth 2");
             await Assert.That(board.Viewer.BestMove(PlayerColor.Black)).IsNotNull();
         }
     }
@@ -302,7 +302,7 @@ public class NewGameBookTests
             await Assert.That(plies[1].Move.ToString()).IsEqualTo(searched);
             await Assert.That(plies.Length).IsEqualTo(4);
             await Assert.That(plies[2..].All(ply => ply.Origin is MoveOrigin.FromBook)).IsTrue();
-            await Assert.That(board.Thinking("White")).IsEqualTo(ThinkingText.Nothing);
+            await Assert.That(board.Sidebar.Thinking("White")).IsEqualTo(ThinkingText.Nothing);
             await Assert.That(board.Viewer.BestMove(PlayerColor.White)).IsNull();
             await Assert.That(board.Viewer.BestMove(PlayerColor.Black)).IsNotNull();
         }

@@ -31,15 +31,15 @@ public class ClockTests
         board.Play("e2e4");
 
         board.Advance(Milliseconds(59_900));
-        var nearTheEnd = (board.ToMove, board.Clock("Black"), board.ResultHeadline);
+        var nearTheEnd = (board.Sidebar.ToMove, board.Sidebar.Clock("Black"), board.ResultHeadline);
         board.Advance(Milliseconds(100));
 
         using (Assert.Multiple())
         {
             await Assert.That(nearTheEnd).IsEqualTo(("Black", "0:00.1", null));
             await Assert.That(board.ResultCard).IsEqualTo(("1-0", "Out of time", "White wins"));
-            await Assert.That(board.Clock("Black")).IsEqualTo("0:00.0");
-            await Assert.That(board.Clock("White")).IsEqualTo("0:50");
+            await Assert.That(board.Sidebar.Clock("Black")).IsEqualTo("0:00.0");
+            await Assert.That(board.Sidebar.Clock("White")).IsEqualTo("0:50");
         }
     }
 
@@ -68,8 +68,8 @@ public class ClockTests
 
         using (Assert.Multiple())
         {
-            await Assert.That(board.Clock("White")).IsEqualTo("0:57");
-            await Assert.That(board.Clock("Black")).IsEqualTo("0:59");
+            await Assert.That(board.Sidebar.Clock("White")).IsEqualTo("0:57");
+            await Assert.That(board.Sidebar.Clock("Black")).IsEqualTo("0:59");
         }
     }
 
@@ -93,11 +93,11 @@ public class ClockTests
     {
         using var board = TwoPeopleOn(OneMinute);
         board.Capture();
-        var (renders, before) = (board.Board.Renders, board.Clock("White"));
+        var (renders, before) = (board.Board.Renders, board.Sidebar.Clock("White"));
 
         board.Advance(Seconds(5));
         board.Capture();
-        var afterTicks = (board.Board.Renders, board.Clock("White"));
+        var afterTicks = (board.Board.Renders, board.Sidebar.Clock("White"));
         board.Play("e2e4");
         board.Capture();
 
@@ -122,7 +122,7 @@ public class ClockTests
 
         using (Assert.Multiple())
         {
-            await Assert.That(board.Clock("White")).IsEqualTo("0:57");
+            await Assert.That(board.Sidebar.Clock("White")).IsEqualTo("0:57");
             await Assert.That(board.ViewerChanges).IsEqualTo(changes);
         }
     }
@@ -142,7 +142,7 @@ public class ClockTests
 
         board.Advance(Milliseconds(millisecondsUsed));
 
-        await Assert.That(board.Clock("White")).IsEqualTo(shown);
+        await Assert.That(board.Sidebar.Clock("White")).IsEqualTo(shown);
     }
 
     [Test]
@@ -152,8 +152,8 @@ public class ClockTests
 
         using (Assert.Multiple())
         {
-            await Assert.That(board.Clock("White")).IsEqualTo("1:00");
-            await Assert.That(board.Clock("Black")).IsNull();
+            await Assert.That(board.Sidebar.Clock("White")).IsEqualTo("1:00");
+            await Assert.That(board.Sidebar.Clock("Black")).IsNull();
         }
     }
 
@@ -161,15 +161,15 @@ public class ClockTests
     public async Task RunningClock_IsHighlightedUntilItsSideMoves()
     {
         using var board = TwoPeopleOn(OneMinute);
-        var (running, waiting) = (board.ClockColor("White"), board.ClockColor("Black"));
+        var (running, waiting) = (board.Sidebar.ClockColor("White"), board.Sidebar.ClockColor("Black"));
 
         board.Play("e2e4");
 
         using (Assert.Multiple())
         {
             await Assert.That(running).IsNotEqualTo(waiting);
-            await Assert.That(board.ClockColor("Black")).IsEqualTo(running);
-            await Assert.That(board.ClockColor("White")).IsEqualTo(waiting);
+            await Assert.That(board.Sidebar.ClockColor("Black")).IsEqualTo(running);
+            await Assert.That(board.Sidebar.ClockColor("White")).IsEqualTo(waiting);
         }
     }
 
@@ -177,11 +177,11 @@ public class ClockTests
     public async Task FlagFall_LeavesNoClockHighlighted()
     {
         using var board = TwoPeopleOn(OneMinute);
-        var waiting = board.ClockColor("Black");
+        var waiting = board.Sidebar.ClockColor("Black");
 
         board.Advance(Minute);
 
-        await Assert.That(board.ClockColor("White")).IsEqualTo(waiting);
+        await Assert.That(board.Sidebar.ClockColor("White")).IsEqualTo(waiting);
     }
 
     [Test]
@@ -195,8 +195,8 @@ public class ClockTests
 
         using (Assert.Multiple())
         {
-            await Assert.That(board.ReviewBarVisible).IsTrue();
-            await Assert.That(board.Clock("White")).IsEqualTo("0:55");
+            await Assert.That(board.Sidebar.ReviewBarVisible).IsTrue();
+            await Assert.That(board.Sidebar.Clock("White")).IsEqualTo("0:55");
         }
     }
 
@@ -216,8 +216,8 @@ public class ClockTests
         using (Assert.Multiple())
         {
             await Assert.That(board.MoveRows).IsEmpty();
-            await Assert.That(board.Clock("White")).IsEqualTo("5:00");
-            await Assert.That(board.Clock("Black")).IsEqualTo("3:00");
+            await Assert.That(board.Sidebar.Clock("White")).IsEqualTo("5:00");
+            await Assert.That(board.Sidebar.Clock("Black")).IsEqualTo("3:00");
         }
     }
 }

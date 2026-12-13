@@ -25,11 +25,11 @@ public class EngineTroubleTests
         using var folder = new TestFolder();
         using var board = BoardWindow.Open(TestEngines.List(folder, ("Fake", FakeEngine.Launch(script.Split(' ')))));
         board.NewGame().Choose("Black", "Fake").Start();
-        var before = board.Trouble;
+        var before = board.Sidebar.Trouble;
 
         board.Play("e2e4");
         await board.EnginesSettled();
-        var (trouble, rows, canTakeBack) = (board.Trouble, board.MoveRows, board.CanChoose("Take Back"));
+        var (trouble, rows, canTakeBack) = (board.Sidebar.Trouble, board.MoveRows, board.CanChoose("Take Back"));
         board.Undo();
 
         using (Assert.Multiple())
@@ -38,8 +38,8 @@ public class EngineTroubleTests
             await Assert.That(trouble).IsEqualTo(sentence);
             await Assert.That(rows).IsEquivalentTo(["1. e4"], CollectionOrdering.Matching);
             await Assert.That(canTakeBack).IsTrue();
-            await Assert.That(board.Trouble).IsNull();
-            await Assert.That(board.ToMove).IsEqualTo("White");
+            await Assert.That(board.Sidebar.Trouble).IsNull();
+            await Assert.That(board.Sidebar.ToMove).IsEqualTo("White");
         }
     }
 
@@ -78,7 +78,7 @@ public class EngineTroubleTests
         board.NewGame().Choose("Black", "Fake").Start();
         await board.EnginesSettled();
 
-        await Assert.That(board.Trouble).IsEqualTo("Couldn't start Fake");
+        await Assert.That(board.Sidebar.Trouble).IsEqualTo("Couldn't start Fake");
     }
 
     [Test]
