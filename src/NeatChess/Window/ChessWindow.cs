@@ -34,7 +34,10 @@ sealed class ChessWindow : Window
     Tab _shown;
     Notice? _noticeShown;
 
-    /// <param name="settings">The settings the window reads and sets, such as the file finished games are appended to.</param>
+    /// <param name="settings">
+    /// The settings the window reads and sets, such as the file finished games are appended to. The app shows their theme and mode
+    /// from the window's first line until it closes, so the saved look shows before the first frame and the default look after.
+    /// </param>
     /// <param name="time">Where the games' clocks take the time from, <see cref="TimeProvider.System"/> by default.</param>
     /// <param name="random">
     /// Where the window's chance comes from, <see cref="Random.Shared"/> by default: a suite drawn at random in New Game, and each
@@ -50,6 +53,7 @@ sealed class ChessWindow : Window
         IFileDialogs? files = null,
         IConfirmations? confirmations = null)
     {
+        var look = Appearance.Follow(settings);
         Title = "NeatChess";
         Width = 1000;
         Height = 680;
@@ -83,6 +87,7 @@ sealed class ChessWindow : Window
         {
             _toastTimer.Stop();
             Tabs.DisposeAsync().AsTask().Wait();
+            look.Dispose();
         };
 
         var layout = new Grid { RowDefinitions = { new RowDefinition(NeatTheme.TitleBarHeight, GridUnitType.Pixel), new RowDefinition(GridLength.Star) } };

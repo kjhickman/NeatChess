@@ -120,25 +120,18 @@ public class RenderAllocationTests
     [Test]
     public async Task Render_PickerOpenInDarkMode_AllocatesNothing()
     {
-        var app = Application.Current!;
-        app.RequestedThemeVariant = ThemeVariant.Dark;
-        try
-        {
-            using var board = BoardWindow.Open();
-            board.Play(PromotionTests.PawnOnH7);
-            board.Play("h7g8");
+        var settings = AppSettings.Load(ThrowawayFile("settings.json"));
+        settings.SetThemeMode(ThemeMode.Dark);
+        using var board = BoardWindow.Open(settings: settings);
+        board.Play(PromotionTests.PawnOnH7);
+        board.Play("h7g8");
 
-            var allocated = BytesAllocatedAfterFirstRender(board.Board);
+        var allocated = BytesAllocatedAfterFirstRender(board.Board);
 
-            using (Assert.Multiple())
-            {
-                await Assert.That(board.Board.ActualThemeVariant).IsEqualTo(ThemeVariant.Dark);
-                await Assert.That(allocated).IsEqualTo(0);
-            }
-        }
-        finally
+        using (Assert.Multiple())
         {
-            app.RequestedThemeVariant = null;
+            await Assert.That(board.Board.ActualThemeVariant).IsEqualTo(ThemeVariant.Dark);
+            await Assert.That(allocated).IsEqualTo(0);
         }
     }
 

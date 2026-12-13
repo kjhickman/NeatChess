@@ -13,6 +13,11 @@ using Avalonia.Media.Immutable;
 using Avalonia.Styling;
 using Avalonia.Themes.Fluent2;
 
+/// <summary>
+/// NeatChess's vocabulary of looks: the classes views add, their styles, and how a theme's palette maps onto the resource keys
+/// those styles read and onto Fluent2. It holds no state. <see cref="Appearance"/> is the one caller of <see cref="Resources"/>,
+/// <see cref="Fluent"/>, and <see cref="Paint"/>.
+/// </summary>
 static class NeatTheme
 {
     public const string Canvas = "canvas";
@@ -95,74 +100,88 @@ static class NeatTheme
     const string ProblemTint = "NeatProblemTint";
     const string ProblemRing = "NeatProblemRing";
     const string PrimaryText = "TextFillColorPrimaryBrush";
-    const string AccentColor = "NeatAccent";
     const string AccentBrush = "NeatAccentBrush";
     const string AccentTint = "NeatAccentTint";
     const string AccentRing = "NeatAccentRing";
+    const string OnAccentBrush = "NeatOnAccent";
+    const string OnProblemBrush = "NeatOnProblem";
+    const string LookKey = "NeatLook";
 
-    static readonly Color AvaloniaDefaultAccent = Color.FromRgb(0, 120, 215);
-    static readonly Color LightAccent = Color.FromRgb(0x00, 0x7A, 0xFF);
-    static readonly Color DarkAccent = Color.FromRgb(0x0A, 0x84, 0xFF);
-
+    /// <summary>Adds the class styles and the resources no theme changes, such as the corner radii. Fluent2 is already installed.</summary>
     public static void Install(Application app)
     {
-        app.Styles.Add(new Fluent2Theme());
         app.Resources["ControlCornerRadius"] = new CornerRadius(8);
         app.Resources["OverlayCornerRadius"] = new CornerRadius(12);
         app.Resources["TitleBarBackgroundBrush"] = Brushes.Transparent;
         app.Resources["ContentControlThemeFontFamily"] = FontFamily.Default;
-        app.Resources.ThemeDictionaries[ThemeVariant.Light] = new PaletteColors
-        {
-            Chrome = Color.FromRgb(0xE3, 0xE3, 0xE7),
-            TranslucentChrome = Color.FromArgb(150, 0xE3, 0xE3, 0xE7),
-            Canvas = Color.FromRgb(0xF3, 0xF3, 0xF5),
-            Sidebar = Color.FromRgb(0xEB, 0xEB, 0xED),
-            Card = Color.FromArgb(184, 255, 255, 255),
-            Control = Color.FromArgb(184, 255, 255, 255),
-            Hairline = Color.FromArgb(41, 60, 60, 67),
-            Popover = Color.FromRgb(250, 250, 252),
-            Secondary = Color.FromArgb(158, 60, 60, 67),
-            Tertiary = Color.FromArgb(92, 60, 60, 67),
-            Problem = Color.FromRgb(0xD7, 0x00, 0x15),
-        }.ToResources();
-        app.Resources.ThemeDictionaries[ThemeVariant.Dark] = new PaletteColors
-        {
-            Chrome = Color.FromRgb(0x14, 0x14, 0x16),
-            TranslucentChrome = Color.FromArgb(140, 0x14, 0x14, 0x16),
-            Canvas = Color.FromRgb(0x1E, 0x1E, 0x20),
-            Sidebar = Color.FromRgb(0x2E, 0x2E, 0x32),
-            Card = Color.FromArgb(18, 255, 255, 255),
-            Control = Color.FromArgb(26, 255, 255, 255),
-            Hairline = Color.FromArgb(28, 255, 255, 255),
-            Popover = Color.FromRgb(46, 46, 50),
-            Secondary = Color.FromArgb(153, 235, 235, 245),
-            Tertiary = Color.FromArgb(77, 235, 235, 245),
-            Problem = Color.FromRgb(0xFF, 0x45, 0x3A),
-        }.ToResources();
         app.Styles.Add(ClassStyles());
-        TrackAccent(app);
     }
 
-    static void TrackAccent(Application app)
+    /// <summary>
+    /// The theme dictionary for one variant of <paramref name="theme"/>: every <c>Neat*</c> brush the class styles read, the
+    /// translucent chrome, which is opaque unless the theme is native, and the problem's tint, ring, and the ink legible on it.
+    /// </summary>
+    public static ResourceDictionary Resources(Theme theme, ThemeVariant variant)
     {
-        Update();
-        app.ActualThemeVariantChanged += (_, _) => Update();
-        if (app.PlatformSettings is { } settings)
+        var palette = theme.For(variant);
+        var chrome = palette.Chrome;
+        var translucentChrome = theme.Native ? Color.FromArgb(variant == ThemeVariant.Dark ? (byte)140 : (byte)150, chrome.R, chrome.G, chrome.B) : chrome;
+        return new()
         {
-            settings.ColorValuesChanged += (_, _) => Update();
+            [ChromeBrush] = new ImmutableSolidColorBrush(chrome),
+            [TranslucentChromeBrush] = new ImmutableSolidColorBrush(translucentChrome),
+            [CanvasBrush] = new ImmutableSolidColorBrush(palette.Canvas),
+            [SidebarBrush] = new ImmutableSolidColorBrush(palette.Sidebar),
+            [CardBrush] = new ImmutableSolidColorBrush(palette.Card),
+            [ControlBrush] = new ImmutableSolidColorBrush(palette.Control),
+            [HairlineBrush] = new ImmutableSolidColorBrush(palette.Hairline),
+            [PopoverBrush] = new ImmutableSolidColorBrush(palette.Popover),
+            [SecondaryText] = new ImmutableSolidColorBrush(palette.Secondary),
+            [TertiaryText] = new ImmutableSolidColorBrush(palette.Tertiary),
+            [ProblemText] = new ImmutableSolidColorBrush(palette.Problem),
+            [ProblemTint] = new ImmutableSolidColorBrush(palette.Problem, 0.12),
+            [ProblemRing] = new ImmutableSolidColorBrush(palette.Problem, 0.4),
+            [OnProblemBrush] = new ImmutableSolidColorBrush(palette.InkOn(palette.Problem)),
+        };
+    }
+
+    /// <summary>
+    /// A fresh Fluent2 theme for <paramref name="theme"/>: stock for a native theme, else one whose light and dark palettes take
+    /// the accent, Canvas as the region, Text as base high, the flattened Secondary and Tertiary, the opaque Card as base low, and
+    /// Problem as error text.
+    /// </summary>
+    public static Fluent2Theme Fluent(Theme theme)
+    {
+        var fluent = new Fluent2Theme();
+        if (!theme.Native)
+        {
+            fluent.Palettes[ThemeVariant.Light] = Controls(theme.Light);
+            fluent.Palettes[ThemeVariant.Dark] = Controls(theme.Dark);
         }
 
-        void Update()
-        {
-            var accent = app.PlatformSettings?.GetColorValues().AccentColor1 is { } reported && reported != AvaloniaDefaultAccent
-                ? reported
-                : app.ActualThemeVariant == ThemeVariant.Dark ? DarkAccent : LightAccent;
-            app.Resources[AccentColor] = accent;
-            app.Resources[AccentBrush] = new ImmutableSolidColorBrush(accent);
-            app.Resources[AccentTint] = new ImmutableSolidColorBrush(accent, 0.12);
-            app.Resources[AccentRing] = new ImmutableSolidColorBrush(accent, 0.4);
-        }
+        return fluent;
     }
+
+    /// <summary>Writes <paramref name="look"/>, which the controls that draw themselves read, and the accent's brush, tint, ring, and the ink legible on it.</summary>
+    public static void Paint(IResourceDictionary resources, Look look)
+    {
+        resources[LookKey] = look;
+        resources[AccentBrush] = new ImmutableSolidColorBrush(look.Accent);
+        resources[AccentTint] = new ImmutableSolidColorBrush(look.Accent, 0.12);
+        resources[AccentRing] = new ImmutableSolidColorBrush(look.Accent, 0.4);
+        resources[OnAccentBrush] = new ImmutableSolidColorBrush(look.Palette.InkOn(look.Accent));
+    }
+
+    static ColorPaletteResources Controls(ThemePalette palette) => new()
+    {
+        Accent = palette.Accent,
+        RegionColor = palette.Canvas,
+        BaseHigh = palette.Text,
+        BaseMediumHigh = palette.Flatten(palette.Secondary),
+        BaseMedium = palette.Flatten(palette.Tertiary),
+        BaseLow = Color.FromRgb(palette.Card.R, palette.Card.G, palette.Card.B),
+        ErrorText = palette.Problem,
+    };
 
     static Styles ClassStyles() =>
     [
@@ -382,7 +401,7 @@ static class NeatTheme
         Style(
             x => x.OfType<Button>().Class(Primary),
             (TemplatedControl.BackgroundProperty, Dynamic(AccentBrush)),
-            (TemplatedControl.ForegroundProperty, Brushes.White),
+            (TemplatedControl.ForegroundProperty, Dynamic(OnAccentBrush)),
             (TemplatedControl.BorderThicknessProperty, new Thickness(0)),
             (TemplatedControl.CornerRadiusProperty, new CornerRadius(14)),
             (TemplatedControl.PaddingProperty, new Thickness(10, 5)),
@@ -391,16 +410,16 @@ static class NeatTheme
         Style(
             x => x.OfType<Button>().Class(Primary).Class(":pointerover").Template().OfType<ContentPresenter>().Name("PART_ContentPresenter"),
             (ContentPresenter.BackgroundProperty, Dynamic(AccentBrush)),
-            (ContentPresenter.ForegroundProperty, Brushes.White)),
+            (ContentPresenter.ForegroundProperty, Dynamic(OnAccentBrush))),
         Style(
             x => x.OfType<Button>().Class(Primary).Class(":pressed").Template().OfType<ContentPresenter>().Name("PART_ContentPresenter"),
             (ContentPresenter.BackgroundProperty, Dynamic(AccentBrush)),
-            (ContentPresenter.ForegroundProperty, Brushes.White),
+            (ContentPresenter.ForegroundProperty, Dynamic(OnAccentBrush)),
             (Visual.OpacityProperty, 0.85)),
         Style(
             x => x.OfType<Button>().Class(Primary).Class(":disabled").Template().OfType<ContentPresenter>().Name("PART_ContentPresenter"),
             (ContentPresenter.BackgroundProperty, Dynamic(AccentBrush)),
-            (ContentPresenter.ForegroundProperty, Brushes.White),
+            (ContentPresenter.ForegroundProperty, Dynamic(OnAccentBrush)),
             (Visual.OpacityProperty, 0.4)),
         Style(x => x.OfType<TextBox>(), (TextBox.VerticalContentAlignmentProperty, VerticalAlignment.Center)),
         Style(x => x.OfType<CheckBox>(), (TemplatedControl.CornerRadiusProperty, new CornerRadius(4))),
@@ -416,7 +435,7 @@ static class NeatTheme
         Style(
             x => x.OfType<Button>().Class(Destructive),
             (TemplatedControl.BackgroundProperty, Dynamic(ProblemText)),
-            (TemplatedControl.ForegroundProperty, Brushes.White),
+            (TemplatedControl.ForegroundProperty, Dynamic(OnProblemBrush)),
             (TemplatedControl.BorderThicknessProperty, new Thickness(0)),
             (TemplatedControl.CornerRadiusProperty, new CornerRadius(14)),
             (TemplatedControl.PaddingProperty, new Thickness(10, 7)),
@@ -425,11 +444,11 @@ static class NeatTheme
         Style(
             x => x.OfType<Button>().Class(Destructive).Class(":pointerover").Template().OfType<ContentPresenter>().Name("PART_ContentPresenter"),
             (ContentPresenter.BackgroundProperty, Dynamic(ProblemText)),
-            (ContentPresenter.ForegroundProperty, Brushes.White)),
+            (ContentPresenter.ForegroundProperty, Dynamic(OnProblemBrush))),
         Style(
             x => x.OfType<Button>().Class(Destructive).Class(":pressed").Template().OfType<ContentPresenter>().Name("PART_ContentPresenter"),
             (ContentPresenter.BackgroundProperty, Dynamic(ProblemText)),
-            (ContentPresenter.ForegroundProperty, Brushes.White),
+            (ContentPresenter.ForegroundProperty, Dynamic(OnProblemBrush)),
             (Visual.OpacityProperty, 0.85)),
         Style(
             x => x.OfType<Button>().Class(Launch),
@@ -455,7 +474,7 @@ static class NeatTheme
         Style(
             x => x.OfType<ToggleButton>().Class(Ply).Class(":checked").Template().OfType<ContentPresenter>().Name("PART_ContentPresenter"),
             (ContentPresenter.BackgroundProperty, Dynamic(AccentBrush)),
-            (ContentPresenter.ForegroundProperty, Brushes.White)),
+            (ContentPresenter.ForegroundProperty, Dynamic(OnAccentBrush))),
     ];
 
     static Style[] TitleBarAndTabs() =>
@@ -640,7 +659,8 @@ static class NeatTheme
 
     static Style[] BoardAndTiles() =>
     [
-        Style(x => x.OfType<Board>(), (Board.AccentProperty, Dynamic(AccentColor))),
+        Style(x => x.OfType<Board>(), (Board.LookProperty, Dynamic(LookKey))),
+        Style(x => x.OfType<EvaluationGraph>(), (EvaluationGraph.LookProperty, Dynamic(LookKey))),
         Style(x => x.OfType<Board>().Class(Thumbnail), (Board.CompactProperty, true)),
         Style(
             x => x.OfType<Button>().Class(Tile),
@@ -717,36 +737,4 @@ static class NeatTheme
     }
 
     static DynamicResourceExtension Dynamic(string key) => new(key);
-
-    sealed record PaletteColors
-    {
-        public required Color Chrome { get; init; }
-        public required Color TranslucentChrome { get; init; }
-        public required Color Canvas { get; init; }
-        public required Color Sidebar { get; init; }
-        public required Color Card { get; init; }
-        public required Color Control { get; init; }
-        public required Color Hairline { get; init; }
-        public required Color Popover { get; init; }
-        public required Color Secondary { get; init; }
-        public required Color Tertiary { get; init; }
-        public required Color Problem { get; init; }
-
-        public ResourceDictionary ToResources() => new()
-        {
-            [ChromeBrush] = new ImmutableSolidColorBrush(Chrome),
-            [TranslucentChromeBrush] = new ImmutableSolidColorBrush(TranslucentChrome),
-            [CanvasBrush] = new ImmutableSolidColorBrush(Canvas),
-            [SidebarBrush] = new ImmutableSolidColorBrush(Sidebar),
-            [CardBrush] = new ImmutableSolidColorBrush(Card),
-            [ControlBrush] = new ImmutableSolidColorBrush(Control),
-            [HairlineBrush] = new ImmutableSolidColorBrush(Hairline),
-            [PopoverBrush] = new ImmutableSolidColorBrush(Popover),
-            [SecondaryText] = new ImmutableSolidColorBrush(Secondary),
-            [TertiaryText] = new ImmutableSolidColorBrush(Tertiary),
-            [ProblemText] = new ImmutableSolidColorBrush(Problem),
-            [ProblemTint] = new ImmutableSolidColorBrush(Problem, 0.12),
-            [ProblemRing] = new ImmutableSolidColorBrush(Problem, 0.4),
-        };
-    }
 }

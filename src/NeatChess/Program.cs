@@ -22,7 +22,7 @@ sealed class App : Application
 
     static string DataFolder => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "NeatChess");
 
-    public override void Initialize() => NeatTheme.Install(this);
+    public override void Initialize() => Appearance.Install(this);
 
     public override void OnFrameworkInitializationCompleted()
     {

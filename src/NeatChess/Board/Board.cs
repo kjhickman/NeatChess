@@ -19,8 +19,11 @@ sealed class Board : Control
 {
     const double GhostOpacity = 0.3;
 
-    public static readonly StyledProperty<Color> AccentProperty =
-        AvaloniaProperty.Register<Board, Color>(nameof(Accent), Color.FromRgb(0x00, 0x7A, 0xFF));
+    /// <summary>
+    /// The look the board is painted in: its squares, last move, picker card, and accent. Views don't set it. NeatTheme's style
+    /// binds it to the look <see cref="Appearance"/> shows, and each change restyles the board into a new <see cref="BoardPalette"/>.
+    /// </summary>
+    public static readonly StyledProperty<Look> LookProperty = AvaloniaProperty.Register<Board, Look>(nameof(Look), Look.Default);
 
     /// <summary>
     /// Whether the board is drawn small, as in a grid of games: a small inset, no shadow, and no coordinate labels. Views don't set
@@ -33,7 +36,7 @@ sealed class Board : Control
     readonly BoardArrows _arrows = new();
     BoardPalette _palette;
 
-    static Board() => AffectsRender<Board>(AccentProperty, CompactProperty);
+    static Board() => AffectsRender<Board>(LookProperty, CompactProperty);
 
     /// <param name="desk">Where the board takes a person's turn. Without one, the board shows the game and takes no input.</param>
     public Board(GameViewer viewer, GameDesk? desk = null)
@@ -45,17 +48,12 @@ sealed class Board : Control
         Focusable = true;
         IsTabStop = false;
         Restyle();
-        ActualThemeVariantChanged += (_, _) =>
-        {
-            Restyle();
-            InvalidateVisual();
-        };
     }
 
-    public Color Accent
+    public Look Look
     {
-        get => GetValue(AccentProperty);
-        set => SetValue(AccentProperty, value);
+        get => GetValue(LookProperty);
+        set => SetValue(LookProperty, value);
     }
 
     public bool Compact
@@ -93,19 +91,19 @@ sealed class Board : Control
         var shown = _viewer.Shown;
         using (context.PushGeometryClip(BoardPalette.Outline))
         {
-            context.FillRectangle(BoardPalette.LightSquare, wholeBoard);
+            context.FillRectangle(_palette.LightSquare, wholeBoard);
             for (var rank = 0; rank < 8; rank++)
             {
                 for (var file = rank & 1; file < 8; file += 2)
                 {
-                    context.FillRectangle(BoardPalette.DarkSquare, map.CellOf(SquareExtensions.FromRankFile(rank, file)));
+                    context.FillRectangle(_palette.DarkSquare, map.CellOf(SquareExtensions.FromRankFile(rank, file)));
                 }
             }
 
             if (shown.Move is { } last)
             {
-                context.FillRectangle(BoardPalette.LastMoveTint, map.CellOf(last.From));
-                context.FillRectangle(BoardPalette.LastMoveTint, map.CellOf(last.To));
+                context.FillRectangle(_palette.LastMove, map.CellOf(last.From));
+                context.FillRectangle(_palette.LastMove, map.CellOf(last.To));
             }
 
             if (shown.CheckedKing != Square.None)
@@ -138,7 +136,7 @@ sealed class Board : Control
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
         base.OnPropertyChanged(change);
-        if (change.Property == AccentProperty)
+        if (change.Property == LookProperty)
         {
             Restyle();
         }
@@ -206,7 +204,7 @@ sealed class Board : Control
     }
 
     [MemberNotNull(nameof(_palette))]
-    void Restyle() => _palette = new BoardPalette(Accent, ActualThemeVariant);
+    void Restyle() => _palette = new BoardPalette(Look);
 
     void DrawLabels(DrawingContext context)
     {
@@ -248,6 +246,5 @@ sealed class Board : Control
         }
     }
 
-    static ImmutableSolidColorBrush LabelInk(int column, int row) =>
-        ((column + row) & 1) == 0 ? BoardPalette.DarkSquare : BoardPalette.LightSquare;
+    ImmutableSolidColorBrush LabelInk(int column, int row) => ((column + row) & 1) == 0 ? _palette.DarkSquare : _palette.LightSquare;
 }

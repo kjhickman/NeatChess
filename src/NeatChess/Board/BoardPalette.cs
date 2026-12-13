@@ -3,11 +3,11 @@ using Avalonia;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using Avalonia.Media.Immutable;
-using Avalonia.Styling;
 
 /// <summary>
-/// What a board is painted with. A palette holds the brushes the accent and the theme pick, and the board swaps in a new one on
-/// each restyle. The colors and the rasterized assets every board shares are static.
+/// What a board is painted with. A palette holds the brushes its <see cref="Look"/> picks, built once so a render allocates
+/// nothing, and the board swaps in a new one on each restyle. The colors no theme changes and the rasterized assets every board
+/// shares are static.
 /// </summary>
 /// <remarks>
 /// The shared assets are built with the first palette, which the first board builds as it is constructed, so no render waits on
@@ -20,10 +20,9 @@ sealed class BoardPalette
     const double LabelSize = BoardMap.Cell * 0.17;
     const double LabelInsetX = BoardMap.Cell * 0.06;
     const double LabelInsetY = BoardMap.Cell * 0.05;
+    const byte LastMoveAlpha = 107;
+    const byte PopoverAlpha = 240;
 
-    public static readonly ImmutableSolidColorBrush LightSquare = new(Color.FromRgb(0xE4, 0xEA, 0xF1));
-    public static readonly ImmutableSolidColorBrush DarkSquare = new(Color.FromRgb(0x8D, 0xA2, 0xBA));
-    public static readonly ImmutableSolidColorBrush LastMoveTint = new(Color.FromArgb(107, 255, 200, 30));
     public static readonly ImmutableSolidColorBrush ResultVeil = new(Color.FromArgb(46, 0, 0, 0));
     public static readonly ImmutablePen Edge = new(new ImmutableSolidColorBrush(Color.FromArgb(31, 0, 0, 0)), 0.5);
     public static readonly Geometry Outline = Squircle(new Rect(0, 0, BoardMap.Side, BoardMap.Side), CornerExtent);
@@ -51,12 +50,28 @@ sealed class BoardPalette
             new BoxShadows(new BoxShadow { OffsetY = 15, Blur = 36, Color = Color.FromArgb(89, 0, 0, 0) }));
     }
 
-    public BoardPalette(Color accent, ThemeVariant theme)
+    public BoardPalette(Look look)
     {
-        Selection = new ImmutableSolidColorBrush(accent, 0.58);
-        QueenTint = new ImmutableSolidColorBrush(accent, 0.16);
-        Popover = theme == ThemeVariant.Dark ? PopoverInk.Dark : PopoverInk.Light;
+        var theme = look.Palette;
+        LightSquare = new ImmutableSolidColorBrush(theme.LightSquare);
+        DarkSquare = new ImmutableSolidColorBrush(theme.DarkSquare);
+        LastMove = new ImmutableSolidColorBrush(Color.FromArgb(LastMoveAlpha, theme.LastMove.R, theme.LastMove.G, theme.LastMove.B));
+        Selection = new ImmutableSolidColorBrush(look.Accent, 0.58);
+        QueenTint = new ImmutableSolidColorBrush(look.Accent, 0.16);
+        Popover = new PopoverInk(
+            new ImmutableSolidColorBrush(Color.FromArgb(PopoverAlpha, theme.Popover.R, theme.Popover.G, theme.Popover.B)),
+            new ImmutablePen(new ImmutableSolidColorBrush(theme.Hairline), 0.5),
+            new ImmutablePen(new ImmutableSolidColorBrush(theme.Secondary), 1.5, lineCap: PenLineCap.Round));
     }
+
+    /// <summary>The light squares, and the ink of the labels on the dark ones.</summary>
+    public ImmutableSolidColorBrush LightSquare { get; }
+
+    /// <summary>The dark squares, and the ink of the labels on the light ones.</summary>
+    public ImmutableSolidColorBrush DarkSquare { get; }
+
+    /// <summary>The tint on the last move's squares.</summary>
+    public ImmutableSolidColorBrush LastMove { get; }
 
     /// <summary>The accent's tint on the selected square.</summary>
     public IImmutableBrush Selection { get; }
@@ -64,7 +79,7 @@ sealed class BoardPalette
     /// <summary>The accent's tint behind the queen in the promotion picker.</summary>
     public IImmutableBrush QueenTint { get; }
 
-    /// <summary>The theme's ink for the promotion picker's card.</summary>
+    /// <summary>The promotion picker's card: the theme's popover, ringed with its hairline, crossed in its secondary ink.</summary>
     public PopoverInk Popover { get; }
 
     /// <summary>Draws <see cref="Shadow"/> or <see cref="PickerShadow"/> around <paramref name="caster"/>, the shape it was rasterized for.</summary>
@@ -163,17 +178,5 @@ sealed class BoardPalette
         return new Bitmap(png);
     }
 
-    /// <summary>The promotion picker's card in one theme variant.</summary>
-    public sealed record PopoverInk(IImmutableBrush Fill, IPen Ring, IPen Cross)
-    {
-        public static readonly PopoverInk Light = new(
-            new ImmutableSolidColorBrush(Color.FromArgb(240, 250, 250, 252)),
-            new ImmutablePen(new ImmutableSolidColorBrush(Color.FromArgb(38, 0, 0, 0)), 0.5),
-            new ImmutablePen(new ImmutableSolidColorBrush(Color.FromArgb(158, 60, 60, 67)), 1.5, lineCap: PenLineCap.Round));
-
-        public static readonly PopoverInk Dark = new(
-            new ImmutableSolidColorBrush(Color.FromArgb(240, 46, 46, 50)),
-            new ImmutablePen(new ImmutableSolidColorBrush(Color.FromArgb(28, 255, 255, 255)), 0.5),
-            new ImmutablePen(new ImmutableSolidColorBrush(Color.FromArgb(153, 235, 235, 245)), 1.5, lineCap: PenLineCap.Round));
-    }
+    public sealed record PopoverInk(IImmutableBrush Fill, IPen Ring, IPen Cross);
 }
