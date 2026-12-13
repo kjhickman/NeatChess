@@ -190,7 +190,7 @@ static class Commands
     {
         var plan = tab.Desk is { } desk ? GamePlan.Of(desk.Game) : context.Window.LastGame;
         var setup = new GameSetup(context.Engines, plan, context.Random);
-        if (await new NewGameWindow(setup).ShowDialog<GameStart?>(context.Window) is { } start)
+        if (await new NewGameWindow(setup, context.Files).ShowDialog<GameStart?>(context.Window) is { } start)
         {
             context.Window.OpenGame(setup.Players, start, setup.Rules);
         }

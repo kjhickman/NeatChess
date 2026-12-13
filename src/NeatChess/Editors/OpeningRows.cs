@@ -1,4 +1,3 @@
-using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Platform.Storage;
 
@@ -42,7 +41,8 @@ static class OpeningRows
         _ => throw new ArgumentOutOfRangeException(nameof(order), order, null),
     };
 
-    public static FormRows For(OpeningEditor editor, double above)
+    /// <param name="files">Answers the suite and book Browse… buttons.</param>
+    public static FormRows For(OpeningEditor editor, IFileDialogs files, double above)
     {
         var bind = new DraftBinder<OpeningDraft>(editor);
         var label = Form.Label(OpeningLabel, above);
@@ -52,8 +52,7 @@ static class OpeningRows
         var fenRow = Form.Below(Form.Group(Form.Unit(FenLabel), fen));
 
         var suitePath = bind.Text(Form.TextField(SuiteFileLabel, Form.TextWidth), draft => draft.SuitePath, (draft, path) => draft with { SuitePath = path }, editor.ReadFile);
-        var browseSuite = Form.Browse(Form.PathKind.File, path => Browsed(editor.Draft with { SuitePath = path }), SuiteFiles);
-        AutomationProperties.SetName(browseSuite, BrowseSuiteLabel);
+        var browseSuite = Form.Browse(BrowseSuiteLabel, owner => files.OpenFile(owner, SuiteFiles), path => Browsed(editor.Draft with { SuitePath = path }));
         var suiteRow = Form.Below(Form.Group(Form.Unit(SuiteFileLabel), suitePath, browseSuite));
 
         var orders = bind.Pick(Form.Picker(SuiteOrderLabel), () => OpeningEditor.Orders, OrderLabel, draft => draft.Order, (draft, order) => draft with { Order = order });
@@ -63,8 +62,7 @@ static class OpeningRows
         var suiteOptions = Form.Below(Form.Row(Form.Group(Form.Unit(SuiteOrderLabel), orders), pliesGroup));
 
         var bookPath = bind.Text(Form.TextField(BookFileLabel, Form.TextWidth), draft => draft.BookPath, (draft, path) => draft with { BookPath = path }, editor.ReadFile);
-        var browseBook = Form.Browse(Form.PathKind.File, path => Browsed(editor.Draft with { BookPath = path }), BookFiles);
-        AutomationProperties.SetName(browseBook, BrowseBookLabel);
+        var browseBook = Form.Browse(BrowseBookLabel, owner => files.OpenFile(owner, BookFiles), path => Browsed(editor.Draft with { BookPath = path }));
         var bookRow = Form.Below(Form.Group(Form.Unit(BookFileLabel), bookPath, browseBook));
 
         var bookPlies = bind.OptionalNumber(Form.Number(BookPliesLabel, 1, 999, 1, 64), draft => draft.BookPlies, (draft, value) => draft with { BookPlies = (int?)value });

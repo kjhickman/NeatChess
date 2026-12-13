@@ -61,9 +61,9 @@ sealed class NewTournamentWindow : Window
                     ClockRows.For(setup.Clock, GameSetup.EditorLabel(null), above: 0),
                     FormRows.Of(new FormRow(null, timeProblem)),
                     TuningRows.For(setup.Tuning, TournamentSetup.TuningName)).Fields()),
-                Page(TournamentPage.Opening, global::Icon.BookOpen, OpeningRows.For(setup.Opening, above: 0).Fields()),
-                Page(TournamentPage.Adjudication, global::Icon.Scale, AdjudicationRows.For(setup.Adjudication, above: 0).Fields()),
-                Page(TournamentPage.Output, global::Icon.FileOutput, TournamentRows.Output(setup, () => files.AppendPgn(this, setup.SuggestedFileName)).Grid()),
+                Page(TournamentPage.Opening, global::Icon.BookOpen, OpeningRows.For(setup.Opening, files, above: 0).Fields()),
+                Page(TournamentPage.Adjudication, global::Icon.Scale, AdjudicationRows.For(setup.Adjudication, files, above: 0).Fields()),
+                Page(TournamentPage.Output, global::Icon.FileOutput, TournamentRows.Output(setup, files).Grid()),
             ],
             footer,
             setup.Show);

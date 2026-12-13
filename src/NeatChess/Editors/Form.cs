@@ -4,7 +4,6 @@ using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
-using Avalonia.Platform.Storage;
 
 /// <summary>
 /// The controls every setup form is built from, each with the accessible name the tests find it by and the classes its look gives
@@ -16,12 +15,6 @@ static class Form
     public const double TextWidth = 380;
     public const double SideGap = 10;
     public const double SectionGap = 20;
-
-    public enum PathKind : byte
-    {
-        File,
-        Folder,
-    }
 
     public static TextBlock Label(string text, double above) =>
         new() { Text = text, Classes = { NeatTheme.Emphasis }, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, above, 0, 0) };
@@ -122,24 +115,24 @@ static class Form
         return button;
     }
 
-    /// <summary>A Browse… button that asks the platform's picker for a file or a folder, and hands a chosen local path to <paramref name="choose"/>.</summary>
-    /// <param name="types">The file types the file picker offers, or every file when null.</param>
-    public static Button Browse(PathKind kind, Action<string> choose, IReadOnlyList<FilePickerFileType>? types = null)
+    /// <summary>
+    /// A Browse… button. A click asks <paramref name="pick"/> for a path with the window that holds the button, and hands a chosen
+    /// path to <paramref name="chosen"/>. Every Browse… asks an <see cref="IFileDialogs"/>, so tests answer each the same way.
+    /// </summary>
+    /// <param name="name">The button's accessible name, or null for a button its row names.</param>
+    public static Button Browse(string? name, Func<Window, Task<string?>> pick, Action<string> chosen)
     {
         var button = new Button { Content = "Browse…", Classes = { NeatTheme.Secondary } };
+        if (name is not null)
+        {
+            AutomationProperties.SetName(button, name);
+        }
+
         button.Click += async (_, _) =>
         {
-            if (TopLevel.GetTopLevel(button)?.StorageProvider is not { } storage)
+            if (TopLevel.GetTopLevel(button) is Window owner && await pick(owner) is { } path)
             {
-                return;
-            }
-
-            IReadOnlyList<IStorageItem> chosen = kind == PathKind.Folder
-                ? await storage.OpenFolderPickerAsync(new FolderPickerOpenOptions { AllowMultiple = false })
-                : await storage.OpenFilePickerAsync(new FilePickerOpenOptions { AllowMultiple = false, FileTypeFilter = types });
-            if (chosen is [var item] && item.TryGetLocalPath() is { } path)
-            {
-                choose(path);
+                chosen(path);
             }
         };
         return button;

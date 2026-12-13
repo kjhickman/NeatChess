@@ -14,7 +14,7 @@ using ChessLite;
 /// </summary>
 sealed class NewGameWindow : Window
 {
-    public NewGameWindow(GameSetup setup)
+    public NewGameWindow(GameSetup setup, IFileDialogs files)
     {
         Title = "New Game";
         SizeToContent = SizeToContent.WidthAndHeight;
@@ -30,12 +30,12 @@ sealed class NewGameWindow : Window
         var form = FormRows.Join(
             Side(setup, PlayerColor.White, "White", above: 0),
             Side(setup, PlayerColor.Black, "Black", above: Form.SideGap),
-            OpeningRows.For(setup.Opening, above: Form.SectionGap),
+            OpeningRows.For(setup.Opening, files, above: Form.SectionGap),
             Clock(setup, null, above: Form.SectionGap),
             Clock(setup, PlayerColor.White, above: Form.SectionGap),
             Clock(setup, PlayerColor.Black, above: Form.SideGap),
             FormRows.Of(new(null, ownTimes), new(null, problem)),
-            AdjudicationRows.For(setup.Adjudication, above: Form.SectionGap).ShownWhile(setup, () => setup.ShowsAdjudication)).Grid();
+            AdjudicationRows.For(setup.Adjudication, files, above: Form.SectionGap).ShownWhile(setup, () => setup.ShowsAdjudication)).Grid();
 
         var hint = new TextBlock
         {

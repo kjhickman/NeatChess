@@ -37,7 +37,7 @@ sealed class EnginesPage : DockPanel
     ImmutableArray<EngineEntry> _listed;
     OptionTable? _table;
 
-    public EnginesPage(EngineListEditor editor)
+    public EnginesPage(EngineListEditor editor, IFileDialogs files)
     {
         Editor = editor;
         _bind = new DraftBinder<EngineLaunch>(editor);
@@ -71,8 +71,8 @@ sealed class EnginesPage : DockPanel
         _bind.Text(_arguments, draft => draft.Arguments, (draft, arguments) => draft with { Arguments = arguments });
         _bind.Text(_folder, draft => draft.WorkingDirectory, (draft, folder) => draft with { WorkingDirectory = folder });
 
-        var browseCommand = Form.Browse(Form.PathKind.File, path => editor.Edit(editor.Draft with { Command = path }));
-        var browseFolder = Form.Browse(Form.PathKind.Folder, path => editor.Edit(editor.Draft with { WorkingDirectory = path }));
+        var browseCommand = Form.Browse(null, owner => files.OpenFile(owner, types: null), path => editor.Edit(editor.Draft with { Command = path }));
+        var browseFolder = Form.Browse(null, files.OpenFolder, path => editor.Edit(editor.Draft with { WorkingDirectory = path }));
         _nameRow = Labelled("Name", _name);
         var form = new StackPanel { Spacing = 10 };
         form.Children.AddRange(

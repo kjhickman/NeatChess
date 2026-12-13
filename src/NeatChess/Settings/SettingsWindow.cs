@@ -28,8 +28,8 @@ sealed class SettingsWindow : Window
 
         var dialog = new PagedDialog<SettingsPage>(
             [
-                new(SettingsPage.General, SettingsEditor.GeneralTitle, global::Icon.SlidersHorizontal, General(settings, () => files.AppendPgn(this, SettingsEditor.FinishedGamesFile))),
-                new(SettingsPage.Engines, SettingsEditor.EnginesTitle, global::Icon.Cpu, new EnginesPage(settings.Engines), Scrolls: false),
+                new(SettingsPage.General, SettingsEditor.GeneralTitle, global::Icon.SlidersHorizontal, General(settings, files)),
+                new(SettingsPage.Engines, SettingsEditor.EnginesTitle, global::Icon.Cpu, new EnginesPage(settings.Engines, files), Scrolls: false),
             ],
             done,
             settings.Show);
@@ -44,26 +44,21 @@ sealed class SettingsWindow : Window
 
     public SettingsEditor Settings { get; }
 
-    static Control General(SettingsEditor settings, Func<Task<string?>> pick)
+    static Control General(SettingsEditor settings, IFileDialogs files)
     {
         var heading = Form.Label(SettingsEditor.FinishedGamesLabel, above: 0);
         var detail = new TextBlock { Text = SettingsEditor.FinishedGamesDetail, Classes = { NeatTheme.Caption }, TextWrapping = TextWrapping.Wrap };
         var path = Form.TextField(SettingsEditor.FinishedGamesName);
         path.IsReadOnly = true;
         path.PlaceholderText = SettingsEditor.NoFile;
-        var browse = new Button { Content = "Browse…", Classes = { NeatTheme.Secondary } };
-        AutomationProperties.SetName(browse, SettingsEditor.BrowseFinishedGamesName);
+        var browse = Form.Browse(
+            SettingsEditor.BrowseFinishedGamesName,
+            owner => files.AppendPgn(owner, SettingsEditor.FinishedGamesFile),
+            settings.AppendFinishedGamesTo);
         var clear = new Button { Content = "Clear", Classes = { NeatTheme.Secondary } };
         AutomationProperties.SetName(clear, SettingsEditor.ClearFinishedGamesName);
         var problem = Form.Problem("SettingsProblem");
 
-        browse.Click += async (_, _) =>
-        {
-            if (await pick() is { } chosen)
-            {
-                settings.AppendFinishedGamesTo(chosen);
-            }
-        };
         clear.Click += (_, _) => settings.AppendFinishedGamesTo(null);
 
         var row = new DockPanel { HorizontalSpacing = 8, Margin = new Thickness(0, 6, 0, 0) };

@@ -1,5 +1,4 @@
 using Avalonia;
-using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Layout;
 
@@ -139,21 +138,16 @@ static class TournamentRows
     }
 
     /// <summary>The PGN file with Browse…, its problem, and what happens to crashed engines and unfinished games.</summary>
-    /// <param name="pick">Asks for the PGN file to add the games to.</param>
-    public static FormRows Output(TournamentSetup setup, Func<Task<string?>> pick)
+    /// <param name="files">Answers the PGN file's Browse… button, suggesting the file the setup names.</param>
+    public static FormRows Output(TournamentSetup setup, IFileDialogs files)
     {
         var bind = new DraftBinder<TournamentDraft>(setup);
         var label = Form.Label(TournamentSetup.PgnFileLabel, above: 0);
         var path = bind.Text(Form.TextField(TournamentSetup.PgnFileLabel, Form.TextWidth), draft => draft.PgnPath, (draft, text) => draft with { PgnPath = text });
-        var browse = new Button { Content = "Browse…", Classes = { NeatTheme.Secondary } };
-        AutomationProperties.SetName(browse, TournamentSetup.BrowsePgnLabel);
-        browse.Click += async (_, _) =>
-        {
-            if (await pick() is { } chosen)
-            {
-                setup.Edit(setup.Draft with { PgnPath = chosen });
-            }
-        };
+        var browse = Form.Browse(
+            TournamentSetup.BrowsePgnLabel,
+            owner => files.AppendPgn(owner, setup.SuggestedFileName),
+            chosen => setup.Edit(setup.Draft with { PgnPath = chosen }));
         var row = Form.Group(path, browse);
         var problem = Form.Problem("PgnProblem");
 

@@ -1,4 +1,3 @@
-using Avalonia.Automation;
 using Avalonia.Controls;
 
 /// <summary>
@@ -28,7 +27,8 @@ static class AdjudicationRows
     public const string TablebaseFolderName = "Tablebase folder";
     public const string BrowseTablebaseLabel = "Browse for a tablebase folder";
 
-    public static FormRows For(AdjudicationEditor editor, double above)
+    /// <param name="files">Answers the tablebase folder's Browse… button.</param>
+    public static FormRows For(AdjudicationEditor editor, IFileDialogs files, double above)
     {
         var bind = new DraftBinder<AdjudicationDraft>(editor);
         var label = Form.Label(AdjudicationLabel, above);
@@ -79,12 +79,11 @@ static class AdjudicationRows
             draft => draft.TablebasePath,
             (draft, path) => draft with { TablebasePath = path },
             editor.ReadFolder);
-        var browse = Form.Browse(Form.PathKind.Folder, path =>
+        var browse = Form.Browse(BrowseTablebaseLabel, files.OpenFolder, path =>
         {
             editor.Edit(editor.Draft with { TablebasePath = path });
             editor.ReadFolder();
         });
-        AutomationProperties.SetName(browse, BrowseTablebaseLabel);
         var tablebaseRow = Form.Below(Form.Group(Form.Unit(TablebaseFolderLabel), tablebasePath, browse));
 
         var problem = Form.Problem("AdjudicationProblem");
