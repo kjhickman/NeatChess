@@ -60,14 +60,18 @@ sealed class GameTab : Tab
 /// </summary>
 sealed class GamePane : Grid
 {
-    /// <param name="next">The command the result card offers beside Review once the game is over, shown as <paramref name="nextLabel"/>.</param>
+    /// <param name="next">
+    /// The command the result card offers last once the game is over, shown as <paramref name="nextLabel"/>, after Review and,
+    /// where the viewer has an analyst, Analyze.
+    /// </param>
     /// <param name="heading">What the sidebar shows above the players, such as the way back to a tournament's games, or null for nothing.</param>
     public GamePane(GameViewer viewer, GameDesk? desk, TabFrame frame, Command next, string nextLabel, Control? heading = null)
     {
         Viewer = viewer;
         Board = new Board(viewer, desk);
         var stage = new Grid();
-        stage.Children.AddRange([Board, new ResultCard(viewer, frame.Commands.Button(next, nextLabel), Board)]);
+        var analyze = viewer.Analyst is null ? null : frame.Commands.Button(Commands.AnalyzeGame, "Analyze");
+        stage.Children.AddRange([Board, new ResultCard(viewer, analyze, frame.Commands.Button(next, nextLabel), Board)]);
         var main = new Border { Classes = { NeatTheme.Panel }, Child = stage };
         var sidebar = new Sidebar(viewer, frame.Commands, heading);
 

@@ -186,6 +186,13 @@ sealed class BoardWindow : IDisposable
 
     public void Advance(TimeSpan span) => _time.Pass(span);
 
+    /// <summary>Makes the window <paramref name="width"/> by <paramref name="height"/>, as dragging its edge does, and lets it lay out.</summary>
+    public void Resize(double width, double height)
+    {
+        (_window.Width, _window.Height) = (width, height);
+        RunFrame();
+    }
+
     public void Escape() => Type(Key.Escape);
 
     public void Flip() => Type(Key.F);
