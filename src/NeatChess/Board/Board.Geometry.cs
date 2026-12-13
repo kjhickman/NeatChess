@@ -45,20 +45,6 @@ sealed partial class Board
         static double Superellipse(double unit) => Math.Sign(unit) * Math.Sqrt(Math.Abs(unit));
     }
 
-    static Geometry PointingRight(double length, double width)
-    {
-        var head = new StreamGeometry();
-        using (var path = head.Open())
-        {
-            path.BeginFigure(default, isFilled: true);
-            path.LineTo(new Point(-length, -width / 2));
-            path.LineTo(new Point(-length, width / 2));
-            path.EndFigure(isClosed: true);
-        }
-
-        return head;
-    }
-
     static Geometry[] LayOutLabels(string labels, Func<FormattedText, Point> origin)
     {
         var typeface = new Typeface(FontFamily.Default, FontStyle.Normal, FontWeight.Bold);
@@ -111,24 +97,6 @@ sealed partial class Board
         target.Save(png, PngBitmapEncoderOptions.Default);
         png.Position = 0;
         return new Bitmap(png);
-    }
-
-    sealed record ArrowInk(IImmutableBrush Fill, IPen Shaft, IPen ShaftEdge, IPen HeadEdge, IPen WideShaft, IPen WideShaftEdge)
-    {
-        public static readonly ArrowInk White = Of(Color.FromRgb(0xFF, 0xFF, 0xFF), Color.FromRgb(0x1E, 0x1E, 0x20));
-        public static readonly ArrowInk Black = Of(Color.FromRgb(0x1E, 0x1E, 0x20), Color.FromRgb(0xFF, 0xFF, 0xFF));
-
-        static ArrowInk Of(Color fill, Color edge)
-        {
-            var (ink, outline) = (new ImmutableSolidColorBrush(fill), new ImmutableSolidColorBrush(edge));
-            return new(
-                ink,
-                new ImmutablePen(ink, ArrowWidth, lineCap: PenLineCap.Round),
-                new ImmutablePen(outline, ArrowWidth + 2 * ArrowEdge, lineCap: PenLineCap.Round),
-                new ImmutablePen(outline, 2 * ArrowEdge, lineJoin: PenLineJoin.Round),
-                new ImmutablePen(ink, ArrowWidth + 2 * ArrowRim, lineCap: PenLineCap.Round),
-                new ImmutablePen(outline, ArrowWidth + 2 * ArrowRim + 2 * ArrowEdge, lineCap: PenLineCap.Round));
-        }
     }
 
     internal sealed record Popover(IImmutableBrush Fill, IPen Ring, IPen Cross)

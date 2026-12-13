@@ -53,7 +53,7 @@ sealed partial class Board
             }
 
             DrawPieces(context, map, shown.Position, lifted);
-            DrawArrows(context, map, whiteToMove: shown.Position.WhiteToMove);
+            _arrows.Draw(context, map, whiteToMove: shown.Position.WhiteToMove);
 
             if (_viewer.ShowsResult)
             {
@@ -163,62 +163,6 @@ sealed partial class Board
         }
     }
 
-    void DrawArrows(DrawingContext context, in BoardMap map, bool whiteToMove)
-    {
-        var (expected, waiting, best, mover) = whiteToMove
-            ? (_blackBest, ArrowInk.Black, _whiteBest, ArrowInk.White)
-            : (_whiteBest, ArrowInk.White, _blackBest, ArrowInk.Black);
-        var sameSquares = best is { } chosen && expected?.From == chosen.From && expected?.To == chosen.To;
-        var expectedIsShorter = !sameSquares && expected is { } shorter && best is { } longer && Reach(shorter) < Reach(longer);
-        if (expected is { } under && !expectedIsShorter)
-        {
-            DrawArrow(context, map, under, waiting, behindTheSameSquares: sameSquares);
-        }
-
-        if (best is { } move)
-        {
-            DrawArrow(context, map, move, mover, behindTheSameSquares: false);
-        }
-
-        if (expected is { } over && expectedIsShorter)
-        {
-            DrawArrow(context, map, over, waiting, behindTheSameSquares: false);
-        }
-    }
-
-    static void DrawArrow(DrawingContext context, in BoardMap map, Move move, ArrowInk ink, bool behindTheSameSquares)
-    {
-        var from = map.CellOf(move.From).Center;
-        var to = map.CellOf(move.To).Center;
-        var along = new Vector(to.X - from.X, to.Y - from.Y);
-        var direction = along / along.Length;
-        var (shaft, edge, growth, tip) = behindTheSameSquares
-            ? (ink.WideShaft, ink.WideShaftEdge, ArrowHeadGrowthBehind, to + direction * ArrowRim)
-            : (ink.Shaft, ink.ShaftEdge, 1, to);
-        var neck = tip - direction * (ArrowHeadLength * growth - ArrowEdge);
-        var atTheTip = Matrix.CreateScale(growth, growth)
-            * Matrix.CreateRotation(Math.Atan2(direction.Y, direction.X))
-            * Matrix.CreateTranslation(tip.X, tip.Y);
-
-        using var veil = context.PushOpacity(ArrowOpacity);
-        context.DrawLine(edge, from, neck);
-        using (context.PushTransform(atTheTip))
-        {
-            context.DrawGeometry(null, ink.HeadEdge, ArrowHead);
-        }
-
-        context.DrawLine(shaft, from, neck);
-        using (context.PushTransform(atTheTip))
-        {
-            context.DrawGeometry(ink.Fill, null, ArrowHead);
-        }
-    }
-
     static ImmutableSolidColorBrush LabelInk(int column, int row) => ((column + row) & 1) == 0 ? DarkSquare : LightSquare;
 
-    static int Reach(Move move)
-    {
-        var (files, ranks) = (move.To.GetFile() - move.From.GetFile(), move.To.GetRank() - move.From.GetRank());
-        return files * files + ranks * ranks;
-    }
 }

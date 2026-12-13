@@ -5,8 +5,6 @@ using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using Avalonia.Media.Immutable;
 using Avalonia.Styling;
-using ChessLite;
-using ChessLite.Movement;
 
 sealed partial class Board : Control
 {
@@ -19,12 +17,6 @@ sealed partial class Board : Control
     const double LabelInsetX = BoardMap.Cell * 0.06;
     const double LabelInsetY = BoardMap.Cell * 0.05;
     internal const double ShadowReach = 48;
-    const double ArrowWidth = BoardMap.Cell * 0.15;
-    const double ArrowHeadLength = BoardMap.Cell * 0.4;
-    const double ArrowHeadWidth = BoardMap.Cell * 0.44;
-    const double ArrowEdge = 1.25;
-    const double ArrowRim = BoardMap.Cell * 0.07;
-    const double ArrowOpacity = 0.85;
 
     public static readonly StyledProperty<Color> AccentProperty =
         AvaloniaProperty.Register<Board, Color>(nameof(Accent), Color.FromRgb(0x00, 0x7A, 0xFF));
@@ -42,8 +34,6 @@ sealed partial class Board : Control
     static readonly ImmutablePen CaptureRing = new(new ImmutableSolidColorBrush(Color.FromArgb(61, 25, 25, 40)), CaptureRingWidth);
     static readonly ImmutablePen Edge = new(new ImmutableSolidColorBrush(Color.FromArgb(31, 0, 0, 0)), 0.5);
     static readonly ImmutableSolidColorBrush ResultVeil = new(Color.FromArgb(46, 0, 0, 0));
-    static readonly Geometry ArrowHead = PointingRight(ArrowHeadLength, ArrowHeadWidth);
-    static readonly double ArrowHeadGrowthBehind = (ArrowHeadLength + 2 * ArrowRim) / ArrowHeadLength;
 
     static readonly Geometry Outline = Squircle(new Rect(0, 0, BoardMap.Side, BoardMap.Side), CornerExtent);
     static readonly Bitmap CheckGlow = RasterizeCheckGlow(pixelsPerUnit: 2);
@@ -63,8 +53,7 @@ sealed partial class Board : Control
 
     readonly GameViewer _viewer;
     readonly GameDesk? _desk;
-    Move? _whiteBest;
-    Move? _blackBest;
+    readonly BoardArrows _arrows = new();
     Interaction _interaction;
     IImmutableBrush _selection;
     IImmutableBrush _queenTint;
@@ -118,16 +107,14 @@ sealed partial class Board : Control
     void OnViewerChanged()
     {
         _interaction = Interaction.Idle;
-        (_whiteBest, _blackBest) = (_viewer.BestMove(PlayerColor.White), _viewer.BestMove(PlayerColor.Black));
+        _arrows.Follow(_viewer);
         InvalidateVisual();
     }
 
     void OnThinkingChanged()
     {
-        var (white, black) = (_viewer.BestMove(PlayerColor.White), _viewer.BestMove(PlayerColor.Black));
-        if (white != _whiteBest || black != _blackBest)
+        if (_arrows.Follow(_viewer))
         {
-            (_whiteBest, _blackBest) = (white, black);
             InvalidateVisual();
         }
     }
