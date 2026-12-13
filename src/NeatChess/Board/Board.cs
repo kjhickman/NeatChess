@@ -1,19 +1,23 @@
 using System.Diagnostics.CodeAnalysis;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Input;
 using Avalonia.Media;
-using Avalonia.Media.Imaging;
 using Avalonia.Media.Immutable;
-using Avalonia.Styling;
+using ChessLite;
+using ChessLite.Primitives;
+using ChessLite.State;
 
-sealed partial class Board : Control
+/// <summary>
+/// Draws the position a <see cref="GameViewer"/> shows and, at a desk, takes a person's moves on it. Each piece of its state has
+/// one owner: <see cref="BoardMap"/> places the squares, <see cref="BoardHand"/> holds what the person selected, carries, or is
+/// promoting, <see cref="BoardArrows"/> holds the engines' best moves, and <see cref="BoardPalette"/> holds what it is painted
+/// with. The board draws the position's own layers, asks each owner for its layer in drawing order, and hands pointer events to
+/// the hand.
+/// </summary>
+sealed class Board : Control
 {
-    const double CornerExtent = 20;
     const double GhostOpacity = 0.3;
-    const double LabelSize = BoardMap.Cell * 0.17;
-    const double LabelInsetX = BoardMap.Cell * 0.06;
-    const double LabelInsetY = BoardMap.Cell * 0.05;
-    internal const double ShadowReach = 48;
 
     public static readonly StyledProperty<Color> AccentProperty =
         AvaloniaProperty.Register<Board, Color>(nameof(Accent), Color.FromRgb(0x00, 0x7A, 0xFF));
@@ -24,34 +28,10 @@ sealed partial class Board : Control
     /// </summary>
     public static readonly StyledProperty<bool> CompactProperty = AvaloniaProperty.Register<Board, bool>(nameof(Compact));
 
-    static readonly ImmutableSolidColorBrush LightSquare = new(Color.FromRgb(0xE4, 0xEA, 0xF1));
-    static readonly ImmutableSolidColorBrush DarkSquare = new(Color.FromRgb(0x8D, 0xA2, 0xBA));
-    static readonly ImmutableSolidColorBrush LastMoveTint = new(Color.FromArgb(107, 255, 200, 30));
-    static readonly ImmutablePen Edge = new(new ImmutableSolidColorBrush(Color.FromArgb(31, 0, 0, 0)), 0.5);
-    static readonly ImmutableSolidColorBrush ResultVeil = new(Color.FromArgb(46, 0, 0, 0));
-
-    static readonly Geometry Outline = Squircle(new Rect(0, 0, BoardMap.Side, BoardMap.Side), CornerExtent);
-    static readonly Bitmap CheckGlow = RasterizeCheckGlow(pixelsPerUnit: 2);
-
-    static readonly Bitmap BoardShadow = RasterizeShadow(
-        new Size(BoardMap.Side, BoardMap.Side),
-        CornerExtent,
-        new BoxShadows(
-            new BoxShadow { OffsetY = 2, Blur = 4, Color = Color.FromArgb(15, 0, 0, 0) },
-            [new BoxShadow { OffsetY = 13, Blur = 33, Spread = -9, Color = Color.FromArgb(89, 0, 0, 0) }]));
-
-    static readonly Geometry[] RankLabels = LayOutLabels("12345678", text => new Point(LabelInsetX, LabelInsetY));
-
-    static readonly Geometry[] FileLabels = LayOutLabels(
-        "abcdefgh",
-        text => new Point(BoardMap.Cell - LabelInsetX - text.Width, BoardMap.Cell - LabelInsetY - text.Height));
-
     readonly GameViewer _viewer;
     readonly BoardHand? _hand;
     readonly BoardArrows _arrows = new();
-    IImmutableBrush _selection;
-    IImmutableBrush _queenTint;
-    Popover _popover;
+    BoardPalette _palette;
 
     static Board() => AffectsRender<Board>(AccentProperty, CompactProperty);
 
@@ -89,12 +69,111 @@ sealed partial class Board : Control
     /// <summary>Where the board's squares lie in the control as it is laid out now, seen from the side the viewer shows at the bottom.</summary>
     public BoardMap Map => BoardMap.Fit(Bounds.Size, TopLevel.GetTopLevel(this)?.RenderScaling ?? 1, Compact, _viewer.Bottom);
 
+    public void Cancel()
+    {
+        if (_hand?.Clear() == true)
+        {
+            InvalidateVisual();
+        }
+    }
+
+    public override void Render(DrawingContext context)
+    {
+        Renders++;
+        var compact = Compact;
+        var map = Map;
+        var wholeBoard = new Rect(0, 0, BoardMap.Side, BoardMap.Side);
+        context.FillRectangle(Brushes.Transparent, new Rect(Bounds.Size));
+        using var boardTransform = context.PushTransform(map.Transform);
+        if (!compact)
+        {
+            BoardPalette.DrawShadow(context, BoardPalette.Shadow, wholeBoard);
+        }
+
+        var shown = _viewer.Shown;
+        using (context.PushGeometryClip(BoardPalette.Outline))
+        {
+            context.FillRectangle(BoardPalette.LightSquare, wholeBoard);
+            for (var rank = 0; rank < 8; rank++)
+            {
+                for (var file = rank & 1; file < 8; file += 2)
+                {
+                    context.FillRectangle(BoardPalette.DarkSquare, map.CellOf(SquareExtensions.FromRankFile(rank, file)));
+                }
+            }
+
+            if (shown.Move is { } last)
+            {
+                context.FillRectangle(BoardPalette.LastMoveTint, map.CellOf(last.From));
+                context.FillRectangle(BoardPalette.LastMoveTint, map.CellOf(last.To));
+            }
+
+            if (shown.CheckedKing != Square.None)
+            {
+                context.DrawImage(BoardPalette.CheckGlow, map.CellOf(shown.CheckedKing));
+            }
+
+            _hand?.DrawTargets(context, map, shown.Position, _palette);
+            if (!compact)
+            {
+                DrawLabels(context);
+            }
+
+            DrawPieces(context, map, shown.Position, lifted: _hand?.Lifted ?? Square.None);
+            _arrows.Draw(context, map, whiteToMove: shown.Position.WhiteToMove);
+
+            if (_viewer.ShowsResult)
+            {
+                context.FillRectangle(BoardPalette.ResultVeil, wholeBoard);
+            }
+
+            _hand?.DrawPickerDim(context);
+        }
+
+        context.DrawGeometry(null, BoardPalette.Edge, BoardPalette.Outline);
+        _hand?.DrawLifted(context, map, shown.Position);
+        _hand?.DrawPicker(context, map, _palette);
+    }
+
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
         base.OnPropertyChanged(change);
         if (change.Property == AccentProperty)
         {
             Restyle();
+        }
+    }
+
+    protected override void OnPointerPressed(PointerPressedEventArgs e)
+    {
+        var press = e.GetCurrentPoint(this);
+        if (_hand is not null && press.Properties.PointerUpdateKind == PointerUpdateKind.LeftButtonPressed)
+        {
+            Apply(_hand.Press(press.Position, Map), e.Pointer);
+        }
+    }
+
+    protected override void OnPointerMoved(PointerEventArgs e)
+    {
+        if (_hand is { IsDragging: true })
+        {
+            Apply(_hand.MoveTo(e.GetPosition(this), Map), e.Pointer);
+        }
+    }
+
+    protected override void OnPointerReleased(PointerReleasedEventArgs e)
+    {
+        if (_hand is not null && e.InitialPressMouseButton == MouseButton.Left)
+        {
+            Apply(_hand.Release(e.GetPosition(this), Map), e.Pointer);
+        }
+    }
+
+    protected override void OnPointerCaptureLost(PointerCaptureLostEventArgs e)
+    {
+        if (_hand?.LetGo() == true)
+        {
+            InvalidateVisual();
         }
     }
 
@@ -113,11 +192,62 @@ sealed partial class Board : Control
         }
     }
 
-    [MemberNotNull(nameof(_selection), nameof(_queenTint), nameof(_popover))]
-    void Restyle()
+    void Apply(HandEffect effect, IPointer pointer)
     {
-        _selection = new ImmutableSolidColorBrush(Accent, 0.58);
-        _queenTint = new ImmutableSolidColorBrush(Accent, 0.16);
-        _popover = ActualThemeVariant == ThemeVariant.Dark ? Popover.Dark : Popover.Light;
+        if ((effect & HandEffect.Capture) != 0)
+        {
+            pointer.Capture(this);
+        }
+
+        if ((effect & HandEffect.Redraw) != 0)
+        {
+            InvalidateVisual();
+        }
     }
+
+    [MemberNotNull(nameof(_palette))]
+    void Restyle() => _palette = new BoardPalette(Accent, ActualThemeVariant);
+
+    void DrawLabels(DrawingContext context)
+    {
+        var whiteBottom = _viewer.Bottom == PlayerColor.White;
+        for (var row = 0; row < 8; row++)
+        {
+            using var cell = context.PushTransform(Matrix.CreateTranslation(0, row * BoardMap.Cell));
+            context.DrawGeometry(LabelInk(column: 0, row), null, BoardPalette.RankLabels[whiteBottom ? 7 - row : row]);
+        }
+
+        for (var column = 0; column < 8; column++)
+        {
+            using var cell = context.PushTransform(Matrix.CreateTranslation(column * BoardMap.Cell, 7 * BoardMap.Cell));
+            context.DrawGeometry(LabelInk(column, row: 7), null, BoardPalette.FileLabels[whiteBottom ? column : 7 - column]);
+        }
+    }
+
+    static void DrawPieces(DrawingContext context, in BoardMap map, Position position, Square lifted)
+    {
+        for (var square = Square.a1; square <= Square.h8; square++)
+        {
+            var piece = position.PieceAt(square);
+            if (piece == PieceType.None)
+            {
+                continue;
+            }
+
+            var cell = map.CellOf(square);
+            using var cellTransform = context.PushTransform(Matrix.CreateTranslation(cell.X, cell.Y));
+            if (square == lifted)
+            {
+                using var ghost = context.PushOpacity(GhostOpacity);
+                PieceShapes.Draw(context, piece);
+            }
+            else
+            {
+                PieceShapes.Draw(context, piece);
+            }
+        }
+    }
+
+    static ImmutableSolidColorBrush LabelInk(int column, int row) =>
+        ((column + row) & 1) == 0 ? BoardPalette.DarkSquare : BoardPalette.LightSquare;
 }

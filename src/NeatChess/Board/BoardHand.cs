@@ -143,7 +143,7 @@ sealed class BoardHand(GameDesk desk)
     /// The selected square, a dot on each empty square its piece can move to, a ring on each piece it can take, and a tint on the
     /// target under a carried piece.
     /// </summary>
-    public void DrawTargets(DrawingContext context, in BoardMap map, Position position, IImmutableBrush selection)
+    public void DrawTargets(DrawingContext context, in BoardMap map, Position position, BoardPalette palette)
     {
         var selected = _now.Selected;
         if (selected == Square.None || !desk.TryTakeTurn(out var turn))
@@ -152,7 +152,7 @@ sealed class BoardHand(GameDesk desk)
         }
 
         var hover = _now.Dragging is { Started: true } carried ? map.SquareAt(carried.Pointer) : Square.None;
-        context.FillRectangle(selection, map.CellOf(selected));
+        context.FillRectangle(palette.Selection, map.CellOf(selected));
         Span<Move> moves = stackalloc Move[218];
         var count = turn.WriteLegalMovesFrom(selected, moves);
         var hoverIsLegal = false;
@@ -206,11 +206,11 @@ sealed class BoardHand(GameDesk desk)
         PieceShapes.Draw(context, position.PieceAt(_now.Lifted));
     }
 
-    public void DrawPicker(DrawingContext context, in BoardMap map, Board.Popover popover, IImmutableBrush queenTint)
+    public void DrawPicker(DrawingContext context, in BoardMap map, BoardPalette palette)
     {
         if (_now.TryGetPromotion(out _, out var promotion))
         {
-            new PromotionPicker(promotion).Draw(context, map, popover, queenTint);
+            new PromotionPicker(promotion).Draw(context, map, palette);
         }
     }
 

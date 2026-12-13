@@ -1,6 +1,5 @@
 using Avalonia;
 using Avalonia.Media;
-using Avalonia.Media.Imaging;
 using Avalonia.Media.Immutable;
 using ChessLite.Primitives;
 
@@ -11,9 +10,11 @@ using ChessLite.Primitives;
 /// </summary>
 readonly struct PromotionPicker(Square promotion)
 {
+    /// <summary>The corner radius of the picker's card, which <see cref="BoardPalette.PickerShadow"/> is rasterized for.</summary>
+    public const double CardRadius = 22;
+
     const double Padding = 5;
     const double CancelHeight = 24;
-    const double Radius = 22;
     const double SlotRadius = 16;
     const double CrossReach = 4;
 
@@ -22,10 +23,8 @@ readonly struct PromotionPicker(Square promotion)
 
     static readonly ImmutableSolidColorBrush Dim = new(Color.FromArgb(64, 0, 0, 0));
 
-    static readonly Bitmap Shadow = Board.RasterizeShadow(
-        new Size(BoardMap.Cell + 2 * Padding, Choices.Length * BoardMap.Cell + CancelHeight + 2 * Padding),
-        Radius,
-        new BoxShadows(new BoxShadow { OffsetY = 15, Blur = 36, Color = Color.FromArgb(89, 0, 0, 0) }));
+    /// <summary>The size of the picker's card, which <see cref="BoardPalette.PickerShadow"/> is rasterized for.</summary>
+    public static Size CardSize => new(BoardMap.Cell + 2 * Padding, Choices.Length * BoardMap.Cell + CancelHeight + 2 * Padding);
 
     bool ForWhite => promotion.GetRank() == 7;
 
@@ -46,7 +45,7 @@ readonly struct PromotionPicker(Square promotion)
     /// <summary>Dims the board under an open picker.</summary>
     public static void DrawDim(DrawingContext context) => context.FillRectangle(Dim, new Rect(0, 0, BoardMap.Side, BoardMap.Side));
 
-    public void Draw(DrawingContext context, in BoardMap map, Board.Popover popover, IImmutableBrush queenTint)
+    public void Draw(DrawingContext context, in BoardMap map, BoardPalette palette)
     {
         var first = map.CellOf(SquareOf(0));
         var last = map.CellOf(SquareOf(Choices.Length - 1));
@@ -54,10 +53,11 @@ readonly struct PromotionPicker(Square promotion)
             ? new Rect(last.X, last.Bottom, BoardMap.Cell, CancelHeight)
             : new Rect(last.X, last.Y - CancelHeight, BoardMap.Cell, CancelHeight);
         var card = first.Union(last).Union(cancel).Inflate(Padding);
+        var popover = palette.Popover;
 
-        context.DrawImage(Shadow, card.Inflate(Board.ShadowReach));
-        context.DrawRectangle(popover.Fill, popover.Ring, new RoundedRect(card, Radius));
-        context.DrawRectangle(queenTint, null, new RoundedRect(first.Deflate(2), SlotRadius));
+        BoardPalette.DrawShadow(context, BoardPalette.PickerShadow, card);
+        context.DrawRectangle(popover.Fill, popover.Ring, new RoundedRect(card, CardRadius));
+        context.DrawRectangle(palette.QueenTint, null, new RoundedRect(first.Deflate(2), SlotRadius));
 
         for (var slot = 0; slot < Choices.Length; slot++)
         {
