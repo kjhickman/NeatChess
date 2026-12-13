@@ -175,10 +175,14 @@ sealed class GameViewer : IDisposable
     /// </summary>
     public ReadOnlySpan<Move> AnalysisMoves => _showsBestMoves && _analysis is { } analysis ? analysis.BestMoves.AsSpan() : [];
 
+    /// <summary>
+    /// The name a view shows for <paramref name="side"/>: its engine's name, or for a person the name the game's tags give, and
+    /// "White" or "Black" when they give none.
+    /// </summary>
     public string PlayerName(PlayerColor side) => Game.Players[side] switch
     {
         EnginePlayer engine => engine.Entry.Name,
-        _ => side == PlayerColor.White ? "White" : "Black",
+        _ => Game.Tags.NameFor(side) ?? (side == PlayerColor.White ? "White" : "Black"),
     };
 
     /// <summary>
@@ -238,6 +242,9 @@ sealed class GameViewer : IDisposable
             gate.Stop();
         }
     }
+
+    /// <summary>Says the game's tags were edited, which may rename its people.</summary>
+    public void TagsEdited() => Publish();
 
     public void ToggleBestMoves()
     {

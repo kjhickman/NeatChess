@@ -32,6 +32,10 @@ sealed class GameTags
     /// <summary>The value of the tag named <paramref name="name"/>, or null when there is none.</summary>
     public string? this[string name] => IndexOf(name) is var at and >= 0 ? Pairs[at].Value : null;
 
+    /// <summary>The name the White or Black tag gives <paramref name="side"/>, or null when it is missing, empty, or unknown.</summary>
+    public string? NameFor(PlayerColor side) =>
+        this[side == PlayerColor.White ? "White" : "Black"] is { } name and not ("" or Unknown) ? name : null;
+
     /// <summary>
     /// The tags a new game between <paramref name="players"/> starts with on <paramref name="now"/>'s date: an unknown event and
     /// site, no round, each engine's name and "?" for a person, and the time control. The tag is TimeControl when both sides play
