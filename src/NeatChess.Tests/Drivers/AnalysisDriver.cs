@@ -2,7 +2,7 @@ using Avalonia.Controls;
 
 namespace NeatChess.Tests;
 
-/// <summary>The analysis of the game the window shows: the sidebar's analysis card, and the waits for its engine.</summary>
+/// <summary>The analysis of the game the window shows: the sidebar's analysis card, the eval bar beside the board, and the waits for its engine.</summary>
 sealed class AnalysisDriver(Ui ui, Func<GameTab> tab, Func<AnalysisDialog> analyzeGame)
 {
     /// <summary>Whether the sidebar shows the analysis card.</summary>
@@ -21,6 +21,11 @@ sealed class AnalysisDriver(Ui ui, Func<GameTab> tab, Func<AnalysisDialog> analy
 
     /// <summary>The tip over the moves of the line ranked <paramref name="rank"/>, 1 for the best.</summary>
     public string? LineTip(int rank) => ToolTip.GetTip(Rows[rank - 1].Named<TextBlock>("Line")) as string;
+
+    public EvalBar EvalBar => ui.Named<EvalBar>("EvalBar");
+
+    /// <summary>White's share of the eval bar, from 0 to 1, or null while the bar is hidden.</summary>
+    public double? Bar => EvalBar is { IsEffectivelyVisible: true } bar ? bar.WhiteShare : null;
 
     /// <summary>Chooses Analyze Game… in the menu, then the saved engine named <paramref name="engine"/> and <paramref name="lines"/> lines, and starts.</summary>
     public void Start(string engine, int lines = 1) => analyzeGame().Choose(engine).ChooseLines(lines).Analyze();

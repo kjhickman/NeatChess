@@ -43,6 +43,27 @@ public class ViewerAnalysisTests
     }
 
     [Test]
+    public async Task Step_SaysThinkingAndKeepsTheBar_UntilTheEngineReportsOnTheNewPosition()
+    {
+        await using var review = new Review(FoolsMate);
+        review.Analyst.Start(Fake("--reports", "2"), lines: 1);
+        review.Viewer.View(2);
+        await review.Analysed(depth: 2);
+        var before = review.Viewer.Analysis;
+
+        review.Viewer.View(1);
+        var waiting = review.Viewer.Analysis;
+        await review.Analysed(depth: 2);
+
+        using (Assert.Multiple())
+        {
+            await Assert.That(before?.Bar > 0).IsTrue();
+            await Assert.That((waiting?.Status, waiting?.Bar, waiting?.Lines.Length)).IsEqualTo((AnalysisText.Thinking, before?.Bar, 0));
+            await Assert.That(review.Viewer.Analysis?.Bar < 0).IsTrue();
+        }
+    }
+
+    [Test]
     public async Task OnTheMate_SaysCheckmateAndAsksTheEngineNothing()
     {
         using var journal = new FakeEngine.Journal();
