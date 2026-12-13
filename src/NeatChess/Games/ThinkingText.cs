@@ -1,5 +1,7 @@
 using System.Globalization;
+using System.Text;
 using ChessLite;
+using ChessLite.State;
 
 /// <summary>
 /// What the thinking panel says about one engine's latest report. <see cref="Score"/> is from White's point of view whichever
@@ -15,6 +17,32 @@ sealed record ThinkingText(string Score, string Depth, string Effort, string Lin
     /// <param name="line">The principal variation, already written out from the game's last position.</param>
     public static ThinkingText Of(Thinking report, PlayerColor engine, string line) =>
         new(ScoreText(report.Score.ForWhite(engine)), DepthText(report), EffortText(report), line);
+
+    /// <summary>
+    /// <paramref name="line"/> written out with move numbers from <paramref name="from"/>, the position its first move is played
+    /// in: <c>24. Nf3 Nc6 25. Bb5</c>, or <c>24... Nc6 25. Bb5</c> when Black moves first.
+    /// </summary>
+    public static string Numbered(Position from, IReadOnlyList<LineMove> line)
+    {
+        var text = new StringBuilder();
+        for (var ahead = 0; ahead < line.Count; ahead++)
+        {
+            var number = from.FullmoveNumber + (ahead + (from.WhiteToMove ? 0 : 1)) / 2;
+            var whiteMoves = from.WhiteToMove == (ahead % 2 == 0);
+            if (whiteMoves)
+            {
+                text.Append(CultureInfo.InvariantCulture, $"{number}. ");
+            }
+            else if (ahead == 0)
+            {
+                text.Append(CultureInfo.InvariantCulture, $"{number}... ");
+            }
+
+            text.Append(line[ahead].San).Append(' ');
+        }
+
+        return text.ToString().TrimEnd();
+    }
 
     static string ScoreText(Score score)
     {
