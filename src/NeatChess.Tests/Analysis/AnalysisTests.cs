@@ -29,6 +29,60 @@ public class AnalysisTests
     }
 
     [Test]
+    public async Task ResultCardAnalyze_OpensTheDialog_AndAnalysingDismissesTheResult()
+    {
+        using var folder = new TestFolder();
+        using var board = AnalysisCardTests.AfterFoolsMate(folder);
+        var offered = (board.ResultHeadline, board.Menu.ShowsButton("Analyze"));
+
+        board.Menu.ClickButton("Analyze");
+        AnalysisDialog.Of(board).Analyze();
+
+        using (Assert.Multiple())
+        {
+            await Assert.That(offered).IsEqualTo(("Checkmate", true));
+            await Assert.That(board.ResultCard).IsNull();
+            await Assert.That((board.Analysis.Engine, board.Analysis.Status)).IsEqualTo(("Fake", "Checkmate"));
+        }
+    }
+
+    [Test]
+    public async Task ResultCard_AtTheSmallestWindow_ShowsEachButtonInFull()
+    {
+        using var folder = new TestFolder();
+        using var board = AnalysisCardTests.AfterFoolsMate(folder);
+
+        board.Resize(760, 520);
+
+        await Assert.That(board.Menu.ClippedButtons("Review", "Analyze", "New game")).IsEmpty();
+    }
+
+    [Test]
+    public async Task TournamentGame_OffersNoAnalysis()
+    {
+        using var folder = new TestFolder();
+        using var journals = new FakeEngine.JournalFolder();
+        string[] thinks = [.. journals.Flags, "--think", "60000"];
+        using var board = BoardWindow.Open(TestEngines.List(folder, ("A", FakeEngine.Launch(thinks)), ("B", FakeEngine.Launch(thinks))));
+        board.NewTournament()
+            .Enter("Games at once", 1).Time("Whole game").Enter("Time minutes", 1)
+            .Toggle("A", "B").TypePath("PGN file", Path.Combine(folder.Path, "cup.pgn")).Start();
+        var tab = board.Strip.Tournaments.Single();
+        await journals.Heard("go", processes: 1);
+        board.Tournament.OpenTile("Game 1");
+
+        board.Advance(TimeSpan.FromMinutes(1) + TimeSpan.FromSeconds(1));
+        await BoardWindow.Until(tab, () => tab.Run.Games.Length == 2);
+
+        using (Assert.Multiple())
+        {
+            await Assert.That(board.ResultCard?.Headline).IsEqualTo("Out of time");
+            await Assert.That((board.Menu.ShowsButton("Review"), board.Menu.ShowsButton("Analyze"))).IsEqualTo((true, false));
+            await Assert.That(board.Menu.CanChoose("Analyze Game…")).IsFalse();
+        }
+    }
+
+    [Test]
     public async Task Analyze_ThinksOnTheMoveShownInTheLinesAskedFor()
     {
         using var folder = new TestFolder();
