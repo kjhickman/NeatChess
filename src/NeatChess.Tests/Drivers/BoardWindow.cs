@@ -11,7 +11,13 @@ using static NeatChess.Tests.Ui;
 
 namespace NeatChess.Tests;
 
-sealed partial class BoardWindow : IDisposable
+/// <summary>
+/// Drives one <see cref="ChessWindow"/> the way a user does. It owns the window, its time, and its board: opening, the pointer on
+/// the board's squares, the keys, the clipboard, waiting for engines, and the dialogs it opens. Each other surface is a driver of
+/// its own, reached through a property: <see cref="Sidebar"/>, <see cref="Moves"/>, <see cref="Menu"/>, <see cref="Palette"/>,
+/// <see cref="Strip"/>, and <see cref="Tournament"/>. A feature with a new surface adds a driver and one property here.
+/// </summary>
+sealed class BoardWindow : IDisposable
 {
     internal const double Size = BoardMap.Side;
     const double Cell = Size / 8;
@@ -32,6 +38,7 @@ sealed partial class BoardWindow : IDisposable
         Menu = new MenuDriver(_ui);
         Palette = new PaletteDriver(_ui);
         Strip = new StripDriver(_ui, window.Tabs);
+        Tournament = new TournamentDriver(_ui);
     }
 
     public SidebarDriver Sidebar { get; }
@@ -43,6 +50,8 @@ sealed partial class BoardWindow : IDisposable
     public PaletteDriver Palette { get; }
 
     public StripDriver Strip { get; }
+
+    public TournamentDriver Tournament { get; }
 
     /// <summary>The game tab the lookups that read a game read: the active tab when it is a game's, or else the first game tab in the strip.</summary>
     public GameTab GameTab => _window.Tabs.Active as GameTab
@@ -62,6 +71,15 @@ sealed partial class BoardWindow : IDisposable
     public bool Flipped => Viewer.Bottom == PlayerColor.Black;
 
     public string? Notice => _ui.Named<Control>("Toast").IsEffectivelyVisible ? _ui.Named<TextBlock>("Notice").Text : null;
+
+    public string? ResultHeadline =>
+        _ui.Named<Control>("Result").IsEffectivelyVisible ? _ui.Named<TextBlock>("ResultHeadline").Text : null;
+
+    /// <summary>The result card's score, headline, and detail, or null while the card is hidden.</summary>
+    public (string? Score, string? Headline, string? Detail)? ResultCard =>
+        _ui.Named<Control>("Result").IsEffectivelyVisible
+            ? (_ui.Named<TextBlock>("ResultScore").Text, _ui.Named<TextBlock>("ResultHeadline").Text, _ui.Named<TextBlock>("ResultDetail").Text)
+            : null;
 
     /// <summary>
     /// Opens a window on its home tab, then opens a game between two people in a tab of its own, which <see cref="Viewer"/> and
@@ -156,6 +174,10 @@ sealed partial class BoardWindow : IDisposable
 
     public void Escape() => Type(Key.Escape);
 
+    public void Flip() => Type(Key.F);
+
+    public void Undo() => Type(Hotkeys.Undo[0].Key, Hotkeys.Undo[0].KeyModifiers);
+
     /// <summary>Whether a window of type <typeparamref name="T"/>, such as a dialog, is open over this one.</summary>
     public bool Shows<T>() where T : Window => _window.OwnedWindows.OfType<T>().Any();
 
@@ -186,6 +208,66 @@ sealed partial class BoardWindow : IDisposable
         var closed = dialog.ShowDialog<T>(_window);
         Dispatcher.UIThread.RunJobs();
         return closed;
+    }
+
+    public NewGameDialog NewGame()
+    {
+        Chord(Key.N);
+        return NewGameDialog.Of(this);
+    }
+
+    public NewTournamentDialog NewTournament()
+    {
+        Chord(Key.T);
+        return NewTournamentDialog.Of(this);
+    }
+
+    public async Task EnginesSettled(TimeSpan? patience = null)
+    {
+        await Viewer.Seats.Settled.WaitAsync(patience ?? FakeEngine.Patience);
+        RunFrame();
+    }
+
+    /// <summary>Waits until the engine that plays <paramref name="side"/> has reported <paramref name="depth"/>, then lets the window show it.</summary>
+    public async Task Thought(string side, int depth)
+    {
+        await FakeEngine.Thought(Feed(side), depth);
+        RunFrame();
+    }
+
+    public EngineFeed Feed(string side) => Viewer.Seats.Feed(Enum.Parse<PlayerColor>(side))
+        ?? throw new InvalidOperationException($"No engine plays {side}.");
+
+    /// <inheritdoc cref="Ui.RunFrame"/>
+    public static void RunFrame() => Ui.RunFrame();
+
+    /// <summary>
+    /// Waits until <paramref name="tab"/>'s tournament has ended and every engine it started has quit, then lets the window show
+    /// how it ended.
+    /// </summary>
+    public static async Task Ended(TournamentTab tab)
+    {
+        await tab.Run.Ended.WaitAsync(WholeTournament);
+        RunFrame();
+    }
+
+    /// <summary>Waits until <paramref name="seen"/> holds after a change of <paramref name="tab"/>'s run, then lets the window show it.</summary>
+    public static async Task Until(TournamentTab tab, Func<bool> seen)
+    {
+        var reached = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        tab.Run.Changed += Look;
+        Look();
+        await reached.Task.WaitAsync(WholeTournament);
+        tab.Run.Changed -= Look;
+        RunFrame();
+
+        void Look()
+        {
+            if (seen())
+            {
+                reached.TrySetResult();
+            }
+        }
     }
 
     public void Dispose() => _window.Close();

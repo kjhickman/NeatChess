@@ -67,7 +67,7 @@ public class TournamentTabTests
         var opened = dialog.IsOpen;
         Ready(dialog, PgnIn(folder), "A", "B").Start();
         var tab = board.Strip.Tournaments.Single();
-        var (active, headers, status) = (board.Strip.Active, board.Strip.Headers, board.TournamentStatus);
+        var (active, headers, status) = (board.Strip.Active, board.Strip.Headers, board.Tournament.Status);
         await BoardWindow.Ended(tab);
 
         using (Assert.Multiple())
@@ -77,8 +77,8 @@ public class TournamentTabTests
             await Assert.That(active).IsEqualTo("Round robin");
             await Assert.That(headers).IsEquivalentTo([Game, "Round robin"], CollectionOrdering.Matching);
             await Assert.That(status).IsEqualTo("Round robin · 0 of 2 games · 2 running");
-            await Assert.That(board.TournamentStatus).IsEqualTo("Finished · 2 games");
-            await Assert.That(board.ResultRows).IsEquivalentTo([$"1 1 A B {Drawn}", $"2 1 B A {Drawn}"], CollectionOrdering.Matching);
+            await Assert.That(board.Tournament.Status).IsEqualTo("Finished · 2 games");
+            await Assert.That(board.Tournament.ResultRows).IsEquivalentTo([$"1 1 A B {Drawn}", $"2 1 B A {Drawn}"], CollectionOrdering.Matching);
             await Assert.That(journals.AnyRunning).IsFalse();
         }
     }
@@ -101,16 +101,16 @@ public class TournamentTabTests
             await Assert.That(written.Length).IsEqualTo(6);
             await Assert.That(new[] { "Steady", "Even", "Crashing" }.Select(name => RecordIn(written, name)))
                 .IsEquivalentTo([("Steady", 2, 2, 0), ("Even", 2, 2, 0), ("Crashing", 0, 0, 4)], CollectionOrdering.Matching);
-            await Assert.That(board.Standings).IsEquivalentTo(
+            await Assert.That(board.Tournament.Standings).IsEquivalentTo(
                 [
                     new StandingRow("1", "Steady", "3", "4 games · 75.0% · Elo +191 ± 458"),
                     new StandingRow("2", "Even", "3", "4 games · 75.0% · Elo +191 ± 458"),
                     new StandingRow("3", "Crashing", "0", "4 games · 0.0% · Elo —"),
                 ],
                 CollectionOrdering.Matching);
-            await Assert.That(board.ResultRows.Length).IsEqualTo(6);
-            await Assert.That(board.ResultRows.Any(row => row.EndsWith(" Playing", StringComparison.Ordinal))).IsFalse();
-            await Assert.That(board.TournamentStatus).IsEqualTo("Finished · 6 games");
+            await Assert.That(board.Tournament.ResultRows.Length).IsEqualTo(6);
+            await Assert.That(board.Tournament.ResultRows.Any(row => row.EndsWith(" Playing", StringComparison.Ordinal))).IsFalse();
+            await Assert.That(board.Tournament.Status).IsEqualTo("Finished · 6 games");
             await Assert.That(journals.AnyRunning).IsFalse();
         }
     }
@@ -139,10 +139,10 @@ public class TournamentTabTests
             await Assert.That(journals.AnyRunning).IsFalse();
             await Assert.That(ReadBack(PgnIn(folder)).Select(game => (game.Headers["White"], game.Headers["Black"], game.Headers["Result"])))
                 .IsEquivalentTo([("Quick", "Brisk", "1/2-1/2")], CollectionOrdering.Matching);
-            await Assert.That(board.Standings.Select(row => (row.Name, row.Points, row.Detail.Split(" · ")[0])))
+            await Assert.That(board.Tournament.Standings.Select(row => (row.Name, row.Points, row.Detail.Split(" · ")[0])))
                 .IsEquivalentTo([("Quick", "0.5", "1 game"), ("Brisk", "0.5", "1 game"), ("Slow", "0", "No games yet")], CollectionOrdering.Matching);
-            await Assert.That(board.ResultRows).IsEquivalentTo([$"1 1 Quick Brisk {Drawn}", "2 1 Slow Quick Unfinished"], CollectionOrdering.Matching);
-            await Assert.That(board.TournamentStatus).IsEqualTo("Stopped after 1 of 3 games");
+            await Assert.That(board.Tournament.ResultRows).IsEquivalentTo([$"1 1 Quick Brisk {Drawn}", "2 1 Slow Quick Unfinished"], CollectionOrdering.Matching);
+            await Assert.That(board.Tournament.Status).IsEqualTo("Stopped after 1 of 3 games");
             await Assert.That(board.Menu.IsButtonEnabled("Stop Tournament")).IsFalse();
         }
     }
@@ -215,7 +215,7 @@ public class TournamentTabTests
             await Assert.That(toMove).IsEqualTo("Black");
             await Assert.That(rows).IsEquivalentTo(["1. e4"], CollectionOrdering.Matching);
             await Assert.That(finishedWhileAway).IsEqualTo((Game, (TournamentEnd?)new TournamentEnd.Completed()));
-            await Assert.That(board.TournamentStatus).IsEqualTo("Finished · 2 games");
+            await Assert.That(board.Tournament.Status).IsEqualTo("Finished · 2 games");
             await Assert.That(ReadBack(PgnIn(folder)).Length).IsEqualTo(2);
         }
     }
@@ -281,8 +281,8 @@ public class TournamentTabTests
             await Assert.That(running).IsTrue();
             await Assert.That(notice).StartsWith("Victim quit").And.EndsWith(" in game 1 and lost it.");
             await Assert.That(tab.Run.End).IsEqualTo(new TournamentEnd.Completed());
-            await Assert.That(board.TournamentStatus).IsEqualTo("Finished · 3 games");
-            await Assert.That(board.Standings.Select(row => (row.Name, row.Points, row.Detail)))
+            await Assert.That(board.Tournament.Status).IsEqualTo("Finished · 3 games");
+            await Assert.That(board.Tournament.Standings.Select(row => (row.Name, row.Points, row.Detail)))
                 .IsEquivalentTo(
                     [
                         ("Steady", "1.5", "2 games · 75.0% · Elo +191 ± ∞"),
@@ -307,13 +307,13 @@ public class TournamentTabTests
 
         using (Assert.Multiple())
         {
-            await Assert.That(board.Standings).IsEquivalentTo(
+            await Assert.That(board.Tournament.Standings).IsEquivalentTo(
                 [
                     new StandingRow("1", "Steady", "2", "Winner · 2 games · 100.0% · Elo —"),
                     new StandingRow("2", "Crashing", "0", "Out in round 1 · 2 games · 0.0% · Elo —"),
                 ],
                 CollectionOrdering.Matching);
-            await Assert.That(board.TournamentStatus).IsEqualTo("Finished · 2 games");
+            await Assert.That(board.Tournament.Status).IsEqualTo("Finished · 2 games");
         }
     }
 
@@ -331,7 +331,7 @@ public class TournamentTabTests
         using (Assert.Multiple())
         {
             await Assert.That(tab.Run.End is TournamentEnd.EngineFailed).IsTrue();
-            await Assert.That(board.TournamentStatus).IsEqualTo("Stopped, Crashing quit with exit code 3 in game 1, and crash recovery is off");
+            await Assert.That(board.Tournament.Status).IsEqualTo("Stopped, Crashing quit with exit code 3 in game 1, and crash recovery is off");
             await Assert.That(board.Notice).IsNull();
         }
     }
@@ -346,7 +346,7 @@ public class TournamentTabTests
         Ready(board.NewTournament().Enter("Games at once", 1), folder.Path, "A", "B").Start();
         await BoardWindow.Ended(board.Strip.Tournaments.Single());
 
-        await Assert.That(board.TournamentStatus).IsEqualTo($"Stopped, NeatChess couldn't add game 1 to {Path.GetFileName(folder.Path)}");
+        await Assert.That(board.Tournament.Status).IsEqualTo($"Stopped, NeatChess couldn't add game 1 to {Path.GetFileName(folder.Path)}");
     }
 
     [Test]
