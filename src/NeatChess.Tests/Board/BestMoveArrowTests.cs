@@ -1,12 +1,14 @@
 using Avalonia.Input;
 using ChessLite;
 using ChessLite.Movement;
+using TUnit.Assertions.Enums;
 
 namespace NeatChess.Tests;
 
 public class BestMoveArrowTests
 {
     const int ArrowChangesBrightnessBy = 15;
+    const int WhiteInk = 3 * 255;
 
     static BoardWindow AgainstThinkingBlack(TestFolder folder)
     {
@@ -32,6 +34,13 @@ public class BestMoveArrowTests
         Span<Move> legal = stackalloc Move[218];
         new Game(board.Viewer.Game.Plies[^1].Position).WriteLegalMoves(legal);
         return legal[0].ToString();
+    }
+
+    static string[] LegalMovesShown(BoardWindow board)
+    {
+        Span<Move> legal = stackalloc Move[218];
+        var count = new Game(board.Viewer.Shown.Position).WriteLegalMoves(legal);
+        return [.. legal[..count].ToArray().Select(move => move.ToString())];
     }
 
     static int BrightnessInsideTheArrowHead(BoardWindow board, string move) => BrightnessNearTheTip(board, move, back: 16, aside: 0);
@@ -234,6 +243,102 @@ public class BestMoveArrowTests
         {
             await Assert.That(thinking).IsNotNull();
             await Assert.That(board.Viewer.BestMove(PlayerColor.Black)).IsNull();
+        }
+    }
+
+    [Test]
+    public async Task Analysis_AnArrowPointsAtEachLinesFirstMove_BoldForTheBestAndFaintForTheRest()
+    {
+        using var folder = new TestFolder();
+        using var board = AnalysisCardTests.AfterFoolsMate(folder, "--analysis-options", "5");
+        board.Moves.Click(2);
+        var lines = LegalMovesShown(board)[..3];
+        var bare = lines.Select(move => BrightnessInsideTheArrowHead(board, move)).ToArray();
+
+        board.Analysis.Start("Fake", lines: 3);
+        await board.Analysis.Thought();
+        var drawn = lines.Select(move => BrightnessInsideTheArrowHead(board, move)).ToArray();
+        var whiteness = lines.Select((_, line) => (drawn[line] - bare[line]) / (double)(WhiteInk - bare[line])).ToArray();
+
+        using (Assert.Multiple())
+        {
+            await Assert.That(board.Viewer.AnalysisMoves.ToArray().Select(move => move.ToString())).IsEquivalentTo(lines, CollectionOrdering.Matching);
+            await Assert.That(whiteness[0]).IsGreaterThan(0.7);
+            await Assert.That(whiteness[1]).IsBetween(0.2, 0.6);
+            await Assert.That(whiteness[2]).IsBetween(0.2, 0.6);
+        }
+    }
+
+    [Test]
+    public async Task Analysis_BestMoveArrowsTurnedOff_DrawsNoArrowUntilTurnedOnAgain()
+    {
+        using var folder = new TestFolder();
+        using var board = AnalysisCardTests.AfterFoolsMate(folder);
+        board.Moves.Click(2);
+        var best = LegalMovesShown(board)[0];
+        var bare = BrightnessInsideTheArrowHead(board, best);
+        board.Analysis.Start("Fake");
+        await board.Analysis.Thought();
+        var drawn = BrightnessInsideTheArrowHead(board, best);
+
+        board.Type(Key.A);
+        var off = (board.Viewer.AnalysisMoves.Length, BrightnessInsideTheArrowHead(board, best), board.Analysis.Lines.Length);
+        board.Type(Key.A);
+
+        using (Assert.Multiple())
+        {
+            await Assert.That(drawn).IsGreaterThan(bare + ArrowChangesBrightnessBy);
+            await Assert.That(off).IsEqualTo((0, bare, 1));
+            await Assert.That(BrightnessInsideTheArrowHead(board, best)).IsEqualTo(drawn);
+        }
+    }
+
+    [Test]
+    public async Task Analysis_LesserLineOnTheSquaresOfABetterOne_DrawsNoArrowUnderIt()
+    {
+        const string BlackPawnAboutToPromote = "4k3/8/8/8/8/8/p7/7K b - - 0 1";
+        using var folder = new TestFolder();
+        using var board = BoardWindow.Open(TestEngines.List(folder, ("Fake", FakeEngine.Launch("--analysis-options", "5"))));
+        await board.SetClipboard(BlackPawnAboutToPromote);
+        board.Paste();
+        board.Menu.Choose("Resign");
+        board.Analysis.Start("Fake", lines: 1);
+        await board.Analysis.Thought();
+        var alone = (BrightnessInsideTheArrowHead(board, "a2a1"), BrightnessBesideTheArrowHead(board, "a2a1"));
+
+        board.Analysis.Start("Fake", lines: 3);
+        await board.Analysis.Thought();
+        var lines = board.Viewer.AnalysisMoves.ToArray().Select(move => move.ToString()).ToArray();
+
+        using (Assert.Multiple())
+        {
+            await Assert.That(lines.Select(move => move[..4])).IsEquivalentTo(["a2a1", "a2a1", "a2a1"], CollectionOrdering.Matching);
+            await Assert.That(lines.Distinct().Count()).IsEqualTo(3);
+            await Assert.That((BrightnessInsideTheArrowHead(board, "a2a1"), BrightnessBesideTheArrowHead(board, "a2a1"))).IsEqualTo(alone);
+        }
+    }
+
+    [Test]
+    public async Task Analysis_DeeperThinkingOnTheSameMoves_DoesNotRedrawTheBoard()
+    {
+        using var folder = new TestFolder();
+        var hold = Path.Combine(folder.Path, "hold");
+        using var board = AnalysisCardTests.AfterFoolsMate(folder, "--reports", "3", "--hold", hold);
+        board.Moves.Click(2);
+        board.Analysis.Start("Fake");
+        await board.Analysis.Thought(depth: 1);
+        board.Capture();
+        var (renders, shallow) = (board.Board.Renders, board.Analysis.Status);
+
+        File.WriteAllText(hold, "");
+        await board.Analysis.Thought(depth: 3);
+        board.Capture();
+
+        using (Assert.Multiple())
+        {
+            await Assert.That(shallow).StartsWith("Depth 1 ");
+            await Assert.That(board.Analysis.Status).StartsWith("Depth 3 ");
+            await Assert.That(board.Board.Renders).IsEqualTo(renders);
         }
     }
 

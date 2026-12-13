@@ -7,9 +7,11 @@ using ChessLite.Primitives;
 
 /// <summary>
 /// The arrows a board draws for its engines' thinking: the move the engine to move would play, in its side's ink, and the reply
-/// the waiting engine expects, in the other's. It keeps the two moves it last read from the viewer, so thinking that moved on
-/// without changing either asks for no redraw. When both arrows join the same squares the waiting one is drawn wide underneath,
-/// and a waiting arrow shorter than the mover's is drawn on top.
+/// the waiting engine expects, in the other's. When both arrows join the same squares the waiting one is drawn wide underneath,
+/// and a waiting arrow shorter than the mover's is drawn on top. For an analysis it draws the first move of each line in the
+/// mover's ink: the best line as the mover's own arrow is drawn, and each lesser line faint underneath, unless it joins the
+/// squares of a better line, as an underpromotion does. It keeps the moves it last read from the viewer, so thinking that moved
+/// on without changing any of them asks for no redraw.
 /// </summary>
 sealed class BoardArrows
 {
@@ -19,23 +21,28 @@ sealed class BoardArrows
     const double EdgeWidth = 1.25;
     const double Rim = BoardMap.Cell * 0.07;
     const double Opacity = 0.85;
+    const double LesserLineOpacity = 0.4;
 
     static readonly Geometry Head = PointingRight(HeadLength, HeadWidth);
     static readonly double HeadGrowthBehind = (HeadLength + 2 * Rim) / HeadLength;
 
+    readonly Move[] _lines = new Move[AnalysisText.MostLines];
+    int _lineCount;
     Move? _white;
     Move? _black;
 
-    /// <summary>Reads the viewer's best moves. True when either differs from the one read before.</summary>
+    /// <summary>Reads the viewer's best moves and its analysis' lines. True when any differs from what it read before.</summary>
     public bool Follow(GameViewer viewer)
     {
         var (white, black) = (viewer.BestMove(PlayerColor.White), viewer.BestMove(PlayerColor.Black));
-        if (white == _white && black == _black)
+        var lines = viewer.AnalysisMoves;
+        if (white == _white && black == _black && lines.SequenceEqual(_lines.AsSpan(0, _lineCount)))
         {
             return false;
         }
 
-        (_white, _black) = (white, black);
+        (_white, _black, _lineCount) = (white, black, lines.Length);
+        lines.CopyTo(_lines);
         return true;
     }
 
@@ -44,6 +51,7 @@ sealed class BoardArrows
         var (expected, waiting, best, mover) = whiteToMove
             ? (_black, Ink.Black, _white, Ink.White)
             : (_white, Ink.White, _black, Ink.Black);
+        DrawLines(context, map, mover);
         var sameSquares = best is { } chosen && expected?.From == chosen.From && expected?.To == chosen.To;
         var expectedIsShorter = !sameSquares && expected is { } shorter && best is { } longer && Reach(shorter) < Reach(longer);
         if (expected is { } under && !expectedIsShorter)
@@ -62,7 +70,36 @@ sealed class BoardArrows
         }
     }
 
-    static void DrawArrow(DrawingContext context, in BoardMap map, Move move, Ink ink, bool behindTheSameSquares)
+    void DrawLines(DrawingContext context, in BoardMap map, Ink mover)
+    {
+        for (var line = _lineCount - 1; line > 0; line--)
+        {
+            if (!JoinsTheSquaresOfABetterLine(line))
+            {
+                DrawArrow(context, map, _lines[line], mover, behindTheSameSquares: false, LesserLineOpacity);
+            }
+        }
+
+        if (_lineCount > 0)
+        {
+            DrawArrow(context, map, _lines[0], mover, behindTheSameSquares: false);
+        }
+    }
+
+    bool JoinsTheSquaresOfABetterLine(int line)
+    {
+        for (var better = 0; better < line; better++)
+        {
+            if (_lines[better].From == _lines[line].From && _lines[better].To == _lines[line].To)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    static void DrawArrow(DrawingContext context, in BoardMap map, Move move, Ink ink, bool behindTheSameSquares, double opacity = Opacity)
     {
         var from = map.CellOf(move.From).Center;
         var to = map.CellOf(move.To).Center;
@@ -76,7 +113,7 @@ sealed class BoardArrows
             * Matrix.CreateRotation(Math.Atan2(direction.Y, direction.X))
             * Matrix.CreateTranslation(tip.X, tip.Y);
 
-        using var veil = context.PushOpacity(Opacity);
+        using var veil = context.PushOpacity(opacity);
         context.DrawLine(edge, from, neck);
         using (context.PushTransform(atTheTip))
         {
