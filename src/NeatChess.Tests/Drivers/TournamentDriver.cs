@@ -20,6 +20,12 @@ sealed class TournamentDriver(Ui ui)
     public string[] ResultRows =>
         [.. Lines("Game ").Select(line => string.Join(' ', ((string[])["Number", "Round", "White", "Black", "Result"]).Select(line.Text)))];
 
+    /// <summary>Whether the results line of game <paramref name="game"/> is a button that opens it.</summary>
+    public bool ResultOpens(int game) => ui.Labelled<Button>($"Game {game} result").IsEffectivelyEnabled;
+
+    /// <summary>Clicks the results line of game <paramref name="game"/>, which opens it at full size.</summary>
+    public void OpenResult(int game) => ui.Click(ui.Labelled<Button>($"Game {game} result"));
+
     /// <summary>The accessible name of each tile in the active tab's grid of games, in lane order, such as "Game 3".</summary>
     public string[] Tiles => [.. ui.All<GameTile>().Select(Ui.LabelOf)];
 

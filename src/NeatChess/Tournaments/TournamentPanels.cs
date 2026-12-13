@@ -1,4 +1,5 @@
 using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
@@ -219,8 +220,11 @@ sealed class GameGrid : Panel, IDisposable
 /// </summary>
 sealed class ResultsList : Border
 {
+    const double Inset = 6;
+    const double Gap = 2;
+
     readonly TournamentView _view;
-    readonly StackPanel _table = new() { Spacing = 4 };
+    readonly StackPanel _table = new();
     readonly List<ResultLine> _lines = [];
 
     public ResultsList(TournamentView view)
@@ -228,7 +232,9 @@ sealed class ResultsList : Border
         _view = view;
         Name = "Results";
         Grid.SetIsSharedSizeScope(_table, true);
-        _table.Children.Add(ResultLine.Heading());
+        var heading = ResultLine.Heading();
+        heading.Margin = new Thickness(Inset, 0, Inset, Gap);
+        _table.Children.Add(heading);
         Child = _table;
 
         view.Changed += Refresh;
@@ -244,15 +250,18 @@ sealed class ResultsList : Border
         {
             if (index == _lines.Count)
             {
-                _lines.Add(new ResultLine(index + 1));
-                _table.Children.Add(_lines[index]);
+                var number = index + 1;
+                var line = new ResultLine(number);
+                line.Click += (_, _) => _view.Open(number);
+                _lines.Add(line);
+                _table.Children.Add(line);
             }
 
             _lines[index].Show(rows[index]);
         }
     }
 
-    sealed class ResultLine : Grid
+    sealed class ResultLine : Button
     {
         readonly TextBlock[] _cells =
         [
@@ -267,15 +276,20 @@ sealed class ResultsList : Border
 
         public ResultLine(int number)
         {
-            Name = $"Game {number}";
-            ColumnDefinitions = Columns();
-            ColumnSpacing = 16;
+            Classes.Add(NeatTheme.ResultLine);
+            Padding = new Thickness(Inset, Gap);
+            AutomationProperties.SetName(this, $"Game {number} result");
+            var cells = new Grid { Name = $"Game {number}", ColumnDefinitions = Columns(), ColumnSpacing = 16 };
             for (var column = 0; column < _cells.Length; column++)
             {
-                SetColumn(_cells[column], column);
-                Children.Add(_cells[column]);
+                Grid.SetColumn(_cells[column], column);
+                cells.Children.Add(_cells[column]);
             }
+
+            Content = cells;
         }
+
+        protected override Type StyleKeyOverride => typeof(Button);
 
         public static Grid Heading()
         {
@@ -285,7 +299,7 @@ sealed class ResultsList : Border
             {
                 var title = new TextBlock { Text = titles[column], Classes = { NeatTheme.Section } };
                 title.HorizontalAlignment = column is 2 or 3 ? HorizontalAlignment.Left : HorizontalAlignment.Right;
-                SetColumn(title, column);
+                Grid.SetColumn(title, column);
                 heading.Children.Add(title);
             }
 
@@ -298,6 +312,7 @@ sealed class ResultsList : Border
             {
                 _shown = row;
                 (_cells[0].Text, _cells[1].Text, _cells[2].Text, _cells[3].Text, _cells[4].Text) = (row.Number, row.Round, row.White, row.Black, row.Result);
+                IsEnabled = row.Opens;
             }
         }
 

@@ -77,6 +77,7 @@ static class NeatTheme
     public const string Figure = "figure";
     public const string Thumbnail = "thumbnail";
     public const string Tile = "tile";
+    public const string ResultLine = "result-line";
     public const string PageNav = "page-nav";
     public const string PageLink = "page-link";
     public const string PageTitle = "page-title";
@@ -756,6 +757,24 @@ static class NeatTheme
             (ContentPresenter.ForegroundProperty, Dynamic(PrimaryText))),
         Style(x => x.OfType<Button>().Class(Tile).Descendant().OfType<TextBlock>().Class(PlayerName), (TextBlock.FontSizeProperty, 12.0)),
         Style(x => x.OfType<Button>().Class(Tile).Descendant().OfType<TextBlock>().Class(Clock), (TextBlock.FontSizeProperty, 12.5)),
+        Style(
+            x => x.OfType<Button>().Class(ResultLine),
+            [
+                .. Quiet,
+                (TemplatedControl.CornerRadiusProperty, new CornerRadius(6)),
+                (Layoutable.HorizontalAlignmentProperty, HorizontalAlignment.Stretch),
+                (ContentControl.HorizontalContentAlignmentProperty, HorizontalAlignment.Stretch),
+            ]),
+        Style(
+            x => Selectors.Or(
+                x.OfType<Button>().Class(ResultLine).Class(":pointerover").Template().OfType<ContentPresenter>().Name("PART_ContentPresenter"),
+                x.OfType<Button>().Class(ResultLine).Class(":pressed").Template().OfType<ContentPresenter>().Name("PART_ContentPresenter")),
+            (ContentPresenter.BackgroundProperty, Dynamic(HairlineBrush)),
+            (ContentPresenter.ForegroundProperty, Dynamic(PrimaryText))),
+        Style(
+            x => x.OfType<Button>().Class(ResultLine).Class(":disabled").Template().OfType<ContentPresenter>().Name("PART_ContentPresenter"),
+            (ContentPresenter.BackgroundProperty, Brushes.Transparent),
+            (ContentPresenter.ForegroundProperty, Dynamic(PrimaryText))),
     ];
 
     static Style[] CaptionButtons() =>
