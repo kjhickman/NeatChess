@@ -246,6 +246,13 @@ sealed class ChessGame : IReadOnlyChessGame, IDisposable
     public void Load(PgnRecord record) =>
         Reset(Scoresheet.Of(record), GameResult.FromPgn(record.Result), GameChange.Loaded, GameTags.Read(record.Headers));
 
+    /// <summary>
+    /// Loads <paramref name="record"/> as <see cref="Load(PgnRecord)"/> does, with <paramref name="result"/> in place of the one
+    /// <see cref="GameResult.FromPgn"/> guesses from the PGN. A result the moves give, such as checkmate, still stands.
+    /// </summary>
+    public void Load(PgnRecord record, GameResult result) =>
+        Reset(Scoresheet.Of(record), result, GameChange.Loaded, GameTags.Read(record.Headers));
+
     int? TakeBackTarget
     {
         get
