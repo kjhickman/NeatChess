@@ -20,12 +20,12 @@ sealed class EnginesPage : DockPanel
     const double RosterWidth = 190;
 
     readonly ListBox _list = new() { Name = "Engines", ItemTemplate = new FuncDataTemplate<EngineEntry>((entry, _) => Listing(entry)) };
-    readonly Button _remove = ToolButton(global::Icon.Minus, "Remove Engine");
+    readonly Button _remove = Form.ToolButton(global::Icon.Minus, "Remove Engine");
     readonly Control _nameRow;
-    readonly TextBox _name = Field("Name");
-    readonly TextBox _command = Field("Command");
-    readonly TextBox _arguments = Field("Arguments");
-    readonly TextBox _folder = Field("Working folder", placeholder: "The command's folder");
+    readonly TextBox _name = Form.TextField("Name");
+    readonly TextBox _command = Form.TextField("Command");
+    readonly TextBox _arguments = Form.TextField("Arguments");
+    readonly TextBox _folder = Form.TextField("Working folder");
     readonly Button _commit = new() { Classes = { NeatTheme.Primary } };
     readonly Button _cancel = new() { Content = "Cancel", Classes = { NeatTheme.Secondary } };
     readonly TextBlock _progress = new() { Name = "Progress", Classes = { NeatTheme.Caption }, VerticalAlignment = VerticalAlignment.Center };
@@ -42,12 +42,12 @@ sealed class EnginesPage : DockPanel
         Editor = editor;
         HorizontalSpacing = 16;
 
-        var add = ToolButton(global::Icon.Plus, "Add Engine");
-        add.Click += (_, _) =>
+        _folder.PlaceholderText = "The command's folder";
+        var add = Form.ToolButton(global::Icon.Plus, "Add Engine", () =>
         {
             editor.Select(null);
             _command.Focus();
-        };
+        });
         _remove.Click += (_, _) => editor.Remove();
         var tools = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(8) };
         tools.Children.AddRange([add, _remove]);
@@ -76,8 +76,8 @@ sealed class EnginesPage : DockPanel
         _arguments.TextChanged += (_, _) => EditDraft(draft => draft with { Arguments = _arguments.Text ?? "" });
         _folder.TextChanged += (_, _) => EditDraft(draft => draft with { WorkingDirectory = _folder.Text ?? "" });
 
-        var browseCommand = EditorRows.Browse(EditorRows.PathKind.File, path => editor.Edit(editor.Draft with { Command = path }));
-        var browseFolder = EditorRows.Browse(EditorRows.PathKind.Folder, path => editor.Edit(editor.Draft with { WorkingDirectory = path }));
+        var browseCommand = Form.Browse(Form.PathKind.File, path => editor.Edit(editor.Draft with { Command = path }));
+        var browseFolder = Form.Browse(Form.PathKind.Folder, path => editor.Edit(editor.Draft with { WorkingDirectory = path }));
         _nameRow = Labelled("Name", _name);
         var form = new StackPanel { Spacing = 10 };
         form.Children.AddRange(
@@ -132,12 +132,12 @@ sealed class EnginesPage : DockPanel
         _list.SelectedItem = selected;
         _remove.IsEnabled = selected is not null;
         _nameRow.IsVisible = selected is not null;
-        Show(_name, selected?.Name);
+        Form.ShowText(_name, selected?.Name);
 
         var draft = Editor.Draft;
-        Show(_command, draft.Command);
-        Show(_arguments, draft.Arguments);
-        Show(_folder, draft.WorkingDirectory);
+        Form.ShowText(_command, draft.Command);
+        Form.ShowText(_arguments, draft.Arguments);
+        Form.ShowText(_folder, draft.WorkingDirectory);
 
         _commit.Content = Editor.CommitTitle;
         AutomationProperties.SetName(_commit, Editor.CommitTitle);
@@ -175,31 +175,8 @@ sealed class EnginesPage : DockPanel
         _optionsHeading.IsVisible = _table is { HasRows: true };
     }
 
-    static void Show(TextBox box, string? text)
-    {
-        if (box.Text != text)
-        {
-            box.Text = text;
-        }
-    }
-
     static Control Listing(EngineEntry? entry) =>
         new TextBlock { Text = entry?.Name, Classes = { NeatTheme.Emphasis }, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 2) };
-
-    static TextBox Field(string name, string? placeholder = null)
-    {
-        var box = new TextBox { PlaceholderText = placeholder };
-        AutomationProperties.SetName(box, name);
-        return box;
-    }
-
-    static Button ToolButton(global::Icon icon, string name)
-    {
-        var button = new Button { Content = Icons.Create(icon, 16), Classes = { NeatTheme.Tool } };
-        AutomationProperties.SetName(button, name);
-        ToolTip.SetTip(button, name);
-        return button;
-    }
 
     static Control Labelled(string label, Control field)
     {
@@ -314,13 +291,7 @@ sealed class OptionTable : Grid
                         Set(text, box.Text ?? "");
                     }
                 };
-                return (box, entry =>
-                {
-                    if (box.Text != entry.ValueOf(text))
-                    {
-                        box.Text = entry.ValueOf(text);
-                    }
-                });
+                return (box, entry => Form.ShowText(box, entry.ValueOf(text)));
             }
 
             default:

@@ -27,8 +27,8 @@ sealed class NewTournamentWindow : Window
         MinHeight = 440;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
 
-        var timeProblem = EditorRows.Problem("TimeProblem");
-        var start = EditorRows.Action("Start", NeatTheme.Primary);
+        var timeProblem = Form.Problem("TimeProblem");
+        var start = Form.Action("Start", NeatTheme.Primary);
         start.IsDefault = true;
         start.Click += (_, _) =>
         {
@@ -37,7 +37,7 @@ sealed class NewTournamentWindow : Window
                 Close(plan);
             }
         };
-        var cancel = EditorRows.Action("Cancel", NeatTheme.Secondary);
+        var cancel = Form.Action("Cancel", NeatTheme.Secondary);
         cancel.IsCancel = true;
         cancel.Click += (_, _) => Close(null);
         var actions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
@@ -59,23 +59,21 @@ sealed class NewTournamentWindow : Window
         var dialog = new PagedDialog<TournamentPage>(
             [
                 Page(TournamentPage.Engines, global::Icon.Cpu, Entrants(setup)),
-                Page(TournamentPage.Format, global::Icon.Trophy, EditorRows.Form([.. NameAndFormat(setup), .. Games(setup)])),
-                Page(TournamentPage.Time, global::Icon.Timer, Fields(
-                [
-                    .. EditorRows.Clock(setup.Clock, GameSetup.EditorLabel(null), above: 0),
-                    (null, timeProblem),
-                    .. EditorRows.Tuning(setup.Tuning, TournamentSetup.TuningName),
-                ])),
-                Page(TournamentPage.Opening, global::Icon.BookOpen, Fields(EditorRows.Opening(setup.Opening, above: 0))),
-                Page(TournamentPage.Adjudication, global::Icon.Scale, Fields(EditorRows.Adjudication(setup.Adjudication, above: 0))),
-                Page(TournamentPage.Output, global::Icon.FileOutput, EditorRows.Form(Output(setup, () => files.AppendPgn(this, setup.SuggestedFileName)))),
+                Page(TournamentPage.Format, global::Icon.Trophy, FormRows.Join(NameAndFormat(setup), Games(setup)).Grid()),
+                Page(TournamentPage.Time, global::Icon.Timer, FormRows.Join(
+                    EditorRows.Clock(setup.Clock, GameSetup.EditorLabel(null), above: 0),
+                    FormRows.Of(new FormRow(null, timeProblem)),
+                    EditorRows.Tuning(setup.Tuning, TournamentSetup.TuningName)).Fields()),
+                Page(TournamentPage.Opening, global::Icon.BookOpen, EditorRows.Opening(setup.Opening, above: 0).Fields()),
+                Page(TournamentPage.Adjudication, global::Icon.Scale, EditorRows.Adjudication(setup.Adjudication, above: 0).Fields()),
+                Page(TournamentPage.Output, global::Icon.FileOutput, Output(setup, () => files.AppendPgn(this, setup.SuggestedFileName)).Grid()),
             ],
             footer,
             setup.Show);
 
         void Show()
         {
-            EditorRows.ShowProblem(timeProblem, setup.TimeProblem);
+            Form.ShowProblem(timeProblem, setup.TimeProblem);
             start.IsEnabled = setup.CanStart;
             blockerText.Text = setup.BlockerText;
             blocker.IsVisible = setup.BlockerText is not null;
@@ -93,14 +91,6 @@ sealed class NewTournamentWindow : Window
     static DialogPage<TournamentPage> Page(TournamentPage page, global::Icon icon, Control content) =>
         new(page, TournamentSetup.PageTitle(page), icon, content);
 
-    /// <summary>An editor's fields, one under another, without its label, which the page's title stands in for.</summary>
-    static StackPanel Fields(IEnumerable<(Control? Label, Control Field)> rows)
-    {
-        var fields = new StackPanel();
-        fields.Children.AddRange(rows.Select(row => row.Field));
-        return fields;
-    }
-
     static StackPanel Entrants(TournamentSetup setup)
     {
         var detail = new TextBlock { Text = TournamentSetup.EntrantsDetail, Classes = { NeatTheme.Caption }, Margin = new Thickness(0, 0, 0, 8) };
@@ -109,17 +99,16 @@ sealed class NewTournamentWindow : Window
             Name = "Entrants",
             ColumnDefinitions = new ColumnDefinitions("*,Auto,Auto"),
             ColumnSpacing = 4,
-            MinWidth = EditorRows.PickerWidth,
+            MinWidth = Form.PickerWidth,
             HorizontalAlignment = HorizontalAlignment.Left,
         };
-        var problem = EditorRows.Problem("EntrantsProblem");
+        var problem = Form.Problem("EntrantsProblem");
         var showing = false;
 
         var rows = new Dictionary<Guid, (CheckBox Plays, Button Up, Button Down)>();
         foreach (var engine in setup.Roster.Select(listed => listed.Engine))
         {
-            var plays = new CheckBox { Content = engine.Name, VerticalAlignment = VerticalAlignment.Center };
-            AutomationProperties.SetName(plays, engine.Name);
+            var plays = Form.Check(engine.Name, engine.Name);
             plays.IsCheckedChanged += (_, _) =>
             {
                 if (!showing)
@@ -127,8 +116,8 @@ sealed class NewTournamentWindow : Window
                     setup.Include(engine.Id, plays.IsChecked == true);
                 }
             };
-            var up = Mover(global::Icon.ChevronUp, TournamentSetup.MoveUpName(engine), () => setup.Move(engine.Id, -1));
-            var down = Mover(global::Icon.ChevronDown, TournamentSetup.MoveDownName(engine), () => setup.Move(engine.Id, 1));
+            var up = Form.ToolButton(global::Icon.ChevronUp, TournamentSetup.MoveUpName(engine), () => setup.Move(engine.Id, -1));
+            var down = Form.ToolButton(global::Icon.ChevronDown, TournamentSetup.MoveDownName(engine), () => setup.Move(engine.Id, 1));
             Grid.SetColumn(up, 1);
             Grid.SetColumn(down, 2);
             list.RowDefinitions.Add(new RowDefinition(EntryHeight, GridUnitType.Pixel));
@@ -153,7 +142,7 @@ sealed class NewTournamentWindow : Window
                 down.IsEnabled = place < roster.Length - 1;
             }
 
-            EditorRows.ShowProblem(problem, setup.EntrantsProblem);
+            Form.ShowProblem(problem, setup.EntrantsProblem);
             showing = false;
         }
 
@@ -164,35 +153,22 @@ sealed class NewTournamentWindow : Window
         return page;
     }
 
-    static Button Mover(global::Icon icon, string name, Action move)
+    static FormRows NameAndFormat(TournamentSetup setup)
     {
-        var button = new Button { Content = Icons.Create(icon, 16), Classes = { NeatTheme.Tool }, VerticalAlignment = VerticalAlignment.Center };
-        AutomationProperties.SetName(button, name);
-        ToolTip.SetTip(button, name);
-        button.Click += (_, _) => move();
-        return button;
-    }
+        var nameLabel = Form.Label(TournamentSetup.NameLabel, above: 0);
+        var name = Form.TextField(TournamentSetup.NameLabel, Form.PickerWidth);
+        name.HorizontalAlignment = HorizontalAlignment.Left;
+        name.Margin = nameLabel.Margin;
 
-    static (Control?, Control)[] NameAndFormat(TournamentSetup setup)
-    {
-        var nameLabel = EditorRows.Label(TournamentSetup.NameLabel, above: 0);
-        var name = new TextBox { Width = EditorRows.PickerWidth, HorizontalAlignment = HorizontalAlignment.Left, Margin = nameLabel.Margin };
-        AutomationProperties.SetName(name, TournamentSetup.NameLabel);
+        var formatLabel = Form.Label(TournamentSetup.FormatLabel, Form.SideGap);
+        var formats = Form.Picker(TournamentSetup.FormatLabel, formatLabel);
+        formats.ItemsSource = TournamentSetup.Formats.Select(TournamentSetup.FormatName).ToArray();
 
-        var formatLabel = EditorRows.Label(TournamentSetup.FormatLabel, EditorRows.SideGap);
-        var formats = new ComboBox
-        {
-            ItemsSource = TournamentSetup.Formats.Select(TournamentSetup.FormatName).ToArray(),
-            Width = EditorRows.PickerWidth,
-            Margin = formatLabel.Margin,
-        };
-        AutomationProperties.SetName(formats, TournamentSetup.FormatLabel);
-
-        var rounds = EditorRows.Number(TournamentSetup.RoundsLabel, minimum: 1, maximum: 999, step: 1, width: 64);
-        var seeds = EditorRows.Number(TournamentSetup.SeedsLabel, minimum: 1, maximum: 999, step: 1, width: 64);
-        var roundsGroup = EditorRows.Group(EditorRows.Unit(TournamentSetup.RoundsLabel), rounds);
-        var seedsGroup = EditorRows.Group(EditorRows.Unit(TournamentSetup.SeedsLabel), seeds);
-        var options = EditorRows.Row(roundsGroup, seedsGroup);
+        var rounds = Form.Number(TournamentSetup.RoundsLabel, minimum: 1, maximum: 999, step: 1, width: 64);
+        var seeds = Form.Number(TournamentSetup.SeedsLabel, minimum: 1, maximum: 999, step: 1, width: 64);
+        var roundsGroup = Form.Group(Form.Unit(TournamentSetup.RoundsLabel), rounds);
+        var seedsGroup = Form.Group(Form.Unit(TournamentSetup.SeedsLabel), seeds);
+        var options = Form.Row(roundsGroup, seedsGroup);
         options.Margin = new Thickness(0, 6, 0, 0);
 
         var showing = false;
@@ -220,7 +196,7 @@ sealed class NewTournamentWindow : Window
         {
             showing = true;
             var draft = setup.Draft;
-            EditorRows.ShowText(name, draft.Name);
+            Form.ShowText(name, draft.Name);
             name.PlaceholderText = TournamentSetup.FormatName(draft.Format);
             formats.SelectedIndex = TournamentSetup.Formats.IndexOf(draft.Format);
             options.IsVisible = draft.HasRounds || draft.HasSeeds;
@@ -233,27 +209,27 @@ sealed class NewTournamentWindow : Window
 
         Show();
         setup.Changed += Show;
-        return [(nameLabel, name), (formatLabel, formats), (null, options)];
+        return FormRows.Of(new(nameLabel, name), new(formatLabel, formats), new(null, options));
     }
 
-    static (Control?, Control)[] Games(TournamentSetup setup)
+    static FormRows Games(TournamentSetup setup)
     {
-        var gamesLabel = EditorRows.Label(TournamentSetup.GamesLabel, EditorRows.SectionGap);
-        var perPairing = EditorRows.Number(TournamentSetup.GamesPerPairingName, minimum: 1, maximum: 999, step: 1, width: 64);
-        var perOpening = EditorRows.Number(TournamentSetup.GamesPerOpeningName, minimum: 1, maximum: 999, step: 1, width: 64);
-        var atOnce = EditorRows.Number(TournamentSetup.GamesAtOnceName, minimum: 1, maximum: 99, step: 1, width: 64);
-        var games = EditorRows.Row(
-            EditorRows.Group(perPairing, EditorRows.Unit(TournamentSetup.PerPairingUnit)),
-            EditorRows.Group(perOpening, EditorRows.Unit(TournamentSetup.PerOpeningUnit)),
-            EditorRows.Group(atOnce, EditorRows.Unit(TournamentSetup.AtOnceUnit)));
+        var gamesLabel = Form.Label(TournamentSetup.GamesLabel, Form.SectionGap);
+        var perPairing = Form.Number(TournamentSetup.GamesPerPairingName, minimum: 1, maximum: 999, step: 1, width: 64);
+        var perOpening = Form.Number(TournamentSetup.GamesPerOpeningName, minimum: 1, maximum: 999, step: 1, width: 64);
+        var atOnce = Form.Number(TournamentSetup.GamesAtOnceName, minimum: 1, maximum: 99, step: 1, width: 64);
+        var games = Form.Row(
+            Form.Group(perPairing, Form.Unit(TournamentSetup.PerPairingUnit)),
+            Form.Group(perOpening, Form.Unit(TournamentSetup.PerOpeningUnit)),
+            Form.Group(atOnce, Form.Unit(TournamentSetup.AtOnceUnit)));
         games.Margin = gamesLabel.Margin;
 
-        var swapColors = EditorRows.Check(TournamentSetup.SwapColorsLabel, TournamentSetup.SwapColorsLabel);
+        var swapColors = Form.Check(TournamentSetup.SwapColorsLabel, TournamentSetup.SwapColorsLabel);
         swapColors.Margin = new Thickness(0, 6, 0, 0);
 
-        var waitLabel = EditorRows.Label(TournamentSetup.WaitLabel, EditorRows.SideGap);
-        var wait = EditorRows.Number(TournamentSetup.WaitName, minimum: 0, maximum: 3600, step: 1, width: 64);
-        var waitGroup = EditorRows.Group(wait, EditorRows.Unit(TournamentSetup.WaitUnit));
+        var waitLabel = Form.Label(TournamentSetup.WaitLabel, Form.SideGap);
+        var wait = Form.Number(TournamentSetup.WaitName, minimum: 0, maximum: 3600, step: 1, width: 64);
+        var waitGroup = Form.Group(wait, Form.Unit(TournamentSetup.WaitUnit));
         waitGroup.Margin = waitLabel.Margin;
 
         var showing = false;
@@ -291,22 +267,21 @@ sealed class NewTournamentWindow : Window
 
         Show();
         setup.Changed += Show;
-        return [(gamesLabel, games), (null, swapColors), (waitLabel, waitGroup)];
+        return FormRows.Of(new(gamesLabel, games), new(null, swapColors), new(waitLabel, waitGroup));
     }
 
-    static (Control?, Control)[] Output(TournamentSetup setup, Func<Task<string?>> pick)
+    static FormRows Output(TournamentSetup setup, Func<Task<string?>> pick)
     {
-        var label = EditorRows.Label(TournamentSetup.PgnFileLabel, above: 0);
-        var path = new TextBox { Width = EditorRows.TextWidth };
-        AutomationProperties.SetName(path, TournamentSetup.PgnFileLabel);
+        var label = Form.Label(TournamentSetup.PgnFileLabel, above: 0);
+        var path = Form.TextField(TournamentSetup.PgnFileLabel, Form.TextWidth);
         var browse = new Button { Content = "Browse…", Classes = { NeatTheme.Secondary } };
         AutomationProperties.SetName(browse, TournamentSetup.BrowsePgnLabel);
-        var row = EditorRows.Group(path, browse);
-        var problem = EditorRows.Problem("PgnProblem");
+        var row = Form.Group(path, browse);
+        var problem = Form.Problem("PgnProblem");
 
-        var recover = EditorRows.Check(TournamentSetup.RecoverCrashesLabel, TournamentSetup.RecoverCrashesLabel);
-        recover.Margin = new Thickness(0, EditorRows.SectionGap, 0, 0);
-        var saveUnfinished = EditorRows.Check(TournamentSetup.SaveUnfinishedLabel, TournamentSetup.SaveUnfinishedLabel);
+        var recover = Form.Check(TournamentSetup.RecoverCrashesLabel, TournamentSetup.RecoverCrashesLabel);
+        recover.Margin = new Thickness(0, Form.SectionGap, 0, 0);
+        var saveUnfinished = Form.Check(TournamentSetup.SaveUnfinishedLabel, TournamentSetup.SaveUnfinishedLabel);
         saveUnfinished.Margin = new Thickness(0, 6, 0, 0);
 
         var showing = false;
@@ -333,8 +308,8 @@ sealed class NewTournamentWindow : Window
         {
             showing = true;
             var draft = setup.Draft;
-            EditorRows.ShowText(path, draft.PgnPath);
-            EditorRows.ShowProblem(problem, setup.PgnProblem);
+            Form.ShowText(path, draft.PgnPath);
+            Form.ShowProblem(problem, setup.PgnProblem);
             recover.IsChecked = draft.RecoverCrashes;
             saveUnfinished.IsChecked = draft.SaveUnfinished;
             showing = false;
@@ -342,6 +317,6 @@ sealed class NewTournamentWindow : Window
 
         Show();
         setup.Changed += Show;
-        return [(label, row), (null, problem), (null, recover), (null, saveUnfinished)];
+        return FormRows.Of(new(label, row), new(null, problem), new(null, recover), new(null, saveUnfinished));
     }
 }

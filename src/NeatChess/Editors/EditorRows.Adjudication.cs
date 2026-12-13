@@ -29,48 +29,48 @@ static partial class EditorRows
     /// The adjudication editor's rows: the draw rule, the resign rule, both-agree, the move limit, and the tablebase folder with
     /// Browse…, then its problem.
     /// </summary>
-    public static (Control? Label, Control Field)[] Adjudication(AdjudicationEditor editor, double above)
+    public static FormRows Adjudication(AdjudicationEditor editor, double above)
     {
-        var label = Label(AdjudicationLabel, above);
+        var label = Form.Label(AdjudicationLabel, above);
 
-        var draws = Check(DrawRuleLabel, DrawRuleName);
-        var drawFrom = Number(DrawRuleLabel, minimum: 0, maximum: 999, step: 1, width: 64);
-        var drawMoves = Number(DrawMovesName, minimum: 1, maximum: 999, step: 1, width: 64);
-        var drawCentipawns = Number(DrawCentipawnsName, minimum: 0, maximum: 9999, step: 5, width: 72);
-        var drawRow = Row(
-            Group(draws, drawFrom),
-            Group(Unit(ForUnit), drawMoves, Unit(RuleMovesUnit)),
-            Group(Unit(WithinUnit), drawCentipawns, Unit(CentipawnsUnit)));
+        var draws = Form.Check(DrawRuleLabel, DrawRuleName);
+        var drawFrom = Form.Number(DrawRuleLabel, minimum: 0, maximum: 999, step: 1, width: 64);
+        var drawMoves = Form.Number(DrawMovesName, minimum: 1, maximum: 999, step: 1, width: 64);
+        var drawCentipawns = Form.Number(DrawCentipawnsName, minimum: 0, maximum: 9999, step: 5, width: 72);
+        var drawRow = Form.Row(
+            Form.Group(draws, drawFrom),
+            Form.Group(Form.Unit(ForUnit), drawMoves, Form.Unit(RuleMovesUnit)),
+            Form.Group(Form.Unit(WithinUnit), drawCentipawns, Form.Unit(CentipawnsUnit)));
         drawRow.Margin = label.Margin;
 
-        var resigns = Check(ResignRuleLabel, ResignRuleName);
-        var resignMoves = Number(ResignMovesName, minimum: 1, maximum: 999, step: 1, width: 64);
-        var resignCentipawns = Number(ResignCentipawnsName, minimum: 0, maximum: 99_999, step: 50, width: 80);
-        var resignRow = Row(
-            Group(resigns, resignMoves, Unit(RuleMovesUnit)),
-            Group(Unit(BehindByUnit), resignCentipawns, Unit(CentipawnsUnit)));
+        var resigns = Form.Check(ResignRuleLabel, ResignRuleName);
+        var resignMoves = Form.Number(ResignMovesName, minimum: 1, maximum: 999, step: 1, width: 64);
+        var resignCentipawns = Form.Number(ResignCentipawnsName, minimum: 0, maximum: 99_999, step: 50, width: 80);
+        var resignRow = Form.Row(
+            Form.Group(resigns, resignMoves, Form.Unit(RuleMovesUnit)),
+            Form.Group(Form.Unit(BehindByUnit), resignCentipawns, Form.Unit(CentipawnsUnit)));
         resignRow.Margin = new Thickness(0, 6, 0, 0);
 
-        var bothAgree = Check(BothAgreeLabel, BothAgreeLabel);
+        var bothAgree = Form.Check(BothAgreeLabel, BothAgreeLabel);
         bothAgree.Margin = new Thickness(0, 6, 0, 0);
 
-        var limits = Check(MoveLimitLabel, MoveLimitLabel);
-        var moveLimit = Number(MoveLimitMovesName, minimum: 1, maximum: 9999, step: 10, width: 72);
-        var limitRow = Group(limits, moveLimit, Unit(RuleMovesUnit));
+        var limits = Form.Check(MoveLimitLabel, MoveLimitLabel);
+        var moveLimit = Form.Number(MoveLimitMovesName, minimum: 1, maximum: 9999, step: 10, width: 72);
+        var limitRow = Form.Group(limits, moveLimit, Form.Unit(RuleMovesUnit));
         limitRow.Margin = new Thickness(0, 6, 0, 0);
 
-        var tablebasePath = new TextBox { Width = TextWidth };
+        var tablebasePath = new TextBox { Width = Form.TextWidth };
         AutomationProperties.SetName(tablebasePath, TablebaseFolderName);
-        var browse = Browse(PathKind.Folder, path =>
+        var browse = Form.Browse(Form.PathKind.Folder, path =>
         {
             editor.Edit(editor.Draft with { TablebasePath = path });
             editor.ReadFolder();
         });
         AutomationProperties.SetName(browse, BrowseTablebaseLabel);
-        var tablebaseRow = Group(Unit(TablebaseFolderLabel), tablebasePath, browse);
+        var tablebaseRow = Form.Group(Form.Unit(TablebaseFolderLabel), tablebasePath, browse);
         tablebaseRow.Margin = new Thickness(0, 6, 0, 0);
 
-        var problem = Problem("AdjudicationProblem");
+        var problem = Form.Problem("AdjudicationProblem");
 
         var showing = false;
         draws.IsCheckedChanged += (_, _) => Edit(draft => draft with { Draws = draws.IsChecked == true });
@@ -131,13 +131,13 @@ static partial class EditorRows
             }
 
             moveLimit.IsEnabled = draft.Limits;
-            ShowText(tablebasePath, draft.TablebasePath);
-            ShowProblem(problem, editor.Problem);
+            Form.ShowText(tablebasePath, draft.TablebasePath);
+            Form.ShowProblem(problem, editor.Problem);
             showing = false;
         }
 
         Show();
         editor.Changed += Show;
-        return [(label, drawRow), (null, resignRow), (null, bothAgree), (null, limitRow), (null, tablebaseRow), (null, problem)];
+        return FormRows.Of(new(label, drawRow), new(null, resignRow), new(null, bothAgree), new(null, limitRow), new(null, tablebaseRow), new(null, problem));
     }
 }

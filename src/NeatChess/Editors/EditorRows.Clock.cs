@@ -1,6 +1,5 @@
 using System.Collections.Immutable;
 using Avalonia;
-using Avalonia.Automation;
 using Avalonia.Controls;
 
 static partial class EditorRows
@@ -25,25 +24,24 @@ static partial class EditorRows
     /// A time editor's rows: its kind picker and the fields its kind uses. <paramref name="name"/> labels it and starts each field's
     /// accessible name.
     /// </summary>
-    public static (Control? Label, Control Field)[] Clock(ClockEditor editor, string name, double above)
+    public static FormRows Clock(ClockEditor editor, string name, double above)
     {
-        var label = Label(name, above);
-        var kinds = new ComboBox { Width = PickerWidth, Margin = label.Margin };
-        AutomationProperties.SetName(kinds, name);
+        var label = Form.Label(name, above);
+        var kinds = Form.Picker(name, label);
 
-        var minutes = Number($"{name} minutes", minimum: 0, maximum: 999, step: 1, width: 72);
-        var seconds = Number($"{name} seconds", minimum: 0, maximum: 59, step: 1, width: 64);
-        var moves = Number($"{name} moves", minimum: 1, maximum: 999, step: 1, width: 64);
-        var increment = Number($"{name} increment", minimum: 0, maximum: 600, step: 0.1m, width: 72);
-        var moveTime = Number($"{name} per move", minimum: 0.1m, maximum: 3600, step: 0.1m, width: 80);
+        var minutes = Form.Number($"{name} minutes", minimum: 0, maximum: 999, step: 1, width: 72);
+        var seconds = Form.Number($"{name} seconds", minimum: 0, maximum: 59, step: 1, width: 64);
+        var moves = Form.Number($"{name} moves", minimum: 1, maximum: 999, step: 1, width: 64);
+        var increment = Form.Number($"{name} increment", minimum: 0, maximum: 600, step: 0.1m, width: 72);
+        var moveTime = Form.Number($"{name} per move", minimum: 0.1m, maximum: 3600, step: 0.1m, width: 80);
         var groups = new (ClockFields Field, Control Group)[]
         {
-            (ClockFields.Moves, Group(moves, Unit(MovesUnit))),
-            (ClockFields.BaseTime, Group(minutes, Unit(MinutesUnit), seconds, Unit(SecondsUnit))),
-            (ClockFields.Increment, Group(Unit(IncrementSign), increment, Unit(SecondsUnit))),
-            (ClockFields.MoveTime, Group(moveTime, Unit(MoveTimeUnit))),
+            (ClockFields.Moves, Form.Group(moves, Form.Unit(MovesUnit))),
+            (ClockFields.BaseTime, Form.Group(minutes, Form.Unit(MinutesUnit), seconds, Form.Unit(SecondsUnit))),
+            (ClockFields.Increment, Form.Group(Form.Unit(IncrementSign), increment, Form.Unit(SecondsUnit))),
+            (ClockFields.MoveTime, Form.Group(moveTime, Form.Unit(MoveTimeUnit))),
         };
-        var fields = Row([.. groups.Select(group => group.Group)]);
+        var fields = Form.Row([.. groups.Select(group => group.Group)]);
         fields.Margin = new Thickness(0, 6, 0, 0);
 
         ImmutableArray<ClockKind> offered = [];
@@ -96,6 +94,6 @@ static partial class EditorRows
 
         Show();
         editor.Changed += Show;
-        return [(label, kinds), (null, fields)];
+        return FormRows.Of(new(label, kinds), new(null, fields));
     }
 }

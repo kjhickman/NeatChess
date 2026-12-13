@@ -39,56 +39,56 @@ static partial class EditorRows
     /// The opening editor's rows: its kind picker, then the FEN box, the suite file with Browse…, order, and plies, or the book file
     /// with Browse… and plies, then its problem.
     /// </summary>
-    public static (Control? Label, Control Field)[] Opening(OpeningEditor editor, double above)
+    public static FormRows Opening(OpeningEditor editor, double above)
     {
-        var label = Label(OpeningLabel, above);
+        var label = Form.Label(OpeningLabel, above);
         var kinds = new ComboBox
         {
             ItemsSource = OpeningEditor.Kinds.Select(OpeningKindLabel).ToArray(),
-            Width = PickerWidth,
+            Width = Form.PickerWidth,
             Margin = label.Margin,
         };
         AutomationProperties.SetName(kinds, OpeningLabel);
 
-        var fen = new TextBox { Width = TextWidth };
+        var fen = new TextBox { Width = Form.TextWidth };
         AutomationProperties.SetName(fen, FenLabel);
-        var fenRow = Group(Unit(FenLabel), fen);
+        var fenRow = Form.Group(Form.Unit(FenLabel), fen);
         fenRow.Margin = new Thickness(0, 6, 0, 0);
 
-        var suitePath = new TextBox { Width = TextWidth };
+        var suitePath = new TextBox { Width = Form.TextWidth };
         AutomationProperties.SetName(suitePath, SuiteFileLabel);
-        var browse = Browse(
-            PathKind.File,
+        var browse = Form.Browse(
+            Form.PathKind.File,
             path => Browsed(editor.Draft with { SuitePath = path }),
             [new FilePickerFileType(SuiteFilesLabel) { Patterns = ["*.pgn", "*.epd"] }, FilePickerFileTypes.All]);
         AutomationProperties.SetName(browse, BrowseSuiteLabel);
-        var suiteRow = Group(Unit(SuiteFileLabel), suitePath, browse);
+        var suiteRow = Form.Group(Form.Unit(SuiteFileLabel), suitePath, browse);
         suiteRow.Margin = new Thickness(0, 6, 0, 0);
 
         var orders = new ComboBox { ItemsSource = OpeningEditor.Orders.Select(OrderLabel).ToArray() };
         AutomationProperties.SetName(orders, SuiteOrderLabel);
-        var plies = Number(PliesLabel, minimum: 1, maximum: 999, step: 1, width: 64);
+        var plies = Form.Number(PliesLabel, minimum: 1, maximum: 999, step: 1, width: 64);
         plies.PlaceholderText = AllPlies;
-        var pliesGroup = Group(plies, Unit(PliesUnit));
-        var suiteOptions = Row(Group(Unit(SuiteOrderLabel), orders), pliesGroup);
+        var pliesGroup = Form.Group(plies, Form.Unit(PliesUnit));
+        var suiteOptions = Form.Row(Form.Group(Form.Unit(SuiteOrderLabel), orders), pliesGroup);
         suiteOptions.Margin = new Thickness(0, 6, 0, 0);
 
-        var bookPath = new TextBox { Width = TextWidth };
+        var bookPath = new TextBox { Width = Form.TextWidth };
         AutomationProperties.SetName(bookPath, BookFileLabel);
-        var browseBook = Browse(
-            PathKind.File,
+        var browseBook = Form.Browse(
+            Form.PathKind.File,
             path => Browsed(editor.Draft with { BookPath = path }),
             [new FilePickerFileType(BookFilesLabel) { Patterns = ["*.bin"] }, FilePickerFileTypes.All]);
         AutomationProperties.SetName(browseBook, BrowseBookLabel);
-        var bookRow = Group(Unit(BookFileLabel), bookPath, browseBook);
+        var bookRow = Form.Group(Form.Unit(BookFileLabel), bookPath, browseBook);
         bookRow.Margin = new Thickness(0, 6, 0, 0);
 
-        var bookPlies = Number(BookPliesLabel, minimum: 1, maximum: 999, step: 1, width: 64);
+        var bookPlies = Form.Number(BookPliesLabel, minimum: 1, maximum: 999, step: 1, width: 64);
         bookPlies.PlaceholderText = AllPlies;
-        var bookPliesGroup = Group(bookPlies, Unit(PliesUnit));
+        var bookPliesGroup = Form.Group(bookPlies, Form.Unit(PliesUnit));
         bookPliesGroup.Margin = new Thickness(0, 6, 0, 0);
 
-        var problem = Problem("OpeningProblem");
+        var problem = Form.Problem("OpeningProblem");
 
         var showing = false;
         kinds.SelectionChanged += (_, _) => Edit(draft => kinds.SelectedIndex >= 0 ? draft with { Kind = OpeningEditor.Kinds[kinds.SelectedIndex] } : draft);
@@ -137,18 +137,18 @@ static partial class EditorRows
             pliesGroup.IsVisible = shown.HasFlag(OpeningFields.SuitePlies);
             bookRow.IsVisible = shown.HasFlag(OpeningFields.BookFile);
             bookPliesGroup.IsVisible = shown.HasFlag(OpeningFields.BookPlies);
-            ShowText(fen, draft.Fen);
-            ShowText(suitePath, draft.SuitePath);
-            ShowText(bookPath, draft.BookPath);
+            Form.ShowText(fen, draft.Fen);
+            Form.ShowText(suitePath, draft.SuitePath);
+            Form.ShowText(bookPath, draft.BookPath);
             orders.SelectedIndex = OpeningEditor.Orders.IndexOf(draft.Order);
             plies.Value = draft.SuitePlies;
             bookPlies.Value = draft.BookPlies;
-            ShowProblem(problem, editor.Problem);
+            Form.ShowProblem(problem, editor.Problem);
             showing = false;
         }
 
         Show();
         editor.Changed += Show;
-        return [(label, kinds), (null, fenRow), (null, suiteRow), (null, suiteOptions), (null, bookRow), (null, bookPliesGroup), (null, problem)];
+        return FormRows.Of(new(label, kinds), new(null, fenRow), new(null, suiteRow), new(null, suiteOptions), new(null, bookRow), new(null, bookPliesGroup), new(null, problem));
     }
 }

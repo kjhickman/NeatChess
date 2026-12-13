@@ -21,7 +21,7 @@ sealed class SettingsWindow : Window
         MinHeight = 440;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
 
-        var done = EditorRows.Action("Done", NeatTheme.Primary);
+        var done = Form.Action("Done", NeatTheme.Primary);
         done.IsCancel = true;
         done.HorizontalAlignment = HorizontalAlignment.Right;
         done.Click += (_, _) => Close();
@@ -46,15 +46,16 @@ sealed class SettingsWindow : Window
 
     static Control General(SettingsEditor settings, Func<Task<string?>> pick)
     {
-        var heading = EditorRows.Label(SettingsEditor.FinishedGamesLabel, above: 0);
+        var heading = Form.Label(SettingsEditor.FinishedGamesLabel, above: 0);
         var detail = new TextBlock { Text = SettingsEditor.FinishedGamesDetail, Classes = { NeatTheme.Caption }, TextWrapping = TextWrapping.Wrap };
-        var path = new TextBox { IsReadOnly = true, PlaceholderText = SettingsEditor.NoFile };
-        AutomationProperties.SetName(path, SettingsEditor.FinishedGamesName);
+        var path = Form.TextField(SettingsEditor.FinishedGamesName);
+        path.IsReadOnly = true;
+        path.PlaceholderText = SettingsEditor.NoFile;
         var browse = new Button { Content = "Browse…", Classes = { NeatTheme.Secondary } };
         AutomationProperties.SetName(browse, SettingsEditor.BrowseFinishedGamesName);
         var clear = new Button { Content = "Clear", Classes = { NeatTheme.Secondary } };
         AutomationProperties.SetName(clear, SettingsEditor.ClearFinishedGamesName);
-        var problem = EditorRows.Problem("SettingsProblem");
+        var problem = Form.Problem("SettingsProblem");
 
         browse.Click += async (_, _) =>
         {
@@ -72,9 +73,9 @@ sealed class SettingsWindow : Window
 
         void Show()
         {
-            EditorRows.ShowText(path, settings.FinishedGames ?? "");
+            Form.ShowText(path, settings.FinishedGames ?? "");
             clear.IsEnabled = settings.CanClear;
-            EditorRows.ShowProblem(problem, settings.Problem);
+            Form.ShowProblem(problem, settings.Problem);
         }
 
         Show();

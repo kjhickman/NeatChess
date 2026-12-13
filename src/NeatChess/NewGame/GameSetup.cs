@@ -27,7 +27,7 @@ sealed record GamePlan(Players Players, Opening Opening, Adjudication Adjudicati
 /// <see cref="EnginePace"/>. The sides then differ, so the editors split. While the setup changes its editors itself, it hears none
 /// of their changes, and it raises one <see cref="Changed"/> after.
 /// </remarks>
-sealed class GameSetup
+sealed class GameSetup : IEditor
 {
     public const string OwnTimesLabel = "Give each side its own time";
 

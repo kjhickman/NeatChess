@@ -25,20 +25,17 @@ sealed class NewGameWindow : Window
         AutomationProperties.SetName(ownTimes, GameSetup.OwnTimesLabel);
         ownTimes.IsCheckedChanged += (_, _) => setup.SetOwnTimes(ownTimes.IsChecked == true);
 
-        var problem = EditorRows.Problem("TimeProblem");
+        var problem = Form.Problem("TimeProblem");
 
-        var form = EditorRows.Form(
-        [
-            .. Side(setup, PlayerColor.White, "White", above: 0),
-            .. Side(setup, PlayerColor.Black, "Black", above: EditorRows.SideGap),
-            .. EditorRows.Opening(setup.Opening, above: EditorRows.SectionGap),
-            .. Clock(setup, null, above: EditorRows.SectionGap),
-            .. Clock(setup, PlayerColor.White, above: EditorRows.SectionGap),
-            .. Clock(setup, PlayerColor.Black, above: EditorRows.SideGap),
-            (null, ownTimes),
-            (null, problem),
-            .. ShownWhile(setup, () => setup.ShowsAdjudication, EditorRows.Adjudication(setup.Adjudication, above: EditorRows.SectionGap)),
-        ]);
+        var form = FormRows.Join(
+            Side(setup, PlayerColor.White, "White", above: 0),
+            Side(setup, PlayerColor.Black, "Black", above: Form.SideGap),
+            EditorRows.Opening(setup.Opening, above: Form.SectionGap),
+            Clock(setup, null, above: Form.SectionGap),
+            Clock(setup, PlayerColor.White, above: Form.SectionGap),
+            Clock(setup, PlayerColor.Black, above: Form.SideGap),
+            FormRows.Of(new(null, ownTimes), new(null, problem)),
+            EditorRows.Adjudication(setup.Adjudication, above: Form.SectionGap).ShownWhile(setup, () => setup.ShowsAdjudication)).Grid();
 
         var hint = new TextBlock
         {
@@ -49,7 +46,7 @@ sealed class NewGameWindow : Window
             TextWrapping = TextWrapping.Wrap,
         };
 
-        var start = EditorRows.Action("Start", NeatTheme.Primary);
+        var start = Form.Action("Start", NeatTheme.Primary);
         start.IsDefault = true;
         start.Click += (_, _) =>
         {
@@ -58,7 +55,7 @@ sealed class NewGameWindow : Window
                 Close(begun);
             }
         };
-        var cancel = EditorRows.Action("Cancel", NeatTheme.Secondary);
+        var cancel = Form.Action("Cancel", NeatTheme.Secondary);
         cancel.IsCancel = true;
         cancel.Click += (_, _) => Close(null);
         var actions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 6, 0, 0) };
@@ -67,7 +64,7 @@ sealed class NewGameWindow : Window
         void Show()
         {
             ownTimes.IsChecked = setup.OwnTimes;
-            EditorRows.ShowProblem(problem, setup.TimeProblem);
+            Form.ShowProblem(problem, setup.TimeProblem);
             start.IsEnabled = setup.CanStart;
         }
 
@@ -80,43 +77,17 @@ sealed class NewGameWindow : Window
         Opened += (_, _) => start.Focus();
     }
 
-    static (Control?, Control)[] Side(GameSetup setup, PlayerColor side, string name, double above)
+    static FormRows Side(GameSetup setup, PlayerColor side, string name, double above)
     {
-        var label = EditorRows.Label(name, above);
-        var picker = new ComboBox
-        {
-            ItemsSource = setup.Choices.Select(GameSetup.Label).ToArray(),
-            SelectedIndex = setup.ChoiceIndex(side),
-            Width = EditorRows.PickerWidth,
-            Margin = label.Margin,
-        };
-        AutomationProperties.SetName(picker, $"{name} player");
+        var label = Form.Label(name, above);
+        var picker = Form.Picker($"{name} player", label);
+        picker.ItemsSource = setup.Choices.Select(GameSetup.Label).ToArray();
+        picker.SelectedIndex = setup.ChoiceIndex(side);
         picker.SelectionChanged += (_, _) => setup.Choose(side, setup.Choices[picker.SelectedIndex]);
 
-        return [(label, picker), .. ShownWhile(setup, () => setup.ShowsTuning(side), EditorRows.Tuning(setup.Tuning(side), name))];
+        return FormRows.Join(FormRows.Of(new FormRow(label, picker)), EditorRows.Tuning(setup.Tuning(side), name).ShownWhile(setup, () => setup.ShowsTuning(side)));
     }
 
-    static (Control?, Control)[] Clock(GameSetup setup, PlayerColor? editor, double above) =>
-        ShownWhile(setup, () => setup.Shows(editor), EditorRows.Clock(setup.Clock(editor), GameSetup.EditorLabel(editor), above));
-
-    static (Control?, Control)[] ShownWhile(GameSetup setup, Func<bool> shown, (Control? Label, Control Field)[] rows)
-    {
-        (Control? Label, Control Field)[] held = [.. rows.Select(row => (row.Label, (Control)new Decorator { Child = row.Field }))];
-
-        void Show()
-        {
-            foreach (var (label, field) in held)
-            {
-                field.IsVisible = shown();
-                if (label is not null)
-                {
-                    label.IsVisible = shown();
-                }
-            }
-        }
-
-        Show();
-        setup.Changed += Show;
-        return held;
-    }
+    static FormRows Clock(GameSetup setup, PlayerColor? editor, double above) =>
+        EditorRows.Clock(setup.Clock(editor), GameSetup.EditorLabel(editor), above).ShownWhile(setup, () => setup.Shows(editor));
 }
