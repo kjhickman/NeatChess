@@ -119,6 +119,56 @@ public class EngineLogWindowTests
     }
 
     [Test]
+    public async Task Log_AnalysisEngine_HasATabOfItsOwnWhileTheAnalysisIsOn()
+    {
+        using var folder = new TestFolder();
+        using var board = AgainstBlack(folder, FakeEngine.Launch());
+        board.Play("e2e4");
+        await board.EnginesSettled();
+        board.Menu.Choose("Resign");
+        var log = EngineLogView.Open(board);
+        var played = log.Tabs;
+
+        board.Analysis.Start("Fake");
+        await board.Analysis.Thought();
+        var analysing = log.Tabs;
+        log.ChooseTab("Analysis · Fake");
+        var sent = log.Sent;
+        board.Analysis.Stop();
+        await board.Analysis.Ended();
+
+        using (Assert.Multiple())
+        {
+            await Assert.That(played).IsEquivalentTo(["Black · Fake"], CollectionOrdering.Matching);
+            await Assert.That(analysing).IsEquivalentTo(["Black · Fake", "Analysis · Fake"], CollectionOrdering.Matching);
+            await Assert.That(sent[0]).IsEqualTo("uci");
+            await Assert.That(sent[^1]).IsEqualTo("go infinite");
+            await Assert.That(log.Tabs).IsEquivalentTo(["Black · Fake"], CollectionOrdering.Matching);
+        }
+    }
+
+    [Test]
+    public async Task Log_AnalysisOfAGameOfTwoPeople_ShowsItsEngineAlone()
+    {
+        using var folder = new TestFolder();
+        using var board = AnalysisCardTests.AfterFoolsMate(folder);
+        var log = EngineLogView.Open(board);
+        var before = (log.Tabs.Length, log.EmptyText);
+
+        board.Moves.Click(3);
+        board.Analysis.Start("Fake");
+        await board.Analysis.Thought();
+
+        using (Assert.Multiple())
+        {
+            await Assert.That(before).IsEqualTo((0, "This game has no engine."));
+            await Assert.That(log.Tabs).IsEquivalentTo(["Analysis · Fake"], CollectionOrdering.Matching);
+            await Assert.That(log.EmptyText).IsNull();
+            await Assert.That(log.Sent).Contains("position startpos moves f2f3 e7e5 g2g4");
+        }
+    }
+
+    [Test]
     public async Task Log_NewGame_ShowsTheEnginesOfTheNewGame()
     {
         using var folder = new TestFolder();
