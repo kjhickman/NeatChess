@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using ChessLite;
 using ChessLite.Movement;
+using TUnit.Assertions.Enums;
 
 namespace NeatChess.Tests;
 
@@ -105,6 +106,113 @@ public class FakeEngineTests
         }
     }
 
+    [Test]
+    public async Task GoInfinite_ReportsEveryRankAtOnce_MovesOnlyWhenStopped()
+    {
+        using var fake = Start(FakeEngine.Launch("--analysis-options", "5", "--reports", "2"));
+        var moves = LegalMoves(new Game());
+
+        fake.StandardInput.WriteLine("uci");
+        var declared = await ReadThrough(fake, line => line == "uciok");
+        fake.StandardInput.WriteLine("setoption name MultiPV value 3");
+        fake.StandardInput.WriteLine("position startpos");
+        fake.StandardInput.WriteLine("go infinite");
+        fake.StandardInput.WriteLine("isready");
+        var thinking = await ReadThrough(fake, line => line == "readyok");
+        fake.StandardInput.WriteLine("stop");
+        var stopped = await ReadThrough(fake, line => line.StartsWith("bestmove"));
+        fake.StandardInput.WriteLine("quit");
+        await fake.WaitForExitAsync().WaitAsync(FakeEngine.Patience);
+
+        using (Assert.Multiple())
+        {
+            await Assert.That(declared).Contains("option name MultiPV type spin default 1 min 1 max 5");
+            await Assert.That(declared).Contains("option name UCI_AnalyseMode type check default false");
+            await Assert.That(thinking).IsEquivalentTo(
+                [
+                    $"info depth 1 multipv 1 score cp 0 nodes 1 time 1 pv {moves[0]}",
+                    $"info depth 1 multipv 2 score cp -50 nodes 1 time 1 pv {moves[1]}",
+                    $"info depth 1 multipv 3 score cp -50 nodes 1 time 1 pv {moves[2]}",
+                    $"info depth 2 multipv 1 score cp 10 nodes 1 time 1 pv {moves[0]}",
+                    $"info depth 2 multipv 2 score cp -50 nodes 1 time 1 pv {moves[1]}",
+                    $"info depth 2 multipv 3 score cp -50 nodes 1 time 1 pv {moves[2]}",
+                    "readyok",
+                ],
+                CollectionOrdering.Matching);
+            await Assert.That(stopped).IsEquivalentTo([$"bestmove {moves[0]}"], CollectionOrdering.Matching);
+        }
+    }
+
+    [Test]
+    [Arguments("2", "position startpos", 2)]
+    [Arguments("5", "position fen 7k/8/8/8/8/8/8/K7 w - - 0 1", 3)]
+    public async Task GoInfinite_AskedForMoreLinesThanItCanGive_ReportsWhatItCan(string most, string position, int lines)
+    {
+        using var fake = Start(FakeEngine.Launch("--analysis-options", most));
+
+        fake.StandardInput.WriteLine("uci");
+        await ReadThrough(fake, line => line == "uciok");
+        fake.StandardInput.WriteLine("setoption name MultiPV value 5");
+        fake.StandardInput.WriteLine(position);
+        fake.StandardInput.WriteLine("go infinite");
+        fake.StandardInput.WriteLine("isready");
+        var thinking = await ReadThrough(fake, line => line == "readyok");
+        fake.StandardInput.WriteLine("quit");
+        await fake.WaitForExitAsync().WaitAsync(FakeEngine.Patience);
+
+        await Assert.That(thinking.Count(line => line.StartsWith("info "))).IsEqualTo(lines);
+    }
+
+    [Test]
+    public async Task GoInfinite_ToldToEndItself_MovesRightAfterItsReport()
+    {
+        using var fake = Start(FakeEngine.Launch("--end-infinite", "--mate", "2"));
+        var move = FirstLegalMove(new Game());
+
+        fake.StandardInput.WriteLine("position startpos");
+        fake.StandardInput.WriteLine("go infinite");
+        var searched = await ReadThrough(fake, line => line.StartsWith("bestmove"));
+        fake.StandardInput.WriteLine("stop");
+        fake.StandardInput.WriteLine("isready");
+        var afterStop = await ReadThrough(fake, line => line == "readyok");
+        fake.StandardInput.WriteLine("quit");
+        await fake.WaitForExitAsync().WaitAsync(FakeEngine.Patience);
+
+        using (Assert.Multiple())
+        {
+            await Assert.That(searched).IsEquivalentTo(
+                [$"info depth 1 score mate 2 nodes 1 time 1 pv {move}", $"bestmove {move}"],
+                CollectionOrdering.Matching);
+            await Assert.That(afterStop).IsEquivalentTo(["readyok"], CollectionOrdering.Matching);
+        }
+    }
+
+    [Test]
+    public async Task GoInfinite_OnHold_ReportsTheRestOnceTheFileExists()
+    {
+        using var folder = new TestFolder();
+        var hold = Path.Combine(folder.Path, "hold");
+        using var fake = Start(FakeEngine.Launch("--reports", "3", "--hold", hold));
+
+        fake.StandardInput.WriteLine("position startpos");
+        fake.StandardInput.WriteLine("go infinite");
+        fake.StandardInput.WriteLine("isready");
+        var held = await ReadThrough(fake, line => line == "readyok");
+        File.WriteAllText(hold, "");
+        var released = await ReadThrough(fake, line => line.StartsWith("info depth 3 "));
+        fake.StandardInput.WriteLine("stop");
+        var stopped = await ReadThrough(fake, line => line.StartsWith("bestmove"));
+        fake.StandardInput.WriteLine("quit");
+        await fake.WaitForExitAsync().WaitAsync(FakeEngine.Patience);
+
+        using (Assert.Multiple())
+        {
+            await Assert.That(held.Select(line => string.Join(' ', line.Split(' ').Take(3)))).IsEquivalentTo(["info depth 1", "readyok"], CollectionOrdering.Matching);
+            await Assert.That(released.Count).IsEqualTo(2);
+            await Assert.That(stopped.Count).IsEqualTo(1);
+        }
+    }
+
     static Process Start(EngineLaunch launch) =>
         Process.Start(new ProcessStartInfo(launch.Command, launch.Arguments)
         {
@@ -126,10 +234,11 @@ public class FakeEngineTests
         return lines;
     }
 
-    static Move FirstLegalMove(Game game)
+    static Move FirstLegalMove(Game game) => LegalMoves(game)[0];
+
+    static Move[] LegalMoves(Game game)
     {
         Span<Move> moves = stackalloc Move[218];
-        game.WriteLegalMoves(moves);
-        return moves[0];
+        return moves[..game.WriteLegalMoves(moves)].ToArray();
     }
 }
