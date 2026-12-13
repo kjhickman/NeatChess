@@ -235,6 +235,22 @@ public class AnalysisTests
     }
 
     [Test]
+    public async Task CloseWindow_WhileTheEngineThinks_EndsItBeforeTheWindowIsGone()
+    {
+        using var folder = new TestFolder();
+        using var journal = new FakeEngine.Journal();
+        var board = AnalysisCardTests.AfterFoolsMate(folder, "--log", journal.Path);
+        board.Moves.Click(3);
+        board.Analysis.Start("Fake");
+        await board.Analysis.Thought();
+        var thinking = journal.EngineIsRunning;
+
+        board.Dispose();
+
+        await Assert.That((thinking, journal.EngineIsRunning)).IsEqualTo((true, false));
+    }
+
+    [Test]
     public async Task CloseTab_EndsTheEngine()
     {
         using var folder = new TestFolder();
