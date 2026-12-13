@@ -1,0 +1,131 @@
+using TUnit.Assertions.Enums;
+
+namespace NeatChess.Tests;
+
+public class AnalysisTextTests
+{
+    const string WhiteToMove = "4k3/8/8/8/8/8/4P3/4K3 w - - 0 24";
+    const string BlackToMove = "4k3/8/8/8/8/8/4P3/4K3 b - - 0 24";
+    const string WhiteIsMated = "rnb1kbnr/pppp1ppp/8/4p3/6Pq/5P2/PPPPP2P/RNBQKBNR w KQkq - 1 3";
+    const string BlackIsMated = "R5k1/5ppp/8/8/8/8/8/6K1 b - - 0 1";
+    const string BlackIsStalemated = "7k/5Q2/6K1/8/8/8/8/8 b - - 0 1";
+
+    static Ply Shown(string fen)
+    {
+        var game = new ChessGame();
+        return game.TryLoad(fen) ? game.Plies[^1] : throw new ArgumentException($"{fen} is not a position.", nameof(fen));
+    }
+
+    static Thinking Line(Score score, string variation, int depth = 12, int? selectiveDepth = null, long? nodes = null, double? seconds = null) =>
+        new(depth, score, variation.Split(' '), seconds is { } time ? TimeSpan.FromSeconds(time) : null, nodes, selectiveDepth);
+
+    static LiveThinking About(string fen, params Thinking[] ranked) => new([.. ranked], fen, []);
+
+    static AnalysisText Of(string fen, LiveThinking? thinking, double lastBar = 0) =>
+        AnalysisText.Of("Fake", failure: null, thinking, Shown(fen), lastBar);
+
+    [Test]
+    public async Task BlackToMove_ScoresEachLineForWhiteAndNumbersItFromThePosition()
+    {
+        var thinking = About(
+            BlackToMove,
+            Line(Score.Centipawns(31), "e8d7 e2e3 d7d6"),
+            Line(Score.Centipawns(-50), "e8f7 e2e4"),
+            Line(Score.MateIn(3), "e8e7"));
+
+        var text = Of(BlackToMove, thinking);
+
+        using (Assert.Multiple())
+        {
+            await Assert.That(text.Lines.Select(line => $"{line.Score} {line.Line}")).IsEquivalentTo(
+                ["-0.31 24... Kd7 25. e3 Kd6", "+0.50 24... Kf7 25. e4", "#-3 24... Ke7"],
+                CollectionOrdering.Matching);
+            await Assert.That(text.BestMoves.Select(move => move.ToString())).IsEquivalentTo(["e8d7", "e8f7", "e8e7"], CollectionOrdering.Matching);
+            await Assert.That(text.Bar).IsEqualTo(Evaluation.Height(Score.Centipawns(-31)));
+            await Assert.That((text.Engine, text.Problem)).IsEqualTo(("Fake", null));
+        }
+    }
+
+    [Test]
+    [Arguments(null, null, null, "Depth 12")]
+    [Arguments(31, null, null, "Depth 12/31")]
+    [Arguments(31, 1_200_000L, 12.34, "Depth 12/31 · 1.2M nodes · 97.2k/s · 12.3s")]
+    public async Task Status_IsTheBestLinesDepthAndEffort(int? selectiveDepth, long? nodes, double? seconds, string status)
+    {
+        var thinking = About(
+            WhiteToMove,
+            Line(Score.Centipawns(10), "e2e3", selectiveDepth: selectiveDepth, nodes: nodes, seconds: seconds),
+            Line(Score.Centipawns(0), "e2e4", depth: 11));
+
+        await Assert.That(Of(WhiteToMove, thinking).Status).IsEqualTo(status);
+    }
+
+    [Test]
+    [Arguments(WhiteToMove, 3, 1.0)]
+    [Arguments(WhiteToMove, -3, -1.0)]
+    [Arguments(BlackToMove, 3, -1.0)]
+    [Arguments(BlackToMove, -3, 1.0)]
+    public async Task MateScore_PutsTheBarAtTheWinnersEdge(string fen, int mateIn, double bar)
+    {
+        var mover = fen == WhiteToMove ? "e2e3" : "e8d7";
+
+        await Assert.That(Of(fen, About(fen, Line(Score.MateIn(mateIn), mover))).Bar).IsEqualTo(bar);
+    }
+
+    [Test]
+    public async Task NoReportYet_SaysThinkingAndKeepsTheBarShownBefore()
+    {
+        var text = Of(WhiteToMove, thinking: null, lastBar: 0.4);
+
+        using (Assert.Multiple())
+        {
+            await Assert.That((text.Status, text.Bar)).IsEqualTo((AnalysisText.Thinking, 0.4));
+            await Assert.That(text.Lines).IsEmpty();
+            await Assert.That(text.BestMoves).IsEmpty();
+        }
+    }
+
+    [Test]
+    [Arguments(WhiteIsMated, AnalysisText.Checkmate, -1.0)]
+    [Arguments(BlackIsMated, AnalysisText.Checkmate, 1.0)]
+    [Arguments(BlackIsStalemated, AnalysisText.Stalemate, 0.0)]
+    public async Task NoLegalMove_SaysHowTheGameEndedThere(string fen, string status, double bar)
+    {
+        var text = Of(fen, thinking: null, lastBar: 0.4);
+
+        using (Assert.Multiple())
+        {
+            await Assert.That((text.Status, text.Bar)).IsEqualTo((status, bar));
+            await Assert.That(text.Lines).IsEmpty();
+        }
+    }
+
+    [Test]
+    public async Task Failure_SaysWhyAndShowsNoScore()
+    {
+        var thinking = About(WhiteToMove, Line(Score.Centipawns(10), "e2e3"));
+
+        var text = AnalysisText.Of("Fake", new EngineException(EngineFailure.Exited, exitCode: 3), thinking, Shown(WhiteToMove), lastBar: 0.4);
+
+        using (Assert.Multiple())
+        {
+            await Assert.That((text.Problem, text.Status, text.Bar)).IsEqualTo(("Fake quit with exit code 3", "", null));
+            await Assert.That(text.Lines).IsEmpty();
+            await Assert.That(text.BestMoves).IsEmpty();
+        }
+    }
+
+    [Test]
+    public async Task LineThatOpensWithAnIllegalMove_IsShownWithoutMovesAndGivesNoBestMove()
+    {
+        var thinking = About(WhiteToMove, Line(Score.Centipawns(10), "e2e3"), Line(Score.Centipawns(0), "e2e5 e8d7"));
+
+        var text = Of(WhiteToMove, thinking);
+
+        using (Assert.Multiple())
+        {
+            await Assert.That(text.Lines.Select(line => line.Line)).IsEquivalentTo(["24. e3", ""], CollectionOrdering.Matching);
+            await Assert.That(text.BestMoves.Select(move => move.ToString())).IsEquivalentTo(["e2e3"], CollectionOrdering.Matching);
+        }
+    }
+}

@@ -30,17 +30,31 @@ sealed class GameViewer : IDisposable
     Move? _whiteNext;
     Move? _blackNext;
     EvaluationPoint[] _evaluations;
+    LiveThinking? _analysed;
+    AnalysisText? _analysis;
 
     /// <param name="nextFrame">
     /// Runs its argument on the window's next frame, as <c>TopLevel.RequestAnimationFrame</c> does. The engines report their
     /// thinking on their own threads, and the viewer reads it on the UI thread at most once a frame.
     /// </param>
-    public GameViewer(IReadOnlyChessGame game, EngineSeats seats, Action<Action<TimeSpan>> nextFrame)
+    /// <param name="analyst">
+    /// The analyst of the tab that shows the game, which the viewer keeps on the line that leads to the position it shows, stops
+    /// when the game changes, and reads through the same frame as the players' engines. Null for a view that offers no analysis,
+    /// such as a tournament's.
+    /// </param>
+    public GameViewer(IReadOnlyChessGame game, EngineSeats seats, Action<Action<TimeSpan>> nextFrame, Analyst? analyst = null)
         : this(game, seats)
     {
         _thinkingGate = new FrameGate(nextFrame, OnThinkingChanged);
         seats.ThinkingChangedOnReadingThread += _thinkingGate.Request;
         ReadThinking();
+        Analyst = analyst;
+        if (analyst is not null)
+        {
+            analyst.Changed += OnAnalystChanged;
+            analyst.ThinkingChangedOnReadingThread += _thinkingGate.Request;
+            analyst.Follow(ViewedLine);
+        }
     }
 
     GameViewer(IReadOnlyChessGame game, EngineSeats seats)
@@ -65,6 +79,9 @@ sealed class GameViewer : IDisposable
 
     public EngineSeats Seats { get; }
 
+    /// <summary>The analyst the viewer was built with, or null in a view that offers no analysis.</summary>
+    public Analyst? Analyst { get; }
+
     public event Action? Changed;
 
     /// <summary>
@@ -88,6 +105,12 @@ sealed class GameViewer : IDisposable
 
     public int Viewed => _pinned ?? Game.PlyCount;
 
+    /// <summary>
+    /// The line that leads to the position the board shows: the game's start position and every ply up to <see cref="Shown"/>.
+    /// The analyst thinks on its end.
+    /// </summary>
+    public ReadOnlySpan<Ply> ViewedLine => Game.Plies[..(Viewed + 1)];
+
     public bool IsReviewing => _pinned is not null;
 
     public string? DrawClaimReason => Game.AvailableClaim switch
@@ -109,7 +132,7 @@ sealed class GameViewer : IDisposable
 
     public string ShownFen => Fen.Format(Shown.Position);
 
-    public Material ShownMaterial => Material.Through(Game.Plies[..(Viewed + 1)]);
+    public Material ShownMaterial => Material.Through(ViewedLine);
 
     public bool HasEngine => Game.Players[PlayerColor.White] is EnginePlayer || Game.Players[PlayerColor.Black] is EnginePlayer;
 
@@ -138,6 +161,12 @@ sealed class GameViewer : IDisposable
 
     /// <summary>The evaluation graph's points, in ply order: one for each engine move that came with a score.</summary>
     public ReadOnlySpan<EvaluationPoint> Evaluations => _evaluations;
+
+    /// <summary>
+    /// What the analysis says about the position the board shows, or null while no analysis runs. It stands while the engine
+    /// thinks, while it starts, and after it failed, until the analysis stops. It follows the board to each move the user steps to.
+    /// </summary>
+    public AnalysisText? Analysis => _analysis;
 
     public string PlayerName(PlayerColor side) => Game.Players[side] switch
     {
@@ -193,6 +222,12 @@ sealed class GameViewer : IDisposable
         if (_thinkingGate is { } gate)
         {
             Seats.ThinkingChangedOnReadingThread -= gate.Request;
+            if (Analyst is { } analyst)
+            {
+                analyst.Changed -= OnAnalystChanged;
+                analyst.ThinkingChangedOnReadingThread -= gate.Request;
+            }
+
             gate.Stop();
         }
     }
@@ -216,6 +251,8 @@ sealed class GameViewer : IDisposable
         if (pinned != _pinned)
         {
             _pinned = pinned;
+            Analyst?.Follow(ViewedLine);
+            ReadAnalysis();
             Publish();
         }
     }
@@ -302,16 +339,49 @@ sealed class GameViewer : IDisposable
         _evaluations = Evaluation.Of(Game.Plies);
         (_whiteThinking, _blackThinking) = (default, default);
         ReadThinking();
+        StopAnalysisUnheard();
+        Analyst?.Follow(ViewedLine);
+        ReadAnalysis();
         Publish();
         GameChanged?.Invoke(change);
     }
 
     void OnClockTicked() => ClockTicked?.Invoke();
 
+    void OnAnalystChanged()
+    {
+        _resultDismissed |= Analyst is { IsOn: true };
+        ReadAnalysis();
+        Publish();
+    }
+
     void OnThinkingChanged()
     {
         ReadThinking();
+        if (!ReferenceEquals(Analyst?.Thinking, _analysed))
+        {
+            ReadAnalysis();
+        }
+
         ThinkingChanged?.Invoke();
+    }
+
+    void StopAnalysisUnheard()
+    {
+        if (Analyst is { } analyst)
+        {
+            analyst.Changed -= OnAnalystChanged;
+            analyst.Stop();
+            analyst.Changed += OnAnalystChanged;
+        }
+    }
+
+    void ReadAnalysis()
+    {
+        _analysed = Analyst?.Thinking;
+        _analysis = Analyst is { Entry: { } engine } analyst
+            ? AnalysisText.Of(engine.Name, analyst.Failure, _analysed, Shown, _analysis?.Bar ?? 0)
+            : null;
     }
 
     void ReadThinking()

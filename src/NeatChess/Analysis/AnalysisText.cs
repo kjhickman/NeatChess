@@ -1,0 +1,78 @@
+using System.Collections.Immutable;
+using ChessLite;
+using ChessLite.Movement;
+using ChessLite.Primitives;
+
+/// <summary>
+/// What an analysis says about the position the board shows. <see cref="Lines"/> holds one <see cref="ThinkingText"/> for each
+/// line the engine ranks, best first, scored from White's point of view and written out from that position, and
+/// <see cref="BestMoves"/> holds the first move of each. <see cref="Status"/> is the best line's depth and effort, such as
+/// "Depth 24/31 · 1.2M nodes · 850k/s · 12.3s", <see cref="Thinking"/> until the engine reports on the position,
+/// <see cref="Checkmate"/> or <see cref="Stalemate"/> on a position with no legal move, and empty beside a
+/// <see cref="Problem"/>, which says why the engine stopped, such as "Stockfish quit with exit code 3".
+/// </summary>
+/// <param name="Bar">
+/// The best line's score for White on the scale <see cref="Evaluation.Height"/> gives, from -1 where Black wins to 1 where White
+/// does: at the edge for a mate on the board, 0 for a stalemate, and the score shown before while the engine hasn't reported on
+/// this position. Null when the engine stopped, so there is no score to show.
+/// </param>
+sealed record AnalysisText(
+    string Engine,
+    string Status,
+    string? Problem,
+    ImmutableArray<ThinkingText> Lines,
+    ImmutableArray<Move> BestMoves,
+    double? Bar)
+{
+    public const string Thinking = "Thinking…";
+    public const string Checkmate = "Checkmate";
+    public const string Stalemate = "Stalemate";
+
+    /// <param name="engine">The analysing engine's name.</param>
+    /// <param name="failure">Why that engine stopped, or null while it hasn't.</param>
+    /// <param name="thinking">The engine's latest report about <paramref name="shown"/>'s position, or null before the first.</param>
+    /// <param name="shown">The ply the board shows.</param>
+    /// <param name="lastBar">The bar shown before, which stays while there is no report about this position.</param>
+    public static AnalysisText Of(string engine, EngineException? failure, LiveThinking? thinking, Ply shown, double lastBar)
+    {
+        if (failure is not null)
+        {
+            return new(engine, "", GameViewer.Describe(engine, failure.Failure, failure.ExitCode, failure.EngineText), [], [], null);
+        }
+
+        var position = shown.Position;
+        if (!position.HasAnyLegalMove())
+        {
+            return shown.CheckedKing == Square.None
+                ? new(engine, Stalemate, null, [], [], 0)
+                : new(engine, Checkmate, null, [], [], position.WhiteToMove ? -1 : 1);
+        }
+
+        if (thinking is null)
+        {
+            return new(engine, Thinking, null, [], [], lastBar);
+        }
+
+        var mover = position.WhiteToMove ? PlayerColor.White : PlayerColor.Black;
+        var lines = ImmutableArray.CreateBuilder<ThinkingText>(thinking.Ranked.Length);
+        var bestMoves = ImmutableArray.CreateBuilder<Move>(thinking.Ranked.Length);
+        for (var rank = 1; rank <= thinking.Ranked.Length; rank++)
+        {
+            var moves = thinking.Line(rank, position);
+            lines.Add(ThinkingText.Of(thinking.Ranked[rank - 1], mover, ThinkingText.Numbered(position, moves)));
+            if (moves is [var first, ..])
+            {
+                bestMoves.Add(first.Move);
+            }
+        }
+
+        var best = lines[0];
+        return new(
+            engine,
+            best.Effort is "" ? best.Depth : $"{best.Depth} · {best.Effort}",
+            null,
+            lines.DrainToImmutable(),
+            bestMoves.DrainToImmutable(),
+            Evaluation.Height(thinking.Report.Score.ForWhite(mover)));
+    }
+}
