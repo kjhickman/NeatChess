@@ -10,9 +10,6 @@ sealed partial class Board : Control
 {
     const double CornerExtent = 20;
     const double GhostOpacity = 0.3;
-    const double TargetDotRadius = BoardMap.Cell * 0.15;
-    const double CaptureRingWidth = BoardMap.Cell * 0.085;
-    const double CaptureRingRadius = BoardMap.Cell * 0.46 - CaptureRingWidth / 2;
     const double LabelSize = BoardMap.Cell * 0.17;
     const double LabelInsetX = BoardMap.Cell * 0.06;
     const double LabelInsetY = BoardMap.Cell * 0.05;
@@ -30,8 +27,6 @@ sealed partial class Board : Control
     static readonly ImmutableSolidColorBrush LightSquare = new(Color.FromRgb(0xE4, 0xEA, 0xF1));
     static readonly ImmutableSolidColorBrush DarkSquare = new(Color.FromRgb(0x8D, 0xA2, 0xBA));
     static readonly ImmutableSolidColorBrush LastMoveTint = new(Color.FromArgb(107, 255, 200, 30));
-    static readonly ImmutableSolidColorBrush TargetInk = new(Color.FromArgb(51, 25, 25, 40));
-    static readonly ImmutablePen CaptureRing = new(new ImmutableSolidColorBrush(Color.FromArgb(61, 25, 25, 40)), CaptureRingWidth);
     static readonly ImmutablePen Edge = new(new ImmutableSolidColorBrush(Color.FromArgb(31, 0, 0, 0)), 0.5);
     static readonly ImmutableSolidColorBrush ResultVeil = new(Color.FromArgb(46, 0, 0, 0));
 
@@ -52,9 +47,8 @@ sealed partial class Board : Control
         text => new Point(BoardMap.Cell - LabelInsetX - text.Width, BoardMap.Cell - LabelInsetY - text.Height));
 
     readonly GameViewer _viewer;
-    readonly GameDesk? _desk;
+    readonly BoardHand? _hand;
     readonly BoardArrows _arrows = new();
-    Interaction _interaction;
     IImmutableBrush _selection;
     IImmutableBrush _queenTint;
     Popover _popover;
@@ -65,7 +59,7 @@ sealed partial class Board : Control
     public Board(GameViewer viewer, GameDesk? desk = null)
     {
         _viewer = viewer;
-        _desk = desk;
+        _hand = desk is null ? null : new BoardHand(desk);
         _viewer.Changed += OnViewerChanged;
         _viewer.ThinkingChanged += OnThinkingChanged;
         Focusable = true;
@@ -106,7 +100,7 @@ sealed partial class Board : Control
 
     void OnViewerChanged()
     {
-        _interaction = Interaction.Idle;
+        _hand?.Clear();
         _arrows.Follow(_viewer);
         InvalidateVisual();
     }

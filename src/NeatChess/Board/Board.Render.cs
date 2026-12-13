@@ -2,7 +2,6 @@ using Avalonia;
 using Avalonia.Media;
 using Avalonia.Media.Immutable;
 using ChessLite;
-using ChessLite.Movement;
 using ChessLite.Primitives;
 using ChessLite.State;
 
@@ -21,9 +20,6 @@ sealed partial class Board
         }
 
         var shown = _viewer.Shown;
-        var lifted = _interaction.Lifted;
-        var pointer = _interaction.Dragging is { } drag ? drag.Pointer : default;
-        var promoting = _interaction.TryGetPromotion(out _, out var promotion);
         using (context.PushGeometryClip(Outline))
         {
             context.FillRectangle(LightSquare, new Rect(0, 0, BoardMap.Side, BoardMap.Side));
@@ -46,13 +42,13 @@ sealed partial class Board
                 context.DrawImage(CheckGlow, map.CellOf(shown.CheckedKing));
             }
 
-            DrawTargets(context, map, shown.Position, lifted == Square.None ? Square.None : map.SquareAt(pointer));
+            _hand?.DrawTargets(context, map, shown.Position, _selection);
             if (!compact)
             {
                 DrawLabels(context);
             }
 
-            DrawPieces(context, map, shown.Position, lifted);
+            DrawPieces(context, map, shown.Position, lifted: _hand?.Lifted ?? Square.None);
             _arrows.Draw(context, map, whiteToMove: shown.Position.WhiteToMove);
 
             if (_viewer.ShowsResult)
@@ -60,67 +56,12 @@ sealed partial class Board
                 context.FillRectangle(ResultVeil, new Rect(0, 0, BoardMap.Side, BoardMap.Side));
             }
 
-            if (promoting)
-            {
-                PromotionPicker.DrawDim(context);
-            }
+            _hand?.DrawPickerDim(context);
         }
 
         context.DrawGeometry(null, Edge, Outline);
-
-        if (lifted != Square.None)
-        {
-            var center = map.ToBoard(pointer);
-            using var floating = context.PushTransform(Matrix.CreateTranslation(center.X - BoardMap.Cell / 2, center.Y - BoardMap.Cell / 2));
-            PieceShapes.Draw(context, shown.Position.PieceAt(lifted));
-        }
-
-        if (promoting)
-        {
-            new PromotionPicker(promotion).Draw(context, map, _popover, _queenTint);
-        }
-    }
-
-    void DrawTargets(DrawingContext context, in BoardMap map, Position position, Square hover)
-    {
-        var selected = _interaction.Selected;
-        if (selected == Square.None || _desk is null || !_desk.TryTakeTurn(out var turn))
-        {
-            return;
-        }
-
-        context.FillRectangle(_selection, map.CellOf(selected));
-        Span<Move> moves = stackalloc Move[218];
-        var count = turn.WriteLegalMovesFrom(selected, moves);
-        var hoverIsLegal = false;
-        foreach (var move in moves[..count])
-        {
-            if (move.PromotedPieceType is not (PromotedPieceType.None or PromotedPieceType.Queen))
-            {
-                continue;
-            }
-
-            if (move.To == hover)
-            {
-                hoverIsLegal = true;
-                continue;
-            }
-
-            var center = map.CellOf(move.To).Center;
-            if (position.PieceAt(move.To) == PieceType.None)
-            {
-                context.DrawEllipse(TargetInk, null, center, TargetDotRadius, TargetDotRadius);
-            }
-            else
-            {
-                context.DrawEllipse(null, CaptureRing, center, CaptureRingRadius, CaptureRingRadius);
-            }
-        }
-
-        if (hoverIsLegal)
-        {
-            context.FillRectangle(TargetInk, map.CellOf(hover));
-        }
+        _hand?.DrawLifted(context, map, shown.Position);
+        _hand?.DrawPicker(context, map, _popover, _queenTint);
     }
 
     void DrawLabels(DrawingContext context)
