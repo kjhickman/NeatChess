@@ -11,9 +11,19 @@ enum AppSettingsProblem : byte
     NotSaved,
 }
 
+/// <summary>Whether NeatChess shows a theme's light or dark palette, or the one the computer uses. The default is <see cref="System"/>.</summary>
+enum ThemeMode : byte
+{
+    System,
+    Light,
+    Dark,
+}
+
 /// <summary>
 /// NeatChess's settings and their file. Every change saves at once by writing a temporary file and moving it over the old one, so
-/// a crash mid-write leaves the previous settings. Nothing here throws for I/O: <see cref="Problem"/> says what went wrong.
+/// a crash mid-write leaves the previous settings, and raises <see cref="Changed"/>. Nothing here throws for I/O:
+/// <see cref="Problem"/> says what went wrong. A value it can't read, such as an unknown mode or a theme of the wrong type, reads
+/// as its default and never costs the rest of the file.
 /// </summary>
 sealed class AppSettings
 {
@@ -26,10 +36,23 @@ sealed class AppSettings
         Problem = problem;
     }
 
+    /// <summary>Raised after every change, once it is saved or failed to save.</summary>
+    public event Action? Changed;
+
     public string Path { get; }
 
     /// <summary>The PGN file each finished game is appended to, or null when finished games go nowhere.</summary>
     public string? AppendFinishedGamesTo => _file.AppendFinishedGamesTo;
+
+    /// <summary>
+    /// The id of the theme the user picked, as saved, or null before the first pick. The app's catalog reads it and shows its
+    /// default theme for an id it doesn't know, which stays saved until the user picks again.
+    /// </summary>
+    public string? Theme => _file.Theme;
+
+    /// <summary>The saved mode, or <see cref="ThemeMode.System"/> when none is saved or the saved one isn't a mode's name.</summary>
+    public ThemeMode ThemeMode =>
+        Enum.GetValues<ThemeMode>().FirstOrDefault(mode => string.Equals(Name(mode), _file.ThemeMode, StringComparison.OrdinalIgnoreCase));
 
     public AppSettingsProblem Problem { get; private set; }
 
@@ -61,9 +84,18 @@ sealed class AppSettings
     public static string UnreadableCopy(string path) => System.IO.Path.ChangeExtension(path, ".unreadable.json");
 
     /// <summary>Sets <see cref="AppendFinishedGamesTo"/>, null to stop appending, and saves.</summary>
-    public void SetAppendFinishedGamesTo(string? path)
+    public void SetAppendFinishedGamesTo(string? path) => Commit(_file with { AppendFinishedGamesTo = path });
+
+    /// <summary>Saves <paramref name="id"/>, a theme's id, as the theme to show.</summary>
+    public void SetTheme(string id) => Commit(_file with { Theme = id });
+
+    public void SetThemeMode(ThemeMode mode) => Commit(_file with { ThemeMode = Name(mode) });
+
+    static string Name(ThemeMode mode) => mode.ToString().ToLowerInvariant();
+
+    void Commit(SettingsFile file)
     {
-        _file = _file with { AppendFinishedGamesTo = path };
+        _file = file;
         if (!Save())
         {
             Problem = AppSettingsProblem.NotSaved;
@@ -72,6 +104,8 @@ sealed class AppSettings
         {
             Problem = AppSettingsProblem.None;
         }
+
+        Changed?.Invoke();
     }
 
     bool Save()

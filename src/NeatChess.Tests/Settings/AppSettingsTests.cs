@@ -54,6 +54,109 @@ public class AppSettingsTests
     }
 
     [Test]
+    public async Task Load_NoFile_ShowsTheDefaultThemeInSystemMode()
+    {
+        using var folder = new TestFolder();
+
+        var settings = AppSettings.Load(folder.SettingsFile);
+
+        using (Assert.Multiple())
+        {
+            await Assert.That(settings.Theme).IsNull();
+            await Assert.That(settings.ThemeMode).IsEqualTo(ThemeMode.System);
+        }
+    }
+
+    [Test]
+    public async Task SetThemeAndMode_SaveAtOnce_AndRaiseChanged()
+    {
+        using var folder = new TestFolder();
+        var settings = AppSettings.Load(folder.SettingsFile);
+        var changes = 0;
+        settings.Changed += () => changes++;
+
+        settings.SetTheme("gruvbox");
+        settings.SetThemeMode(ThemeMode.Dark);
+        var saved = AppSettings.Load(folder.SettingsFile);
+
+        using (Assert.Multiple())
+        {
+            await Assert.That(changes).IsEqualTo(2);
+            await Assert.That(saved.Theme).IsEqualTo("gruvbox");
+            await Assert.That(saved.ThemeMode).IsEqualTo(ThemeMode.Dark);
+            await Assert.That(File.ReadAllText(folder.SettingsFile)).Contains("\"themeMode\": \"dark\"");
+            await Assert.That(settings.Problem).IsEqualTo(AppSettingsProblem.None);
+        }
+    }
+
+    [Test]
+    public async Task Load_UnknownThemeAndMode_KeepsTheRestOfTheFile_AndTheUnknownTheme()
+    {
+        using var folder = new TestFolder();
+        File.WriteAllText(folder.SettingsFile, """{ "appendFinishedGamesTo": "x.pgn", "theme": "vaporwave", "themeMode": "sepia" }""");
+
+        var settings = AppSettings.Load(folder.SettingsFile);
+        var read = (settings.AppendFinishedGamesTo, settings.Theme, settings.ThemeMode, settings.Problem);
+        settings.SetThemeMode(ThemeMode.Light);
+
+        using (Assert.Multiple())
+        {
+            await Assert.That(read).IsEqualTo(("x.pgn", "vaporwave", ThemeMode.System, AppSettingsProblem.None));
+            await Assert.That(File.Exists(AppSettings.UnreadableCopy(folder.SettingsFile))).IsFalse();
+            await Assert.That(AppSettings.Load(folder.SettingsFile).Theme).IsEqualTo("vaporwave");
+        }
+    }
+
+    [Test]
+    [Arguments("7")]
+    [Arguments("true")]
+    [Arguments("null")]
+    [Arguments("""{ "a": [1, 2] }""")]
+    [Arguments("""[1, "dark"]""")]
+    public async Task Load_ThemeOfTheWrongType_ReadsTheDefault_AndKeepsTheRestOfTheFile(string value)
+    {
+        using var folder = new TestFolder();
+        File.WriteAllText(folder.SettingsFile, $$"""{ "theme": {{value}}, "themeMode": {{value}}, "appendFinishedGamesTo": "x.pgn" }""");
+
+        var settings = AppSettings.Load(folder.SettingsFile);
+
+        using (Assert.Multiple())
+        {
+            await Assert.That(settings.Theme).IsNull();
+            await Assert.That(settings.ThemeMode).IsEqualTo(ThemeMode.System);
+            await Assert.That(settings.AppendFinishedGamesTo).IsEqualTo("x.pgn");
+            await Assert.That(settings.Problem).IsEqualTo(AppSettingsProblem.None);
+            await Assert.That(File.Exists(AppSettings.UnreadableCopy(folder.SettingsFile))).IsFalse();
+        }
+    }
+
+    [Test]
+    public async Task Load_FileFromBeforeThemes_ShowsTheDefaultTheme_AndKeepsTheFile()
+    {
+        using var folder = new TestFolder();
+        File.WriteAllText(folder.SettingsFile, """{ "appendFinishedGamesTo": "x.pgn" }""");
+
+        var settings = AppSettings.Load(folder.SettingsFile);
+
+        await Assert.That((settings.AppendFinishedGamesTo, settings.Theme, settings.ThemeMode, settings.Problem))
+            .IsEqualTo(("x.pgn", (string?)null, ThemeMode.System, AppSettingsProblem.None));
+    }
+
+    [Test]
+    [Arguments("dark", "Dark")]
+    [Arguments("DARK", "Dark")]
+    [Arguments("Light", "Light")]
+    [Arguments("system", "System")]
+    [Arguments("1", "System")]
+    public async Task Load_ModeByNameInAnyCase(string saved, string expected)
+    {
+        using var folder = new TestFolder();
+        File.WriteAllText(folder.SettingsFile, $$"""{ "themeMode": "{{saved}}" }""");
+
+        await Assert.That(AppSettings.Load(folder.SettingsFile).ThemeMode.ToString()).IsEqualTo(expected);
+    }
+
+    [Test]
     public async Task SetAppendFinishedGamesTo_FolderCantBeMade_IsNotSavedButKeptInMemory()
     {
         using var folder = new TestFolder();
