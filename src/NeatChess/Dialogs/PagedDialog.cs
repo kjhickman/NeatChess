@@ -1,7 +1,5 @@
 using Avalonia;
-using Avalonia.Automation;
 using Avalonia.Controls;
-using Avalonia.Controls.Primitives;
 using Avalonia.Layout;
 
 /// <summary>
@@ -26,12 +24,12 @@ sealed class PagedDialog<TPage> : DockPanel
 {
     const double NavWidth = 184;
 
-    readonly (TPage Key, Link Link, Control Holder)[] _pages;
+    readonly (TPage Key, ChoiceButton Link, Control Holder)[] _pages;
 
     /// <param name="select">Asks the dialog's model to select a page, when its link in the nav is clicked.</param>
     public PagedDialog(IReadOnlyList<DialogPage<TPage>> pages, Control footer, Action<TPage> select)
     {
-        _pages = [.. pages.Select(page => (page.Key, new Link(page, select), Holder(page)))];
+        _pages = [.. pages.Select(page => (page.Key, Link(page, select), Holder(page)))];
         var nav = new StackPanel { Spacing = 2 };
         var content = new Panel { Name = "PageContent" };
         foreach (var (_, link, holder) in _pages)
@@ -67,22 +65,10 @@ sealed class PagedDialog<TPage> : DockPanel
         return holder;
     }
 
-    sealed class Link : ToggleButton
+    static ChoiceButton Link(DialogPage<TPage> page, Action<TPage> select)
     {
-        public Link(DialogPage<TPage> page, Action<TPage> select)
-        {
-            var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10 };
-            row.Children.AddRange([Icons.Create(page.Icon, 16), new TextBlock { Text = page.Title, VerticalAlignment = VerticalAlignment.Center }]);
-            Content = row;
-            Classes.Add(NeatTheme.PageLink);
-            AutomationProperties.SetName(this, page.Title);
-            Click += (_, _) => select(page.Key);
-        }
-
-        protected override Type StyleKeyOverride => typeof(ToggleButton);
-
-        protected override void Toggle()
-        {
-        }
+        var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10 };
+        row.Children.AddRange([Icons.Create(page.Icon, 16), new TextBlock { Text = page.Title, VerticalAlignment = VerticalAlignment.Center }]);
+        return new ChoiceButton(page.Title, row, NeatTheme.PageLink, () => select(page.Key));
     }
 }
