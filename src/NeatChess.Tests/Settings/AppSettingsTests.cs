@@ -157,6 +157,49 @@ public class AppSettingsTests
     }
 
     [Test]
+    public async Task SetAnalysis_SavesTheEngineAndTheLinesInOneChange()
+    {
+        using var folder = new TestFolder();
+        var settings = AppSettings.Load(folder.SettingsFile);
+        var engine = Guid.NewGuid();
+        var unset = (settings.AnalysisEngine, settings.AnalysisLines);
+        var changes = 0;
+        settings.Changed += () => changes++;
+
+        settings.SetAnalysis(engine, 4);
+        var saved = AppSettings.Load(folder.SettingsFile);
+
+        using (Assert.Multiple())
+        {
+            await Assert.That(unset).IsEqualTo((null, null));
+            await Assert.That(changes).IsEqualTo(1);
+            await Assert.That((saved.AnalysisEngine, saved.AnalysisLines)).IsEqualTo((engine, 4));
+            await Assert.That(settings.Problem).IsEqualTo(AppSettingsProblem.None);
+        }
+    }
+
+    [Test]
+    [Arguments("7", "\"three\"")]
+    [Arguments("true", "2.5")]
+    [Arguments("\"not an id\"", "null")]
+    [Arguments("""{ "a": [1, 2] }""", "[3]")]
+    [Arguments("null", "99999999999")]
+    public async Task Load_AnalysisOfTheWrongType_ReadsAsUnset_AndKeepsTheRestOfTheFile(string engine, string lines)
+    {
+        using var folder = new TestFolder();
+        File.WriteAllText(folder.SettingsFile, $$"""{ "analysisEngine": {{engine}}, "analysisLines": {{lines}}, "theme": "gruvbox" }""");
+
+        var settings = AppSettings.Load(folder.SettingsFile);
+
+        using (Assert.Multiple())
+        {
+            await Assert.That((settings.AnalysisEngine, settings.AnalysisLines)).IsEqualTo((null, null));
+            await Assert.That((settings.Theme, settings.Problem)).IsEqualTo(("gruvbox", AppSettingsProblem.None));
+            await Assert.That(File.Exists(AppSettings.UnreadableCopy(folder.SettingsFile))).IsFalse();
+        }
+    }
+
+    [Test]
     public async Task SetAppendFinishedGamesTo_FolderCantBeMade_IsNotSavedButKeptInMemory()
     {
         using var folder = new TestFolder();

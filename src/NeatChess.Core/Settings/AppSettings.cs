@@ -54,6 +54,15 @@ sealed class AppSettings
     public ThemeMode ThemeMode =>
         Enum.GetValues<ThemeMode>().FirstOrDefault(mode => string.Equals(Name(mode), _file.ThemeMode, StringComparison.OrdinalIgnoreCase));
 
+    /// <summary>The id of the engine the user last analysed with, or null before the first, and when the saved value isn't an id.</summary>
+    public Guid? AnalysisEngine => Guid.TryParse(_file.AnalysisEngine, out var id) ? id : null;
+
+    /// <summary>
+    /// How many lines the user last asked an analysis for, as saved, or null before the first, and when the saved value isn't a
+    /// whole number. The dialog that asks reads it and keeps it within what it offers.
+    /// </summary>
+    public int? AnalysisLines => _file.AnalysisLines;
+
     public AppSettingsProblem Problem { get; private set; }
 
     /// <summary>
@@ -90,6 +99,9 @@ sealed class AppSettings
     public void SetTheme(string id) => Commit(_file with { Theme = id });
 
     public void SetThemeMode(ThemeMode mode) => Commit(_file with { ThemeMode = Name(mode) });
+
+    /// <summary>Saves the engine and the number of lines an analysis started with, in one change.</summary>
+    public void SetAnalysis(Guid engine, int lines) => Commit(_file with { AnalysisEngine = engine.ToString("D"), AnalysisLines = lines });
 
     static string Name(ThemeMode mode) => mode.ToString().ToLowerInvariant();
 
