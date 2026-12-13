@@ -21,10 +21,14 @@ readonly struct BoardMap
 
     readonly bool _whiteBottom;
 
-    BoardMap(Rect squares, bool whiteBottom) => (Squares, _whiteBottom) = (squares, whiteBottom);
+    BoardMap(Rect squares, double inset, bool whiteBottom) =>
+        (Squares, LeftInset, _whiteBottom) = (squares, new Rect(squares.X - inset, squares.Y, inset, squares.Height), whiteBottom);
 
     /// <summary>Where the squares lie in the control.</summary>
     public Rect Squares { get; }
+
+    /// <summary>The room the board keeps clear to the left of the squares, as tall as they are, in the control. The eval bar lies in it.</summary>
+    public Rect LeftInset { get; }
 
     /// <summary>The transform from board units to the control, which a render pushes before it draws in board units.</summary>
     public Matrix Transform
@@ -47,7 +51,7 @@ readonly struct BoardMap
         var pixelsPerSquare = Math.Floor(fit * scaling / 8);
         var side = pixelsPerSquare * 8 / scaling;
         var squares = new Rect(SnapToDevicePixels((size.Width - side) / 2), SnapToDevicePixels((size.Height - side) / 2), side, side);
-        return new(squares, bottom == PlayerColor.White);
+        return new(squares, inset, bottom == PlayerColor.White);
 
         double SnapToDevicePixels(double offset) => Math.Round(offset * scaling) / scaling;
     }

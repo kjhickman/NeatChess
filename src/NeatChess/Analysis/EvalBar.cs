@@ -7,15 +7,11 @@ using ChessLite;
 /// <summary>
 /// The bar beside the board that an analysis fills with White's and Black's shares of its best line's score,
 /// <see cref="AnalysisText.Bar"/>: White's share lies on White's side of the board, so the bar flips with it, and a line marks
-/// the middle. It shares the board's place and lies over it, so the board's shadow never falls on it, and it draws only in the
-/// board's inset to the left of the squares, as <see cref="Board.Map"/> places them, so it hugs the board at every size and takes
-/// no room of its own. It takes no input. Its inks stand for the two sides, whatever the theme, so they stay here. Hidden while
-/// no analysis has a score to show.
+/// the middle. It takes no input. Hidden while no analysis has a score to show.
 /// </summary>
 sealed class EvalBar : Control
 {
     const double Thickness = 12;
-    const double Gap = 8;
     const double Rounding = 4;
 
     static readonly ImmutableSolidColorBrush WhiteInk = new(Color.FromRgb(0xF4, 0xF5, 0xF7));
@@ -27,6 +23,10 @@ sealed class EvalBar : Control
     readonly Board _board;
     PlayerColor _bottom;
 
+    /// <param name="board">
+    /// The board the bar lies beside. The bar takes the board's place in the layout, over it, and draws in the middle of the
+    /// room its <see cref="BoardMap.LeftInset"/> keeps clear.
+    /// </param>
     public EvalBar(GameViewer viewer, Board board)
     {
         _viewer = viewer;
@@ -38,7 +38,6 @@ sealed class EvalBar : Control
         Follow();
     }
 
-    /// <summary>White's share of the bar as it is drawn, from 0 to 1, or null while the bar is hidden.</summary>
     internal double? WhiteShare { get; private set; }
 
     public override void Render(DrawingContext context)
@@ -48,8 +47,8 @@ sealed class EvalBar : Control
             return;
         }
 
-        var squares = _board.Map.Squares;
-        var bar = new Rect(squares.X - Gap - Thickness, squares.Y, Thickness, squares.Height);
+        var inset = _board.Map.LeftInset;
+        var bar = inset.CenterRect(new Rect(0, 0, Thickness, inset.Height));
         var white = bar.Height * share;
         var whitePart = _bottom == PlayerColor.White ? bar.WithY(bar.Bottom - white).WithHeight(white) : bar.WithHeight(white);
         using (context.PushClip(new RoundedRect(bar, Rounding)))
