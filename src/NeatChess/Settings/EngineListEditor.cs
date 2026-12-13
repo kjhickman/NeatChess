@@ -1,6 +1,6 @@
 using System.Collections.Immutable;
 
-sealed class EngineListEditor : IDisposable
+sealed class EngineListEditor : IDraftEditor<EngineLaunch>, IDisposable
 {
     static readonly EngineLaunch Blank = new("", "", "");
 

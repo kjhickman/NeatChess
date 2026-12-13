@@ -33,13 +33,14 @@ sealed class EnginesPage : DockPanel
     readonly TextBlock _optionsHeading = new() { Text = "Options", Classes = { NeatTheme.Section } };
     readonly ScrollViewer _options = new() { Name = "Options" };
     readonly Control[] _editable;
+    readonly DraftBinder<EngineLaunch> _bind;
     ImmutableArray<EngineEntry> _listed;
     OptionTable? _table;
-    bool _refreshing;
 
     public EnginesPage(EngineListEditor editor)
     {
         Editor = editor;
+        _bind = new DraftBinder<EngineLaunch>(editor);
         HorizontalSpacing = 16;
 
         _folder.PlaceholderText = "The command's folder";
@@ -57,13 +58,7 @@ sealed class EnginesPage : DockPanel
         var rosterPane = new Border { Classes = { NeatTheme.EngineRoster }, Width = RosterWidth, Child = roster };
 
         _list.ContainerPrepared += (_, e) => AutomationProperties.SetName(e.Container, _listed[e.Index].Name);
-        _list.SelectionChanged += (_, _) =>
-        {
-            if (!_refreshing)
-            {
-                editor.Select((_list.SelectedItem as EngineEntry)?.Id);
-            }
-        };
+        _list.SelectionChanged += (_, _) => _bind.Guard(() => editor.Select((_list.SelectedItem as EngineEntry)?.Id));
         _name.LostFocus += (_, _) => editor.Rename(_name.Text ?? "");
         _name.KeyDown += (_, e) =>
         {
@@ -72,9 +67,9 @@ sealed class EnginesPage : DockPanel
                 editor.Rename(_name.Text ?? "");
             }
         };
-        _command.TextChanged += (_, _) => EditDraft(draft => draft with { Command = _command.Text ?? "" });
-        _arguments.TextChanged += (_, _) => EditDraft(draft => draft with { Arguments = _arguments.Text ?? "" });
-        _folder.TextChanged += (_, _) => EditDraft(draft => draft with { WorkingDirectory = _folder.Text ?? "" });
+        _bind.Text(_command, draft => draft.Command, (draft, command) => draft with { Command = command });
+        _bind.Text(_arguments, draft => draft.Arguments, (draft, arguments) => draft with { Arguments = arguments });
+        _bind.Text(_folder, draft => draft.WorkingDirectory, (draft, folder) => draft with { WorkingDirectory = folder });
 
         var browseCommand = Form.Browse(Form.PathKind.File, path => editor.Edit(editor.Draft with { Command = path }));
         var browseFolder = Form.Browse(Form.PathKind.Folder, path => editor.Edit(editor.Draft with { WorkingDirectory = path }));
@@ -105,23 +100,14 @@ sealed class EnginesPage : DockPanel
         SetDock(rosterPane, Dock.Left);
         Children.AddRange([rosterPane, details]);
 
-        editor.Changed += Refresh;
-        Refresh();
+        _bind.Show(_ => Refresh());
+        _bind.Follow();
     }
 
     public EngineListEditor Editor { get; }
 
-    void EditDraft(Func<EngineLaunch, EngineLaunch> change)
-    {
-        if (!_refreshing)
-        {
-            Editor.Edit(change(Editor.Draft));
-        }
-    }
-
     void Refresh()
     {
-        _refreshing = true;
         var selected = Editor.Selected;
         if (_listed != Editor.Engines)
         {
@@ -133,12 +119,6 @@ sealed class EnginesPage : DockPanel
         _remove.IsEnabled = selected is not null;
         _nameRow.IsVisible = selected is not null;
         Form.ShowText(_name, selected?.Name);
-
-        var draft = Editor.Draft;
-        Form.ShowText(_command, draft.Command);
-        Form.ShowText(_arguments, draft.Arguments);
-        Form.ShowText(_folder, draft.WorkingDirectory);
-
         _commit.Content = Editor.CommitTitle;
         AutomationProperties.SetName(_commit, Editor.CommitTitle);
         _commit.IsEnabled = Editor.CanCommit;
@@ -153,7 +133,6 @@ sealed class EnginesPage : DockPanel
         }
 
         ShowOptions(selected);
-        _refreshing = false;
     }
 
     void ShowOptions(EngineEntry? entry)
@@ -164,7 +143,7 @@ sealed class EnginesPage : DockPanel
         }
         else if (_table is null || !_table.Shows(entry))
         {
-            _table = new OptionTable(Editor, entry);
+            _table = new OptionTable(Editor, entry, _bind);
         }
         else
         {
@@ -196,13 +175,16 @@ sealed class EnginesPage : DockPanel
     }
 }
 
+/// <summary>
+/// The option table of one engine. Its page builds and shows it only while the page's binder shows, so the binder's guard keeps a
+/// show from setting an option.
+/// </summary>
 sealed class OptionTable : Grid
 {
     readonly EngineEntry _entry;
     readonly List<Action<EngineEntry>> _rows = [];
-    bool _showing;
 
-    public OptionTable(EngineListEditor editor, EngineEntry entry)
+    public OptionTable(EngineListEditor editor, EngineEntry entry, DraftBinder<EngineLaunch> bind)
     {
         _entry = entry;
         ColumnDefinitions = [new ColumnDefinition { Width = GridLength.Auto, MinWidth = EnginesPage.LabelWidth }, new ColumnDefinition(GridLength.Star)];
@@ -211,7 +193,7 @@ sealed class OptionTable : Grid
         Margin = new Thickness(0, 0, 16, 0);
         foreach (var option in EngineListEditor.ShownOptions(entry))
         {
-            if (OptionEditor(editor, option) is not { } row)
+            if (OptionEditor(editor, bind, option) is not { } row)
             {
                 continue;
             }
@@ -237,16 +219,13 @@ sealed class OptionTable : Grid
 
     public void Show(EngineEntry entry)
     {
-        _showing = true;
         foreach (var show in _rows)
         {
             show(entry);
         }
-
-        _showing = false;
     }
 
-    (Control Control, Action<EngineEntry> Show)? OptionEditor(EngineListEditor editor, EngineOption option)
+    static (Control Control, Action<EngineEntry> Show)? OptionEditor(EngineListEditor editor, DraftBinder<EngineLaunch> bind, EngineOption option)
     {
         switch (option)
         {
@@ -298,12 +277,6 @@ sealed class OptionTable : Grid
                 return null;
         }
 
-        void Set(EngineOption changed, string value)
-        {
-            if (!_showing)
-            {
-                editor.SetValue(changed, value);
-            }
-        }
+        void Set(EngineOption changed, string value) => bind.Guard(() => editor.SetValue(changed, value));
     }
 }

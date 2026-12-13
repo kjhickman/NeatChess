@@ -107,7 +107,7 @@ sealed record RosterEntry(EngineEntry Engine, bool Plays);
 /// adjudication editors that New Game uses, and every sentence the dialog shows about them. Each problem that keeps Start off
 /// belongs to the page that shows it. It never starts anything. Start hands back the plan from <see cref="TryBegin"/>.
 /// </summary>
-sealed class TournamentSetup
+sealed class TournamentSetup : IDraftEditor<TournamentDraft>
 {
     public const string EntrantsDetail = "Tick each engine that plays. The order of the list is the seed order.";
     public const string NameLabel = "Name";
