@@ -44,7 +44,7 @@ public class ThinkingPanelTests
             await Assert.That((later?.Depth, later?.Score)).IsEqualTo(("Depth 3", "-0.20"));
             await Assert.That(later?.Effort).IsEqualTo("1 nodes · 1k/s · 0.00s");
             await Assert.That(board.Sidebar.ToMove).IsEqualTo("Fake");
-            await Assert.That(board.MoveRows).IsEquivalentTo(["1. e4"], CollectionOrdering.Matching);
+            await Assert.That(board.Moves.Rows).IsEquivalentTo(["1. e4"], CollectionOrdering.Matching);
         }
     }
 
@@ -73,7 +73,7 @@ public class ThinkingPanelTests
 
         using (Assert.Multiple())
         {
-            await Assert.That(board.MoveRows.Length).IsEqualTo(1);
+            await Assert.That(board.Moves.Rows.Length).IsEqualTo(1);
             await Assert.That(board.Sidebar.Thinking("Black")?.Line).IsEqualTo($"2. {expected[0]} {expected[1]}");
             await Assert.That(board.Sidebar.Thinking("Black")?.Depth).IsEqualTo("Depth 2");
         }
@@ -108,7 +108,7 @@ public class ThinkingPanelTests
         await board.EnginesSettled();
         var live = board.Sidebar.Thinking("Black");
 
-        board.ClickMove(1);
+        board.Moves.Click(1);
 
         using (Assert.Multiple())
         {
@@ -133,7 +133,7 @@ public class ThinkingPanelTests
         using (Assert.Multiple())
         {
             await Assert.That(afterItsMove?.Depth).IsEqualTo("Depth 2");
-            await Assert.That(board.MoveRows).IsEmpty();
+            await Assert.That(board.Moves.Rows).IsEmpty();
             await Assert.That(board.Sidebar.Thinking("Black")).IsEqualTo(ThinkingText.Nothing);
         }
     }

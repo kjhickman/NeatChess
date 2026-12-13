@@ -27,7 +27,7 @@ public class GameTests
 
         board.Play("a2a3");
 
-        await Assert.That(board.MoveRows).IsEquivalentTo(["1. f3 e5", "2. g4 Qh4#"], CollectionOrdering.Matching);
+        await Assert.That(board.Moves.Rows).IsEquivalentTo(["1. f3 e5", "2. g4 Qh4#"], CollectionOrdering.Matching);
     }
 
 

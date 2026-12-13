@@ -36,7 +36,7 @@ public class MaterialTests
         using var board = BoardWindow.Open();
         board.Play("e2e4", "d7d5", "e4d5");
 
-        board.ClickMove(2);
+        board.Moves.Click(2);
 
         await Assert.That(board.Sidebar.Lead("White")).IsNull();
     }

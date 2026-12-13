@@ -29,14 +29,14 @@ public class ClipboardTests
     {
         using var board = await OpenWithClipboard("stale");
         board.Play("g1f3", "g8f6", "b1c3");
-        board.ClickMove(1);
+        board.Moves.Click(1);
 
         board.Choose("Copy Position (FEN)");
 
         using (Assert.Multiple())
         {
             await Assert.That(await board.ReadClipboard()).IsEqualTo("rnbqkbnr/pppppppp/8/8/8/5N2/PPPPPPPP/RNBQKB1R b KQkq - 1 1");
-            await Assert.That(board.HighlightedPly).IsEqualTo(1);
+            await Assert.That(board.Moves.Highlighted).IsEqualTo(1);
         }
     }
 
@@ -45,7 +45,7 @@ public class ClipboardTests
     {
         using var board = await OpenWithClipboard("stale");
         board.Play("e2e4", "e7e5", "g1f3");
-        board.ClickMove(1);
+        board.Moves.Click(1);
 
         board.Choose("Copy Game (PGN)");
 
@@ -125,7 +125,7 @@ public class ClipboardTests
 
         using (Assert.Multiple())
         {
-            await Assert.That(board.MoveRows).IsEquivalentTo(["12... Kd7", "13. e4"], CollectionOrdering.Matching);
+            await Assert.That(board.Moves.Rows).IsEquivalentTo(["12... Kd7", "13. e4"], CollectionOrdering.Matching);
             await Assert.That(pgn).Contains($"[FEN \"{BlackToMove}\"]");
             await Assert.That(pgn?.TrimEnd()).EndsWith("12... Kd7 13. e4 *");
         }
@@ -142,7 +142,7 @@ public class ClipboardTests
 
         using (Assert.Multiple())
         {
-            await Assert.That(board.MoveRows).IsEquivalentTo(["1. e4 e5", "2. Nf3 Nc6"], CollectionOrdering.Matching);
+            await Assert.That(board.Moves.Rows).IsEquivalentTo(["1. e4 e5", "2. Nf3 Nc6"], CollectionOrdering.Matching);
             await Assert.That(board.Sidebar.ToMove).IsEqualTo("White");
             await Assert.That(frame.Piece("f3")).IsEquivalentTo(start.Piece("g1"), CollectionOrdering.Matching);
             await Assert.That(frame.Piece("c6")).IsEquivalentTo(start.Piece("b8"), CollectionOrdering.Matching);
@@ -166,7 +166,7 @@ public class ClipboardTests
         {
             await Assert.That(card).IsEqualTo((score, headline, detail));
             await Assert.That(board.CanChoose("Resign")).IsFalse();
-            await Assert.That(board.MoveRows).IsEquivalentTo(["1. e4 e5"], CollectionOrdering.Matching);
+            await Assert.That(board.Moves.Rows).IsEquivalentTo(["1. e4 e5"], CollectionOrdering.Matching);
         }
     }
 
@@ -183,7 +183,7 @@ public class ClipboardTests
         {
             await Assert.That(pasted).IsEqualTo(("0-1", "Resigned", "Black wins"));
             await Assert.That(board.Sidebar.ToMove).IsEqualTo("White");
-            await Assert.That(board.MoveRows).IsEquivalentTo(["1. e4 e5", "2. Nf3 Nc6"], CollectionOrdering.Matching);
+            await Assert.That(board.Moves.Rows).IsEquivalentTo(["1. e4 e5", "2. Nf3 Nc6"], CollectionOrdering.Matching);
         }
     }
 
@@ -200,7 +200,7 @@ public class ClipboardTests
         using (Assert.Multiple())
         {
             await Assert.That(pasted).IsEqualTo(("0-1", "Checkmate", "Black wins"));
-            await Assert.That(board.MoveRows).IsEquivalentTo(["1. f3 e5", "2. g4"], CollectionOrdering.Matching);
+            await Assert.That(board.Moves.Rows).IsEquivalentTo(["1. f3 e5", "2. g4"], CollectionOrdering.Matching);
         }
     }
 
@@ -211,7 +211,7 @@ public class ClipboardTests
         board.Play("e2e4");
 
         board.Paste();
-        var (notice, rows) = (board.Notice, board.MoveRows);
+        var (notice, rows) = (board.Notice, board.Moves.Rows);
         board.Play("e7e5");
 
         using (Assert.Multiple())
@@ -249,7 +249,7 @@ public class ClipboardTests
         using (Assert.Multiple())
         {
             await Assert.That(board.Notice).IsEqualTo(NoGame);
-            await Assert.That(board.MoveRows).IsEquivalentTo(["1. e4"], CollectionOrdering.Matching);
+            await Assert.That(board.Moves.Rows).IsEquivalentTo(["1. e4"], CollectionOrdering.Matching);
         }
     }
 
@@ -258,15 +258,15 @@ public class ClipboardTests
     {
         using var board = await OpenWithClipboard("1. d4 d5 2. c4 *");
         board.Play("e2e4", "e7e5");
-        board.ClickMove(1);
+        board.Moves.Click(1);
 
         board.Paste();
 
         using (Assert.Multiple())
         {
             await Assert.That(board.Sidebar.ReviewBarVisible).IsFalse();
-            await Assert.That(board.HighlightedPly).IsEqualTo(3);
-            await Assert.That(board.MoveRows).IsEquivalentTo(["1. d4 d5", "2. c4"], CollectionOrdering.Matching);
+            await Assert.That(board.Moves.Highlighted).IsEqualTo(3);
+            await Assert.That(board.Moves.Rows).IsEquivalentTo(["1. d4 d5", "2. c4"], CollectionOrdering.Matching);
         }
     }
 
@@ -275,14 +275,14 @@ public class ClipboardTests
     {
         using var board = await OpenWithClipboard("1. d4 d5 2. c4 *");
         board.Play("e2e4", "e7e5", "g1f3");
-        board.ClickMove(1);
+        board.Moves.Click(1);
 
         board.Paste();
 
         using (Assert.Multiple())
         {
-            await Assert.That(board.MoveRows).IsEquivalentTo(["1. d4 d5", "2. c4"], CollectionOrdering.Matching);
-            await Assert.That(board.HighlightedPly).IsEqualTo(3);
+            await Assert.That(board.Moves.Rows).IsEquivalentTo(["1. d4 d5", "2. c4"], CollectionOrdering.Matching);
+            await Assert.That(board.Moves.Highlighted).IsEqualTo(3);
         }
     }
 
@@ -294,7 +294,7 @@ public class ClipboardTests
 
         board.Paste();
 
-        await Assert.That(board.MoveRows).IsEquivalentTo(["1. d4"], CollectionOrdering.Matching);
+        await Assert.That(board.Moves.Rows).IsEquivalentTo(["1. d4"], CollectionOrdering.Matching);
     }
 
     [Test]

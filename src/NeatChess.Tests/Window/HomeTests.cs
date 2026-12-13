@@ -109,7 +109,7 @@ public class HomeTests
         {
             await Assert.That(board.ShowsHome).IsFalse();
             await Assert.That(board.TabHeaders).IsEquivalentTo([Game], CollectionOrdering.Matching);
-            await Assert.That(board.MoveRows).IsEquivalentTo(["1. e4 e5", "2. Nf3"], CollectionOrdering.Matching);
+            await Assert.That(board.Moves.Rows).IsEquivalentTo(["1. e4 e5", "2. Nf3"], CollectionOrdering.Matching);
             await Assert.That(board.Sidebar.ToMove).IsEqualTo("Black");
             await Assert.That(board.Notice).IsNull();
         }

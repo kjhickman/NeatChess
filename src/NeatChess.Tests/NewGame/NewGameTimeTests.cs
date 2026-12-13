@@ -224,7 +224,7 @@ public class NewGameTimeTests
 
         dialog.Start();
         dialog.Press(Key.Enter);
-        var moves = board.MoveRows;
+        var moves = board.Moves.Rows;
         dialog.Enter("Time seconds", 30);
 
         using (Assert.Multiple())

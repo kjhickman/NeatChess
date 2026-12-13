@@ -35,7 +35,7 @@ public class PgnFileTests
         using var board = BoardWindow.Open(files: files);
         board.Play("e2e4", "e7e5", "g1f3");
         board.Choose("Resign");
-        var (rows, tags) = (board.MoveRows, board.Viewer.Game.Tags.Pairs.ToArray());
+        var (rows, tags) = (board.Moves.Rows, board.Viewer.Game.Tags.Pairs.ToArray());
 
         board.Choose("Save");
         var saved = board.Notice;
@@ -46,7 +46,7 @@ public class PgnFileTests
         {
             await Assert.That(files.SaveSuggestions).IsEquivalentTo(["White vs Black.pgn"], CollectionOrdering.Matching);
             await Assert.That(saved).IsEqualTo("Saved game.pgn.");
-            await Assert.That(board.MoveRows).IsEquivalentTo(rows, CollectionOrdering.Matching);
+            await Assert.That(board.Moves.Rows).IsEquivalentTo(rows, CollectionOrdering.Matching);
             await Assert.That(board.ResultCard).IsEqualTo(("1-0", "Resigned", "White wins"));
             await Assert.That(board.Viewer.Game.Tags.Pairs.ToArray()).IsEquivalentTo(tags, CollectionOrdering.Matching);
             await Assert.That(board.Desk.SavedTo).IsEqualTo(path);
@@ -87,7 +87,7 @@ public class PgnFileTests
         using var board = BoardWindow.Open(files: files);
 
         board.Choose("Open…");
-        var (rows, card) = (board.MoveRows, board.ResultCard);
+        var (rows, card) = (board.Moves.Rows, board.ResultCard);
         board.Choose("Save");
         var saved = Pgn.Parse(File.ReadAllText(path));
         var exported = Pgn.Parse(Exported);
@@ -112,7 +112,7 @@ public class PgnFileTests
         using var board = BoardWindow.Open(files: files);
 
         board.Choose("Open…");
-        var (rows, notice) = (board.MoveRows, board.Notice);
+        var (rows, notice) = (board.Moves.Rows, board.Notice);
         board.Choose("Save");
 
         using (Assert.Multiple())
@@ -148,7 +148,7 @@ public class PgnFileTests
         using (Assert.Multiple())
         {
             await Assert.That(board.Notice).IsEqualTo(notice);
-            await Assert.That(board.MoveRows).IsEquivalentTo(["1. e4"], CollectionOrdering.Matching);
+            await Assert.That(board.Moves.Rows).IsEquivalentTo(["1. e4"], CollectionOrdering.Matching);
             await Assert.That(board.Desk.SavedTo).IsNull();
         }
     }
@@ -165,7 +165,7 @@ public class PgnFileTests
         using (Assert.Multiple())
         {
             await Assert.That(board.ViewerChanges).IsEqualTo(changes);
-            await Assert.That(board.MoveRows).IsEquivalentTo(["1. e4"], CollectionOrdering.Matching);
+            await Assert.That(board.Moves.Rows).IsEquivalentTo(["1. e4"], CollectionOrdering.Matching);
         }
     }
 

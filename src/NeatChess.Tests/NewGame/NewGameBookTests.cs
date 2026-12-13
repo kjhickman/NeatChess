@@ -188,12 +188,12 @@ public class NewGameBookTests
         var engines = TestEngines.List(folder, ("Fake", FakeEngine.Launch()), ("Thinker", FakeEngine.Launch("--think", "60000", "--log", journal.Path)));
         using var board = BoardWindow.Open(engines);
         board.Play("d2d4", "d7d5");
-        var plain = board.MoveColor(1);
+        var plain = board.Moves.Color(1);
 
         FromBook(board, BookFile.WriteLines(folder, RuyLopez, QueensGambit)).Choose("White", "Fake").Choose("Black", "Thinker").Enter("Book plies", 2).Start();
         await journal.Heard("go");
         Dispatcher.UIThread.RunJobs();
-        board.ClickMove(2);
+        board.Moves.Click(2);
 
         var plies = board.Viewer.Game.Plies.ToArray();
         using (Assert.Multiple())
@@ -201,9 +201,9 @@ public class NewGameBookTests
             await Assert.That(plies.Length).IsEqualTo(4);
             await Assert.That(plies[1..3].All(ply => ply.Origin is MoveOrigin.FromBook)).IsTrue();
             await Assert.That(plies[3].Origin).IsTypeOf<MoveOrigin.ByEngine>();
-            await Assert.That(board.MoveColor(1)).IsNotNull();
-            await Assert.That(board.MoveColor(1)).IsNotEqualTo(plain);
-            await Assert.That(board.MoveColor(3)).IsEqualTo(plain);
+            await Assert.That(board.Moves.Color(1)).IsNotNull();
+            await Assert.That(board.Moves.Color(1)).IsNotEqualTo(plain);
+            await Assert.That(board.Moves.Color(3)).IsEqualTo(plain);
         }
     }
 

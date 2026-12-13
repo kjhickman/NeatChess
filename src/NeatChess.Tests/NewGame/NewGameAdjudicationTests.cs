@@ -172,7 +172,7 @@ public class NewGameAdjudicationTests
         using (Assert.Multiple())
         {
             await Assert.That(board.ResultCard).IsEqualTo(("½-½", "Adjudicated", "Move limit"));
-            await Assert.That(board.MoveRows.Length).IsEqualTo(5);
+            await Assert.That(board.Moves.Rows.Length).IsEqualTo(5);
             await Assert.That(board.Viewer.Game.PlyCount).IsEqualTo(10);
         }
     }

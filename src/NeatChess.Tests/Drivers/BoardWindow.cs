@@ -28,9 +28,12 @@ sealed partial class BoardWindow : IDisposable
         _time = time;
         _ui = new Ui(window);
         Sidebar = new SidebarDriver(_ui, () => Viewer);
+        Moves = new MovesDriver(_ui);
     }
 
     public SidebarDriver Sidebar { get; }
+
+    public MovesDriver Moves { get; }
 
     /// <summary>The game tab the lookups that read a game read: the active tab when it is a game's, or else the first game tab in the strip.</summary>
     public GameTab GameTab => _window.Tabs.Active as GameTab

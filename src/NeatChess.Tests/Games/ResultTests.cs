@@ -54,7 +54,7 @@ public class ResultTests
         using var board = BoardWindow.Open();
         board.Play(FoolsMate);
 
-        board.ClickMove(2);
+        board.Moves.Click(2);
         var reviewing = board.ResultHeadline;
         board.Type(Key.End);
 
@@ -78,7 +78,7 @@ public class ResultTests
         {
             await Assert.That(board.Sidebar.ToMove).IsEqualTo("White");
             await Assert.That(board.ResultHeadline).IsNull();
-            await Assert.That(board.MoveRows.Length).IsEqualTo(0);
+            await Assert.That(board.Moves.Rows.Length).IsEqualTo(0);
         }
     }
 
@@ -134,7 +134,7 @@ public class ResultTests
         {
             await Assert.That(board.ResultCard).IsNull();
             await Assert.That(board.Sidebar.ToMove).IsEqualTo("White");
-            await Assert.That(board.MoveRows.Length).IsEqualTo(1);
+            await Assert.That(board.Moves.Rows.Length).IsEqualTo(1);
         }
     }
 
@@ -154,7 +154,7 @@ public class ResultTests
         using (Assert.Multiple())
         {
             await Assert.That(board.ResultCard).IsEqualTo(("0-1", "Adjudicated", "By the user"));
-            await Assert.That(board.MoveRows).IsEmpty();
+            await Assert.That(board.Moves.Rows).IsEmpty();
         }
     }
 }

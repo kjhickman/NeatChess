@@ -35,7 +35,7 @@ public class NewGameOpeningTests
         {
             await Assert.That(board.Viewer.ShownFen).IsEqualTo(ItalianSetUp);
             await Assert.That(board.Viewer.Game.PlyCount).IsEqualTo(0);
-            await Assert.That(board.MoveRows).IsEmpty();
+            await Assert.That(board.Moves.Rows).IsEmpty();
         }
     }
 

@@ -71,7 +71,7 @@ public class RenderAllocationTests
     {
         using var board = BoardWindow.Open();
         board.Play("e2e4", "e7e5", "g1f3");
-        board.ClickMove(1);
+        board.Moves.Click(1);
 
         var allocated = BytesAllocatedAfterFirstRender(board.Board);
 
@@ -249,7 +249,7 @@ public class RenderAllocationTests
             await board.EnginesSettled();
         }
 
-        board.ClickMove(2);
+        board.Moves.Click(2);
         var allocated = BytesAllocatedAfterFirstRender(board.Sidebar.Graph);
 
         using (Assert.Multiple())

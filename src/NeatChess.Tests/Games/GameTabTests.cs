@@ -31,7 +31,7 @@ public class GameTabTests
         {
             await Assert.That(board.TabHeaders).IsEquivalentTo([Game, Game], CollectionOrdering.Matching);
             await Assert.That(board.GameTab).IsNotSameReferenceAs(first);
-            await Assert.That(board.MoveRows).IsEmpty();
+            await Assert.That(board.Moves.Rows).IsEmpty();
             await Assert.That(board.Sidebar.ToMove).IsEqualTo("White");
             await Assert.That(first.Focus.Game.PlyCount).IsEqualTo(1);
         }
@@ -77,7 +77,7 @@ public class GameTabTests
         {
             await Assert.That(board.TabHeaders).IsEquivalentTo([Game, "Doe, Jane vs Roe, Richard"], CollectionOrdering.Matching);
             await Assert.That(board.ActiveTab).IsEqualTo("Doe, Jane vs Roe, Richard");
-            await Assert.That(board.MoveRows).IsEquivalentTo(["1. c4 e6", "2. Nf3 d5"], CollectionOrdering.Matching);
+            await Assert.That(board.Moves.Rows).IsEquivalentTo(["1. c4 e6", "2. Nf3 d5"], CollectionOrdering.Matching);
             await Assert.That(board.Desk.SavedTo).IsEqualTo(path);
             await Assert.That(first.Focus.Game.PlyCount).IsEqualTo(1);
         }

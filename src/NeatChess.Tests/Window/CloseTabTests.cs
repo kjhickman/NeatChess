@@ -30,7 +30,7 @@ public class CloseTabTests
         {
             await Assert.That(answers.Asked).IsEquivalentTo(["End this game?"], CollectionOrdering.Matching);
             await Assert.That(board.TabHeaders).IsEquivalentTo([Game], CollectionOrdering.Matching);
-            await Assert.That(board.MoveRows).IsEquivalentTo(["1. e4"], CollectionOrdering.Matching);
+            await Assert.That(board.Moves.Rows).IsEquivalentTo(["1. e4"], CollectionOrdering.Matching);
         }
     }
 

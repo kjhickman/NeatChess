@@ -45,7 +45,7 @@ public class TabTests
             await Assert.That(board.ActiveTab).IsEqualTo(Game);
             await Assert.That(board.ViewerChanges).IsEqualTo(changes);
             await Assert.That(board.Sidebar.ToMove).IsEqualTo("Black");
-            await Assert.That(board.MoveRows).IsEquivalentTo(["1. e4"], CollectionOrdering.Matching);
+            await Assert.That(board.Moves.Rows).IsEquivalentTo(["1. e4"], CollectionOrdering.Matching);
         }
     }
 
@@ -120,7 +120,7 @@ public class TabTests
             await Assert.That(board.ActiveTab).IsEqualTo(Game);
             await Assert.That(board.Sidebar.ToMove).IsEqualTo("Black");
             await Assert.That(board.CanChoose("Take Back")).IsTrue();
-            await Assert.That(board.MoveRows).IsEquivalentTo(["1. e4"], CollectionOrdering.Matching);
+            await Assert.That(board.Moves.Rows).IsEquivalentTo(["1. e4"], CollectionOrdering.Matching);
         }
     }
 

@@ -189,7 +189,7 @@ public class ClockTests
     {
         using var board = TwoPeopleOn(OneMinute);
         board.Play("e2e4", "e7e5");
-        board.ClickMove(1);
+        board.Moves.Click(1);
 
         board.Advance(Seconds(5));
 
@@ -215,7 +215,7 @@ public class ClockTests
 
         using (Assert.Multiple())
         {
-            await Assert.That(board.MoveRows).IsEmpty();
+            await Assert.That(board.Moves.Rows).IsEmpty();
             await Assert.That(board.Sidebar.Clock("White")).IsEqualTo("5:00");
             await Assert.That(board.Sidebar.Clock("Black")).IsEqualTo("3:00");
         }

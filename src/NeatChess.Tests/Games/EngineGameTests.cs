@@ -37,8 +37,8 @@ public class EngineGameTests
         using (Assert.Multiple())
         {
             await Assert.That(board.Flipped).IsFalse();
-            await Assert.That(board.MoveRows.Length).IsEqualTo(2);
-            await Assert.That(board.MoveRows.All(HasBothMoves)).IsTrue();
+            await Assert.That(board.Moves.Rows.Length).IsEqualTo(2);
+            await Assert.That(board.Moves.Rows.All(HasBothMoves)).IsTrue();
             await Assert.That(board.CanChoose("Take Back")).IsTrue();
         }
     }
@@ -55,7 +55,7 @@ public class EngineGameTests
         using (Assert.Multiple())
         {
             await Assert.That(board.ResultCard).IsEqualTo(("½-½", "Draw", "Fivefold repetition"));
-            await Assert.That(board.MoveRows.Length).IsEqualTo(59);
+            await Assert.That(board.Moves.Rows.Length).IsEqualTo(59);
             await Assert.That(board.CanChoose("Take Back")).IsFalse();
             await Assert.That(board.CanChoose("Resign")).IsFalse();
         }
@@ -75,7 +75,7 @@ public class EngineGameTests
         board.Drag("d7", "d5");
         board.Play("d2d4");
 
-        await Assert.That(board.MoveRows).IsEquivalentTo(["1. e4"], CollectionOrdering.Matching);
+        await Assert.That(board.Moves.Rows).IsEquivalentTo(["1. e4"], CollectionOrdering.Matching);
     }
 
     [Test]
@@ -90,7 +90,7 @@ public class EngineGameTests
 
         board.Undo();
         await board.EnginesSettled();
-        var (rows, toMove) = (board.MoveRows.Length, board.Sidebar.ToMove);
+        var (rows, toMove) = (board.Moves.Rows.Length, board.Sidebar.ToMove);
         board.Play("d2d4");
 
         using (Assert.Multiple())
@@ -98,7 +98,7 @@ public class EngineGameTests
             await Assert.That(journal.Received).Contains("stop");
             await Assert.That(rows).IsEqualTo(0);
             await Assert.That(toMove).IsEqualTo("White");
-            await Assert.That(board.MoveRows).IsEquivalentTo(["1. d4"], CollectionOrdering.Matching);
+            await Assert.That(board.Moves.Rows).IsEquivalentTo(["1. d4"], CollectionOrdering.Matching);
         }
     }
 
@@ -148,16 +148,16 @@ public class EngineGameTests
         await board.EnginesSettled();
         board.Play("d2d4");
 
-        board.ClickMove(1);
-        var whileThinking = board.MoveRows.Length;
-        var awaitingReply = !HasBothMoves(board.MoveRows[^1]);
+        board.Moves.Click(1);
+        var whileThinking = board.Moves.Rows.Length;
+        var awaitingReply = !HasBothMoves(board.Moves.Rows[^1]);
         await board.EnginesSettled();
 
         using (Assert.Multiple())
         {
             await Assert.That((whileThinking, awaitingReply)).IsEqualTo((2, true));
-            await Assert.That(board.MoveRows.All(HasBothMoves)).IsTrue();
-            await Assert.That(board.HighlightedPly).IsEqualTo(1);
+            await Assert.That(board.Moves.Rows.All(HasBothMoves)).IsTrue();
+            await Assert.That(board.Moves.Highlighted).IsEqualTo(1);
             await Assert.That(board.Sidebar.ReviewBarVisible).IsTrue();
         }
     }
@@ -171,7 +171,7 @@ public class EngineGameTests
 
         board.NewGame().Choose("White", "Fake").Start();
         await board.EnginesSettled();
-        var (opened, frame) = (board.MoveRows.Length, board.Capture());
+        var (opened, frame) = (board.Moves.Rows.Length, board.Capture());
         board.Play("e7e5");
         await board.EnginesSettled();
 
@@ -180,8 +180,8 @@ public class EngineGameTests
             await Assert.That(board.Flipped).IsTrue();
             await Assert.That(frame.Piece("e8")).IsEquivalentTo(start.Piece("e8"), CollectionOrdering.Matching);
             await Assert.That(opened).IsEqualTo(1);
-            await Assert.That(board.MoveRows.Length).IsEqualTo(2);
-            await Assert.That(board.MoveRows[0]).EndsWith(" e5");
+            await Assert.That(board.Moves.Rows.Length).IsEqualTo(2);
+            await Assert.That(board.Moves.Rows[0]).EndsWith(" e5");
         }
     }
 
@@ -197,7 +197,7 @@ public class EngineGameTests
         var setup = board.NewGame();
         var offered = (setup.Chosen("White"), setup.Chosen("Black"));
         setup.Press(Key.Enter);
-        var restarted = board.MoveRows.Length;
+        var restarted = board.Moves.Rows.Length;
         board.Play("d2d4");
         await board.EnginesSettled();
 
@@ -205,8 +205,8 @@ public class EngineGameTests
         {
             await Assert.That(offered).IsEqualTo(("Person", "Fake"));
             await Assert.That(restarted).IsEqualTo(0);
-            await Assert.That(board.MoveRows.Length).IsEqualTo(1);
-            await Assert.That(HasBothMoves(board.MoveRows[0])).IsTrue();
+            await Assert.That(board.Moves.Rows.Length).IsEqualTo(1);
+            await Assert.That(HasBothMoves(board.Moves.Rows[0])).IsTrue();
         }
     }
 
@@ -227,7 +227,7 @@ public class EngineGameTests
         {
             await Assert.That(board.ResultCard).IsEqualTo(("0-1", "Resigned", "Black wins"));
             await Assert.That(journal.Received).Contains("stop");
-            await Assert.That(board.MoveRows).IsEquivalentTo(["1. e4"], CollectionOrdering.Matching);
+            await Assert.That(board.Moves.Rows).IsEquivalentTo(["1. e4"], CollectionOrdering.Matching);
         }
     }
 
@@ -249,7 +249,7 @@ public class EngineGameTests
         {
             await Assert.That(board.Sidebar.ToMove).IsEqualTo("White");
             await Assert.That(board.ResultHeadline).IsNull();
-            await Assert.That(board.MoveRows).IsEmpty();
+            await Assert.That(board.Moves.Rows).IsEmpty();
         }
     }
 
@@ -278,7 +278,7 @@ public class EngineGameTests
         {
             await Assert.That(runningBesideTheNewGame).IsEqualTo((true, true));
             await Assert.That(board.TabHeaders).IsEquivalentTo(["White vs Black", "White vs Black"], CollectionOrdering.Matching);
-            await Assert.That(board.MoveRows).IsEmpty();
+            await Assert.That(board.Moves.Rows).IsEmpty();
         }
     }
 
@@ -314,8 +314,8 @@ public class EngineGameTests
         using (Assert.Multiple())
         {
             await Assert.That(HeardSincePondering(journal)).DoesNotContain("stop");
-            await Assert.That(board.MoveRows.Length).IsEqualTo(2);
-            await Assert.That(board.MoveRows.All(HasBothMoves)).IsTrue();
+            await Assert.That(board.Moves.Rows.Length).IsEqualTo(2);
+            await Assert.That(board.Moves.Rows.All(HasBothMoves)).IsTrue();
         }
     }
 
@@ -339,8 +339,8 @@ public class EngineGameTests
             await Assert.That(heard).DoesNotContain("ponderhit");
             await Assert.That(stop).IsGreaterThanOrEqualTo(0);
             await Assert.That(heard.Skip(stop + 1).Any(line => line.StartsWith("go movetime", StringComparison.Ordinal))).IsTrue();
-            await Assert.That(board.MoveRows.Length).IsEqualTo(2);
-            await Assert.That(board.MoveRows.All(HasBothMoves)).IsTrue();
+            await Assert.That(board.Moves.Rows.Length).IsEqualTo(2);
+            await Assert.That(board.Moves.Rows.All(HasBothMoves)).IsTrue();
         }
     }
 
@@ -360,7 +360,7 @@ public class EngineGameTests
         using (Assert.Multiple())
         {
             await Assert.That(HeardSincePondering(journal)).Contains("stop");
-            await Assert.That(board.MoveRows).IsEmpty();
+            await Assert.That(board.Moves.Rows).IsEmpty();
             await Assert.That(board.Sidebar.ToMove).IsEqualTo("White");
         }
     }
@@ -401,7 +401,7 @@ public class EngineGameTests
         using (Assert.Multiple())
         {
             await Assert.That(journal.Received.Any(line => line.Contains("ponder", StringComparison.OrdinalIgnoreCase))).IsFalse();
-            await Assert.That(board.MoveRows.All(HasBothMoves)).IsTrue();
+            await Assert.That(board.Moves.Rows.All(HasBothMoves)).IsTrue();
         }
     }
 
@@ -418,7 +418,7 @@ public class EngineGameTests
         using (Assert.Multiple())
         {
             await Assert.That(journal.Received).Contains("setoption name Ponder value true");
-            await Assert.That(board.MoveRows.All(HasBothMoves)).IsTrue();
+            await Assert.That(board.Moves.Rows.All(HasBothMoves)).IsTrue();
         }
     }
 }

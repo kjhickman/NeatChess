@@ -83,11 +83,11 @@ public class TournamentGridTests
 
         board.OpenTile("Game 2");
         var opened = (board.OpenedGame, board.Sidebar.ToMove, board.Sidebar.PlayerName("White"), board.Sidebar.PlayerName("Black"), board.Tiles.Length);
-        var (rows, back, focused) = (board.MoveRows, board.IsButtonEnabled("Back to all games"), tab.Focus?.Game);
+        var (rows, back, focused) = (board.Moves.Rows, board.IsButtonEnabled("Back to all games"), tab.Focus?.Game);
         board.Flip();
         var flipped = tab.Focus?.Bottom;
         board.Type(Key.Left);
-        var previous = board.HighlightedPly;
+        var previous = board.Moves.Highlighted;
         board.Type(Key.Home);
         var first = tab.Focus?.Viewed;
         string[] gameCommands = ["Save", "Take Back", "Game Tags…", "Resign", "Adjudicate Draw", "Adjudicate Win for White", "Adjudicate Win for Black"];

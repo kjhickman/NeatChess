@@ -205,7 +205,7 @@ public class TournamentTabTests
 
         board.SwitchTo(Game);
         board.Play("e2e4");
-        var (toMove, rows) = (board.Sidebar.ToMove, board.MoveRows);
+        var (toMove, rows) = (board.Sidebar.ToMove, board.Moves.Rows);
         await BoardWindow.Ended(tab);
         var finishedWhileAway = (board.ActiveTab, tab.Run.End);
         board.SwitchTo("Round robin");
@@ -252,7 +252,7 @@ public class TournamentTabTests
             await Assert.That(board.TabHeaders).IsEquivalentTo([Game, "Round robin", Game], CollectionOrdering.Matching);
             await Assert.That(board.GameTab).IsNotSameReferenceAs(played);
             await Assert.That(board.Viewer.ShownFen).IsEqualTo(AfterE4);
-            await Assert.That(board.MoveRows).IsEmpty();
+            await Assert.That(board.Moves.Rows).IsEmpty();
             await Assert.That(played.Focus.Game.PlyCount).IsEqualTo(1);
         }
     }

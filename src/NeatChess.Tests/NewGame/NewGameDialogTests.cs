@@ -115,7 +115,7 @@ public class NewGameDialogTests
 
         board.NewGame().Cancel();
 
-        await Assert.That(board.MoveRows).IsEquivalentTo(["1. e4"], CollectionOrdering.Matching);
+        await Assert.That(board.Moves.Rows).IsEquivalentTo(["1. e4"], CollectionOrdering.Matching);
     }
 
     [Test]
@@ -126,7 +126,7 @@ public class NewGameDialogTests
 
         board.NewGame().Press(Key.Escape);
 
-        await Assert.That(board.MoveRows).IsEquivalentTo(["1. e4"], CollectionOrdering.Matching);
+        await Assert.That(board.Moves.Rows).IsEquivalentTo(["1. e4"], CollectionOrdering.Matching);
     }
 
     [Test]
@@ -139,7 +139,7 @@ public class NewGameDialogTests
 
         using (Assert.Multiple())
         {
-            await Assert.That(board.MoveRows).IsEmpty();
+            await Assert.That(board.Moves.Rows).IsEmpty();
             await Assert.That(board.Sidebar.ToMove).IsEqualTo("White");
         }
     }

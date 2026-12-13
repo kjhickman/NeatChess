@@ -75,7 +75,7 @@ public class EvaluationGraphTests
 
         using (Assert.Multiple())
         {
-            await Assert.That(board.HighlightedPly).IsEqualTo(2);
+            await Assert.That(board.Moves.Highlighted).IsEqualTo(2);
             await Assert.That(board.Sidebar.ReviewBarVisible).IsTrue();
             await Assert.That(board.Viewer.Shown).IsEqualTo(board.Viewer.Game.Plies[2]);
         }
@@ -110,9 +110,9 @@ public class EvaluationGraphTests
         {
             await Assert.That(board.Sidebar.GraphVisible).IsTrue();
             await Assert.That(board.Sidebar.GraphPlies).IsEquivalentTo([3, 4], CollectionOrdering.Matching);
-            await Assert.That(board.MoveColor(1)).IsNotEqualTo(board.MoveColor(3));
-            await Assert.That(board.MoveColor(2)).IsEqualTo(board.MoveColor(1));
-            await Assert.That(board.MoveColor(4)).IsEqualTo(board.MoveColor(3));
+            await Assert.That(board.Moves.Color(1)).IsNotEqualTo(board.Moves.Color(3));
+            await Assert.That(board.Moves.Color(2)).IsEqualTo(board.Moves.Color(1));
+            await Assert.That(board.Moves.Color(4)).IsEqualTo(board.Moves.Color(3));
         }
     }
 
