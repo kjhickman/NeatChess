@@ -62,7 +62,7 @@ sealed partial class Board
 
             if (promoting)
             {
-                context.FillRectangle(PickerDim, new Rect(0, 0, BoardMap.Side, BoardMap.Side));
+                PromotionPicker.DrawDim(context);
             }
         }
 
@@ -77,7 +77,7 @@ sealed partial class Board
 
         if (promoting)
         {
-            DrawPicker(context, map, promotion);
+            new PromotionPicker(promotion).Draw(context, map, _popover, _queenTint);
         }
     }
 
@@ -212,32 +212,6 @@ sealed partial class Board
         {
             context.DrawGeometry(ink.Fill, null, ArrowHead);
         }
-    }
-
-    void DrawPicker(DrawingContext context, in BoardMap map, Square promotion)
-    {
-        var first = map.CellOf(PickerSquare(promotion, 0));
-        var last = map.CellOf(PickerSquare(promotion, PickerChoices.Length - 1));
-        var cancel = last.Y > first.Y
-            ? new Rect(last.X, last.Bottom, BoardMap.Cell, PickerCancelHeight)
-            : new Rect(last.X, last.Y - PickerCancelHeight, BoardMap.Cell, PickerCancelHeight);
-        var popover = first.Union(last).Union(cancel).Inflate(PickerPadding);
-
-        context.DrawImage(PickerShadow, popover.Inflate(ShadowReach));
-        context.DrawRectangle(_popover.Fill, _popover.Ring, new RoundedRect(popover, PickerRadius));
-        context.DrawRectangle(_queenTint, null, new RoundedRect(first.Deflate(2), PickerSlotRadius));
-
-        var white = promotion.GetRank() == 7;
-        for (var slot = 0; slot < PickerChoices.Length; slot++)
-        {
-            var cell = map.CellOf(PickerSquare(promotion, slot));
-            using var cellTransform = context.PushTransform(Matrix.CreateTranslation(cell.X, cell.Y));
-            PieceShapes.Draw(context, Promoted(PickerChoices[slot], white));
-        }
-
-        var mark = cancel.Center;
-        context.DrawLine(_popover.Cross, mark + new Vector(-PickerCrossReach, -PickerCrossReach), mark + new Vector(PickerCrossReach, PickerCrossReach));
-        context.DrawLine(_popover.Cross, mark + new Vector(-PickerCrossReach, PickerCrossReach), mark + new Vector(PickerCrossReach, -PickerCrossReach));
     }
 
     static ImmutableSolidColorBrush LabelInk(int column, int row) => ((column + row) & 1) == 0 ? DarkSquare : LightSquare;

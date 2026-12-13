@@ -72,7 +72,7 @@ sealed partial class Board
         ];
     }
 
-    static Bitmap RasterizeShadow(Size size, double radius, BoxShadows shadows)
+    internal static Bitmap RasterizeShadow(Size size, double radius, BoxShadows shadows)
     {
         using var target = new RenderTargetBitmap(new PixelSize((int)(size.Width + 2 * ShadowReach), (int)(size.Height + 2 * ShadowReach)));
         using (var context = target.CreateDrawingContext())
@@ -131,7 +131,7 @@ sealed partial class Board
         }
     }
 
-    sealed record Popover(IImmutableBrush Fill, IPen Ring, IPen Cross)
+    internal sealed record Popover(IImmutableBrush Fill, IPen Ring, IPen Cross)
     {
         public static readonly Popover Light = new(
             new ImmutableSolidColorBrush(Color.FromArgb(240, 250, 250, 252)),

@@ -7,7 +7,6 @@ using Avalonia.Media.Immutable;
 using Avalonia.Styling;
 using ChessLite;
 using ChessLite.Movement;
-using ChessLite.Primitives;
 
 sealed partial class Board : Control
 {
@@ -19,12 +18,7 @@ sealed partial class Board : Control
     const double LabelSize = BoardMap.Cell * 0.17;
     const double LabelInsetX = BoardMap.Cell * 0.06;
     const double LabelInsetY = BoardMap.Cell * 0.05;
-    const double PickerPadding = 5;
-    const double PickerCancelHeight = 24;
-    const double PickerRadius = 22;
-    const double PickerSlotRadius = 16;
-    const double PickerCrossReach = 4;
-    const double ShadowReach = 48;
+    internal const double ShadowReach = 48;
     const double ArrowWidth = BoardMap.Cell * 0.15;
     const double ArrowHeadLength = BoardMap.Cell * 0.4;
     const double ArrowHeadWidth = BoardMap.Cell * 0.44;
@@ -47,15 +41,10 @@ sealed partial class Board : Control
     static readonly ImmutableSolidColorBrush TargetInk = new(Color.FromArgb(51, 25, 25, 40));
     static readonly ImmutablePen CaptureRing = new(new ImmutableSolidColorBrush(Color.FromArgb(61, 25, 25, 40)), CaptureRingWidth);
     static readonly ImmutablePen Edge = new(new ImmutableSolidColorBrush(Color.FromArgb(31, 0, 0, 0)), 0.5);
-    static readonly ImmutableSolidColorBrush PickerDim = new(Color.FromArgb(64, 0, 0, 0));
     static readonly ImmutableSolidColorBrush ResultVeil = new(Color.FromArgb(46, 0, 0, 0));
     static readonly Geometry ArrowHead = PointingRight(ArrowHeadLength, ArrowHeadWidth);
     static readonly double ArrowHeadGrowthBehind = (ArrowHeadLength + 2 * ArrowRim) / ArrowHeadLength;
 
-    static readonly PromotedPieceType[] PickerChoices =
-        [PromotedPieceType.Queen, PromotedPieceType.Knight, PromotedPieceType.Rook, PromotedPieceType.Bishop];
-
-    static readonly Size PickerSize = new(BoardMap.Cell + 2 * PickerPadding, PickerChoices.Length * BoardMap.Cell + PickerCancelHeight + 2 * PickerPadding);
     static readonly Geometry Outline = Squircle(new Rect(0, 0, BoardMap.Side, BoardMap.Side), CornerExtent);
     static readonly Bitmap CheckGlow = RasterizeCheckGlow(pixelsPerUnit: 2);
 
@@ -65,11 +54,6 @@ sealed partial class Board : Control
         new BoxShadows(
             new BoxShadow { OffsetY = 2, Blur = 4, Color = Color.FromArgb(15, 0, 0, 0) },
             [new BoxShadow { OffsetY = 13, Blur = 33, Spread = -9, Color = Color.FromArgb(89, 0, 0, 0) }]));
-
-    static readonly Bitmap PickerShadow = RasterizeShadow(
-        PickerSize,
-        PickerRadius,
-        new BoxShadows(new BoxShadow { OffsetY = 15, Blur = 36, Color = Color.FromArgb(89, 0, 0, 0) }));
 
     static readonly Geometry[] RankLabels = LayOutLabels("12345678", text => new Point(LabelInsetX, LabelInsetY));
 

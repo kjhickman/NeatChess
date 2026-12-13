@@ -17,7 +17,7 @@ sealed partial class Board
         var target = Map.SquareAt(press.Position);
         if (_interaction.TryGetPromotion(out var from, out var to))
         {
-            var choice = PickerChoiceAt(to, target);
+            var choice = new PromotionPicker(to).ChoiceAt(target);
             if (choice != PromotedPieceType.None && turn.TryGetLegalMove(from, to, choice, out var move))
             {
                 turn.Play(move);
@@ -141,23 +141,6 @@ sealed partial class Board
 
         return false;
     }
-
-    static Square PickerSquare(Square promotion, int slot) =>
-        SquareExtensions.FromRankFile(promotion.GetRank() == 7 ? 7 - slot : slot, promotion.GetFile());
-
-    static PromotedPieceType PickerChoiceAt(Square promotion, Square square)
-    {
-        if (square == Square.None || square.GetFile() != promotion.GetFile())
-        {
-            return PromotedPieceType.None;
-        }
-
-        var slot = Math.Abs(square.GetRank() - promotion.GetRank());
-        return slot < PickerChoices.Length ? PickerChoices[slot] : PromotedPieceType.None;
-    }
-
-    static PieceType Promoted(PromotedPieceType choice, bool white) =>
-        (PieceType)((int)choice + (white ? 0 : PieceType.BlackPawn - PieceType.WhitePawn));
 
     readonly struct Interaction
     {
