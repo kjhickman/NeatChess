@@ -136,6 +136,24 @@ public class RenderAllocationTests
     }
 
     [Test]
+    public async Task Render_PickerOpenAfterThemeSwap_AllocatesNothing()
+    {
+        var settings = AppSettings.Load(ThrowawayFile("settings.json"));
+        using var board = BoardWindow.Open(settings: settings);
+        settings.SetTheme("gruvbox");
+        board.Play(PromotionTests.PawnOnH7);
+        board.Play("h7g8");
+
+        var allocated = BytesAllocatedAfterFirstRender(board.Board);
+
+        using (Assert.Multiple())
+        {
+            await Assert.That(board.Board.Look.Palette).IsEqualTo(Themes.Find("gruvbox").Light);
+            await Assert.That(allocated).IsEqualTo(0);
+        }
+    }
+
+    [Test]
     [Arguments(false, false)]
     [Arguments(false, true)]
     [Arguments(true, false)]
@@ -249,6 +267,33 @@ public class RenderAllocationTests
         {
             await Assert.That(board.Sidebar.GraphPlies.Length).IsEqualTo(3);
             await Assert.That(board.Sidebar.ReviewBarVisible).IsTrue();
+            await Assert.That(allocated).IsEqualTo(0);
+        }
+    }
+
+    [Test]
+    public async Task Render_EvaluationGraphAfterThemeSwap_AllocatesNothing()
+    {
+        using var folder = new TestFolder();
+        var settings = AppSettings.Load(folder.SettingsFile);
+        using var board = BoardWindow.Open(TestEngines.List(folder, ("Fake", FakeEngine.Launch(FakeEngine.Reporting(2)))), settings: settings);
+        board.NewGame().Choose("Black", "Fake").Start();
+        foreach (var move in (string[])["e2e4", "d2d4"])
+        {
+            board.Play(move);
+            await board.EnginesSettled();
+        }
+
+        settings.SetThemeMode(ThemeMode.Dark);
+        settings.SetTheme("dracula");
+        BoardWindow.RunFrame();
+        var graph = board.Sidebar.Graph;
+        var allocated = BytesAllocatedAfterFirstRender(graph);
+
+        using (Assert.Multiple())
+        {
+            await Assert.That(graph.Look.Palette).IsEqualTo(Themes.Find("dracula").Dark);
+            await Assert.That(board.Sidebar.GraphPlies.Length).IsEqualTo(2);
             await Assert.That(allocated).IsEqualTo(0);
         }
     }
