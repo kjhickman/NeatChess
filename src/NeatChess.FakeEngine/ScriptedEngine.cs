@@ -28,9 +28,15 @@ using ChessLite.Parsing;
 /// exists. It goes on answering while it waits for the file,
 /// <c>--multipv N</c> marks each line of thinking <c>multipv 1</c> and follows it with
 /// <c>info depth DEPTH multipv RANK score cp -50 nodes 1 time 1 pv OTHER</c> for each RANK from 2 to N, where OTHER is the RANKth
-/// legal move, or MOVE when there is none.
+/// legal move, or MOVE when there is none, with its variation under <c>--variation</c>,
+/// <c>--analysis-options MAX</c> also declares MultiPV (spin, from 1 to MAX) and UCI_AnalyseMode (check), and reports as many lines
+/// as <c>setoption name MultiPV</c> says, at most MAX and at most one for each legal move, in place of <c>--multipv</c>,
+/// <c>--end-infinite</c> answers <c>go infinite</c> with <c>bestmove</c> right after its report, as an engine that finds a mate may,
+/// <c>--mate N</c> scores its best line <c>mate N</c> instead of in centipawns.
 /// Before each move it reports its thinking on that move: for each DEPTH from 1 to N, <c>info depth DEPTH score cp SCORE nodes 1
 /// time 1 pv MOVE</c>, where SCORE is 10 for each depth past 1.
+/// <c>go infinite</c> reports that thinking as soon as it starts, under <c>--hold</c> as <c>--report-at-start</c> does, and then
+/// thinks with no deadline: it answers <c>bestmove</c> only when told <c>stop</c>, and reports nothing more then.
 /// It declares Hash (spin), Ponder (check), Style (combo), Clear Hash (button), and Book (string).
 /// Told <c>setoption name Ponder value true</c>, it answers <c>bestmove MOVE ponder GUESS</c>, where GUESS is the first legal move
 /// after MOVE, unless <c>--move</c> is set or no move follows MOVE. <c>go ponder</c> makes it ponder with no deadline, so it never
@@ -81,6 +87,12 @@ public static class ScriptedEngine
 
         public int? MultiPv { get; init; }
 
+        public int? AnalysisOptions { get; init; }
+
+        public bool EndInfinite { get; init; }
+
+        public int? Mate { get; init; }
+
         public static Script Parse(string[] args)
         {
             var script = new Script();
@@ -104,6 +116,9 @@ public static class ScriptedEngine
                     "--variation" => script with { Variation = int.Parse(args[++at]) },
                     "--hold" => script with { Hold = args[++at] },
                     "--multipv" => script with { MultiPv = int.Parse(args[++at]) },
+                    "--analysis-options" => script with { AnalysisOptions = int.Parse(args[++at]) },
+                    "--end-infinite" => script with { EndInfinite = true },
+                    "--mate" => script with { Mate = int.Parse(args[++at]) },
                     var flag => throw new ArgumentException($"Unknown flag {flag}."),
                 };
             }
@@ -122,15 +137,14 @@ public static class ScriptedEngine
         string? _heldMove;
         int _moves;
         bool _ponder;
+        int? _multiPv;
         TimeSpan _ponderhitThinks;
 
         Script Script { get; } = script;
 
         Game Game { get; set; } = new();
 
-        bool IsThinking => _search is not null;
-
-        bool IsPondering => _search is { Due: null };
+        bool IsPondering => _search is { Due: null, Infinite: false };
 
         bool IsQuiet => Script.QuietAfter is { } quiet && _moves >= quiet;
 
@@ -178,15 +192,30 @@ public static class ScriptedEngine
             _search = new Search(DateTime.UtcNow + think);
             if (Script.ReportAtStart)
             {
-                var held = Script.Hold is not null;
-                ReportThinking(Choice, first: 1, last: held ? 1 : Script.Reports);
-                _heldMove = held ? Choice : null;
+                ReportAtStart();
             }
 
             if (think == TimeSpan.Zero)
             {
                 MoveNow();
             }
+        }
+
+        void StartAnalysing()
+        {
+            _search = new Search(Due: null, Infinite: true);
+            ReportAtStart();
+            if (Script.EndInfinite)
+            {
+                MoveNow();
+            }
+        }
+
+        void ReportAtStart()
+        {
+            var held = Script.Hold is not null;
+            ReportThinking(Choice, first: 1, last: held ? 1 : Script.Reports);
+            _heldMove = held ? Choice : null;
         }
 
         TimeSpan ThinkTime(TimeSpan? moveTime, TimeSpan? timeLeft) => (Script.Budget, moveTime, timeLeft) switch
@@ -203,11 +232,11 @@ public static class ScriptedEngine
 
         void MoveNow()
         {
-            if (IsThinking)
+            if (_search is { } search)
             {
                 StopThinking();
                 var move = Choice;
-                if (!Script.ReportAtStart)
+                if (!Script.ReportAtStart && !search.Infinite)
                 {
                     ReportThinking(move, first: 1, last: Script.Reports);
                 }
@@ -258,6 +287,20 @@ public static class ScriptedEngine
             return game.WriteLegalMoves(moves) > at ? moves[at].ToString() : null;
         }
 
+        int? Ranks
+        {
+            get
+            {
+                if (_multiPv is not { } asked)
+                {
+                    return Script.MultiPv;
+                }
+
+                Span<Move> moves = stackalloc Move[218];
+                return Math.Clamp(Game.WriteLegalMoves(moves), 1, asked);
+            }
+        }
+
         void Listen()
         {
             while (Console.In.ReadLine() is { } line)
@@ -283,10 +326,19 @@ public static class ScriptedEngine
                     Say("option name Style type combo default Normal var Solid var Normal var Risky");
                     Say("option name Clear Hash type button");
                     Say("option name Book type string default <empty>");
+                    if (Script.AnalysisOptions is { } most)
+                    {
+                        Say($"option name MultiPV type spin default 1 min 1 max {most}");
+                        Say("option name UCI_AnalyseMode type check default false");
+                    }
+
                     Say("uciok");
                     break;
                 case ["setoption", "name", "Ponder", "value", var value] when bool.TryParse(value, out var on):
                     _ponder = on;
+                    break;
+                case ["setoption", "name", "MultiPV", "value", var value] when Script.AnalysisOptions is { } allowed && int.TryParse(value, out var lines):
+                    _multiPv = Math.Clamp(lines, 1, allowed);
                     break;
                 case ["isready"]:
                     Say("readyok");
@@ -300,6 +352,9 @@ public static class ScriptedEngine
                     break;
                 case ["go", ..] when Script.ExitOnGo is { } exitCode:
                     return exitCode;
+                case ["go", "infinite"]:
+                    StartAnalysing();
+                    break;
                 case ["go", "ponder", .. var fields]:
                     _ponderhitThinks = ThinkTimeFor(fields);
                     StartPondering();
@@ -327,13 +382,16 @@ public static class ScriptedEngine
 
         void Report(int depth, int centipawns, string move)
         {
-            var variation = Script.Variation > 1 ? Variation(move) : move;
-            Say($"info depth {depth}{(Script.MultiPv is null ? "" : " multipv 1")} score cp {centipawns} nodes 1 time 1 pv {variation}");
-            for (var rank = 2; rank <= Script.MultiPv; rank++)
+            var ranks = Ranks;
+            var score = Script.Mate is { } mate ? $"mate {mate}" : $"cp {centipawns}";
+            Say($"info depth {depth}{(ranks is null ? "" : " multipv 1")} score {score} nodes 1 time 1 pv {Line(move)}");
+            for (var rank = 2; rank <= ranks; rank++)
             {
-                Say($"info depth {depth} multipv {rank} score cp -50 nodes 1 time 1 pv {LegalMove(Game, rank - 1) ?? move}");
+                Say($"info depth {depth} multipv {rank} score cp -50 nodes 1 time 1 pv {Line(LegalMove(Game, rank - 1) ?? move)}");
             }
         }
+
+        string Line(string move) => Script.Variation > 1 ? Variation(move) : move;
 
         void Move(string move)
         {
@@ -391,6 +449,6 @@ public static class ScriptedEngine
             return true;
         }
 
-        readonly record struct Search(DateTime? Due);
+        readonly record struct Search(DateTime? Due, bool Infinite = false);
     }
 }
