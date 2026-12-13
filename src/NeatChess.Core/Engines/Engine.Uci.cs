@@ -144,6 +144,24 @@ sealed partial class Engine
             return new EngineMove(move, final);
         }
 
+        public async Task AnalyzeAsync(Line line, CancellationToken stop)
+        {
+            await StopPonderingAsync().ConfigureAwait(false);
+            Process.Send(Uci.Position(line.Start, line.Moves));
+            await BarrierAsync().ConfigureAwait(false);
+            if (stop.IsCancellationRequested)
+            {
+                return;
+            }
+
+            _watched = new Watched(line, expectedReply: null, MultiPv);
+            Process.Send(Uci.GoInfinite);
+            if (!await MovedOnItsOwnAsync(stop).ConfigureAwait(false))
+            {
+                await StopAsync().ConfigureAwait(false);
+            }
+        }
+
         public async Task PonderAsync(SearchLimit limit)
         {
             if (_ponder is not Guessed { Line: var guessed })
@@ -209,6 +227,28 @@ sealed partial class Engine
             }
 
             return await StopAsync(final).ConfigureAwait(false);
+        }
+
+        async Task<bool> MovedOnItsOwnAsync(CancellationToken stop)
+        {
+            using var thinking = Process.Wait(Timeout.InfiniteTimeSpan, EngineFailure.DidNotStop, stop);
+            var moved = false;
+            try
+            {
+                while (await thinking.TryReadAsync().ConfigureAwait(false) is { } message)
+                {
+                    moved |= message is UciMessage.BestMove;
+                }
+            }
+            catch (OperationCanceledException) when (stop.IsCancellationRequested)
+            {
+                while (thinking.TryTake(out var message))
+                {
+                    moved |= message is UciMessage.BestMove;
+                }
+            }
+
+            return moved;
         }
 
         async Task BarrierAsync(CancellationToken cancel = default)

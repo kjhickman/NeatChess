@@ -489,6 +489,201 @@ public class EngineTests
     }
 
     [Test]
+    public async Task Analyze_ThinksUntilStopped_ThenIsIdle()
+    {
+        using var journal = new FakeEngine.Journal();
+        var feed = new EngineFeed();
+        await using var engine = await Engine.StartAsync(
+            FakeEngine.Launch("--reports", "2", "--log", journal.Path),
+            timeouts: FakeEngine.Timeouts,
+            feed: feed);
+        var game = new ChessGame();
+        Play(game, "e2e4");
+        var before = journal.Received.Length;
+        using var stop = new CancellationTokenSource();
+
+        var analysing = engine.AnalyzeAsync(game.Plies, stop.Token);
+        await FakeEngine.Thought(feed, thinking => thinking.IsAbout(game.Plies) && thinking.Report.Depth == 2);
+        var stillThinking = !analysing.IsCompleted;
+        stop.Cancel();
+        await analysing.WaitAsync(FakeEngine.Patience);
+        var heard = journal.Received[before..];
+        var next = await engine.SearchAsync(game.Plies, Quick);
+
+        using (Assert.Multiple())
+        {
+            await Assert.That(stillThinking).IsTrue();
+            await Assert.That(heard).IsEquivalentTo(
+                ["position startpos moves e2e4", "isready", "go infinite", "stop"],
+                CollectionOrdering.Matching);
+            await Assert.That(IsLegal(game, next.Move)).IsTrue();
+        }
+    }
+
+    [Test]
+    public async Task Analyze_TheNextLine_WaitsForTheFirstToStop()
+    {
+        using var journal = new FakeEngine.Journal();
+        var feed = new EngineFeed();
+        await using var engine = await Engine.StartAsync(FakeEngine.Launch("--log", journal.Path), timeouts: FakeEngine.Timeouts, feed: feed);
+        var (first, second) = (new ChessGame(), new ChessGame());
+        Play(second, "e2e4");
+        var before = journal.Received.Length;
+        using var stopFirst = new CancellationTokenSource();
+        using var stopSecond = new CancellationTokenSource();
+
+        var analysingFirst = engine.AnalyzeAsync(first.Plies, stopFirst.Token);
+        await FakeEngine.Thought(feed, thinking => thinking.IsAbout(first.Plies));
+        var analysingSecond = engine.AnalyzeAsync(second.Plies, stopSecond.Token);
+        var heardWhileTheFirstThinks = journal.Received[before..];
+        stopFirst.Cancel();
+        await FakeEngine.Thought(feed, thinking => thinking.IsAbout(second.Plies));
+        stopSecond.Cancel();
+        await Task.WhenAll(analysingFirst, analysingSecond).WaitAsync(FakeEngine.Patience);
+
+        using (Assert.Multiple())
+        {
+            await Assert.That(heardWhileTheFirstThinks).IsEquivalentTo(["position startpos", "isready", "go infinite"], CollectionOrdering.Matching);
+            await Assert.That(journal.Received[before..]).IsEquivalentTo(
+                [
+                    "position startpos",
+                    "isready",
+                    "go infinite",
+                    "stop",
+                    "position startpos moves e2e4",
+                    "isready",
+                    "go infinite",
+                    "stop",
+                ],
+                CollectionOrdering.Matching);
+        }
+    }
+
+    [Test]
+    public async Task Analyze_StoppedBeforeItsTurn_SendsNothing()
+    {
+        using var journal = new FakeEngine.Journal();
+        await using var engine = await Engine.StartAsync(FakeEngine.Launch("--log", journal.Path), timeouts: FakeEngine.Timeouts);
+        var (first, second) = (new ChessGame(), new ChessGame());
+        Play(second, "e2e4");
+        var before = journal.Received.Length;
+        using var stopFirst = new CancellationTokenSource();
+        using var stopSecond = new CancellationTokenSource();
+
+        var analysingFirst = engine.AnalyzeAsync(first.Plies, stopFirst.Token);
+        await journal.Heard("go infinite");
+        var superseded = engine.AnalyzeAsync(second.Plies, stopSecond.Token);
+        stopSecond.Cancel();
+        await superseded.WaitAsync(FakeEngine.Patience);
+        var firstStillThinks = !analysingFirst.IsCompleted;
+        stopFirst.Cancel();
+        await analysingFirst.WaitAsync(FakeEngine.Patience);
+
+        using (Assert.Multiple())
+        {
+            await Assert.That(firstStillThinks).IsTrue();
+            await Assert.That(journal.Received[before..]).IsEquivalentTo(
+                ["position startpos", "isready", "go infinite", "stop"],
+                CollectionOrdering.Matching);
+        }
+    }
+
+    [Test]
+    public async Task Analyze_LineWithNoLegalMove_SendsNothing()
+    {
+        using var journal = new FakeEngine.Journal();
+        await using var engine = await Engine.StartAsync(FakeEngine.Launch("--log", journal.Path), timeouts: FakeEngine.Timeouts);
+        var game = new ChessGame();
+        Play(game, "f2f3", "e7e5", "g2g4", "d8h4");
+        var before = journal.Received.Length;
+
+        await engine.AnalyzeAsync(game.Plies, CancellationToken.None).WaitAsync(FakeEngine.Patience);
+
+        await Assert.That(journal.Received.Length).IsEqualTo(before);
+    }
+
+    [Test]
+    public async Task Analyze_NoLine_IsRefused()
+    {
+        await using var engine = await Engine.StartAsync(FakeEngine.Launch(), timeouts: FakeEngine.Timeouts);
+
+        await Assert.That(() => engine.AnalyzeAsync([], CancellationToken.None)).Throws<ArgumentException>();
+    }
+
+    [Test]
+    public async Task Analyze_EngineMovesOnItsOwn_IsNeverToldToStop()
+    {
+        using var journal = new FakeEngine.Journal();
+        var feed = new EngineFeed();
+        await using var engine = await Engine.StartAsync(
+            FakeEngine.Launch("--end-infinite", "--log", journal.Path),
+            timeouts: FakeEngine.Timeouts,
+            feed: feed);
+        var game = new ChessGame();
+        using var stop = new CancellationTokenSource();
+
+        var analysing = engine.AnalyzeAsync(game.Plies, stop.Token);
+        await Wrote(feed.Log, "bestmove");
+        var waitsForTheStop = !analysing.IsCompleted;
+        stop.Cancel();
+        await analysing.WaitAsync(FakeEngine.Patience);
+        var next = await engine.SearchAsync(game.Plies, Quick);
+
+        using (Assert.Multiple())
+        {
+            await Assert.That(waitsForTheStop).IsTrue();
+            await Assert.That(journal.Received).DoesNotContain("stop");
+            await Assert.That(IsLegal(game, next.Move)).IsTrue();
+        }
+    }
+
+    [Test]
+    public async Task Analyze_EngineExits_FailsWithItsExitCode()
+    {
+        await using var engine = await Engine.StartAsync(FakeEngine.Launch("--exit-on-go", "3"), timeouts: FakeEngine.Timeouts);
+
+        var failure = await Assert.ThrowsAsync<EngineException>(
+            () => engine.AnalyzeAsync(new ChessGame().Plies, CancellationToken.None).WaitAsync(FakeEngine.Patience));
+
+        await Assert.That((failure!.Failure, failure.ExitCode)).IsEqualTo((EngineFailure.Exited, 3));
+    }
+
+    [Test]
+    public async Task Analyze_EngineIgnoresStop_FailsWithDidNotStop()
+    {
+        using var journal = new FakeEngine.Journal();
+        await using var engine = await Engine.StartAsync(
+            FakeEngine.Launch("--ignore-stop", "--log", journal.Path),
+            timeouts: FakeEngine.Timeouts with { Stop = TimeSpan.FromMilliseconds(300) });
+        using var stop = new CancellationTokenSource();
+
+        var analysing = engine.AnalyzeAsync(new ChessGame().Plies, stop.Token);
+        await journal.Heard("go infinite");
+        stop.Cancel();
+        var failure = await Assert.ThrowsAsync<EngineException>(() => analysing.WaitAsync(FakeEngine.Patience));
+
+        using (Assert.Multiple())
+        {
+            await Assert.That(failure!.Failure).IsEqualTo(EngineFailure.DidNotStop);
+            await Assert.That(journal.EngineIsRunning).IsFalse();
+        }
+    }
+
+    [Test]
+    public async Task Dispose_WhileAnalyzing_EndsTheAnalysis()
+    {
+        using var journal = new FakeEngine.Journal();
+        var engine = await Engine.StartAsync(FakeEngine.Launch("--log", journal.Path), timeouts: FakeEngine.Timeouts);
+        var analysing = engine.AnalyzeAsync(new ChessGame().Plies, CancellationToken.None);
+        await journal.Heard("go infinite");
+
+        await engine.DisposeAsync().AsTask().WaitAsync(FakeEngine.Patience);
+
+        await Assert.ThrowsAsync<ObjectDisposedException>(() => analysing);
+        await Assert.That(journal.EngineIsRunning).IsFalse();
+    }
+
+    [Test]
     public async Task Start_ToPonder_TurnsPonderingOn()
     {
         using var journal = new FakeEngine.Journal();
@@ -764,6 +959,25 @@ public class EngineTests
     static bool IsAboutPondering(string line) => line.StartsWith("setoption name Ponder ", StringComparison.Ordinal);
 
     static bool IsSetOption(string line) => line.StartsWith("setoption ", StringComparison.Ordinal);
+
+    static async Task Wrote(EngineLog log, string command)
+    {
+        var seen = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        log.AppendedOnAnyThread += Look;
+        Look();
+        await seen.Task.WaitAsync(FakeEngine.Patience);
+        log.AppendedOnAnyThread -= Look;
+
+        void Look()
+        {
+            var lines = new List<EngineLine>();
+            log.ReadFrom(0, lines, out _);
+            if (lines.Any(line => line.Direction == LineDirection.FromEngine && line.Text.StartsWith(command, StringComparison.Ordinal)))
+            {
+                seen.TrySetResult();
+            }
+        }
+    }
 
     static string FirstLegalMove(ChessGame game) =>
         LegalMoves(game) is [var first, ..] ? first : throw new InvalidOperationException("The game holds no legal move.");
