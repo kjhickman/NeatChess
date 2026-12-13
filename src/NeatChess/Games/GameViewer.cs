@@ -168,6 +168,13 @@ sealed class GameViewer : IDisposable
     /// </summary>
     public AnalysisText? Analysis => _analysis;
 
+    /// <summary>
+    /// The first move of each line the analysis ranks on the position the board shows, best first, which the board draws an
+    /// arrow for. Empty while no analysis runs, while it has no line for that position, and when <see cref="ShowsBestMoves"/> is
+    /// off.
+    /// </summary>
+    public ReadOnlySpan<Move> AnalysisMoves => _showsBestMoves && _analysis is { } analysis ? analysis.BestMoves.AsSpan() : [];
+
     public string PlayerName(PlayerColor side) => Game.Players[side] switch
     {
         EnginePlayer engine => engine.Entry.Name,

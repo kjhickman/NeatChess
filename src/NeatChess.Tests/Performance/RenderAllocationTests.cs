@@ -181,6 +181,31 @@ public class RenderAllocationTests
     }
 
     [Test]
+    [Arguments(false)]
+    [Arguments(true)]
+    public async Task Render_AnalysisArrows_AllocatesNothing(bool flipped)
+    {
+        using var folder = new TestFolder();
+        using var board = AnalysisCardTests.AfterFoolsMate(folder, "--analysis-options", "5");
+        board.Moves.Click(2);
+        board.Analysis.Start("Fake", lines: 5);
+        await board.Analysis.Thought();
+        if (flipped)
+        {
+            board.Flip();
+        }
+
+        var allocated = BytesAllocatedAfterFirstRender(board.Board);
+
+        using (Assert.Multiple())
+        {
+            await Assert.That(board.Viewer.AnalysisMoves.Length).IsEqualTo(5);
+            await Assert.That(board.Flipped).IsEqualTo(flipped);
+            await Assert.That(allocated).IsEqualTo(0);
+        }
+    }
+
+    [Test]
     public async Task Render_TileWithLastMoveAndCheck_AllocatesNothing()
     {
         using var game = new ChessGame(new FakeTimeProvider());
