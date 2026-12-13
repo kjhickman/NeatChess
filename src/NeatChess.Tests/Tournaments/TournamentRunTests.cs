@@ -557,6 +557,87 @@ public class TournamentRunTests
     }
 
     [Test]
+    public async Task Replay_OfAFinishedGame_IsItBetweenTwoPeople_WithItsTagsAndExactResult()
+    {
+        using var folder = new TestFolder();
+        var plan = Plan(PgnIn(folder), [Fake("A"), Fake("B")]);
+        await using var run = Run(plan);
+        await Finished(run);
+        var played = run.Lanes[0]!.Game;
+
+        using var replay = run.Replay(1);
+
+        using (Assert.Multiple())
+        {
+            await Assert.That(run.Games[0].Pgn?.Trim()).IsEqualTo(File.ReadAllText(plan.PgnPath).Trim());
+            await Assert.That(replay.Result).IsEqualTo(GameResult.MoveLimitReached);
+            await Assert.That(replay.Plies.ToArray().Select(ply => ply.Move)).IsEquivalentTo(played.Plies.ToArray().Select(ply => ply.Move), CollectionOrdering.Matching);
+            await Assert.That(replay.Plies.ToArray().Select(ply => ply.Origin?.GetType()))
+                .IsEquivalentTo([null, typeof(MoveOrigin.ByEngine), typeof(MoveOrigin.ByEngine)], CollectionOrdering.Matching);
+            await Assert.That(replay.Tags.Pairs.ToArray()).IsEquivalentTo(played.Tags.Pairs.ToArray(), CollectionOrdering.Matching);
+            await Assert.That(replay.Players).IsEqualTo(Players.TwoPeople);
+            await Assert.That(replay.Clocks.Remaining(PlayerColor.White)).IsNull();
+        }
+    }
+
+    [Test]
+    public async Task Replay_OfAForfeit_KeepsHowTheEngineFailed()
+    {
+        using var folder = new TestFolder();
+        using var journals = new FakeEngine.JournalFolder();
+        await using var run = Run(Plan(PgnIn(folder), [Crashing("Crashing", journals), Fake("Steady")]));
+        await Finished(run);
+
+        using var replay = run.Replay(1);
+
+        using (Assert.Multiple())
+        {
+            await Assert.That(replay.Result?.Reason).IsEqualTo(ResultReason.Forfeit);
+            await Assert.That(replay.Result).IsEqualTo(run.Games[0].Result);
+        }
+    }
+
+    [Test]
+    public async Task Replay_WhileTheGamePlays_AndOnceItStoppedUnfinished_IsRefused()
+    {
+        using var folder = new TestFolder();
+        using var journals = new FakeEngine.JournalFolder();
+        await using var run = Run(Plan(PgnIn(folder), [Slow("A", journals), Slow("B", journals)], saveUnfinished: true));
+        await journals.Heard("go", processes: 1);
+
+        var playing = Assert.Throws<InvalidOperationException>(() => run.Replay(1));
+        run.Stop();
+        await Finished(run);
+        var stopped = Assert.Throws<InvalidOperationException>(() => run.Replay(1));
+
+        using (Assert.Multiple())
+        {
+            await Assert.That(playing).IsNotNull();
+            await Assert.That(stopped).IsNotNull();
+            await Assert.That(run.Games.Single().Pgn).IsNull();
+            await Assert.That(ReadBack(PgnIn(folder)).Select(Ending)).IsEquivalentTo([("*", "unterminated")], CollectionOrdering.Matching);
+        }
+    }
+
+    [Test]
+    public async Task Replay_OfAGameOverAsItStarted_HoldsItsPositionAndResult()
+    {
+        using var folder = new TestFolder();
+        var plan = Plan(PgnIn(folder), [Fake("A"), Fake("B")], opening: Suite(folder, WhiteQueenWins), adjudication: ByTablebase());
+        await using var run = Run(plan);
+        await Finished(run);
+
+        using var replay = run.Replay(1);
+
+        using (Assert.Multiple())
+        {
+            await Assert.That(replay.Result).IsEqualTo(GameResult.ByTablebase(PlayerColor.White));
+            await Assert.That(Fen.Format(replay.Plies[^1].Position)).IsEqualTo(WhiteQueenWins);
+            await Assert.That(replay.Tags["Event"]).IsEqualTo("Fakes Cup");
+        }
+    }
+
+    [Test]
     public async Task Knockout_FiveEntrants_PlaysThroughTheByesToAChampion()
     {
         using var folder = new TestFolder();

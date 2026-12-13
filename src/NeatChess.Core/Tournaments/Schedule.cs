@@ -35,9 +35,9 @@ sealed record GameSlot(int Number, int Round, int Encounter, int White, int Blac
 
 /// <summary>
 /// One game a tournament started, and its result once it has one. The result is null while the game runs, and stays null when the
-/// game never finishes.
+/// game never finishes. <see cref="Pgn"/> is the game as the run appended it to its file, kept exactly when the result is.
 /// </summary>
-sealed record TournamentGame(GameSlot Slot, GameResult? Result);
+sealed record TournamentGame(GameSlot Slot, GameResult? Result, string? Pgn = null);
 
 /// <summary>What <see cref="Schedule.Next"/> says can happen now.</summary>
 abstract record ScheduleStep

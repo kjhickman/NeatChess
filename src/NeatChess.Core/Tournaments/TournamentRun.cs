@@ -122,8 +122,8 @@ sealed class TournamentRun : IAsyncDisposable
     public TournamentPlan Plan { get; }
 
     /// <summary>
-    /// The results table. It holds every game started, in number order, each with its result once it has one. A game the run
-    /// stopped keeps no result.
+    /// The results table. It holds every game started, in number order, each with its result and its PGN once it has a result. A
+    /// game the run stopped keeps neither.
     /// </summary>
     public ImmutableArray<TournamentGame> Games => _games;
 
@@ -158,6 +158,23 @@ sealed class TournamentRun : IAsyncDisposable
     /// finished stay in the file and the standings. Does nothing once the tournament has ended.
     /// </summary>
     public void Stop() => Finish(new TournamentEnd.StoppedByUser());
+
+    /// <summary>
+    /// A new game between two people holding game <paramref name="number"/> as the run kept it: its moves, each with the origin its
+    /// comment gives, its tags, and its exact result. No engine plays it and no clock runs. The caller owns it.
+    /// </summary>
+    /// <exception cref="InvalidOperationException">The game still plays, or it stopped with no result.</exception>
+    public ChessGame Replay(int number)
+    {
+        if (_games[number - 1] is not { Result: { } result, Pgn: { } pgn })
+        {
+            throw new InvalidOperationException($"Game {number} has no result to replay.");
+        }
+
+        var game = new ChessGame(_time);
+        game.Load(ChessLite.Parsing.Pgn.Parse(pgn), result);
+        return game;
+    }
 
     /// <summary>Stops the tournament and waits for <see cref="Ended"/>, which never needs the run's thread.</summary>
     public async ValueTask DisposeAsync()
@@ -285,13 +302,14 @@ sealed class TournamentRun : IAsyncDisposable
 
     bool RecordAndAppend(GameSlot slot, ChessGame game)
     {
+        var pgn = game.Pgn;
         if (game.Result is { } result)
         {
-            _games = _games.SetItem(slot.Number - 1, new(slot, result));
+            _games = _games.SetItem(slot.Number - 1, new(slot, result, pgn));
             Standings = Standings.Of(Plan, _schedule, _games.AsSpan());
         }
 
-        return !(game.IsOver || Plan.SaveUnfinished) || PgnFile.TryAppend(Plan.PgnPath, game.Pgn);
+        return !(game.IsOver || Plan.SaveUnfinished) || PgnFile.TryAppend(Plan.PgnPath, pgn);
     }
 
     Task Retire(Table table)
