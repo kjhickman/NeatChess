@@ -37,7 +37,7 @@ src/
 
 - `ChessGame` raises `Changed` once per change, and `Changed` stops engine searches and redraws the board. A clock tick raises `ClockTicked` and never `Changed`, on the game and on `GameViewer` alike.
 - Each piece of state has one type that writes it. `Scoresheet` is the only writer of a game's moves, `GameClock` of its time, which `ChessGame.Commit` settles once per change, and `BoardHand` of the board's selection, drag, and promotion.
-- A form binds each field to its model with `DraftBinder`, and every Browse button asks `IFileDialogs`, so a test can answer it.
+- A setup editor binds each field to its draft with `DraftBinder`. Every Browse button asks `IFileDialogs`, which a test answers through `FilePicks`.
 - Engines write on their own threads, hundreds of lines a second. Core keeps the latest values and raises a plain event. The app reads them through a `FrameGate` at most once a frame, and never posts to the UI thread for each line.
 - Every user action is one entry in `Commands.All`, on the receiver it acts on. Never wire a key, a menu item, or a button to a game, viewer, or desk method by hand. A dialog's buttons act on the dialog's model.
 - Text the user reads lives in the app's models, such as `GameViewer`, `GameDesk`, and the dialog models, or in the view that shows it.
@@ -48,12 +48,12 @@ src/
 
 - `dotnet build -c Release` and `dotnet publish` must both report 0 warnings. Some trim and AOT warnings appear only at publish, and each marks code that breaks in the published app.
 - `dotnet test` runs every test. Run one class with `dotnet test --project src/NeatChess.Tests --treenode-filter "/*/*/ClassName/*"`.
-- Rule tests run `ChessGame` and the other Core types alone. UI tests drive a real `ChessWindow` in a headless window through `Drivers/BoardWindow`, its surface drivers such as `board.Sidebar` and `board.Menu`, and the dialog drivers, all built on `Drivers/Ui`, with real pointer and key input. A new surface gets its own driver. Engines are real `NeatChess.FakeEngine` processes. Tests run on a `FakeTimeProvider` and never sleep. A test waits on a driver, such as `EnginesSettled` or `Thought`.
+- Rule tests run `ChessGame` and the other Core types alone. UI tests drive a real `ChessWindow` in a headless window through `Drivers/BoardWindow`, its surface drivers such as `board.Sidebar` and `board.Menu`, and the dialog drivers, all built on `Drivers/Ui`, with real pointer and key input. A new surface gets its own driver. Engines are real `NeatChess.FakeEngine` processes. Tests run on a `FakeTimeProvider` and wait on a driver, such as `EnginesSettled` or `Thought`, not a sleep. Only a few engine tests use the real clock.
 - `dotnet run --project src/NeatChess -c Release` runs the app. `dotnet publish src/NeatChess -c Release -r <rid>` publishes it. `dotnet run --file tools/GeneratePieces.cs` regenerates the piece art.
 
 ## Working here
 
 - Put a new file in the folder of its area. Folders carry no namespace. App and Core types live in the global namespace, and every test file declares `namespace NeatChess.Tests;` whatever its folder.
-- Never split a class into `partial` files to shorten it. When a type grows several concerns, give each piece of state its own type that owns it, as `Board` and `ChessGame` do. `partial` is for source generators, generated files such as `PieceArt.cs`, and a private nested type kept in its own file, as `Engine` keeps its process.
+- Never split a class into `partial` files to shorten it. When a type grows several concerns, give each piece of state its own type that owns it, as `Board` and `ChessGame` do. `partial` is for source generators, generated files such as `PieceArt.cs`, a table of published constants such as `PolyglotBook.Keys.cs`, and a private nested type kept in its own file, as `Engine` keeps its process.
 - Do not write `//` or `/* */` comments. Names and structure carry the meaning. `///` doc comments on public APIs are the exception.
 - Commit with a Conventional Commits subject line only, about 50 characters and at most 72, with no body.
