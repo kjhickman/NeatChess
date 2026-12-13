@@ -1,3 +1,4 @@
+using System.Globalization;
 using ChessLite.Movement;
 
 sealed partial class Engine
@@ -28,6 +29,8 @@ sealed partial class Engine
 
         public string Quit => Uci.Quit;
 
+        public int MultiPv { get; private set; } = 1;
+
         EngineProcess Process { get; }
 
         public async Task<EngineIdentity> HandshakeAsync(CancellationToken cancel)
@@ -56,27 +59,56 @@ sealed partial class Engine
             }
         }
 
-        public IReadOnlyDictionary<string, string> OwnOptions(IReadOnlyDictionary<string, string>? values)
+        public Task ConfigureAsync(
+            IReadOnlyList<EngineOption> declared,
+            IReadOnlyDictionary<string, string>? values,
+            int? lines,
+            CancellationToken cancel)
         {
-            var owned = values?.Where(pair => !string.Equals(pair.Key, Uci.PonderOption, StringComparison.OrdinalIgnoreCase)).ToDictionary()
-                ?? new Dictionary<string, string>();
+            var multiPv = declared.OfType<SpinOption>().FirstOrDefault(option => option.Matches(Uci.MultiPvOption));
+            var owned = OwnOptions(values, lines, multiPv);
+            var reported = multiPv?.Default ?? 1;
+            foreach (var option in declared)
+            {
+                var text = owned.FirstOrDefault(pair => option.Matches(pair.Key)).Value;
+                if (text is not null && option.TryAccept(text, out var value))
+                {
+                    Process.Send(Uci.SetOption(option, value));
+                    if (ReferenceEquals(option, multiPv))
+                    {
+                        reported = long.Parse(value, CultureInfo.InvariantCulture);
+                    }
+                }
+            }
+
+            MultiPv = (int)Math.Clamp(reported, 1, int.MaxValue);
+            return BarrierAsync(cancel);
+        }
+
+        Dictionary<string, string> OwnOptions(IReadOnlyDictionary<string, string>? values, int? lines, SpinOption? multiPv)
+        {
+            var owned = values?.Where(pair => !Owns(pair.Key, analyses: lines is not null)).ToDictionary() ?? new Dictionary<string, string>();
             if (_ponders)
             {
                 owned[Uci.PonderOption] = "true";
             }
 
+            if (lines is { } wanted)
+            {
+                owned[Uci.AnalyseModeOption] = "true";
+                if (multiPv is not null)
+                {
+                    owned[multiPv.Name] = Math.Max(multiPv.Min, Math.Min(wanted, multiPv.Max)).ToString(CultureInfo.InvariantCulture);
+                }
+            }
+
             return owned;
         }
 
-        public Task ConfigureAsync(IReadOnlyList<(EngineOption Option, string Value)> values, CancellationToken cancel)
-        {
-            foreach (var (option, value) in values)
-            {
-                Process.Send(Uci.SetOption(option, value));
-            }
-
-            return BarrierAsync(cancel);
-        }
+        static bool Owns(string option, bool analyses) =>
+            string.Equals(option, Uci.PonderOption, StringComparison.OrdinalIgnoreCase)
+            || analyses && (string.Equals(option, Uci.MultiPvOption, StringComparison.OrdinalIgnoreCase)
+                || string.Equals(option, Uci.AnalyseModeOption, StringComparison.OrdinalIgnoreCase));
 
         public Task NewGameAsync()
         {

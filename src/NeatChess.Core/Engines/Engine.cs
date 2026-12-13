@@ -30,6 +30,12 @@ sealed partial class Engine : IAsyncDisposable
     public EngineIdentity Identity { get; }
 
     /// <summary>
+    /// How many lines the engine reports side by side: the lines it was started for, within what its MultiPV option allows, or
+    /// else what that option was set to or defaults to. 1 for an engine that declares no such option.
+    /// </summary>
+    public int MultiPv => _conversation.MultiPv;
+
+    /// <summary>
     /// The engine process ended without NeatChess asking: it crashed, quit on its own, or something else killed it. Raised at most
     /// once, on the <see cref="SynchronizationContext"/> that called <see cref="StartAsync"/>, even when the engine ended before the
     /// first handler was added. Never raised for <see cref="DisposeAsync"/> or for a kill after a timeout, which the failing call
@@ -50,10 +56,13 @@ sealed partial class Engine : IAsyncDisposable
     /// Starts the engine, runs the handshake, sends each of <paramref name="values"/> that the engine declares and its option
     /// accepts, and waits until the engine is ready. Other values are dropped. With <paramref name="ponder"/>, the engine may think on
     /// its opponent's time. This type owns the engine's Ponder option and sets it only to turn pondering on, so a Ponder value in
-    /// <paramref name="values"/> is dropped. With <paramref name="feed"/>, every line exchanged with the engine goes to its log from
-    /// the first one, and each report of the engine's thinking becomes its <see cref="EngineFeed.Thinking"/>, while it searches and
-    /// while it ponders. On any failure, and when <paramref name="cancel"/> is cancelled, the process is killed before the task
-    /// ends.
+    /// <paramref name="values"/> is dropped. With <paramref name="lines"/>, the engine is started to analyse, and this type owns
+    /// its MultiPV and UCI_AnalyseMode options too: it sets MultiPV to <paramref name="lines"/>, moved into the range the engine
+    /// declared, turns UCI_AnalyseMode on, each only when the engine declares it, and drops a MultiPV value in
+    /// <paramref name="values"/>. <see cref="MultiPv"/> is the number of lines that leaves. With <paramref name="feed"/>, every
+    /// line exchanged with the engine goes to its log from the first one, and each report of the engine's thinking becomes its
+    /// <see cref="EngineFeed.Thinking"/>, while it searches and while it ponders. On any failure, and when
+    /// <paramref name="cancel"/> is cancelled, the process is killed before the task ends.
     /// </summary>
     /// <exception cref="EngineException">
     /// <see cref="EngineFailure.CouldNotStart"/>, <see cref="EngineFailure.NoHandshake"/>, <see cref="EngineFailure.NotReady"/>,
@@ -65,6 +74,7 @@ sealed partial class Engine : IAsyncDisposable
         EngineTimeouts? timeouts = null,
         bool ponder = false,
         EngineFeed? feed = null,
+        int? lines = null,
         CancellationToken cancel = default)
     {
         var owner = SynchronizationContext.Current;
@@ -79,7 +89,7 @@ sealed partial class Engine : IAsyncDisposable
                 identity = identity with { Name = Path.GetFileNameWithoutExtension(launch.Command) };
             }
 
-            await conversation.ConfigureAsync(Accepted(identity.Options, conversation.OwnOptions(values)), cancel).ConfigureAwait(false);
+            await conversation.ConfigureAsync(identity.Options, values, lines, cancel).ConfigureAwait(false);
             return new Engine(process, conversation, identity, owner);
         }
         catch
@@ -218,21 +228,6 @@ sealed partial class Engine : IAsyncDisposable
         {
             _owner.Post(_ => _exited?.Invoke(exit), null);
         }
-    }
-
-    static List<(EngineOption Option, string Value)> Accepted(IReadOnlyList<EngineOption> declared, IReadOnlyDictionary<string, string>? values)
-    {
-        var accepted = new List<(EngineOption, string)>();
-        foreach (var option in declared)
-        {
-            var text = values?.FirstOrDefault(pair => option.Matches(pair.Key)).Value;
-            if (text is not null && option.TryAccept(text, out var value))
-            {
-                accepted.Add((option, value));
-            }
-        }
-
-        return accepted;
     }
 
     sealed record SearchRequest(Line Line, SearchLimit Limit, Game Searched)

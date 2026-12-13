@@ -48,6 +48,12 @@ static class Uci
     /// <summary>The check option that tells an engine it may be asked to ponder, so it can budget its time for it.</summary>
     public const string PonderOption = "Ponder";
 
+    /// <summary>The spin option that says how many lines an engine reports side by side, best first.</summary>
+    public const string MultiPvOption = "MultiPV";
+
+    /// <summary>The check option that tells an engine it analyses a position instead of playing a game.</summary>
+    public const string AnalyseModeOption = "UCI_AnalyseMode";
+
     const string EmptyText = "<empty>";
 
     static readonly string StandardFen = Fen.Format(new Game());
