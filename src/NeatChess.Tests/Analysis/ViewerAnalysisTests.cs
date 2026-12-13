@@ -212,10 +212,6 @@ public class ViewerAnalysisTests
         }
     }
 
-    /// <summary>
-    /// A game two people finished, its viewer, and the analyst the viewer follows, with no window. A frame runs only when a test
-    /// runs one.
-    /// </summary>
     sealed class Review : IAsyncDisposable
     {
         readonly EngineSeats _seats;
@@ -236,7 +232,6 @@ public class ViewerAnalysisTests
 
         public GameViewer Viewer { get; }
 
-        /// <summary>Runs what is posted to the UI thread, then the frame the viewer asked for, if it asked for one.</summary>
         public void RunFrame()
         {
             Dispatcher.UIThread.RunJobs();
@@ -245,7 +240,6 @@ public class ViewerAnalysisTests
             frame?.Invoke(TimeSpan.Zero);
         }
 
-        /// <summary>Waits until the engine has reported <paramref name="depth"/> on the position the viewer shows, then runs a frame.</summary>
         public async Task Analysed(int depth = 1)
         {
             var viewed = Viewer.ViewedLine.ToArray();
@@ -253,7 +247,6 @@ public class ViewerAnalysisTests
             RunFrame();
         }
 
-        /// <summary>Waits until <paramref name="seen"/> holds after a change of the viewer.</summary>
         public async Task Until(Func<bool> seen)
         {
             var reached = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
