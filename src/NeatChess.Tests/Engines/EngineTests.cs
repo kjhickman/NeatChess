@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using ChessLite;
 using ChessLite.Movement;
 using ChessLite.Primitives;
@@ -101,6 +102,59 @@ public class EngineTests
         var reply = await engine.SearchAsync(new ChessGame().Plies, Quick);
 
         await Assert.That(reply.Thinking?.Score).IsEqualTo(Score.Centipawns(0));
+    }
+
+    [Test]
+    public async Task Search_UnderMultiPv_FeedKeepsEveryRankBestFirst()
+    {
+        var feed = new EngineFeed();
+        await using var engine = await Engine.StartAsync(
+            FakeEngine.Launch("--analysis-options", "5", "--reports", "2"),
+            timeouts: FakeEngine.Timeouts,
+            feed: feed,
+            lines: 3);
+        var game = new ChessGame();
+
+        var reply = await engine.SearchAsync(game.Plies, Quick);
+        var thinking = feed.Thinking!;
+
+        using (Assert.Multiple())
+        {
+            await Assert.That(thinking.Ranked.Select(rank => (rank.Depth, rank.Score))).IsEquivalentTo(
+                [(2, Score.Centipawns(10)), (2, Score.Centipawns(-50)), (2, Score.Centipawns(-50))],
+                CollectionOrdering.Matching);
+            await Assert.That(thinking.Ranked.Select(rank => rank.Pv[0])).IsEquivalentTo(LegalMoves(game)[..3], CollectionOrdering.Matching);
+            await Assert.That(thinking.Ranked[0]).IsSameReferenceAs(thinking.Report);
+            await Assert.That(reply.Thinking).IsSameReferenceAs(thinking.Report);
+        }
+    }
+
+    [Test]
+    public async Task Search_RanksWrittenWorstFirst_FeedWaitsForTheBestAndKeepsTheRest()
+    {
+        var feed = new EngineFeed();
+        var reported = new ConcurrentQueue<int>();
+        feed.ThinkingChangedOnReadingThread += () => reported.Enqueue(feed.Thinking!.Ranked.Length);
+        await using var engine = await Engine.StartAsync(
+            FakeEngine.Launch("--analysis-options", "5", "--worst-first"),
+            timeouts: FakeEngine.Timeouts,
+            feed: feed,
+            lines: 3);
+
+        await engine.SearchAsync(new ChessGame().Plies, Quick);
+
+        await Assert.That(reported).IsEquivalentTo([3], CollectionOrdering.Matching);
+    }
+
+    [Test]
+    public async Task Search_EngineRanksMoreLinesThanItWasSetTo_FeedKeepsOnlyThose()
+    {
+        var feed = new EngineFeed();
+        await using var engine = await Engine.StartAsync(FakeEngine.Launch("--multipv", "3"), timeouts: FakeEngine.Timeouts, feed: feed);
+
+        await engine.SearchAsync(new ChessGame().Plies, Quick);
+
+        await Assert.That(feed.Thinking!.Ranked.Length).IsEqualTo(1);
     }
 
     [Test]
@@ -711,7 +765,10 @@ public class EngineTests
 
     static bool IsSetOption(string line) => line.StartsWith("setoption ", StringComparison.Ordinal);
 
-    static string FirstLegalMove(ChessGame game)
+    static string FirstLegalMove(ChessGame game) =>
+        LegalMoves(game) is [var first, ..] ? first : throw new InvalidOperationException("The game holds no legal move.");
+
+    static string[] LegalMoves(ChessGame game)
     {
         var board = new Game(game.Plies[0].Position);
         foreach (var ply in game.Plies[1..])
@@ -720,7 +777,7 @@ public class EngineTests
         }
 
         Span<Move> moves = stackalloc Move[218];
-        return board.WriteLegalMoves(moves) > 0 ? moves[0].ToString() : throw new InvalidOperationException("The game holds no legal move.");
+        return [.. moves[..board.WriteLegalMoves(moves)].ToArray().Select(move => move.ToString())];
     }
 
     static void Play(ChessGame game, params string[] moves)

@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using ChessLite;
 using ChessLite.Movement;
 using ChessLite.Parsing;
@@ -114,6 +115,72 @@ public class LiveThinkingTests
         pasted.TryLoad(KingsAndAPawn);
 
         await Assert.That(thinking.ContinuationOf(pasted.Plies)).IsNull();
+    }
+
+    [Test]
+    public async Task Ranked_OfOneReport_IsThatReportAndFollowsIt()
+    {
+        var thinking = ThinkingAt(Played("e2e4"), 1, "e7e5");
+
+        var deeper = thinking with { Report = thinking.Report with { Depth = 9 } };
+
+        using (Assert.Multiple())
+        {
+            await Assert.That(thinking.Ranked.Length).IsEqualTo(1);
+            await Assert.That(thinking.Ranked[0]).IsSameReferenceAs(thinking.Report);
+            await Assert.That(deeper.Ranked[0]).IsSameReferenceAs(deeper.Report);
+            await Assert.That((thinking.Report.Depth, deeper.Report.Depth)).IsEqualTo((1, 9));
+        }
+    }
+
+    [Test]
+    public async Task Ranked_WithNoLine_IsRefused()
+    {
+        await Assert.That(() => new LiveThinking(ImmutableArray<Thinking>.Empty, Fen.Format(new Game().Position), [])).Throws<ArgumentException>();
+    }
+
+    [Test]
+    public async Task IsAbout_OnlyTheSameStartAndMoves()
+    {
+        var game = Played("e2e4", "e7e5");
+        var thinking = ThinkingAt(game, 1, "e7e5");
+        var pasted = new ChessGame();
+        pasted.TryLoad(KingsAndAPawn);
+
+        using (Assert.Multiple())
+        {
+            await Assert.That(thinking.IsAbout(game.Plies[..2])).IsTrue();
+            await Assert.That(thinking.IsAbout(game.Plies)).IsFalse();
+            await Assert.That(thinking.IsAbout(game.Plies[..1])).IsFalse();
+            await Assert.That(thinking.IsAbout(Played("d2d4").Plies)).IsFalse();
+            await Assert.That(ThinkingAt(new ChessGame(), 0).IsAbout(pasted.Plies)).IsFalse();
+        }
+    }
+
+    [Test]
+    public async Task Line_StopsAtTheFirstMoveThatIsNotLegal()
+    {
+        var game = Played("e2e4");
+
+        var line = ThinkingAt(game, 1, "e7e5", "e2e4", "g1f3").Line(1, game.Plies[^1].Position);
+
+        await Assert.That(Sans(line)).IsEquivalentTo(["e5"], CollectionOrdering.Matching);
+    }
+
+    [Test]
+    public async Task Line_OfALesserRank_IsThatRanksVariation()
+    {
+        var game = Played("e2e4");
+        var best = ThinkingAt(game, 1, "e7e5", "g1f3");
+        var thinking = new LiveThinking([best.Report, best.Report with { Pv = ["d7d5", "e4d5"] }], best.StartFen, best.Moves);
+
+        var lesser = thinking.Line(2, game.Plies[^1].Position);
+
+        using (Assert.Multiple())
+        {
+            await Assert.That(Sans(lesser)).IsEquivalentTo(["d5", "exd5"], CollectionOrdering.Matching);
+            await Assert.That(() => thinking.Line(3, new Game().Position)).Throws<ArgumentOutOfRangeException>();
+        }
     }
 
     [Test]
