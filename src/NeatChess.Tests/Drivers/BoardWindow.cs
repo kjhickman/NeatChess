@@ -29,14 +29,14 @@ sealed class BoardWindow : IDisposable
     readonly FakeTimeProvider _time;
     readonly Ui _ui;
 
-    BoardWindow(ChessWindow window, FakeTimeProvider time, TournamentFolder tournaments, EngineList engines)
+    BoardWindow(ChessWindow window, FakeTimeProvider time, TournamentFolder tournaments)
     {
         _window = window;
         _time = time;
         Tournaments = tournaments;
         _ui = new Ui(window);
         Sidebar = new SidebarDriver(_ui, () => Viewer);
-        Analysis = new AnalysisDriver(_ui, () => GameTab, engines);
+        Analysis = new AnalysisDriver(_ui, () => GameTab, () => AnalysisDialog.Open(this));
         Moves = new MovesDriver(_ui);
         Menu = new MenuDriver(_ui);
         Palette = new PaletteDriver(_ui);
@@ -129,9 +129,8 @@ sealed class BoardWindow : IDisposable
     {
         time ??= new FakeTimeProvider();
         var tournaments = new TournamentFolder(ThrowawayFile("Tournaments"), time);
-        engines ??= EngineList.Load(ThrowawayFile("engines.json"));
         var window = new ChessWindow(
-            engines,
+            engines ?? EngineList.Load(ThrowawayFile("engines.json")),
             settings ?? AppSettings.Load(ThrowawayFile("settings.json")),
             time,
             random ?? new Random(0),
@@ -140,7 +139,7 @@ sealed class BoardWindow : IDisposable
             tournaments);
         window.Show();
         Dispatcher.UIThread.RunJobs();
-        return new BoardWindow(window, time, tournaments, engines);
+        return new BoardWindow(window, time, tournaments);
     }
 
     public static string ThrowawayFile(string name) => Path.Combine(Path.GetTempPath(), "NeatChess.Tests", Guid.NewGuid().ToString("N"), name);

@@ -1,0 +1,202 @@
+using Avalonia.Input;
+using TUnit.Assertions.Enums;
+
+namespace NeatChess.Tests;
+
+public class AnalysisTests
+{
+    const string KingsAndAPawn = "4k3/8/8/8/8/8/4P3/4K3 w - - 0 1";
+
+    static string[] Heard(FakeEngine.Journal journal, string command) =>
+        [.. journal.Received.Where(line => line.StartsWith(command, StringComparison.Ordinal))];
+
+    [Test]
+    public async Task AnalyzeGame_RunsOnlyOnceTheGameIsOver()
+    {
+        using var folder = new TestFolder();
+        using var board = BoardWindow.Open(TestEngines.List(folder, ("Fake", FakeEngine.Launch())));
+        var atTheStart = board.Menu.CanChoose("Analyze Game…");
+        board.Play("e2e4");
+        var inPlay = board.Menu.CanChoose("Analyze Game…");
+
+        board.Menu.Choose("Resign");
+
+        using (Assert.Multiple())
+        {
+            await Assert.That((atTheStart, inPlay)).IsEqualTo((false, false));
+            await Assert.That(board.Menu.CanChoose("Analyze Game…")).IsTrue();
+        }
+    }
+
+    [Test]
+    public async Task Analyze_ThinksOnTheMoveShownInTheLinesAskedFor()
+    {
+        using var folder = new TestFolder();
+        using var journal = new FakeEngine.Journal();
+        using var board = AnalysisCardTests.AfterFoolsMate(folder, "--analysis-options", "5", "--log", journal.Path);
+        board.Moves.Click(2);
+
+        board.Analysis.Start("Fake", lines: 3);
+        await board.Analysis.Thought();
+
+        using (Assert.Multiple())
+        {
+            await Assert.That(Heard(journal, "setoption name MultiPV")).IsEquivalentTo(["setoption name MultiPV value 3"], CollectionOrdering.Matching);
+            await Assert.That(Heard(journal, "position")).IsEquivalentTo(["position startpos moves f2f3 e7e5"], CollectionOrdering.Matching);
+            await Assert.That(board.Analysis.Lines.Length).IsEqualTo(3);
+            await Assert.That(board.Moves.Highlighted).IsEqualTo(2);
+        }
+    }
+
+    [Test]
+    public async Task Stepping_WithTheKeysAndTheMoveList_MovesTheEngineToEachPosition()
+    {
+        using var folder = new TestFolder();
+        using var journal = new FakeEngine.Journal();
+        using var board = AnalysisCardTests.AfterFoolsMate(folder, "--log", journal.Path);
+        board.Analysis.Start("Fake");
+
+        board.Type(Key.Left);
+        await board.Analysis.Thought();
+        board.Type(Key.Left);
+        await board.Analysis.Thought();
+        board.Moves.Click(1);
+        await board.Analysis.Thought();
+        board.Type(Key.Home);
+        await board.Analysis.Thought();
+        board.Type(Key.End);
+        await journal.Heard("stop");
+        BoardWindow.RunFrame();
+
+        using (Assert.Multiple())
+        {
+            await Assert.That(Heard(journal, "position")).IsEquivalentTo(
+                [
+                    "position startpos moves f2f3 e7e5 g2g4",
+                    "position startpos moves f2f3 e7e5",
+                    "position startpos moves f2f3",
+                    "position startpos",
+                ],
+                CollectionOrdering.Matching);
+            await Assert.That(Heard(journal, "go").Length).IsEqualTo(4);
+            await Assert.That(board.Analysis.Status).IsEqualTo("Checkmate");
+        }
+    }
+
+    [Test]
+    public async Task ClickOnTheGraph_MovesTheEngineToThatMove()
+    {
+        using var folder = new TestFolder();
+        using var board = BoardWindow.Open(TestEngines.List(folder, ("Fake", FakeEngine.Launch(FakeEngine.Reporting(2)))));
+        board.NewGame().Choose("Black", "Fake").Start();
+        foreach (var move in (string[])["e2e4", "d2d4"])
+        {
+            board.Play(move);
+            await board.EnginesSettled();
+        }
+
+        board.Menu.Choose("Resign");
+        board.Analysis.Start("Fake");
+        await board.Analysis.Thought();
+        var afterTheLastMove = board.Analysis.Lines[0];
+
+        board.Sidebar.ClickGraphPoint(0);
+        await board.Analysis.Thought();
+
+        using (Assert.Multiple())
+        {
+            await Assert.That(afterTheLastMove).Contains(" 3. ");
+            await Assert.That(board.Viewer.Viewed).IsEqualTo(2);
+            await Assert.That(board.Analysis.Lines[0]).Contains(" 2. ");
+        }
+    }
+
+    [Test]
+    public async Task AnalyzeAgain_ReplacesTheEngine()
+    {
+        using var folder = new TestFolder();
+        using var first = new FakeEngine.Journal();
+        using var second = new FakeEngine.Journal();
+        using var board = BoardWindow.Open(TestEngines.List(
+            folder,
+            ("First", FakeEngine.Launch("--log", first.Path)),
+            ("Second", FakeEngine.Launch("--log", second.Path))));
+        board.Play(AnalysisCardTests.FoolsMate);
+        board.Moves.Click(3);
+        board.Analysis.Start("First");
+        await board.Analysis.Thought();
+
+        board.Analysis.Start("Second");
+        await board.Analysis.Thought();
+        await board.Analysis.Ended();
+
+        using (Assert.Multiple())
+        {
+            await Assert.That(board.Analysis.Engine).IsEqualTo("Second");
+            await Assert.That((first.EngineIsRunning, second.EngineIsRunning)).IsEqualTo((false, true));
+        }
+    }
+
+    [Test]
+    public async Task TakeBack_EndsTheAnalysisAndItsEngine()
+    {
+        using var folder = new TestFolder();
+        using var journal = new FakeEngine.Journal();
+        using var board = AnalysisCardTests.AfterFoolsMate(folder, "--log", journal.Path);
+        board.Moves.Click(3);
+        board.Analysis.Start("Fake");
+        await board.Analysis.Thought();
+
+        board.Undo();
+        await board.Analysis.Ended();
+
+        using (Assert.Multiple())
+        {
+            await Assert.That((board.Analysis.Visible, board.Viewer.Game.IsOver)).IsEqualTo((false, false));
+            await Assert.That(journal.EngineIsRunning).IsFalse();
+            await Assert.That(board.Menu.CanChoose("Analyze Game…")).IsFalse();
+        }
+    }
+
+    [Test]
+    public async Task Paste_EndsTheAnalysisAndItsEngine()
+    {
+        using var folder = new TestFolder();
+        using var journal = new FakeEngine.Journal();
+        using var board = AnalysisCardTests.AfterFoolsMate(folder, "--log", journal.Path);
+        board.Moves.Click(3);
+        board.Analysis.Start("Fake");
+        await board.Analysis.Thought();
+        await board.SetClipboard(KingsAndAPawn);
+
+        board.Paste();
+        await board.Analysis.Ended();
+
+        using (Assert.Multiple())
+        {
+            await Assert.That((board.Analysis.Visible, board.Viewer.ShownFen)).IsEqualTo((false, KingsAndAPawn));
+            await Assert.That(journal.EngineIsRunning).IsFalse();
+            await Assert.That(Heard(journal, "position").Length).IsEqualTo(1);
+        }
+    }
+
+    [Test]
+    public async Task CloseTab_EndsTheEngine()
+    {
+        using var folder = new TestFolder();
+        using var journal = new FakeEngine.Journal();
+        using var board = AnalysisCardTests.AfterFoolsMate(folder, "--log", journal.Path);
+        board.Moves.Click(3);
+        board.Analysis.Start("Fake");
+        await board.Analysis.Thought();
+
+        board.Strip.CloseActive();
+        await journal.EngineEnded();
+
+        using (Assert.Multiple())
+        {
+            await Assert.That(board.Strip.ShowsHome).IsTrue();
+            await Assert.That(journal.EngineIsRunning).IsFalse();
+        }
+    }
+}

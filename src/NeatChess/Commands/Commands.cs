@@ -9,6 +9,7 @@ static class Commands
     public static readonly Command Palette;
     public static readonly Command Settings;
     public static readonly Command ClaimDraw;
+    public static readonly Command AnalyzeGame;
     public static readonly Command StopAnalysis;
     public static readonly Command First;
     public static readonly Command Previous;
@@ -43,6 +44,8 @@ static class Commands
             Always, Sync<GameViewer>(viewer => viewer.ToggleBestMoves()), viewer => viewer.ShowsBestMoves),
         Palette = OnTab("Command Palette…", Shortcut.Chord(Key.K), null, MenuSection.Board,
             Always, TogglePalette, inPalette: false),
+        AnalyzeGame = OnTab("Analyze Game…", Shortcut.None, Icon.Search, MenuSection.Analysis,
+            tab => tab.Focus is { Analyst: not null, Game.IsOver: true }, Analyze),
         StopAnalysis = OnFocus("Stop Analysis", Shortcut.None, null, MenuSection.Analysis,
             viewer => viewer.Analysis is not null, Sync<GameViewer>(viewer => viewer.Analyst?.Stop())),
         ClaimDraw = OnDesk("Claim Draw", Shortcut.None, null, MenuSection.Result,
@@ -205,6 +208,15 @@ static class Commands
         if (await new GameTagsWindow(draft).ShowDialog<bool>(context.Window))
         {
             desk.EditTags(draft.Apply(desk.Game.Tags));
+        }
+    }
+
+    static async Task Analyze(CommandContext context, Tab tab)
+    {
+        var setup = new AnalysisSetup(context.Engines, context.Settings);
+        if (await new AnalysisWindow(setup).ShowDialog<AnalysisChoice?>(context.Window) is { } choice)
+        {
+            tab.Focus?.Analyst?.Start(choice.Engine, choice.Lines);
         }
     }
 
