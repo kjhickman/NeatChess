@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using System.Globalization;
 using ChessLite.Movement;
 
@@ -129,7 +130,7 @@ sealed partial class Engine
                 Process.Send(Uci.Position(request.Line.Start, request.Line.Moves));
                 await BarrierAsync().ConfigureAwait(false);
                 stop.ThrowIfCancellationRequested();
-                _watched = new Watched(request.Line, ExpectedReply: null);
+                _watched = new Watched(request.Line, expectedReply: null, MultiPv);
                 Process.Send(Uci.Go(request.Limit, request.Line.SideToMove));
             }
 
@@ -153,7 +154,7 @@ sealed partial class Engine
             _ponder = null;
             Process.Send(Uci.Position(guessed.Start, guessed.Moves));
             await BarrierAsync().ConfigureAwait(false);
-            _watched = new Watched(guessed.WithoutLast, guessed.Moves[^1].ToString());
+            _watched = new Watched(guessed.WithoutLast, guessed.Moves[^1].ToString(), MultiPv);
             Process.Send(Uci.GoPonder(limit, guessed.SideToMove));
             _ponder = new Pondering(guessed);
         }
@@ -169,9 +170,7 @@ sealed partial class Engine
         }
 
         LiveThinking? ThinkingHeardOnReadingThread(UciMessage message) =>
-            _watched is not { } watched || message is not UciMessage.Info { MultiPv: 1 } info ? null
-                : watched.ExpectedReply is { } expected ? watched.Line.ThinkingAfter(info.Thinking, expected)
-                : watched.Line.Thinking(info.Thinking);
+            _watched is { } watched && message is UciMessage.Info info ? watched.HeardOnReadingThread(info) : null;
 
         static Guessed? Guess(SearchRequest request, Move move, string? reply)
         {
@@ -238,7 +237,37 @@ sealed partial class Engine
             }
         }
 
-        sealed record Watched(Line Line, string? ExpectedReply);
+        sealed class Watched(Line line, string? expectedReply, int mostRanks)
+        {
+            readonly List<Thinking?> _ranks = [];
+
+            public LiveThinking? HeardOnReadingThread(UciMessage.Info info)
+            {
+                if (info.MultiPv < 1 || info.MultiPv > mostRanks)
+                {
+                    return null;
+                }
+
+                while (_ranks.Count < info.MultiPv)
+                {
+                    _ranks.Add(null);
+                }
+
+                _ranks[info.MultiPv - 1] = expectedReply is null ? info.Thinking : info.Thinking with { Pv = [expectedReply, .. info.Thinking.Pv] };
+                var ranked = ImmutableArray.CreateBuilder<Thinking>(_ranks.Count);
+                foreach (var known in _ranks)
+                {
+                    if (known is null)
+                    {
+                        break;
+                    }
+
+                    ranked.Add(known);
+                }
+
+                return ranked.Count == 0 ? null : line.Thinking(ranked.DrainToImmutable());
+            }
+        }
 
         abstract record Ponder(Line Line);
 

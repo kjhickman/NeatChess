@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using ChessLite;
 using ChessLite.Movement;
 using ChessLite.Parsing;
@@ -31,7 +32,8 @@ sealed partial class Engine : IAsyncDisposable
 
     /// <summary>
     /// How many lines the engine reports side by side: the lines it was started for, within what its MultiPV option allows, or
-    /// else what that option was set to or defaults to. 1 for an engine that declares no such option.
+    /// else what that option was set to or defaults to. 1 for an engine that declares no such option. Its feed keeps no line
+    /// ranked past this.
     /// </summary>
     public int MultiPv => _conversation.MultiPv;
 
@@ -276,9 +278,6 @@ sealed partial class Engine : IAsyncDisposable
 
         public bool Matches(Line other) => _startFen == other._startFen && moves.AsSpan().SequenceEqual(other.Moves);
 
-        public LiveThinking Thinking(Thinking report) => new(report, _startFen, moves);
-
-        public LiveThinking ThinkingAfter(Thinking report, string expectedReply) =>
-            new(report with { Pv = [expectedReply, .. report.Pv] }, _startFen, moves);
+        public LiveThinking Thinking(ImmutableArray<Thinking> ranked) => new(ranked, _startFen, moves);
     }
 }
