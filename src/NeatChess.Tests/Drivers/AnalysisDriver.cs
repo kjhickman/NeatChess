@@ -3,7 +3,7 @@ using Avalonia.Controls;
 namespace NeatChess.Tests;
 
 /// <summary>The analysis of the game the window shows: the sidebar's analysis card, and the waits for its engine.</summary>
-sealed class AnalysisDriver(Ui ui, Func<GameTab> tab, EngineList engines)
+sealed class AnalysisDriver(Ui ui, Func<GameTab> tab, Func<AnalysisDialog> analyzeGame)
 {
     /// <summary>Whether the sidebar shows the analysis card.</summary>
     public bool Visible => Card.IsEffectivelyVisible;
@@ -22,9 +22,8 @@ sealed class AnalysisDriver(Ui ui, Func<GameTab> tab, EngineList engines)
     /// <summary>The tip over the moves of the line ranked <paramref name="rank"/>, 1 for the best.</summary>
     public string? LineTip(int rank) => ToolTip.GetTip(Rows[rank - 1].Named<TextBlock>("Line")) as string;
 
-    /// <summary>Starts analysing the game with the saved engine named <paramref name="engine"/>.</summary>
-    public void Start(string engine, int lines = 1) =>
-        Ui.Settle(() => tab().Analyst.Start(engines.Entries.Single(entry => entry.Name == engine), lines));
+    /// <summary>Chooses Analyze Game… in the menu, then the saved engine named <paramref name="engine"/> and <paramref name="lines"/> lines, and starts.</summary>
+    public void Start(string engine, int lines = 1) => analyzeGame().Choose(engine).ChooseLines(lines).Analyze();
 
     /// <summary>Clicks the card's button that stops the analysis.</summary>
     public void Stop() => ui.Click(ui.Within(Card).Labelled<Button>("Stop Analysis"));
