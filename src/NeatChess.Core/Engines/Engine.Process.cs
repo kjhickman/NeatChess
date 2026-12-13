@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using System.Diagnostics;
+using System.Diagnostics.CodeAnalysis;
 using System.Text;
 using System.Threading.Channels;
 
@@ -230,6 +231,8 @@ sealed partial class Engine
                     return null;
                 }
             }
+
+            public bool TryTake([NotNullWhen(true)] out UciMessage? message) => _owner._messages.Reader.TryRead(out message);
 
             public void Dispose()
             {

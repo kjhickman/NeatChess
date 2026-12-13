@@ -42,6 +42,9 @@ static class Uci
     public const string IsReady = "isready";
     public const string NewGame = "ucinewgame";
     public const string Stop = "stop";
+
+    /// <summary>A search with no deadline, which only <see cref="Stop"/> ends, unless the engine ends it itself.</summary>
+    public const string GoInfinite = "go infinite";
     public const string PonderHit = "ponderhit";
     public const string Quit = "quit";
 

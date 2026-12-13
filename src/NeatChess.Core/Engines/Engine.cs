@@ -146,6 +146,27 @@ sealed partial class Engine : IAsyncDisposable
     }
 
     /// <summary>
+    /// Thinks on the position at the end of <paramref name="line"/> with no deadline, until <paramref name="stop"/> is cancelled,
+    /// and reports every line it ranks to its feed's <see cref="EngineFeed.Thinking"/>. The task completes once the engine is
+    /// idle again, and ending by <paramref name="stop"/> never throws. A call waits its turn like any other, and one whose
+    /// <paramref name="stop"/> is cancelled before its turn sends the engine nothing, so of several lines asked for in a row
+    /// only the last one is searched. A line whose last position has no legal move sends nothing either. An engine that ends
+    /// the search itself is never told to stop.
+    /// </summary>
+    /// <exception cref="ArgumentException">The line is empty, or a ply after the first holds no move.</exception>
+    /// <exception cref="EngineException">
+    /// <see cref="EngineFailure.Exited"/>, <see cref="EngineFailure.NotReady"/>, or <see cref="EngineFailure.DidNotStop"/>.
+    /// </exception>
+    /// <exception cref="ObjectDisposedException">The engine was disposed while it thought.</exception>
+    public Task AnalyzeAsync(ReadOnlySpan<Ply> line, CancellationToken stop)
+    {
+        var analysed = Line.Of(line);
+        return line[^1].Position.HasAnyLegalMove()
+            ? UntilStoppedAsync(() => _conversation.AnalyzeAsync(analysed, stop), stop)
+            : UntilStoppedAsync(_conversation.StopPonderingAsync, stop);
+    }
+
+    /// <summary>
     /// Lets the engine think on its opponent's time, on the reply it expects to the move its last search returned. Call it once
     /// that move is played. If the next search is on the expected line, the engine searches on under <paramref name="limit"/>.
     /// Does nothing for an engine started without pondering, or one whose last search named no reply, named an illegal one, or
@@ -194,6 +215,17 @@ sealed partial class Engine : IAsyncDisposable
             },
             cancel);
 
+    async Task UntilStoppedAsync(Func<Task> step, CancellationToken stop)
+    {
+        try
+        {
+            await RunAsync(step, stop).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (stop.IsCancellationRequested)
+        {
+        }
+    }
+
     async Task<T> RunAsync<T>(Func<Task<T>> step, CancellationToken cancel)
     {
         await _turn.WaitAsync(cancel).ConfigureAwait(false);
@@ -236,21 +268,15 @@ sealed partial class Engine : IAsyncDisposable
     {
         public static SearchRequest From(ReadOnlySpan<Ply> line, SearchLimit limit)
         {
-            if (line.IsEmpty)
+            var searchedLine = Line.Of(line);
+            var searched = new Game(searchedLine.Start);
+            foreach (var move in searchedLine.Moves)
             {
-                throw new ArgumentException("The line holds no position.", nameof(line));
-            }
-
-            var searched = new Game(line[0].Position);
-            var moves = new Move[line.Length - 1];
-            for (var ply = 1; ply < line.Length; ply++)
-            {
-                moves[ply - 1] = line[ply].Move ?? throw new ArgumentException("A ply after the first holds no move.", nameof(line));
-                searched.MakeMove(moves[ply - 1]);
+                searched.MakeMove(move);
             }
 
             return searched.HasAnyLegalMove()
-                ? new SearchRequest(new Line(line[0].Position, moves), limit, searched)
+                ? new SearchRequest(searchedLine, limit, searched)
                 : throw new ArgumentException("The last position has no legal move.", nameof(line));
         }
 
@@ -269,6 +295,22 @@ sealed partial class Engine : IAsyncDisposable
         public Position Start => start;
 
         public Move[] Moves => moves;
+
+        public static Line Of(ReadOnlySpan<Ply> plies)
+        {
+            if (plies.IsEmpty)
+            {
+                throw new ArgumentException("The line holds no position.", nameof(plies));
+            }
+
+            var moves = new Move[plies.Length - 1];
+            for (var ply = 1; ply < plies.Length; ply++)
+            {
+                moves[ply - 1] = plies[ply].Move ?? throw new ArgumentException("A ply after the first holds no move.", nameof(plies));
+            }
+
+            return new Line(plies[0].Position, moves);
+        }
 
         public Line WithoutLast => new(start, moves[..^1]);
 
