@@ -1,5 +1,4 @@
 using System.Globalization;
-using System.Text;
 using ChessLite;
 using ChessLite.Movement;
 using ChessLite.Parsing;
@@ -221,13 +220,16 @@ sealed class GameViewer : IDisposable
         }
     }
 
-    internal static string Describe(string engine, EngineTrouble trouble) => trouble.Failure switch
+    internal static string Describe(string engine, EngineTrouble trouble) =>
+        Describe(engine, trouble.Failure, trouble.ExitCode, trouble.EngineText);
+
+    internal static string Describe(string engine, EngineFailure failure, int? exitCode, string? engineText) => failure switch
     {
         EngineFailure.CouldNotStart or EngineFailure.NoHandshake => $"Couldn't start {engine}",
         EngineFailure.NotReady or EngineFailure.DidNotStop => $"{engine} stopped responding",
-        EngineFailure.Exited => trouble.ExitCode is { } code ? $"{engine} quit with exit code {code}" : $"{engine} quit",
-        EngineFailure.IllegalMove => $"{engine} played an illegal move, {trouble.EngineText}",
-        var failure => throw new InvalidOperationException($"No sentence for {failure}."),
+        EngineFailure.Exited => exitCode is { } code ? $"{engine} quit with exit code {code}" : $"{engine} quit",
+        EngineFailure.IllegalMove => $"{engine} played an illegal move, {engineText}",
+        _ => throw new InvalidOperationException($"No sentence for {failure}."),
     };
 
     Verdict? Ended => Game.Result switch
@@ -343,30 +345,8 @@ sealed class GameViewer : IDisposable
         }
 
         return thinking.ContinuationOf(Game.Plies) is { } line
-            ? new(thinking, ThinkingText.Of(thinking.Report, side, Numbered(line)), line is [var next, ..] ? next.Move : null)
+            ? new(thinking, ThinkingText.Of(thinking.Report, side, ThinkingText.Numbered(Game.Plies[^1].Position, line)), line is [var next, ..] ? next.Move : null)
             : new(thinking, ThinkingText.Nothing, null);
-    }
-
-    string Numbered(IReadOnlyList<LineMove> line)
-    {
-        var text = new StringBuilder();
-        for (var ahead = 0; ahead < line.Count; ahead++)
-        {
-            var ply = Game.PlyCount + 1 + ahead;
-            var whiteMoves = (Game.SideToMove == PlayerColor.White) == (ahead % 2 == 0);
-            if (whiteMoves)
-            {
-                text.Append(CultureInfo.InvariantCulture, $"{Game.MoveNumberAt(ply)}. ");
-            }
-            else if (ahead == 0)
-            {
-                text.Append(CultureInfo.InvariantCulture, $"{Game.MoveNumberAt(ply)}... ");
-            }
-
-            text.Append(line[ahead].San).Append(' ');
-        }
-
-        return text.ToString().TrimEnd();
     }
 
     void Publish() => Changed?.Invoke();
