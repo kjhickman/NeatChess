@@ -28,7 +28,11 @@ sealed class MenuDriver(Ui ui)
 
     public bool NewOpen => TitleBarButton("New").Flyout?.IsOpen == true;
 
-    /// <summary>Opens the title bar's menu, then the submenu that holds <paramref name="item"/>, and clicks it.</summary>
+    /// <summary>
+    /// Opens the title bar's menu, then the submenu that holds <paramref name="item"/>, and clicks it. The toolkit closes a submenu
+    /// on a real timer a moment after the pointer left its header, even when the menu was used again since, so a submenu that
+    /// closes that way is opened again.
+    /// </summary>
     public void Choose(string item) => ui.Click(OpenMenu(item));
 
     public bool CanChoose(string item)
@@ -96,7 +100,13 @@ sealed class MenuDriver(Ui ui)
     MenuItem OpenMenu(string item)
     {
         ClickTitleBar("Menu");
-        ui.Click(Submenu(item));
+        var submenu = Submenu(item);
+        do
+        {
+            ui.Click(submenu);
+        }
+        while (!submenu.IsSubMenuOpen);
+
         return Item(item);
     }
 }
