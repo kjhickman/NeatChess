@@ -107,11 +107,11 @@ sealed class GameDesk
         }
     }
 
-    /// <summary>Replaces the game's tags, which may rename its players, and raises <see cref="Changed"/> so its tab's header follows.</summary>
+    /// <summary>Replaces the game's tags, which may rename its players, and the views and the tab's header follow.</summary>
     public void EditTags(GameTags tags)
     {
         Game.EditTags(tags);
-        Publish(null);
+        _viewer.TagsEdited();
     }
 
     /// <summary>Writes the game to <paramref name="path"/>, which becomes <see cref="SavedTo"/>, or gives a notice when it can't.</summary>
@@ -151,8 +151,7 @@ sealed class GameDesk
         }
     }
 
-    string TagName(PlayerColor side) =>
-        Game.Tags[side == PlayerColor.White ? "White" : "Black"] is { } name and not ("" or "?") ? name : _viewer.PlayerName(side);
+    string TagName(PlayerColor side) => Game.Tags.NameFor(side) ?? _viewer.PlayerName(side);
 
     void OnGameChanged(GameChange change)
     {

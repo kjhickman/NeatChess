@@ -43,6 +43,40 @@ public class GameTagsTests
     }
 
     [Test]
+    public async Task Open_ATaggedGame_TheSidebarNamesThePeopleFromItsTags()
+    {
+        using var folder = new TestFolder();
+        var path = folder.Write("tagged.pgn", Tagged);
+        using var board = BoardWindow.Open(files: new FilePicks().Opening(path));
+        var before = (board.Sidebar.PlayerName("White"), board.Sidebar.PlayerName("Black"));
+
+        board.Menu.Choose("Open…");
+
+        using (Assert.Multiple())
+        {
+            await Assert.That(before).IsEqualTo(("White", "Black"));
+            await Assert.That((board.Sidebar.PlayerName("White"), board.Sidebar.PlayerName("Black"))).IsEqualTo(("Doe, Jane", "Roe, Richard"));
+        }
+    }
+
+    [Test]
+    public async Task Ok_AfterNamingWhite_TheSidebarShowsTheNameInOneChange()
+    {
+        using var board = BoardWindow.Open();
+        var dialog = GameTagsDialog.Open(board).Type("White", "Ann");
+        var changes = board.ViewerChanges;
+
+        dialog.Ok();
+
+        using (Assert.Multiple())
+        {
+            await Assert.That((board.Sidebar.PlayerName("White"), board.Sidebar.PlayerName("Black"))).IsEqualTo(("Ann", "Black"));
+            await Assert.That(board.ViewerChanges).IsEqualTo(changes + 1);
+            await Assert.That(board.Strip.Headers).IsEquivalentTo(["Ann vs Black"], CollectionOrdering.Matching);
+        }
+    }
+
+    [Test]
     public async Task Cancel_ChangesNoTag()
     {
         using var board = BoardWindow.Open();
