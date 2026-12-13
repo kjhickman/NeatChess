@@ -57,7 +57,7 @@ sealed record OpeningDraft(OpeningKind Kind, string Fen, string SuitePath, Suite
 /// types waits to be read until <see cref="ReadFile"/>, so typing a path reads no file. A suite is read again when its file changed
 /// since it was read, and a book only when its path changed, because a book lives in memory once read.
 /// </summary>
-sealed class OpeningEditor
+sealed class OpeningEditor : IDraftEditor<OpeningDraft>
 {
     readonly Opening _kept;
     SuiteRead? _suite;

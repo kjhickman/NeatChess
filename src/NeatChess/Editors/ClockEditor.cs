@@ -84,7 +84,7 @@ sealed record ClockDraft(ClockKind Kind, int Minutes, int Seconds, int Moves, de
 /// One time editor: the draft it shows, the kinds its picker offers, and the control the draft sets. The setup that owns it seats
 /// <see cref="Control"/> on the sides the editor sets.
 /// </summary>
-sealed class ClockEditor(ClockDraft draft, ImmutableArray<ClockKind> kinds)
+sealed class ClockEditor(ClockDraft draft, ImmutableArray<ClockKind> kinds) : IDraftEditor<ClockDraft>
 {
     public static ImmutableArray<ClockKind> AllKinds { get; } =
         [ClockKind.NoLimit, ClockKind.WholeGame, ClockKind.MovesPerPeriod, ClockKind.PerMove, ClockKind.Hourglass];

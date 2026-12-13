@@ -42,7 +42,7 @@ sealed record AdjudicationDraft(
 /// The adjudication editor: its draft, the tablebase folder read for it, and its sentence. A folder the user types waits to be read
 /// until <see cref="ReadFolder"/>, so typing a path reads no folder.
 /// </summary>
-sealed class AdjudicationEditor
+sealed class AdjudicationEditor : IDraftEditor<AdjudicationDraft>
 {
     readonly TablebaseAdjudication? _kept;
     TablebaseRead? _tablebase;

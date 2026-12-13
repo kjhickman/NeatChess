@@ -1,49 +1,58 @@
 /// <summary>
-/// An engine's pondering and limits, as a setup dialog edits them: whether it thinks on its opponent's time, the most plies and
-/// nodes it may search, and how far past zero its clock may run. It starts without pondering or limits. The setup that owns it puts
+/// An engine's pondering and limits as one draft: whether it thinks on its opponent's time, the most plies and nodes it may search,
+/// and how far past zero its clock may run. A null <see cref="Depth"/> or <see cref="Nodes"/> is no limit.
+/// </summary>
+sealed record TuningDraft(bool Ponders, int? Depth, long? Nodes, TimeSpan Margin)
+{
+    public static readonly TuningDraft Fresh = new(Ponders: false, Depth: null, Nodes: null, EnginePlayer.DefaultMargin);
+}
+
+/// <summary>
+/// An engine's pondering and limits, as a setup dialog edits them. It starts without pondering or limits. The setup that owns it puts
 /// them on its engines through <see cref="On"/>.
 /// </summary>
-sealed class TuningEditor
+sealed class TuningEditor : IDraftEditor<TuningDraft>
 {
     /// <summary>Raised when pondering or a limit changes.</summary>
     public event Action? Changed;
 
-    public bool Ponders { get; private set; }
+    public TuningDraft Draft { get; private set; } = TuningDraft.Fresh;
 
-    public int? Depth { get; private set; }
-
-    public long? Nodes { get; private set; }
-
-    public TimeSpan Margin { get; private set; } = EnginePlayer.DefaultMargin;
-
-    public void SetPonder(bool ponders) => Set(ponders, Depth, Nodes, Margin);
-
-    /// <exception cref="ArgumentOutOfRangeException"><paramref name="depth"/> is zero or less.</exception>
-    public void SetDepth(int? depth) =>
-        Set(Ponders, depth is null or > 0 ? depth : throw new ArgumentOutOfRangeException(nameof(depth), depth, null), Nodes, Margin);
-
-    /// <exception cref="ArgumentOutOfRangeException"><paramref name="nodes"/> is zero or less.</exception>
-    public void SetNodes(long? nodes) =>
-        Set(Ponders, Depth, nodes is null or > 0 ? nodes : throw new ArgumentOutOfRangeException(nameof(nodes), nodes, null), Margin);
-
-    /// <exception cref="ArgumentOutOfRangeException"><paramref name="margin"/> is below zero.</exception>
-    public void SetMargin(TimeSpan margin) =>
-        Set(Ponders, Depth, Nodes, margin >= TimeSpan.Zero ? margin : throw new ArgumentOutOfRangeException(nameof(margin), margin, null));
-
-    /// <summary>Shows <paramref name="engine"/>'s pondering and limits.</summary>
-    public void Show(EnginePlayer engine) => Set(engine.Ponders, engine.Depth, engine.Nodes, engine.Margin);
-
-    /// <summary><paramref name="engine"/> with this editor's pondering and limits.</summary>
-    public EnginePlayer On(EnginePlayer engine) => engine with { Ponders = Ponders, Depth = Depth, Nodes = Nodes, Margin = Margin };
-
-    void Set(bool ponders, int? depth, long? nodes, TimeSpan margin)
+    /// <summary>Shows the draft the user edited.</summary>
+    /// <exception cref="ArgumentOutOfRangeException">The draft's depth or node count is zero or less, or its margin is below zero.</exception>
+    public void Edit(TuningDraft draft)
     {
-        if ((ponders, depth, nodes, margin) == (Ponders, Depth, Nodes, Margin))
+        if (draft.Depth <= 0)
         {
-            return;
+            throw new ArgumentOutOfRangeException(nameof(draft), draft.Depth, "The depth must be above zero.");
         }
 
-        (Ponders, Depth, Nodes, Margin) = (ponders, depth, nodes, margin);
-        Changed?.Invoke();
+        if (draft.Nodes <= 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(draft), draft.Nodes, "The node count must be above zero.");
+        }
+
+        if (draft.Margin < TimeSpan.Zero)
+        {
+            throw new ArgumentOutOfRangeException(nameof(draft), draft.Margin, "The margin can't be below zero.");
+        }
+
+        Show(draft);
+    }
+
+    /// <summary>Shows <paramref name="engine"/>'s pondering and limits.</summary>
+    public void Show(EnginePlayer engine) => Show(new TuningDraft(engine.Ponders, engine.Depth, engine.Nodes, engine.Margin));
+
+    /// <summary><paramref name="engine"/> with this editor's pondering and limits.</summary>
+    public EnginePlayer On(EnginePlayer engine) =>
+        engine with { Ponders = Draft.Ponders, Depth = Draft.Depth, Nodes = Draft.Nodes, Margin = Draft.Margin };
+
+    void Show(TuningDraft draft)
+    {
+        if (draft != Draft)
+        {
+            Draft = draft;
+            Changed?.Invoke();
+        }
     }
 }

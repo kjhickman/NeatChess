@@ -51,10 +51,7 @@ public class TournamentSetupTests
             PgnPath = " cup.pgn ",
         });
         setup.Clock.Edit(setup.Clock.Draft with { Kind = ClockKind.WholeGame, Minutes = 3, Seconds = 0, Increment = 2 });
-        setup.Tuning.SetPonder(true);
-        setup.Tuning.SetDepth(12);
-        setup.Tuning.SetNodes(50_000);
-        setup.Tuning.SetMargin(TimeSpan.FromMilliseconds(250));
+        setup.Tuning.Edit(new TuningDraft(Ponders: true, Depth: 12, Nodes: 50_000, TimeSpan.FromMilliseconds(250)));
         setup.Opening.Edit(setup.Opening.Draft with { Kind = OpeningKind.Position, Fen = Italian });
         setup.Adjudication.Edit(setup.Adjudication.Draft with { Limits = true, MoveLimit = 150 });
         return setup;
@@ -76,7 +73,7 @@ public class TournamentSetupTests
             await Assert.That(setup.Name).IsEqualTo("Round robin");
             await Assert.That(setup.Clock.Control).IsEqualTo(GameSetup.EnginePace);
             await Assert.That(setup.Clock.Kinds).IsEquivalentTo(ClockEditor.LimitedKinds, CollectionOrdering.Matching);
-            await Assert.That((setup.Tuning.Ponders, setup.Tuning.Depth, setup.Tuning.Nodes, setup.Tuning.Margin))
+            await Assert.That((setup.Tuning.Draft.Ponders, setup.Tuning.Draft.Depth, setup.Tuning.Draft.Nodes, setup.Tuning.Draft.Margin))
                 .IsEqualTo((false, (int?)null, (long?)null, EnginePlayer.DefaultMargin));
             await Assert.That(setup.Opening.Chosen).IsEqualTo(Opening.Standard);
             await Assert.That(setup.Adjudication.Rules).IsEqualTo(Adjudication.None);

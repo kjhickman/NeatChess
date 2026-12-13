@@ -8,9 +8,9 @@ using ChessLite;
 /// <summary>
 /// The New Game dialog, opened modally by the New Game… command: a picker for each side, with a check box under an engine side
 /// that lets it think on its opponent's time and a row of its limits, then the opening editor, then the time editors, then the
-/// adjudication editor while an engine plays, then Cancel and Start. <see cref="EditorRows"/> builds each editor's rows. Start
-/// closes with the <see cref="GameStart"/> from <see cref="GameSetup.TryBegin"/>. Cancel, Escape, and the close button close with
-/// null. Its controls act only on the setup.
+/// adjudication editor while an engine plays, then Cancel and Start. Each editor's rows class, such as <see cref="ClockRows"/>,
+/// builds its rows. Start closes with the <see cref="GameStart"/> from <see cref="GameSetup.TryBegin"/>. Cancel, Escape, and the
+/// close button close with null. Its controls act only on the setup.
 /// </summary>
 sealed class NewGameWindow : Window
 {
@@ -30,12 +30,12 @@ sealed class NewGameWindow : Window
         var form = FormRows.Join(
             Side(setup, PlayerColor.White, "White", above: 0),
             Side(setup, PlayerColor.Black, "Black", above: Form.SideGap),
-            EditorRows.Opening(setup.Opening, above: Form.SectionGap),
+            OpeningRows.For(setup.Opening, above: Form.SectionGap),
             Clock(setup, null, above: Form.SectionGap),
             Clock(setup, PlayerColor.White, above: Form.SectionGap),
             Clock(setup, PlayerColor.Black, above: Form.SideGap),
             FormRows.Of(new(null, ownTimes), new(null, problem)),
-            EditorRows.Adjudication(setup.Adjudication, above: Form.SectionGap).ShownWhile(setup, () => setup.ShowsAdjudication)).Grid();
+            AdjudicationRows.For(setup.Adjudication, above: Form.SectionGap).ShownWhile(setup, () => setup.ShowsAdjudication)).Grid();
 
         var hint = new TextBlock
         {
@@ -85,9 +85,9 @@ sealed class NewGameWindow : Window
         picker.SelectedIndex = setup.ChoiceIndex(side);
         picker.SelectionChanged += (_, _) => setup.Choose(side, setup.Choices[picker.SelectedIndex]);
 
-        return FormRows.Join(FormRows.Of(new FormRow(label, picker)), EditorRows.Tuning(setup.Tuning(side), name).ShownWhile(setup, () => setup.ShowsTuning(side)));
+        return FormRows.Join(FormRows.Of(new FormRow(label, picker)), TuningRows.For(setup.Tuning(side), name).ShownWhile(setup, () => setup.ShowsTuning(side)));
     }
 
     static FormRows Clock(GameSetup setup, PlayerColor? editor, double above) =>
-        EditorRows.Clock(setup.Clock(editor), GameSetup.EditorLabel(editor), above).ShownWhile(setup, () => setup.Shows(editor));
+        ClockRows.For(setup.Clock(editor), GameSetup.EditorLabel(editor), above).ShownWhile(setup, () => setup.Shows(editor));
 }

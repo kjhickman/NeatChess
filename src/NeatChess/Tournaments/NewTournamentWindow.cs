@@ -9,8 +9,8 @@ using Avalonia.Media;
 /// engine with a check box and buttons that move it up or down the list. Format holds the tournament's name, the format with its
 /// rounds and seeds, and the games and the schedule. Time holds the time editor with every engine's pondering and limits, Opening
 /// and Adjudication their editors, and Output the PGN file with Browse… and what happens to crashes and unfinished games.
-/// <see cref="EditorRows"/> builds each editor's rows as New Game shows them, and a page titled for an editor shows its fields
-/// without its label. The footer names the first problem that keeps Start off, after the title of its page, and a click on it goes
+/// Each editor's rows class builds its rows as New Game shows them, and a page titled for an editor shows its fields without its
+/// label. The footer names the first problem that keeps Start off, after the title of its page, and a click on it goes
 /// to that page. Cancel and Start sit at its right. Start closes with the <see cref="TournamentPlan"/> from
 /// <see cref="TournamentSetup.TryBegin"/>. Cancel, Escape, and the close button close with null. Its controls act only on the setup.
 /// </summary>
@@ -61,11 +61,11 @@ sealed class NewTournamentWindow : Window
                 Page(TournamentPage.Engines, global::Icon.Cpu, Entrants(setup)),
                 Page(TournamentPage.Format, global::Icon.Trophy, FormRows.Join(NameAndFormat(setup), Games(setup)).Grid()),
                 Page(TournamentPage.Time, global::Icon.Timer, FormRows.Join(
-                    EditorRows.Clock(setup.Clock, GameSetup.EditorLabel(null), above: 0),
+                    ClockRows.For(setup.Clock, GameSetup.EditorLabel(null), above: 0),
                     FormRows.Of(new FormRow(null, timeProblem)),
-                    EditorRows.Tuning(setup.Tuning, TournamentSetup.TuningName)).Fields()),
-                Page(TournamentPage.Opening, global::Icon.BookOpen, EditorRows.Opening(setup.Opening, above: 0).Fields()),
-                Page(TournamentPage.Adjudication, global::Icon.Scale, EditorRows.Adjudication(setup.Adjudication, above: 0).Fields()),
+                    TuningRows.For(setup.Tuning, TournamentSetup.TuningName)).Fields()),
+                Page(TournamentPage.Opening, global::Icon.BookOpen, OpeningRows.For(setup.Opening, above: 0).Fields()),
+                Page(TournamentPage.Adjudication, global::Icon.Scale, AdjudicationRows.For(setup.Adjudication, above: 0).Fields()),
                 Page(TournamentPage.Output, global::Icon.FileOutput, Output(setup, () => files.AppendPgn(this, setup.SuggestedFileName)).Grid()),
             ],
             footer,

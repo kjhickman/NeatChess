@@ -28,7 +28,7 @@ static class Form
 
     /// <summary>A sentence under a form's fields that says what keeps Start off. <paramref name="name"/> is how the tests find it.</summary>
     public static TextBlock Problem(string name) =>
-        new() { Name = name, Classes = { NeatTheme.Problem }, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 6, 0, 0) };
+        Below(new TextBlock { Name = name, Classes = { NeatTheme.Problem }, TextWrapping = TextWrapping.Wrap });
 
     public static void ShowProblem(TextBlock problem, string? text)
     {
@@ -143,6 +143,13 @@ static class Form
             }
         };
         return button;
+    }
+
+    /// <summary><paramref name="part"/>, set a little below the part over it in the same column.</summary>
+    public static T Below<T>(T part) where T : Control
+    {
+        part.Margin = new Thickness(0, 6, 0, 0);
+        return part;
     }
 
     public static StackPanel Group(params Control[] parts)
