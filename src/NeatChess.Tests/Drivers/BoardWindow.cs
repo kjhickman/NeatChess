@@ -29,10 +29,11 @@ sealed class BoardWindow : IDisposable
     readonly FakeTimeProvider _time;
     readonly Ui _ui;
 
-    BoardWindow(ChessWindow window, FakeTimeProvider time)
+    BoardWindow(ChessWindow window, FakeTimeProvider time, TournamentFolder tournaments)
     {
         _window = window;
         _time = time;
+        Tournaments = tournaments;
         _ui = new Ui(window);
         Sidebar = new SidebarDriver(_ui, () => Viewer);
         Moves = new MovesDriver(_ui);
@@ -56,6 +57,9 @@ sealed class BoardWindow : IDisposable
     public TournamentDriver Tournament { get; }
 
     public LookDriver Look { get; }
+
+    /// <summary>The folder, fresh for each window, that a tournament saves to when New Tournament names no PGN file.</summary>
+    public TournamentFolder Tournaments { get; }
 
     /// <summary>The game tab the lookups that read a game read: the active tab when it is a game's, or else the first game tab in the strip.</summary>
     public GameTab GameTab => _window.Tabs.Active as GameTab
@@ -108,7 +112,8 @@ sealed class BoardWindow : IDisposable
     /// that never moves, so no engine runs out of time while a test waits for it. It takes its chance from
     /// <paramref name="random"/>, or from <c>new Random(0)</c>, so a suite drawn at random draws the same every run. Its file
     /// pickers answer from <paramref name="files"/>, or cancel, so no test opens a real picker. It reads its settings from
-    /// <paramref name="settings"/>, or from a fresh temporary folder, so no test reads or writes the user's settings. It asks
+    /// <paramref name="settings"/>, or from a fresh temporary folder, so no test reads or writes the user's settings, and a
+    /// tournament with no PGN file saves to <see cref="Tournaments"/>, so none writes to the user's documents. It asks
     /// <paramref name="answers"/> before it closes a running game or tournament, or agrees, so no test opens a real dialog.
     /// </summary>
     public static BoardWindow OpenHome(
@@ -120,16 +125,18 @@ sealed class BoardWindow : IDisposable
         Answers? answers = null)
     {
         time ??= new FakeTimeProvider();
+        var tournaments = new TournamentFolder(ThrowawayFile("Tournaments"), time);
         var window = new ChessWindow(
             engines ?? EngineList.Load(ThrowawayFile("engines.json")),
             settings ?? AppSettings.Load(ThrowawayFile("settings.json")),
             time,
             random ?? new Random(0),
             files ?? new FilePicks(),
-            answers ?? new Answers());
+            answers ?? new Answers(),
+            tournaments);
         window.Show();
         Dispatcher.UIThread.RunJobs();
-        return new BoardWindow(window, time);
+        return new BoardWindow(window, time, tournaments);
     }
 
     public static string ThrowawayFile(string name) => Path.Combine(Path.GetTempPath(), "NeatChess.Tests", Guid.NewGuid().ToString("N"), name);

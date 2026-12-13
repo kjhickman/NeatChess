@@ -13,7 +13,8 @@ enum FormatKind : byte
 /// <summary>
 /// What the New Tournament dialog shows besides its engines and its editors: every field any format uses, so a field keeps its
 /// value while the user tries other formats, as <see cref="ClockDraft"/> does. <see cref="Name"/> and <see cref="PgnPath"/> are
-/// the text the user typed or browsed to, and a blank name stands for the format's name.
+/// the text the user typed or browsed to. A blank name stands for the format's name, and a blank PGN file for a new file in the
+/// <see cref="TournamentFolder"/>.
 /// </summary>
 sealed record TournamentDraft(
     string Name,
@@ -103,9 +104,10 @@ sealed record RosterEntry(EngineEntry Engine, bool Plays);
 /// <summary>
 /// The New Tournament dialog's model, as <see cref="GameSetup"/> is New Game's: the page the dialog shows, every saved engine in
 /// the order the user arranged, each with whether it plays, the format and the schedule in a <see cref="TournamentDraft"/>, the
-/// PGN file, one time editor that every engine plays on, one editor of every engine's pondering and limits, the opening and
-/// adjudication editors that New Game uses, and every sentence the dialog shows about them. Each problem that keeps Start off
-/// belongs to the page that shows it. It never starts anything. Start hands back the plan from <see cref="TryBegin"/>.
+/// PGN file or the <see cref="TournamentFolder"/> that names one, one time editor that every engine plays on, one editor of every
+/// engine's pondering and limits, the opening and adjudication editors that New Game uses, and every sentence the dialog shows
+/// about them. Each problem that keeps Start off belongs to the page that shows it. It never starts anything. Start hands back the
+/// plan from <see cref="TryBegin"/>.
 /// </summary>
 sealed class TournamentSetup : IDraftEditor<TournamentDraft>
 {
@@ -138,17 +140,21 @@ sealed class TournamentSetup : IDraftEditor<TournamentDraft>
         (TournamentPage.Time, setup => setup.TimeProblem),
         (TournamentPage.Opening, setup => setup.Opening.Problem),
         (TournamentPage.Adjudication, setup => setup.Adjudication.Problem),
-        (TournamentPage.Output, setup => setup.PgnProblem),
     ];
+
+    readonly TournamentFolder _folder;
 
     /// <summary>
     /// Starts on <paramref name="previous"/>, so a tournament runs again with every choice it made, its suite and its cursor, its
     /// book, and its tablebases included, or on <see cref="TournamentDraft.Fresh"/> and <see cref="GameSetup.EnginePace"/> with no
     /// engine playing. The previous entrants come first, in seed order and playing, as the list saves them now, so edits made since
-    /// apply. An entrant that left the list is dropped. Every other saved engine follows in list order, not playing.
+    /// apply. An entrant that left the list is dropped. Every other saved engine follows in list order, not playing. A previous
+    /// PGN file in <paramref name="folder"/> shows blank, so the tournament saves to a new file again.
     /// </summary>
-    public TournamentSetup(EngineList engines, TournamentPlan? previous = null)
+    /// <param name="folder">Where the games go while the PGN file is blank.</param>
+    public TournamentSetup(EngineList engines, TournamentFolder folder, TournamentPlan? previous = null)
     {
+        _folder = folder;
         var kept = previous?.Entrants ?? [];
         Roster =
         [
@@ -160,6 +166,11 @@ sealed class TournamentSetup : IDraftEditor<TournamentDraft>
                 .Select(entry => new RosterEntry(entry, Plays: false)),
         ];
         Draft = previous is null ? TournamentDraft.Fresh : TournamentDraft.Fresh.Showing(previous);
+        if (folder.Holds(Draft.PgnPath))
+        {
+            Draft = Draft with { PgnPath = "" };
+        }
+
         Clock = new ClockEditor(ClockDraft.Fresh.Showing(previous?.Entrants[0].Clock ?? GameSetup.EnginePace), ClockEditor.LimitedKinds);
         if (previous is not null)
         {
@@ -208,9 +219,10 @@ sealed class TournamentSetup : IDraftEditor<TournamentDraft>
     public string Name => Draft.Name.Trim() is { Length: > 0 } typed ? typed : FormatName(Draft.Format);
 
     /// <summary>The name the PGN file picker suggests: the chosen file's, or the tournament's name.</summary>
-    public string SuggestedFileName => PgnPath.Length > 0
-        ? Path.GetFileName(PgnPath)
-        : string.Join('_', $"{Name}.pgn".Split(Path.GetInvalidFileNameChars()));
+    public string SuggestedFileName => PgnPath.Length > 0 ? Path.GetFileName(PgnPath) : TournamentFolder.FileName($"{Name}.pgn");
+
+    /// <summary>Where the games go while the PGN file is blank.</summary>
+    public string PgnDetail => $"Leave it blank to save the games to a new file in {_folder.Path}.";
 
     /// <summary>Why the engines can't make the tournament: fewer than two play, or a gauntlet's seeds leave no engine to meet.</summary>
     public string? EntrantsProblem => Entrants.Length switch
@@ -220,8 +232,6 @@ sealed class TournamentSetup : IDraftEditor<TournamentDraft>
         var playing when !Draft.Pairings.CanSeat(playing) => "A gauntlet needs an engine besides its seeds.",
         _ => null,
     };
-
-    public string? PgnProblem => PgnPath.Length == 0 ? "Choose a PGN file for the games." : null;
 
     /// <summary>Why the time editor sets no clock: its base time is zero.</summary>
     public string? TimeProblem => Clock.Problem;
@@ -334,7 +344,8 @@ sealed class TournamentSetup : IDraftEditor<TournamentDraft>
     /// <summary>
     /// Reads a suite, book, or tablebase path waiting to be read, and a suite whose file changed since it was read, as New Game's
     /// Start does, then builds the plan: each engine that plays, in seed order, on the shared clock with the shared pondering and
-    /// limits. False, with a problem naming why, when it can't start, and the dialog stays open.
+    /// limits, saving to the PGN file or, while it is blank, to a new file in the <see cref="TournamentFolder"/>. False, with a
+    /// problem naming why, when it can't start, and the dialog stays open.
     /// </summary>
     public bool TryBegin([NotNullWhen(true)] out TournamentPlan? plan)
     {
@@ -354,7 +365,7 @@ sealed class TournamentSetup : IDraftEditor<TournamentDraft>
                 Draft.Concurrency,
                 Draft.RecoverCrashes,
                 Draft.SaveUnfinished,
-                PgnPath)
+                PgnPath.Length > 0 ? PgnPath : _folder.NewFile(Name))
             : null;
         return plan is not null;
     }

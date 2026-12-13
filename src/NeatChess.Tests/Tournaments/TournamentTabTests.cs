@@ -350,6 +350,25 @@ public class TournamentTabTests
     }
 
     [Test]
+    public async Task NoPgnFile_SavesEveryGameToANewFileInTheTournamentsFolder()
+    {
+        using var folder = new TestFolder();
+        var engines = Engines(folder, ("A", []), ("B", []));
+        using var board = BoardWindow.Open(engines);
+
+        board.NewTournament().Toggle("A", "B").Toggle("Move limit").Enter("Move limit moves", 1).Start();
+        await BoardWindow.Ended(board.Strip.Tournaments.Single());
+        var saved = Directory.GetFiles(board.Tournaments.Path);
+
+        using (Assert.Multiple())
+        {
+            await Assert.That(board.Tournament.Status).IsEqualTo("Finished · 2 games");
+            await Assert.That(saved).IsEquivalentTo([Path.Combine(board.Tournaments.Path, "Round robin 2000-01-01 00-00.pgn")]);
+            await Assert.That(ReadBack(saved.Single()).Length).IsEqualTo(2);
+        }
+    }
+
+    [Test]
     public async Task NewTournamentAgain_OpensOnTheLastPlan_EvenAfterItsTabClosed()
     {
         using var folder = new TestFolder();

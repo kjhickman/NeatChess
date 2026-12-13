@@ -224,7 +224,7 @@ static class Commands
 
     static async Task SetUpTournament(CommandContext context, Tab _)
     {
-        var setup = new TournamentSetup(context.Engines, context.Window.LastTournament);
+        var setup = new TournamentSetup(context.Engines, context.Tournaments, context.Window.LastTournament);
         if (await new NewTournamentWindow(setup, context.Files).ShowDialog<TournamentPlan?>(context.Window) is { } plan)
         {
             context.Window.OpenTournament(plan);

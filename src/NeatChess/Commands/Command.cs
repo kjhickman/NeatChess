@@ -15,7 +15,8 @@ readonly record struct CommandContext(
     Random Random,
     CommandPalette Palette,
     IFileDialogs Files,
-    IConfirmations Confirmations)
+    IConfirmations Confirmations,
+    TournamentFolder Tournaments)
 {
     public IClipboard? Clipboard => Window.Clipboard;
 }

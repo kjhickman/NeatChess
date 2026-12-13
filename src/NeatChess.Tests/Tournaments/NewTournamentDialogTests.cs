@@ -16,7 +16,7 @@ public class NewTournamentDialogTests
         TestEngines.List(folder, [.. names.Select(name => (name, FakeEngine.Launch()))]);
 
     static NewTournamentDialog Open(BoardWindow board, EngineList engines, TournamentPlan? previous = null, FilePicks? files = null) =>
-        NewTournamentDialog.Open(board, new TournamentSetup(engines, previous), files);
+        NewTournamentDialog.Open(board, new TournamentSetup(engines, board.Tournaments, previous), files);
 
     static string[] Names(TournamentPlan plan) => [.. plan.Entrants.Select(player => player.Entry.Name)];
 
@@ -46,8 +46,8 @@ public class NewTournamentDialogTests
             await Assert.That(Counts.Select(dialog.Text)).IsEquivalentTo(["2", "2", "2", "0"], CollectionOrdering.Matching);
             await Assert.That(Switches.All(dialog.IsChecked)).IsTrue();
             await Assert.That(dialog.Text("PGN file")).IsEqualTo("");
+            await Assert.That(dialog.PgnDetail).IsEqualTo($"Leave it blank to save the games to a new file in {board.Tournaments.Path}.");
             await Assert.That(dialog.EntrantsProblem).IsEqualTo("Choose at least two engines.");
-            await Assert.That(dialog.PgnProblem).IsEqualTo("Choose a PGN file for the games.");
             await Assert.That(dialog.CanStart).IsFalse();
         }
     }
@@ -80,11 +80,9 @@ public class NewTournamentDialogTests
         using var board = BoardWindow.Open(engines);
         var dialog = Open(board, engines);
         var fresh = dialog.Blocker;
-        dialog.Toggle("A", "B");
-        var noFile = dialog.Blocker;
-        dialog.ClickBlocker();
-        var onOutput = dialog.Page;
-        dialog.TypePath("PGN file", Path.Combine(folder.Path, "games.pgn"))
+        dialog.Go("Format").ClickBlocker();
+        var onEngines = dialog.Page;
+        dialog.Toggle("A", "B")
             .Opening("Opening suite").TypePath("Suite file", Path.Combine(folder.Path, "missing.pgn"))
             .Go("Engines");
         var suite = dialog.Blocker;
@@ -94,8 +92,7 @@ public class NewTournamentDialogTests
         using (Assert.Multiple())
         {
             await Assert.That(fresh).IsEqualTo("Engines: Choose at least two engines.");
-            await Assert.That(noFile).IsEqualTo("Output: Choose a PGN file for the games.");
-            await Assert.That(onOutput).IsEqualTo("Output");
+            await Assert.That(onEngines).IsEqualTo("Engines");
             await Assert.That(suite).IsEqualTo("Opening: There's no file at this path.");
             await Assert.That(dialog.Page).IsEqualTo("Opening");
             await Assert.That(dialog.Shows("Suite file")).IsTrue();
@@ -110,12 +107,34 @@ public class NewTournamentDialogTests
         var engines = Engines(folder, "A", "B");
         using var board = BoardWindow.Open(engines);
 
-        var dialog = Open(board, engines).Toggle("A", "B").TypePath("PGN file", Path.Combine(folder.Path, "games.pgn"));
+        var dialog = Open(board, engines).Toggle("A", "B");
 
         using (Assert.Multiple())
         {
             await Assert.That(dialog.Blocker).IsNull();
             await Assert.That(dialog.CanStart).IsTrue();
+        }
+    }
+
+    [Test]
+    public async Task Start_PgnFileBlank_SavesToANewFileInTheTournamentsFolder_AndARerunNamesAnotherAfresh()
+    {
+        using var folder = new TestFolder();
+        var engines = Engines(folder, "A", "B");
+        using var board = BoardWindow.Open(engines);
+
+        var plan = await Started(Open(board, engines).Toggle("A", "B").Type("Name", "Spring/cup"));
+        Directory.CreateDirectory(board.Tournaments.Path);
+        File.WriteAllText(plan.PgnPath, "");
+        var rerun = Open(board, engines, plan);
+        var shown = rerun.Text("PGN file");
+        var again = await Started(rerun);
+
+        using (Assert.Multiple())
+        {
+            await Assert.That(plan.PgnPath).IsEqualTo(Path.Combine(board.Tournaments.Path, "Spring_cup 2000-01-01 00-00.pgn"));
+            await Assert.That(shown).IsEqualTo("");
+            await Assert.That(again.PgnPath).IsEqualTo(Path.Combine(board.Tournaments.Path, "Spring_cup 2000-01-01 00-00 (2).pgn"));
         }
     }
 
@@ -143,13 +162,13 @@ public class NewTournamentDialogTests
         using var board = BoardWindow.Open(engines);
         var pgn = Path.Combine(folder.Path, "games.pgn");
         var dialog = Open(board, engines).Toggle("Stockfish", "Ethereal").TypePath("PGN file", pgn);
-        var ready = (dialog.EntrantsProblem, dialog.PgnProblem, dialog.CanStart);
+        var ready = (dialog.EntrantsProblem, dialog.CanStart);
 
         var plan = await Started(dialog);
 
         using (Assert.Multiple())
         {
-            await Assert.That(ready).IsEqualTo(((string?)null, (string?)null, true));
+            await Assert.That(ready).IsEqualTo(((string?)null, true));
             await Assert.That(dialog.IsOpen).IsFalse();
             await Assert.That(Names(plan)).IsEquivalentTo(["Stockfish", "Ethereal"], CollectionOrdering.Matching);
             await Assert.That(plan.Name).IsEqualTo("Round robin");
@@ -348,7 +367,6 @@ public class NewTournamentDialogTests
         {
             await Assert.That(cancelled).IsEqualTo("");
             await Assert.That(dialog.Text("PGN file")).IsEqualTo(pgn);
-            await Assert.That(dialog.PgnProblem).IsNull();
             await Assert.That(files.AppendSuggestions).IsEquivalentTo(["Spring cup.pgn", "Spring cup.pgn"], CollectionOrdering.Matching);
         }
     }

@@ -58,6 +58,21 @@ public class PgnAppendTests
     }
 
     [Test]
+    public async Task TryAppend_InAFolderThatIsMissing_MakesTheFolder()
+    {
+        using var folder = new TestFolder();
+        var path = Path.Combine(folder.Path, "NeatChess", "Tournaments", "cup.pgn");
+
+        var appended = PgnFile.TryAppend(path, First);
+
+        using (Assert.Multiple())
+        {
+            await Assert.That(appended).IsTrue();
+            await Assert.That(File.ReadAllText(path)).IsEqualTo($"{First}\n");
+        }
+    }
+
+    [Test]
     public async Task TryAppend_ToAFolder_Fails()
     {
         using var folder = new TestFolder();

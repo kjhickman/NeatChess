@@ -52,7 +52,8 @@ sealed class NewTournamentDialog
 
     public string? EntrantsProblem => Problem("EntrantsProblem");
 
-    public string? PgnProblem => Problem("PgnProblem");
+    /// <summary>The sentence under the PGN file that says where the games go while it is blank.</summary>
+    public string? PgnDetail => _ui.Named<TextBlock>("PgnDetail").Text;
 
     public string? TimeProblem => Problem("TimeProblem");
 

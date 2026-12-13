@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Layout;
+using Avalonia.Media;
 
 /// <summary>
 /// The tournament-only parts of New Tournament, bound to its <see cref="TournamentSetup"/> the way the editors' rows are bound to
@@ -137,7 +138,9 @@ static class TournamentRows
         return FormRows.Of(new(gamesLabel, games), new(null, swapColors), new(waitLabel, waitGroup));
     }
 
-    /// <summary>The PGN file with Browse…, its problem, and what happens to crashed engines and unfinished games.</summary>
+    /// <summary>
+    /// The PGN file with Browse…, where the games go while it is blank, and what happens to crashed engines and unfinished games.
+    /// </summary>
     /// <param name="files">Answers the PGN file's Browse… button, suggesting the file the setup names.</param>
     public static FormRows Output(TournamentSetup setup, IFileDialogs files)
     {
@@ -149,7 +152,15 @@ static class TournamentRows
             owner => files.AppendPgn(owner, setup.SuggestedFileName),
             chosen => setup.Edit(setup.Draft with { PgnPath = chosen }));
         var row = Form.Group(path, browse);
-        var problem = Form.Problem("PgnProblem");
+        var detail = Form.Below(new TextBlock
+        {
+            Name = "PgnDetail",
+            Text = setup.PgnDetail,
+            Classes = { NeatTheme.Caption },
+            TextWrapping = TextWrapping.Wrap,
+            MaxWidth = Form.TextWidth,
+            HorizontalAlignment = HorizontalAlignment.Left,
+        });
 
         var recover = bind.Check(
             Form.Check(TournamentSetup.RecoverCrashesLabel, TournamentSetup.RecoverCrashesLabel),
@@ -161,8 +172,7 @@ static class TournamentRows
             draft => draft.SaveUnfinished,
             (draft, saves) => draft with { SaveUnfinished = saves }));
 
-        bind.Show(_ => Form.ShowProblem(problem, setup.PgnProblem));
         bind.Follow();
-        return FormRows.Of(new(label, row), new(null, problem), new(null, recover), new(null, saveUnfinished));
+        return FormRows.Of(new(label, row), new(null, detail), new(null, recover), new(null, saveUnfinished));
     }
 }

@@ -1,4 +1,5 @@
 using ChessLite.Parsing;
+using Microsoft.Extensions.Time.Testing;
 using TUnit.Assertions.Enums;
 
 namespace NeatChess.Tests;
@@ -10,6 +11,8 @@ public class TournamentSetupTests
     static EngineList Engines(TestFolder folder, params string[] names) =>
         TestEngines.List(folder, [.. names.Select(name => (name, FakeEngine.Launch()))]);
 
+    static TournamentFolder Tournaments => new(BoardWindow.ThrowawayFile("Tournaments"), new FakeTimeProvider());
+
     static Guid Id(TournamentSetup setup, string name) => setup.Roster.Single(listed => listed.Engine.Name == name).Engine.Id;
 
     static string[] Names(IEnumerable<EngineEntry> engines) => [.. engines.Select(engine => engine.Name)];
@@ -18,7 +21,7 @@ public class TournamentSetupTests
 
     static TournamentSetup Ready(EngineList engines, params string[] playing)
     {
-        var setup = new TournamentSetup(engines);
+        var setup = new TournamentSetup(engines, Tournaments);
         foreach (var name in playing)
         {
             setup.Include(Id(setup, name), plays: true);
@@ -62,7 +65,7 @@ public class TournamentSetupTests
     {
         using var folder = new TestFolder();
 
-        var setup = new TournamentSetup(Engines(folder, "Stockfish", "Komodo", "Ethereal"));
+        var setup = new TournamentSetup(Engines(folder, "Stockfish", "Komodo", "Ethereal"), Tournaments);
 
         using (Assert.Multiple())
         {
@@ -123,18 +126,43 @@ public class TournamentSetupTests
     [Test]
     [Arguments("")]
     [Arguments("   ")]
-    public async Task NoPgnFile_KeepsStartOffAndSaysWhy(string path)
+    public async Task NoPgnFile_SavesToANewFileInTheFolder_NamedForTheTournamentAndItsMinute(string path)
     {
         using var folder = new TestFolder();
-        var setup = Ready(Engines(folder, "A", "B"), "A", "B");
+        var time = new FakeTimeProvider(new DateTimeOffset(2026, 12, 13, 14, 5, 30, TimeSpan.Zero));
+        var tournaments = new TournamentFolder(Path.Combine(folder.Path, "Tournaments"), time);
+        var setup = new TournamentSetup(Engines(folder, "A", "B"), tournaments);
+        setup.Include(Id(setup, "A"), plays: true);
+        setup.Include(Id(setup, "B"), plays: true);
 
-        setup.Edit(setup.Draft with { PgnPath = path });
+        setup.Edit(setup.Draft with { Name = "Blitz", PgnPath = path });
 
         using (Assert.Multiple())
         {
-            await Assert.That(setup.PgnProblem).IsEqualTo("Choose a PGN file for the games.");
-            await Assert.That(setup.CanStart).IsFalse();
-            await Assert.That(setup.TryBegin(out _)).IsFalse();
+            await Assert.That(setup.Blocker).IsNull();
+            await Assert.That(setup.PgnDetail).IsEqualTo($"Leave it blank to save the games to a new file in {tournaments.Path}.");
+            await Assert.That(Begin(setup).PgnPath).IsEqualTo(Path.Combine(tournaments.Path, "Blitz 2026-12-13 14-05.pgn"));
+        }
+    }
+
+    [Test]
+    public async Task Rerun_SavedToTheFolder_ShowsThePgnFileBlank_SavedElsewhere_KeepsIt()
+    {
+        using var folder = new TestFolder();
+        var engines = Engines(folder, "A", "B");
+        var tournaments = new TournamentFolder(Path.Combine(folder.Path, "Tournaments"), new FakeTimeProvider());
+        var named = Ready(engines, "A", "B");
+        named.Edit(named.Draft with { PgnPath = Path.Combine(folder.Path, "cup.pgn") });
+        var blank = new TournamentSetup(engines, tournaments, Begin(named));
+        blank.Edit(blank.Draft with { PgnPath = "" });
+
+        var afterNamed = new TournamentSetup(engines, tournaments, Begin(named));
+        var afterBlank = new TournamentSetup(engines, tournaments, Begin(blank));
+
+        using (Assert.Multiple())
+        {
+            await Assert.That(afterNamed.Draft.PgnPath).IsEqualTo(Path.Combine(folder.Path, "cup.pgn"));
+            await Assert.That(afterBlank.Draft.PgnPath).IsEqualTo("");
         }
     }
 
@@ -181,21 +209,20 @@ public class TournamentSetupTests
     public async Task Blocker_IsTheFirstProblemInPageOrder_WithItsPage()
     {
         using var folder = new TestFolder();
-        var setup = new TournamentSetup(Engines(folder, "A", "B"));
+        var setup = new TournamentSetup(Engines(folder, "A", "B"), Tournaments);
         var fresh = (setup.Blocker, setup.BlockerText);
+        setup.Clock.Edit(setup.Clock.Draft with { Kind = ClockKind.WholeGame, Minutes = 0, Seconds = 0 });
+        var enginesFirst = setup.Blocker;
         setup.Include(Id(setup, "A"), plays: true);
         setup.Include(Id(setup, "B"), plays: true);
-        var noFile = setup.Blocker;
-        setup.Clock.Edit(setup.Clock.Draft with { Kind = ClockKind.WholeGame, Minutes = 0, Seconds = 0 });
-        var timeFirst = setup.Blocker;
+        var time = setup.Blocker;
         setup.Clock.Edit(setup.Clock.Draft with { Minutes = 1 });
-        setup.Edit(setup.Draft with { PgnPath = "games.pgn" });
 
         using (Assert.Multiple())
         {
             await Assert.That(fresh).IsEqualTo(((TournamentPage.Engines, "Choose at least two engines."), "Engines: Choose at least two engines."));
-            await Assert.That(noFile).IsEqualTo((TournamentPage.Output, "Choose a PGN file for the games."));
-            await Assert.That(timeFirst).IsEqualTo((TournamentPage.Time, "Set a time above zero to start."));
+            await Assert.That(enginesFirst).IsEqualTo((TournamentPage.Engines, "Choose at least two engines."));
+            await Assert.That(time).IsEqualTo((TournamentPage.Time, "Set a time above zero to start."));
             await Assert.That(setup.Blocker).IsNull();
             await Assert.That(setup.BlockerText).IsNull();
             await Assert.That(setup.CanStart).IsTrue();
@@ -206,7 +233,7 @@ public class TournamentSetupTests
     public async Task Show_GoesToAnotherPage_AndSaysSo()
     {
         using var folder = new TestFolder();
-        var setup = new TournamentSetup(Engines(folder, "A", "B"));
+        var setup = new TournamentSetup(Engines(folder, "A", "B"), Tournaments);
         var changes = 0;
         setup.Changed += () => changes++;
         var first = setup.Page;
@@ -357,7 +384,7 @@ public class TournamentSetupTests
         var engines = Engines(folder, "A", "B", "C", "D");
         var previous = Begin(Tuned(engines));
 
-        var setup = new TournamentSetup(engines, previous);
+        var setup = new TournamentSetup(engines, Tournaments, previous);
         var again = Begin(setup);
 
         using (Assert.Multiple())
@@ -384,7 +411,7 @@ public class TournamentSetupTests
         engines.Put(a with { Name = "A renamed" });
         engines.Put(TestEngines.Entry("D", FakeEngine.Launch()));
 
-        var setup = new TournamentSetup(engines, previous);
+        var setup = new TournamentSetup(engines, Tournaments, previous);
 
         await Assert.That(setup.Roster.Select(listed => (listed.Engine.Name, listed.Plays)))
             .IsEquivalentTo([("A renamed", true), ("C", true), ("D", false)], CollectionOrdering.Matching);
@@ -397,7 +424,7 @@ public class TournamentSetupTests
         var engines = Engines(folder, "A", "B");
         var previous = Begin(Ready(engines, "A", "B"));
 
-        var setup = new TournamentSetup(engines, previous);
+        var setup = new TournamentSetup(engines, Tournaments, previous);
         setup.Edit(setup.Draft with { Format = FormatKind.Pyramid });
 
         using (Assert.Multiple())
@@ -430,7 +457,7 @@ public class TournamentSetupTests
             saveUnfinished: true,
             Path.Combine(folder.Path, "games.pgn"));
 
-        var opening = Begin(new TournamentSetup(engines, previous)).Opening;
+        var opening = Begin(new TournamentSetup(engines, Tournaments, previous)).Opening;
 
         await Assert.That(opening is Opening.FromSuite { Next: 2 } kept && ReferenceEquals(kept.Suite, suite)).IsTrue();
     }
@@ -439,7 +466,7 @@ public class TournamentSetupTests
     public async Task Edit_CountBelowOneOrWaitBelowZero_Throws()
     {
         using var folder = new TestFolder();
-        var setup = new TournamentSetup(Engines(folder, "A", "B"));
+        var setup = new TournamentSetup(Engines(folder, "A", "B"), Tournaments);
 
         using (Assert.Multiple())
         {

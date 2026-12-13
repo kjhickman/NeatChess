@@ -82,14 +82,19 @@ static class PgnFile
 
     /// <summary>
     /// Adds <paramref name="pgn"/> and a newline to the end of the file at <paramref name="path"/>, after one blank line when the
-    /// file holds anything, and creates the file when there is none. A path whose length is zero is never opened, because opening a
-    /// pipe with no reader waits for one: a new file takes its place. False when it couldn't.
+    /// file holds anything, and creates the file and its folder when there are none. A path whose length is zero is never opened,
+    /// because opening a pipe with no reader waits for one: a new file takes its place. False when it couldn't.
     /// </summary>
     public static bool TryAppend(string path, string pgn)
     {
         try
         {
             var full = Path.GetFullPath(path);
+            if (Path.GetDirectoryName(full) is { } folder)
+            {
+                Directory.CreateDirectory(folder);
+            }
+
             if (new FileInfo(full) is { Exists: true, Length: 0 })
             {
                 var temporary = full + ".tmp";

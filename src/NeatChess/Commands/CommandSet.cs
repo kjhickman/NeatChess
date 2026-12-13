@@ -41,14 +41,15 @@ sealed class CommandSet
         AppSettings settings,
         Random random,
         IFileDialogs files,
-        IConfirmations confirmations)
+        IConfirmations confirmations,
+        TournamentFolder tournaments)
     {
         _tabs = tabs;
         _hotkeys = Application.Current?.PlatformSettings?.HotkeyConfiguration
             ?? throw new InvalidOperationException("The platform has no hotkey configuration.");
         _bound = Array.ConvertAll(Commands.All, command => new Bound(this, command));
         Palette = new CommandPalette(_bound);
-        _context = new CommandContext(window, tabs, engines, settings, random, Palette, files, confirmations);
+        _context = new CommandContext(window, tabs, engines, settings, random, Palette, files, confirmations, tournaments);
         MenuButton = FlyoutButton(Icon.Menu, "Menu", Menu());
         NewButton = FlyoutButton(Icon.Plus, "New", Creators());
 

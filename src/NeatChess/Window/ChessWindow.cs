@@ -45,13 +45,18 @@ sealed class ChessWindow : Window
     /// </param>
     /// <param name="files">The pickers Open and Save ask for a file, the platform's own by default.</param>
     /// <param name="confirmations">Where closing a running game or tournament asks first, a small dialog by default.</param>
+    /// <param name="tournaments">
+    /// Where a tournament saves when New Tournament names no PGN file, <see cref="TournamentFolder.Documents"/> on
+    /// <paramref name="time"/> by default.
+    /// </param>
     public ChessWindow(
         EngineList engines,
         AppSettings settings,
         TimeProvider? time = null,
         Random? random = null,
         IFileDialogs? files = null,
-        IConfirmations? confirmations = null)
+        IConfirmations? confirmations = null,
+        TournamentFolder? tournaments = null)
     {
         var look = Appearance.Follow(settings);
         Title = "NeatChess";
@@ -68,9 +73,18 @@ sealed class ChessWindow : Window
         Background = Brushes.Transparent;
 
         var chance = random ?? Random.Shared;
+        var clock = time ?? TimeProvider.System;
         Tabs = new TabList();
-        var commands = new CommandSet(this, Tabs, engines, settings, chance, files ?? new FileDialogs(), confirmations ?? new Confirmations());
-        _frame = new TabFrame(commands, RequestAnimationFrame, time ?? TimeProvider.System, chance, settings);
+        var commands = new CommandSet(
+            this,
+            Tabs,
+            engines,
+            settings,
+            chance,
+            files ?? new FileDialogs(),
+            confirmations ?? new Confirmations(),
+            tournaments ?? new TournamentFolder(TournamentFolder.Documents, clock));
+        _frame = new TabFrame(commands, RequestAnimationFrame, clock, chance, settings);
         Tabs.Home = new HomeTab(_frame);
         NativeMenu.SetMenu(this, commands.MenuBar());
         _shown = Tabs.Home;
