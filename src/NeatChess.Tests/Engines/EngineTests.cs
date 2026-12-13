@@ -183,6 +183,63 @@ public class EngineTests
     }
 
     [Test]
+    public async Task Start_ForLines_SetsMultiPvWithinItsRangeAndTurnsAnalyseModeOn()
+    {
+        using var journal = new FakeEngine.Journal();
+        var values = new Dictionary<string, string> { ["multipv"] = "2", ["UCI_AnalyseMode"] = "false" };
+
+        await using var engine = await Engine.StartAsync(
+            FakeEngine.Launch("--analysis-options", "3", "--log", journal.Path),
+            values,
+            FakeEngine.Timeouts,
+            lines: 5);
+
+        using (Assert.Multiple())
+        {
+            await Assert.That(journal.Received.Where(IsSetOption)).IsEquivalentTo(
+                ["setoption name MultiPV value 3", "setoption name UCI_AnalyseMode value true"],
+                CollectionOrdering.Matching);
+            await Assert.That(engine.MultiPv).IsEqualTo(3);
+        }
+    }
+
+    [Test]
+    public async Task Start_ForLines_EngineDeclaresNoMultiPv_SetsNothingAndReportsOneLine()
+    {
+        using var journal = new FakeEngine.Journal();
+
+        await using var engine = await Engine.StartAsync(FakeEngine.Launch("--log", journal.Path), timeouts: FakeEngine.Timeouts, lines: 3);
+
+        using (Assert.Multiple())
+        {
+            await Assert.That(journal.Received.Where(IsSetOption)).IsEmpty();
+            await Assert.That(engine.MultiPv).IsEqualTo(1);
+        }
+    }
+
+    [Test]
+    [Arguments("4", 4)]
+    [Arguments(null, 1)]
+    public async Task Start_ToPlay_LeavesMultiPvToTheUser(string? set, int lines)
+    {
+        using var journal = new FakeEngine.Journal();
+        var values = set is null ? null : new Dictionary<string, string> { ["MultiPV"] = set };
+
+        await using var engine = await Engine.StartAsync(
+            FakeEngine.Launch("--analysis-options", "5", "--log", journal.Path),
+            values,
+            FakeEngine.Timeouts);
+
+        using (Assert.Multiple())
+        {
+            await Assert.That(journal.Received.Where(IsSetOption)).IsEquivalentTo(
+                set is null ? [] : (string[])[$"setoption name MultiPV value {set}"],
+                CollectionOrdering.Matching);
+            await Assert.That(engine.MultiPv).IsEqualTo(lines);
+        }
+    }
+
+    [Test]
     public async Task Probe_ReadsNameAuthorAndOptions()
     {
         var identity = await Engine.ProbeAsync(FakeEngine.Launch(), FakeEngine.Timeouts);
@@ -651,6 +708,8 @@ public class EngineTests
         new(FiveMinutesPlusThree, new ClockTime(TimeSpan.FromMilliseconds(own), Increment), new ClockTime(TimeSpan.FromMilliseconds(opponent), Increment));
 
     static bool IsAboutPondering(string line) => line.StartsWith("setoption name Ponder ", StringComparison.Ordinal);
+
+    static bool IsSetOption(string line) => line.StartsWith("setoption ", StringComparison.Ordinal);
 
     static string FirstLegalMove(ChessGame game)
     {
