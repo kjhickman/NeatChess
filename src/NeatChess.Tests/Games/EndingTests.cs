@@ -194,7 +194,7 @@ public class EndingTests
         using (Assert.Multiple())
         {
             await Assert.That(board.GameTab).IsNotSameReferenceAs(resigned);
-            await Assert.That(board.Games.Length).IsEqualTo(2);
+            await Assert.That(board.Strip.Games.Length).IsEqualTo(2);
             await Assert.That(resigned.Focus.Ending).IsEqualTo("Black resigned, White wins");
             await Assert.That(resigned.Focus.Bottom).IsEqualTo(PlayerColor.Black);
             await Assert.That(board.Flipped).IsFalse();

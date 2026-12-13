@@ -18,9 +18,6 @@ sealed partial class BoardWindow
         return NewTournamentDialog.Of(this);
     }
 
-    /// <summary>The window's tournament tabs, in strip order.</summary>
-    public TournamentTab[] Tournaments => [.. _window.Tabs.All.OfType<TournamentTab>()];
-
     /// <summary>Each line of the active tab's standings panel, best first, as it reads.</summary>
     public StandingRow[] Standings =>
         [.. Lines("Standing ").Select(line => new StandingRow(line.Text("Rank"), line.Text("Engine"), line.Text("Points"), line.Text("Detail")))];

@@ -13,9 +13,9 @@ public class HomeTests
 
         using (Assert.Multiple())
         {
-            await Assert.That(board.ShowsHome).IsTrue();
-            await Assert.That(board.TabStripVisible).IsTrue();
-            await Assert.That(board.TabHeaders).IsEmpty();
+            await Assert.That(board.Strip.ShowsHome).IsTrue();
+            await Assert.That(board.Strip.IsVisible).IsTrue();
+            await Assert.That(board.Strip.Headers).IsEmpty();
             await Assert.That(board.Menu.ShowsButton("New game")).IsTrue();
             await Assert.That(board.Menu.ShowsButton("New tournament")).IsTrue();
         }
@@ -46,16 +46,16 @@ public class HomeTests
 
         board.Menu.ClickButton("New game");
         NewGameDialog.Of(board).Start();
-        var opened = (board.ShowsHome, board.TabHeaders, board.ActiveTab, board.Sidebar.ToMove);
-        board.CloseTab();
+        var opened = (board.Strip.ShowsHome, board.Strip.Headers, board.Strip.Active, board.Sidebar.ToMove);
+        board.Strip.CloseActive();
 
         using (Assert.Multiple())
         {
             await Assert.That(opened.ShowsHome).IsFalse();
-            await Assert.That(opened.TabHeaders).IsEquivalentTo([Game], CollectionOrdering.Matching);
-            await Assert.That((opened.ActiveTab, opened.ToMove)).IsEqualTo((Game, "White"));
-            await Assert.That(board.ShowsHome).IsTrue();
-            await Assert.That(board.TabHeaders).IsEmpty();
+            await Assert.That(opened.Headers).IsEquivalentTo([Game], CollectionOrdering.Matching);
+            await Assert.That((opened.Active, opened.ToMove)).IsEqualTo((Game, "White"));
+            await Assert.That(board.Strip.ShowsHome).IsTrue();
+            await Assert.That(board.Strip.Headers).IsEmpty();
             await Assert.That(answers.Asked).IsEmpty();
         }
     }
@@ -74,7 +74,7 @@ public class HomeTests
         {
             await Assert.That(opened).IsTrue();
             await Assert.That(dialog.IsOpen).IsFalse();
-            await Assert.That(board.ShowsHome).IsTrue();
+            await Assert.That(board.Strip.ShowsHome).IsTrue();
         }
     }
 
@@ -84,7 +84,7 @@ public class HomeTests
         using var folder = new TestFolder();
         using var board = BoardWindow.OpenHome(TestEngines.List(folder, ("Fake", FakeEngine.Launch())));
         board.NewGame().Choose("Black", "Fake").Start();
-        board.CloseTab();
+        board.Strip.CloseActive();
 
         var dialog = board.NewGame();
         var chosen = (dialog.Chosen("White"), dialog.Chosen("Black"));
@@ -93,7 +93,7 @@ public class HomeTests
         using (Assert.Multiple())
         {
             await Assert.That(chosen).IsEqualTo(("Person", "Fake"));
-            await Assert.That(board.ShowsHome).IsTrue();
+            await Assert.That(board.Strip.ShowsHome).IsTrue();
         }
     }
 
@@ -107,8 +107,8 @@ public class HomeTests
 
         using (Assert.Multiple())
         {
-            await Assert.That(board.ShowsHome).IsFalse();
-            await Assert.That(board.TabHeaders).IsEquivalentTo([Game], CollectionOrdering.Matching);
+            await Assert.That(board.Strip.ShowsHome).IsFalse();
+            await Assert.That(board.Strip.Headers).IsEquivalentTo([Game], CollectionOrdering.Matching);
             await Assert.That(board.Moves.Rows).IsEquivalentTo(["1. e4 e5", "2. Nf3"], CollectionOrdering.Matching);
             await Assert.That(board.Sidebar.ToMove).IsEqualTo("Black");
             await Assert.That(board.Notice).IsNull();
@@ -126,8 +126,8 @@ public class HomeTests
         using (Assert.Multiple())
         {
             await Assert.That(board.Notice).IsEqualTo("The clipboard has no FEN or PGN.");
-            await Assert.That(board.TabHeaders).IsEmpty();
-            await Assert.That(board.ShowsHome).IsTrue();
+            await Assert.That(board.Strip.Headers).IsEmpty();
+            await Assert.That(board.Strip.ShowsHome).IsTrue();
         }
     }
 
@@ -143,8 +143,8 @@ public class HomeTests
         using (Assert.Multiple())
         {
             await Assert.That(board.Notice).IsEqualTo($"There's no file at {gone}.");
-            await Assert.That(board.TabHeaders).IsEmpty();
-            await Assert.That(board.ShowsHome).IsTrue();
+            await Assert.That(board.Strip.Headers).IsEmpty();
+            await Assert.That(board.Strip.ShowsHome).IsTrue();
         }
     }
 }

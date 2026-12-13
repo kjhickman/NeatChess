@@ -25,7 +25,7 @@ public class TournamentGridTests
         Ready(board.NewTournament().Opening("Opening suite").TypePath("Suite file", suite), PgnIn(folder), "A", "B").Start();
         await journals.Heard("go", processes: 2);
         BoardWindow.RunFrame();
-        return board.Tournaments.Single();
+        return board.Strip.Tournaments.Single();
     }
 
     static (string Name, string[] Script)[] Thinkers(FakeEngine.JournalFolder journals) =>
@@ -39,7 +39,7 @@ public class TournamentGridTests
         using var board = BoardWindow.Open(Engines(folder, Thinkers(journals)));
 
         Ready(board.NewTournament().Enter("Games per pairing", 6).Enter("Games at once", 4).Time("Whole game").Enter("Time minutes", 60), PgnIn(folder), "A", "B").Start();
-        var tab = board.Tournaments.Single();
+        var tab = board.Strip.Tournaments.Single();
         await journals.Started(processes: 8);
         await journals.Heard("go", processes: 4);
         BoardWindow.RunFrame();
@@ -60,7 +60,7 @@ public class TournamentGridTests
         using var board = BoardWindow.Open(Engines(folder, ("A", []), ("B", [])));
 
         Ready(board.NewTournament().Toggle("Move limit").Enter("Move limit moves", 1).Enter("Games at once", 1), PgnIn(folder), "A", "B").Start();
-        var tab = board.Tournaments.Single();
+        var tab = board.Strip.Tournaments.Single();
         var first = board.Tiles;
         await BoardWindow.Ended(tab);
 
@@ -105,7 +105,7 @@ public class TournamentGridTests
             await Assert.That(previous).IsEqualTo(2);
             await Assert.That(first).IsEqualTo(0);
             await Assert.That(enabled).IsEmpty();
-            await Assert.That(board.Games.Length).IsEqualTo(2);
+            await Assert.That(board.Strip.Games.Length).IsEqualTo(2);
             await Assert.That(board.Viewer.ShownFen).IsEqualTo("8/8/8/8/8/8/1k6/3QK3 w - - 0 1");
             await Assert.That(tab.Run.Lanes.Select(lane => lane!.Game.PlyCount)).IsEquivalentTo([3, 3], CollectionOrdering.Matching);
             await Assert.That(tab.Run.IsRunning).IsTrue();
@@ -148,7 +148,7 @@ public class TournamentGridTests
         using var journals = new FakeEngine.JournalFolder();
         using var board = BoardWindow.Open(Engines(folder, Thinkers(journals)));
         Ready(board.NewTournament().Enter("Games at once", 1).Time("Whole game").Enter("Time minutes", 1), PgnIn(folder), "A", "B").Start();
-        var tab = board.Tournaments.Single();
+        var tab = board.Strip.Tournaments.Single();
         await journals.Heard("go", processes: 1);
         board.OpenTile("Game 1");
 
@@ -178,12 +178,12 @@ public class TournamentGridTests
         var tab = await TwoGamesHeld(board, folder, journals);
         board.OpenTile("Game 1");
 
-        board.ClickClose("Round robin");
+        board.Strip.ClickClose("Round robin");
         await tab.Run.Ended.WaitAsync(FakeEngine.Patience);
 
         using (Assert.Multiple())
         {
-            await Assert.That(board.ActiveTab).IsEqualTo("White vs Black");
+            await Assert.That(board.Strip.Active).IsEqualTo("White vs Black");
             await Assert.That(tab.Focus).IsNull();
             await Assert.That(journals.Journals.Length).IsEqualTo(4);
             await Assert.That(journals.AnyRunning).IsFalse();

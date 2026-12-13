@@ -152,9 +152,9 @@ public class EngineLogWindowTests
         await board.EnginesSettled();
         var log = EngineLogView.Open(board);
 
-        board.OpenTab(new TestTab("Round robin"));
+        board.Strip.Open(new TestTab("Round robin"));
         var elsewhere = (log.EmptyText, log.ShowsTabs, log.ShowsButton("Copy"));
-        board.SwitchTo("White vs Fake");
+        board.Strip.SwitchTo("White vs Fake");
 
         using (Assert.Multiple())
         {

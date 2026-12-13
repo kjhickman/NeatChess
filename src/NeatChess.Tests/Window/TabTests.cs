@@ -23,8 +23,8 @@ public class TabTests
 
         using (Assert.Multiple())
         {
-            await Assert.That(board.TabStripVisible).IsTrue();
-            await Assert.That(board.TabHeaders).IsEquivalentTo([Game], CollectionOrdering.Matching);
+            await Assert.That(board.Strip.IsVisible).IsTrue();
+            await Assert.That(board.Strip.Headers).IsEquivalentTo([Game], CollectionOrdering.Matching);
             await Assert.That(board.Menu.NativeLines).IsEquivalentTo(Menus, CollectionOrdering.Matching);
             await Assert.That(board.Menu.Lines).IsEquivalentTo(Menus, CollectionOrdering.Matching);
         }
@@ -37,12 +37,12 @@ public class TabTests
         board.Play("e2e4");
         var changes = board.ViewerChanges;
 
-        board.NextTab();
-        board.PreviousTab();
+        board.Strip.Next();
+        board.Strip.Previous();
 
         using (Assert.Multiple())
         {
-            await Assert.That(board.ActiveTab).IsEqualTo(Game);
+            await Assert.That(board.Strip.Active).IsEqualTo(Game);
             await Assert.That(board.ViewerChanges).IsEqualTo(changes);
             await Assert.That(board.Sidebar.ToMove).IsEqualTo("Black");
             await Assert.That(board.Moves.Rows).IsEquivalentTo(["1. e4"], CollectionOrdering.Matching);
@@ -54,13 +54,13 @@ public class TabTests
     {
         using var board = BoardWindow.Open();
 
-        board.CloseTab();
+        board.Strip.CloseActive();
 
         using (Assert.Multiple())
         {
-            await Assert.That(board.ShowsHome).IsTrue();
-            await Assert.That(board.TabHeaders).IsEmpty();
-            await Assert.That(board.ActiveTab).IsEqualTo("Home");
+            await Assert.That(board.Strip.ShowsHome).IsTrue();
+            await Assert.That(board.Strip.Headers).IsEmpty();
+            await Assert.That(board.Strip.Active).IsEqualTo("Home");
         }
     }
 
@@ -93,13 +93,13 @@ public class TabTests
     {
         using var board = BoardWindow.Open();
 
-        board.OpenTab(new TestTab("Round robin"));
+        board.Strip.Open(new TestTab("Round robin"));
 
         using (Assert.Multiple())
         {
-            await Assert.That(board.TabStripVisible).IsTrue();
-            await Assert.That(board.TabHeaders).IsEquivalentTo([Game, "Round robin"], CollectionOrdering.Matching);
-            await Assert.That(board.ActiveTab).IsEqualTo("Round robin");
+            await Assert.That(board.Strip.IsVisible).IsTrue();
+            await Assert.That(board.Strip.Headers).IsEquivalentTo([Game, "Round robin"], CollectionOrdering.Matching);
+            await Assert.That(board.Strip.Active).IsEqualTo("Round robin");
             await Assert.That(board.Menu.CanChoose("New Game…")).IsTrue();
             await Assert.That(board.Menu.CanChoose("Take Back")).IsFalse();
             await Assert.That(board.Menu.CanChoose("Engines…")).IsTrue();
@@ -111,13 +111,13 @@ public class TabTests
     {
         using var board = BoardWindow.Open();
         board.Play("e2e4");
-        board.OpenTab(new TestTab("Round robin"));
+        board.Strip.Open(new TestTab("Round robin"));
 
-        board.SwitchTo(Game);
+        board.Strip.SwitchTo(Game);
 
         using (Assert.Multiple())
         {
-            await Assert.That(board.ActiveTab).IsEqualTo(Game);
+            await Assert.That(board.Strip.Active).IsEqualTo(Game);
             await Assert.That(board.Sidebar.ToMove).IsEqualTo("Black");
             await Assert.That(board.Menu.CanChoose("Take Back")).IsTrue();
             await Assert.That(board.Moves.Rows).IsEquivalentTo(["1. e4"], CollectionOrdering.Matching);
@@ -128,21 +128,21 @@ public class TabTests
     public async Task NextAndPreviousTab_StepThroughTheStripAndWrap()
     {
         using var board = BoardWindow.Open();
-        board.OpenTab(new TestTab("First"));
-        board.OpenTab(new TestTab("Second"));
+        board.Strip.Open(new TestTab("First"));
+        board.Strip.Open(new TestTab("Second"));
 
-        board.NextTab();
-        var afterTheLast = board.ActiveTab;
-        board.NextTab();
-        var afterTheFirst = board.ActiveTab;
-        board.PreviousTab();
-        board.PreviousTab();
+        board.Strip.Next();
+        var afterTheLast = board.Strip.Active;
+        board.Strip.Next();
+        var afterTheFirst = board.Strip.Active;
+        board.Strip.Previous();
+        board.Strip.Previous();
 
         using (Assert.Multiple())
         {
             await Assert.That(afterTheLast).IsEqualTo(Game);
             await Assert.That(afterTheFirst).IsEqualTo("First");
-            await Assert.That(board.ActiveTab).IsEqualTo("Second");
+            await Assert.That(board.Strip.Active).IsEqualTo("Second");
         }
     }
 
@@ -151,14 +151,14 @@ public class TabTests
     {
         using var board = BoardWindow.Open();
         var tab = new TestTab("Round robin");
-        board.OpenTab(tab);
+        board.Strip.Open(tab);
 
-        board.CloseTab();
+        board.Strip.CloseActive();
 
         using (Assert.Multiple())
         {
-            await Assert.That(board.ActiveTab).IsEqualTo(Game);
-            await Assert.That(board.TabHeaders).IsEquivalentTo([Game], CollectionOrdering.Matching);
+            await Assert.That(board.Strip.Active).IsEqualTo(Game);
+            await Assert.That(board.Strip.Headers).IsEquivalentTo([Game], CollectionOrdering.Matching);
             await Assert.That(tab.Disposals).IsEqualTo(1);
             await Assert.That(board.Sidebar.ToMove).IsEqualTo("White");
         }
@@ -168,20 +168,20 @@ public class TabTests
     public async Task CloseButton_ShowsOnlyWhileThePointerIsOverItsTab()
     {
         using var board = BoardWindow.Open();
-        board.OpenTab(new TestTab("Round robin"));
-        board.SwitchTo(Game);
-        var before = board.CloseShows("Round robin");
+        board.Strip.Open(new TestTab("Round robin"));
+        board.Strip.SwitchTo(Game);
+        var before = board.Strip.CloseShows("Round robin");
 
-        board.HoverTab("Round robin");
-        var over = board.CloseShows("Round robin");
-        board.HoverTab(Game);
+        board.Strip.Hover("Round robin");
+        var over = board.Strip.CloseShows("Round robin");
+        board.Strip.Hover(Game);
 
         using (Assert.Multiple())
         {
             await Assert.That(before).IsFalse();
             await Assert.That(over).IsTrue();
-            await Assert.That(board.CloseShows("Round robin")).IsFalse();
-            await Assert.That(board.CloseShows(Game)).IsTrue();
+            await Assert.That(board.Strip.CloseShows("Round robin")).IsFalse();
+            await Assert.That(board.Strip.CloseShows(Game)).IsTrue();
         }
     }
 
@@ -190,15 +190,15 @@ public class TabTests
     {
         using var board = BoardWindow.Open();
         var tab = new TestTab("Round robin");
-        board.OpenTab(tab);
-        board.SwitchTo(Game);
+        board.Strip.Open(tab);
+        board.Strip.SwitchTo(Game);
 
-        board.ClickClose("Round robin");
+        board.Strip.ClickClose("Round robin");
 
         using (Assert.Multiple())
         {
-            await Assert.That(board.ActiveTab).IsEqualTo(Game);
-            await Assert.That(board.TabHeaders).IsEquivalentTo([Game], CollectionOrdering.Matching);
+            await Assert.That(board.Strip.Active).IsEqualTo(Game);
+            await Assert.That(board.Strip.Headers).IsEquivalentTo([Game], CollectionOrdering.Matching);
             await Assert.That(tab.Disposals).IsEqualTo(1);
         }
     }
@@ -211,9 +211,9 @@ public class TabTests
         board.Paste();
         var pasted = board.Notice;
 
-        board.OpenTab(new TestTab("Round robin"));
+        board.Strip.Open(new TestTab("Round robin"));
         var away = board.Notice;
-        board.SwitchTo(Game);
+        board.Strip.SwitchTo(Game);
 
         using (Assert.Multiple())
         {
@@ -228,10 +228,10 @@ public class TabTests
     {
         using var board = BoardWindow.Open();
         var tab = new TestTab("Round robin");
-        board.OpenTab(tab);
+        board.Strip.Open(tab);
         tab.Say("Komodo quit in game 7.");
-        board.SwitchTo(Game);
-        board.SwitchTo("Round robin");
+        board.Strip.SwitchTo(Game);
+        board.Strip.SwitchTo("Round robin");
 
         tab.Touch();
         var afterAChange = board.Notice;
@@ -249,11 +249,11 @@ public class TabTests
     {
         using var board = BoardWindow.Open();
         var tab = new TestTab("Round robin");
-        board.OpenTab(tab);
+        board.Strip.Open(tab);
 
         tab.Say("Komodo quit in game 7.");
         var active = board.Notice;
-        board.SwitchTo(Game);
+        board.Strip.SwitchTo(Game);
         tab.Say("Stockfish quit in game 8.");
 
         using (Assert.Multiple())

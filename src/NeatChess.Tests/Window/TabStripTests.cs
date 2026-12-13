@@ -13,13 +13,13 @@ public class TabStripTests
     {
         using var board = BoardWindow.Open();
 
-        board.OpenTab(new TestTab("Round robin"));
+        board.Strip.Open(new TestTab("Round robin"));
 
         using (Assert.Multiple())
         {
-            await Assert.That(board.TabBounds(Game).Width).IsEqualTo(NeatTheme.MaxTabWidth);
-            await Assert.That(board.TabBounds("Round robin").Width).IsEqualTo(NeatTheme.MaxTabWidth);
-            await Assert.That(board.TabTrimmed(Game)).IsFalse();
+            await Assert.That(board.Strip.Bounds(Game).Width).IsEqualTo(NeatTheme.MaxTabWidth);
+            await Assert.That(board.Strip.Bounds("Round robin").Width).IsEqualTo(NeatTheme.MaxTabWidth);
+            await Assert.That(board.Strip.Trimmed(Game)).IsFalse();
         }
     }
 
@@ -30,13 +30,13 @@ public class TabStripTests
 
         using (Assert.Multiple())
         {
-            foreach (var header in board.TabHeaders)
+            foreach (var header in board.Strip.Headers)
             {
-                await Assert.That(board.TabBounds(header).Width).IsEqualTo(NeatTheme.MinTabWidth);
+                await Assert.That(board.Strip.Bounds(header).Width).IsEqualTo(NeatTheme.MinTabWidth);
             }
 
-            await Assert.That(Many.All(board.TabTrimmed)).IsTrue();
-            await Assert.That(board.TabStripBounds.Width).IsLessThan(Many.Length * NeatTheme.MinTabWidth);
+            await Assert.That(Many.All(board.Strip.Trimmed)).IsTrue();
+            await Assert.That(board.Strip.StripBounds.Width).IsLessThan(Many.Length * NeatTheme.MinTabWidth);
         }
     }
 
@@ -47,7 +47,7 @@ public class TabStripTests
 
         using (Assert.Multiple())
         {
-            await Assert.That(board.ActiveTab).IsEqualTo(Many[^1]);
+            await Assert.That(board.Strip.Active).IsEqualTo(Many[^1]);
             await Assert.That(Shows(board, Many[^1])).IsTrue();
             await Assert.That(Shows(board, Game)).IsFalse();
         }
@@ -58,11 +58,11 @@ public class TabStripTests
     {
         using var board = OpenMany();
 
-        board.NextTab();
+        board.Strip.Next();
 
         using (Assert.Multiple())
         {
-            await Assert.That(board.ActiveTab).IsEqualTo(Game);
+            await Assert.That(board.Strip.Active).IsEqualTo(Game);
             await Assert.That(Shows(board, Game)).IsTrue();
             await Assert.That(Shows(board, Many[^1])).IsFalse();
         }
@@ -74,16 +74,16 @@ public class TabStripTests
     public async Task Wheel_OverTheStrip_ScrollsItSideways(double x, double y)
     {
         using var board = OpenMany();
-        var before = board.TabBounds(Game).X;
+        var before = board.Strip.Bounds(Game).X;
 
-        board.WheelOverTab(Many[^3], new Vector(x, y));
-        var back = board.TabBounds(Game).X;
-        board.WheelOverTab(Many[^3], new Vector(-x, -y));
+        board.Strip.Wheel(Many[^3], new Vector(x, y));
+        var back = board.Strip.Bounds(Game).X;
+        board.Strip.Wheel(Many[^3], new Vector(-x, -y));
 
         using (Assert.Multiple())
         {
             await Assert.That(back).IsGreaterThan(before);
-            await Assert.That(board.TabBounds(Game).X).IsEqualTo(before);
+            await Assert.That(board.Strip.Bounds(Game).X).IsEqualTo(before);
         }
     }
 
@@ -91,12 +91,12 @@ public class TabStripTests
     public async Task Wheel_WithRoomForEveryTab_MovesNothing()
     {
         using var board = BoardWindow.Open();
-        board.OpenTab(new TestTab("Round robin"));
-        var before = board.TabBounds(Game).X;
+        board.Strip.Open(new TestTab("Round robin"));
+        var before = board.Strip.Bounds(Game).X;
 
-        board.WheelOverTab("Round robin", new Vector(0, -3));
+        board.Strip.Wheel("Round robin", new Vector(0, -3));
 
-        await Assert.That(board.TabBounds(Game).X).IsEqualTo(before);
+        await Assert.That(board.Strip.Bounds(Game).X).IsEqualTo(before);
     }
 
     static BoardWindow OpenMany()
@@ -104,7 +104,7 @@ public class TabStripTests
         var board = BoardWindow.Open();
         foreach (var header in Many)
         {
-            board.OpenTab(new TestTab(header));
+            board.Strip.Open(new TestTab(header));
         }
 
         return board;
@@ -112,7 +112,7 @@ public class TabStripTests
 
     static bool Shows(BoardWindow board, string header)
     {
-        var (tab, strip) = (board.TabBounds(header), board.TabStripBounds);
+        var (tab, strip) = (board.Strip.Bounds(header), board.Strip.StripBounds);
         return tab.Left >= strip.Left && tab.Right <= strip.Right;
     }
 }

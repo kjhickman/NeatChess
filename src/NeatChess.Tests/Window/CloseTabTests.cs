@@ -12,7 +12,7 @@ public class CloseTabTests
     static async Task<TournamentTab> RunningTournament(BoardWindow board, TestFolder folder)
     {
         board.NewTournament().Toggle("A", "B").TypePath("PGN file", Path.Combine(folder.Path, "cup.pgn")).Start();
-        var tab = board.Tournaments.Single();
+        var tab = board.Strip.Tournaments.Single();
         await BoardWindow.Until(tab, () => tab.Run.Games.Length == 2);
         return tab;
     }
@@ -24,12 +24,12 @@ public class CloseTabTests
         using var board = BoardWindow.Open(answers: answers);
         board.Play("e2e4");
 
-        board.CloseTab();
+        board.Strip.CloseActive();
 
         using (Assert.Multiple())
         {
             await Assert.That(answers.Asked).IsEquivalentTo(["End this game?"], CollectionOrdering.Matching);
-            await Assert.That(board.TabHeaders).IsEquivalentTo([Game], CollectionOrdering.Matching);
+            await Assert.That(board.Strip.Headers).IsEquivalentTo([Game], CollectionOrdering.Matching);
             await Assert.That(board.Moves.Rows).IsEquivalentTo(["1. e4"], CollectionOrdering.Matching);
         }
     }
@@ -41,13 +41,13 @@ public class CloseTabTests
         using var board = BoardWindow.Open(answers: answers);
         board.Play("e2e4");
 
-        board.ClickClose(Game);
+        board.Strip.ClickClose(Game);
 
         using (Assert.Multiple())
         {
             await Assert.That(answers.Asked).IsEquivalentTo(["End this game?"], CollectionOrdering.Matching);
-            await Assert.That(board.TabHeaders).IsEmpty();
-            await Assert.That(board.ShowsHome).IsTrue();
+            await Assert.That(board.Strip.Headers).IsEmpty();
+            await Assert.That(board.Strip.ShowsHome).IsTrue();
         }
     }
 
@@ -57,15 +57,15 @@ public class CloseTabTests
         var answers = new Answers().Declining();
         using var board = BoardWindow.Open(answers: answers);
         board.Play("e2e4");
-        board.OpenTab(new TestTab("Round robin"));
+        board.Strip.Open(new TestTab("Round robin"));
 
-        board.ClickClose(Game);
+        board.Strip.ClickClose(Game);
 
         using (Assert.Multiple())
         {
             await Assert.That(answers.Asked).IsEquivalentTo(["End this game?"], CollectionOrdering.Matching);
-            await Assert.That(board.TabHeaders).IsEquivalentTo([Game, "Round robin"], CollectionOrdering.Matching);
-            await Assert.That(board.ActiveTab).IsEqualTo("Round robin");
+            await Assert.That(board.Strip.Headers).IsEquivalentTo([Game, "Round robin"], CollectionOrdering.Matching);
+            await Assert.That(board.Strip.Active).IsEqualTo("Round robin");
         }
     }
 
@@ -75,12 +75,12 @@ public class CloseTabTests
         var answers = new Answers().Declining();
         using var board = BoardWindow.Open(answers: answers);
 
-        board.CloseTab();
+        board.Strip.CloseActive();
 
         using (Assert.Multiple())
         {
             await Assert.That(answers.Asked).IsEmpty();
-            await Assert.That(board.ShowsHome).IsTrue();
+            await Assert.That(board.Strip.ShowsHome).IsTrue();
         }
     }
 
@@ -92,12 +92,12 @@ public class CloseTabTests
         board.Play("e2e4");
         board.Menu.Choose("Resign");
 
-        board.ClickClose(Game);
+        board.Strip.ClickClose(Game);
 
         using (Assert.Multiple())
         {
             await Assert.That(answers.Asked).IsEmpty();
-            await Assert.That(board.ShowsHome).IsTrue();
+            await Assert.That(board.Strip.ShowsHome).IsTrue();
         }
     }
 
@@ -109,12 +109,12 @@ public class CloseTabTests
         await board.SetClipboard(ThreePlies);
         board.Paste();
 
-        board.CloseTab();
+        board.Strip.CloseActive();
 
         using (Assert.Multiple())
         {
             await Assert.That(answers.Asked).IsEmpty();
-            await Assert.That(board.ShowsHome).IsTrue();
+            await Assert.That(board.Strip.ShowsHome).IsTrue();
         }
     }
 
@@ -127,13 +127,13 @@ public class CloseTabTests
         board.NewGame().Opening("Opening suite").TypePath("Suite file", folder.Write("open.pgn", ThreePlies)).Start();
         var plies = board.Viewer.Game.PlyCount;
 
-        board.CloseTab();
+        board.Strip.CloseActive();
 
         using (Assert.Multiple())
         {
             await Assert.That(plies).IsEqualTo(3);
             await Assert.That(answers.Asked).IsEmpty();
-            await Assert.That(board.ShowsHome).IsTrue();
+            await Assert.That(board.Strip.ShowsHome).IsTrue();
         }
     }
 
@@ -145,13 +145,13 @@ public class CloseTabTests
         using var board = BoardWindow.Open(TestEngines.List(folder, ("A", FakeEngine.Launch(Thinks)), ("B", FakeEngine.Launch(Thinks))), answers: answers);
         var tab = await RunningTournament(board, folder);
 
-        board.CloseTab();
-        board.ClickClose("Round robin");
+        board.Strip.CloseActive();
+        board.Strip.ClickClose("Round robin");
 
         using (Assert.Multiple())
         {
             await Assert.That(answers.Asked).IsEquivalentTo(["End this tournament?", "End this tournament?"], CollectionOrdering.Matching);
-            await Assert.That(board.TabHeaders).IsEquivalentTo([Game, "Round robin"], CollectionOrdering.Matching);
+            await Assert.That(board.Strip.Headers).IsEquivalentTo([Game, "Round robin"], CollectionOrdering.Matching);
             await Assert.That(tab.Run.IsRunning).IsTrue();
         }
     }
@@ -164,13 +164,13 @@ public class CloseTabTests
         using var board = BoardWindow.Open(TestEngines.List(folder, ("A", FakeEngine.Launch(Thinks)), ("B", FakeEngine.Launch(Thinks))), answers: answers);
         var tab = await RunningTournament(board, folder);
 
-        board.CloseTab();
+        board.Strip.CloseActive();
         await tab.Run.Ended.WaitAsync(FakeEngine.Patience);
 
         using (Assert.Multiple())
         {
             await Assert.That(answers.Asked).IsEquivalentTo(["End this tournament?"], CollectionOrdering.Matching);
-            await Assert.That(board.TabHeaders).IsEquivalentTo([Game], CollectionOrdering.Matching);
+            await Assert.That(board.Strip.Headers).IsEquivalentTo([Game], CollectionOrdering.Matching);
             await Assert.That(tab.Run.End).IsEqualTo(new TournamentEnd.StoppedByUser());
         }
     }
@@ -182,14 +182,14 @@ public class CloseTabTests
         var answers = new Answers().Declining();
         using var board = BoardWindow.Open(TestEngines.List(folder, ("A", FakeEngine.Launch()), ("B", FakeEngine.Launch())), answers: answers);
         board.NewTournament().Toggle("A", "B").TypePath("PGN file", Path.Combine(folder.Path, "cup.pgn")).Toggle("Move limit").Enter("Move limit moves", 1).Start();
-        await BoardWindow.Ended(board.Tournaments.Single());
+        await BoardWindow.Ended(board.Strip.Tournaments.Single());
 
-        board.ClickClose("Round robin");
+        board.Strip.ClickClose("Round robin");
 
         using (Assert.Multiple())
         {
             await Assert.That(answers.Asked).IsEmpty();
-            await Assert.That(board.TabHeaders).IsEquivalentTo([Game], CollectionOrdering.Matching);
+            await Assert.That(board.Strip.Headers).IsEquivalentTo([Game], CollectionOrdering.Matching);
         }
     }
 }

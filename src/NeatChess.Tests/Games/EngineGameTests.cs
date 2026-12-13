@@ -270,14 +270,14 @@ public class EngineGameTests
         board.NewGame().Choose("White", "Person").Choose("Black", "Person").Start();
         await board.EnginesSettled();
         var runningBesideTheNewGame = (white.EngineIsRunning, black.EngineIsRunning);
-        board.ClickClose("Thinker vs Waiter");
+        board.Strip.ClickClose("Thinker vs Waiter");
         await white.EngineEnded();
         await black.EngineEnded();
 
         using (Assert.Multiple())
         {
             await Assert.That(runningBesideTheNewGame).IsEqualTo((true, true));
-            await Assert.That(board.TabHeaders).IsEquivalentTo(["White vs Black", "White vs Black"], CollectionOrdering.Matching);
+            await Assert.That(board.Strip.Headers).IsEquivalentTo(["White vs Black", "White vs Black"], CollectionOrdering.Matching);
             await Assert.That(board.Moves.Rows).IsEmpty();
         }
     }

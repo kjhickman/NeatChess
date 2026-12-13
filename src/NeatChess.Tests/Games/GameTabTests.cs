@@ -29,7 +29,7 @@ public class GameTabTests
 
         using (Assert.Multiple())
         {
-            await Assert.That(board.TabHeaders).IsEquivalentTo([Game, Game], CollectionOrdering.Matching);
+            await Assert.That(board.Strip.Headers).IsEquivalentTo([Game, Game], CollectionOrdering.Matching);
             await Assert.That(board.GameTab).IsNotSameReferenceAs(first);
             await Assert.That(board.Moves.Rows).IsEmpty();
             await Assert.That(board.Sidebar.ToMove).IsEqualTo("White");
@@ -54,7 +54,7 @@ public class GameTabTests
         using (Assert.Multiple())
         {
             await Assert.That(rematch).IsEqualTo(("Person", "Fake"));
-            await Assert.That(board.TabHeaders).IsEquivalentTo([Game, "White vs Fake", "White vs Fake"], CollectionOrdering.Matching);
+            await Assert.That(board.Strip.Headers).IsEquivalentTo([Game, "White vs Fake", "White vs Fake"], CollectionOrdering.Matching);
             await Assert.That(board.GameTab).IsNotSameReferenceAs(finished);
             await Assert.That(board.ResultCard).IsNull();
             await Assert.That(board.Sidebar.ToMove).IsEqualTo("White");
@@ -75,8 +75,8 @@ public class GameTabTests
 
         using (Assert.Multiple())
         {
-            await Assert.That(board.TabHeaders).IsEquivalentTo([Game, "Doe, Jane vs Roe, Richard"], CollectionOrdering.Matching);
-            await Assert.That(board.ActiveTab).IsEqualTo("Doe, Jane vs Roe, Richard");
+            await Assert.That(board.Strip.Headers).IsEquivalentTo([Game, "Doe, Jane vs Roe, Richard"], CollectionOrdering.Matching);
+            await Assert.That(board.Strip.Active).IsEqualTo("Doe, Jane vs Roe, Richard");
             await Assert.That(board.Moves.Rows).IsEquivalentTo(["1. c4 e6", "2. Nf3 d5"], CollectionOrdering.Matching);
             await Assert.That(board.Desk.SavedTo).IsEqualTo(path);
             await Assert.That(first.Focus.Game.PlyCount).IsEqualTo(1);
@@ -92,6 +92,6 @@ public class GameTabTests
         dialog.Type("White", "Ada");
         dialog.Ok();
 
-        await Assert.That(board.TabHeaders).IsEquivalentTo(["Ada vs Black"], CollectionOrdering.Matching);
+        await Assert.That(board.Strip.Headers).IsEquivalentTo(["Ada vs Black"], CollectionOrdering.Matching);
     }
 }

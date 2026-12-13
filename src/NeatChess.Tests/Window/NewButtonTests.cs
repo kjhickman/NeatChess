@@ -38,8 +38,8 @@ public class NewButtonTests
         using (Assert.Multiple())
         {
             await Assert.That(opened).IsTrue();
-            await Assert.That(board.TabHeaders).IsEquivalentTo([Game], CollectionOrdering.Matching);
-            await Assert.That(board.ShowsHome).IsFalse();
+            await Assert.That(board.Strip.Headers).IsEquivalentTo([Game], CollectionOrdering.Matching);
+            await Assert.That(board.Strip.ShowsHome).IsFalse();
         }
     }
 
@@ -88,10 +88,10 @@ public class NewButtonTests
     public async Task NewButton_FollowsTheLastTab()
     {
         using var board = BoardWindow.Open();
-        var afterTheGame = board.Menu.TitleBarBounds("New").Left - board.TabBounds(Game).Right;
+        var afterTheGame = board.Menu.TitleBarBounds("New").Left - board.Strip.Bounds(Game).Right;
 
-        board.OpenTab(new TestTab("Round robin"));
-        var afterTheTournament = board.Menu.TitleBarBounds("New").Left - board.TabBounds("Round robin").Right;
+        board.Strip.Open(new TestTab("Round robin"));
+        var afterTheTournament = board.Menu.TitleBarBounds("New").Left - board.Strip.Bounds("Round robin").Right;
 
         using (Assert.Multiple())
         {
@@ -106,14 +106,14 @@ public class NewButtonTests
         using var board = BoardWindow.Open();
         foreach (var round in Enumerable.Range(1, 14))
         {
-            board.OpenTab(new TestTab($"Round robin tournament {round}"));
+            board.Strip.Open(new TestTab($"Round robin tournament {round}"));
         }
 
-        var (button, strip) = (board.Menu.TitleBarBounds("New"), board.TabStripBounds);
+        var (button, strip) = (board.Menu.TitleBarBounds("New"), board.Strip.StripBounds);
 
         using (Assert.Multiple())
         {
-            await Assert.That(strip.Width).IsLessThan(board.TabHeaders.Length * NeatTheme.MinTabWidth);
+            await Assert.That(strip.Width).IsLessThan(board.Strip.Headers.Length * NeatTheme.MinTabWidth);
             await Assert.That(button.Left - strip.Right).IsGreaterThanOrEqualTo(0).And.IsLessThan(ButtonsApart);
             await Assert.That(button.Right).IsLessThanOrEqualTo(board.Menu.WindowWidth - DragRoom);
         }

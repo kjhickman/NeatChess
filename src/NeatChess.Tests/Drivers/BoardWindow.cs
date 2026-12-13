@@ -31,6 +31,7 @@ sealed partial class BoardWindow : IDisposable
         Moves = new MovesDriver(_ui);
         Menu = new MenuDriver(_ui);
         Palette = new PaletteDriver(_ui);
+        Strip = new StripDriver(_ui, window.Tabs);
     }
 
     public SidebarDriver Sidebar { get; }
@@ -40,6 +41,8 @@ sealed partial class BoardWindow : IDisposable
     public MenuDriver Menu { get; }
 
     public PaletteDriver Palette { get; }
+
+    public StripDriver Strip { get; }
 
     /// <summary>The game tab the lookups that read a game read: the active tab when it is a game's, or else the first game tab in the strip.</summary>
     public GameTab GameTab => _window.Tabs.Active as GameTab
