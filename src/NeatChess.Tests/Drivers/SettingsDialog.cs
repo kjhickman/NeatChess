@@ -30,7 +30,7 @@ sealed class SettingsDialog : IDisposable
     /// <summary>Opens Settings with the title bar's gear.</summary>
     public static SettingsDialog Open(BoardWindow board)
     {
-        board.ClickTitleBar("Settings…");
+        board.Menu.ClickTitleBar("Settings…");
         return Of(board);
     }
 

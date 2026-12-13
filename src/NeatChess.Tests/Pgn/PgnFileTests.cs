@@ -34,13 +34,13 @@ public class PgnFileTests
         var files = new FilePicks().SavingTo(path).Opening(path);
         using var board = BoardWindow.Open(files: files);
         board.Play("e2e4", "e7e5", "g1f3");
-        board.Choose("Resign");
+        board.Menu.Choose("Resign");
         var (rows, tags) = (board.Moves.Rows, board.Viewer.Game.Tags.Pairs.ToArray());
 
-        board.Choose("Save");
+        board.Menu.Choose("Save");
         var saved = board.Notice;
         board.NewGame().Start();
-        board.Choose("Open…");
+        board.Menu.Choose("Open…");
 
         using (Assert.Multiple())
         {
@@ -65,7 +65,7 @@ public class PgnFileTests
         board.NewGame().Choose("White", "White Fake").Choose("Black", "Black Fake").Start();
         await board.EnginesSettled(WholeGame);
 
-        board.Choose("Save");
+        board.Menu.Choose("Save");
         var saved = Pgn.Parse(File.ReadAllText(path));
 
         using (Assert.Multiple())
@@ -86,9 +86,9 @@ public class PgnFileTests
         var files = new FilePicks().Opening(path);
         using var board = BoardWindow.Open(files: files);
 
-        board.Choose("Open…");
+        board.Menu.Choose("Open…");
         var (rows, card) = (board.Moves.Rows, board.ResultCard);
-        board.Choose("Save");
+        board.Menu.Choose("Save");
         var saved = Pgn.Parse(File.ReadAllText(path));
         var exported = Pgn.Parse(Exported);
 
@@ -111,9 +111,9 @@ public class PgnFileTests
         var files = new FilePicks().Opening(path);
         using var board = BoardWindow.Open(files: files);
 
-        board.Choose("Open…");
+        board.Menu.Choose("Open…");
         var (rows, notice) = (board.Moves.Rows, board.Notice);
-        board.Choose("Save");
+        board.Menu.Choose("Save");
 
         using (Assert.Multiple())
         {
@@ -143,7 +143,7 @@ public class PgnFileTests
         using var board = BoardWindow.Open(files: new FilePicks().Opening(path));
         board.Play("e2e4");
 
-        board.Choose("Open…");
+        board.Menu.Choose("Open…");
 
         using (Assert.Multiple())
         {
@@ -160,7 +160,7 @@ public class PgnFileTests
         board.Play("e2e4");
         var changes = board.ViewerChanges;
 
-        board.Choose("Open…");
+        board.Menu.Choose("Open…");
 
         using (Assert.Multiple())
         {
@@ -177,9 +177,9 @@ public class PgnFileTests
         using var board = BoardWindow.Open(files: files);
         board.Play("e2e4");
 
-        board.Choose("Save");
+        board.Menu.Choose("Save");
         var notice = board.Notice;
-        board.Choose("Save");
+        board.Menu.Choose("Save");
 
         using (Assert.Multiple())
         {
@@ -197,10 +197,10 @@ public class PgnFileTests
         var files = new FilePicks().SavingTo(path);
         using var board = BoardWindow.Open(files: files);
         board.Play("e2e4");
-        board.Choose("Save");
+        board.Menu.Choose("Save");
 
         board.Play("e7e5");
-        board.Type(Key.S, board.MenuShortcut("Save")!.KeyModifiers);
+        board.Type(Key.S, board.Menu.Shortcut("Save")!.KeyModifiers);
 
         using (Assert.Multiple())
         {
@@ -219,7 +219,7 @@ public class PgnFileTests
         var files = new FilePicks().SavingTo(Path.Combine(folder.Path, "game.pgn"));
         using var board = BoardWindow.Open(files: files);
         board.Play("e2e4");
-        board.Choose("Save");
+        board.Menu.Choose("Save");
 
         if (change == "new game")
         {
@@ -231,7 +231,7 @@ public class PgnFileTests
             board.Paste();
         }
 
-        board.Choose("Save");
+        board.Menu.Choose("Save");
 
         using (Assert.Multiple())
         {
@@ -248,9 +248,9 @@ public class PgnFileTests
         var files = new FilePicks().SavingTo(first).SavingTo(second);
         using var board = BoardWindow.Open(files: files);
         board.Play("e2e4");
-        board.Choose("Save");
+        board.Menu.Choose("Save");
 
-        board.Choose("Save As…");
+        board.Menu.Choose("Save As…");
 
         using (Assert.Multiple())
         {

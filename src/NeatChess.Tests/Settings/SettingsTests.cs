@@ -51,7 +51,7 @@ public class SettingsTests
     {
         using var board = BoardWindow.Open();
 
-        board.Choose("Engines…");
+        board.Menu.Choose("Engines…");
         using var settings = SettingsDialog.Of(board);
 
         using (Assert.Multiple())
@@ -102,7 +102,7 @@ public class SettingsTests
             await Assert.That(files.AppendSuggestions).IsEquivalentTo(["Finished games.pgn"]);
             await Assert.That(AppSettings.Load(folder.SettingsFile).AppendFinishedGamesTo).IsEqualTo(archive);
             await Assert.That(settings.IsOpen).IsFalse();
-            await Assert.That(board.IsMenuChecked(Append)).IsTrue();
+            await Assert.That(board.Menu.IsChecked(Append)).IsTrue();
         }
     }
 
@@ -112,7 +112,7 @@ public class SettingsTests
         using var folder = new TestFolder();
         var archive = Path.Combine(folder.Path, "finished.pgn");
         using var board = BoardWindow.Open(files: new FilePicks().AppendingTo(archive), settings: AppSettings.Load(folder.SettingsFile));
-        board.Choose(Append);
+        board.Menu.Choose(Append);
         var settings = SettingsDialog.Open(board);
         var shown = settings.FinishedGames;
 
@@ -126,7 +126,7 @@ public class SettingsTests
             await Assert.That(shown).IsEqualTo(archive);
             await Assert.That(cleared).IsEqualTo(("", false));
             await Assert.That(AppSettings.Load(folder.SettingsFile).AppendFinishedGamesTo).IsNull();
-            await Assert.That(board.IsMenuChecked(Append)).IsFalse();
+            await Assert.That(board.Menu.IsChecked(Append)).IsFalse();
             await Assert.That(File.Exists(archive)).IsFalse();
         }
     }

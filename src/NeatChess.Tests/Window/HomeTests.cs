@@ -16,8 +16,8 @@ public class HomeTests
             await Assert.That(board.ShowsHome).IsTrue();
             await Assert.That(board.TabStripVisible).IsTrue();
             await Assert.That(board.TabHeaders).IsEmpty();
-            await Assert.That(board.ShowsButton("New game")).IsTrue();
-            await Assert.That(board.ShowsButton("New tournament")).IsTrue();
+            await Assert.That(board.Menu.ShowsButton("New game")).IsTrue();
+            await Assert.That(board.Menu.ShowsButton("New tournament")).IsTrue();
         }
     }
 
@@ -28,8 +28,8 @@ public class HomeTests
         string[] needAGame = ["Save", "Save As…", "Take Back", "Game Tags…", "Flip Board", "Resign", "Adjudicate Draw", "Copy Game (PGN)", "Engine Log…", "All Games", "Close Tab"];
         string[] needNone = ["Open…", "New Game…", "Paste Position or Game", "Settings…", "Engines…", "New Tournament…"];
 
-        var enabled = needAGame.Where(board.CanChoose).ToArray();
-        var running = needNone.Where(board.CanChoose).ToArray();
+        var enabled = needAGame.Where(board.Menu.CanChoose).ToArray();
+        var running = needNone.Where(board.Menu.CanChoose).ToArray();
 
         using (Assert.Multiple())
         {
@@ -44,7 +44,7 @@ public class HomeTests
         var answers = new Answers();
         using var board = BoardWindow.OpenHome(answers: answers);
 
-        board.ClickButton("New game");
+        board.Menu.ClickButton("New game");
         NewGameDialog.Of(board).Start();
         var opened = (board.ShowsHome, board.TabHeaders, board.ActiveTab, board.Sidebar.ToMove);
         board.CloseTab();
@@ -65,7 +65,7 @@ public class HomeTests
     {
         using var board = BoardWindow.OpenHome();
 
-        board.ClickButton("New tournament");
+        board.Menu.ClickButton("New tournament");
         var dialog = NewTournamentDialog.Of(board);
         var opened = dialog.IsOpen;
         dialog.Cancel();
@@ -138,7 +138,7 @@ public class HomeTests
         var gone = Path.Combine(folder.Path, "gone.pgn");
         using var board = BoardWindow.OpenHome(files: new FilePicks().Opening(gone));
 
-        board.Choose("Open…");
+        board.Menu.Choose("Open…");
 
         using (Assert.Multiple())
         {

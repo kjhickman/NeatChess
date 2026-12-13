@@ -119,7 +119,7 @@ public class ReviewTests
         board.Moves.Click(1);
         var reviewing = board.Sidebar.ReviewBarVisible;
 
-        board.ClickButton("Back to game");
+        board.Menu.ClickButton("Back to game");
 
         using (Assert.Multiple())
         {
@@ -138,10 +138,10 @@ public class ReviewTests
 
         using (Assert.Multiple())
         {
-            await Assert.That(board.IsButtonEnabled("First Move")).IsTrue();
-            await Assert.That(board.IsButtonEnabled("Previous Move")).IsTrue();
-            await Assert.That(board.IsButtonEnabled("Next Move")).IsFalse();
-            await Assert.That(board.IsButtonEnabled("Last Move")).IsFalse();
+            await Assert.That(board.Menu.IsButtonEnabled("First Move")).IsTrue();
+            await Assert.That(board.Menu.IsButtonEnabled("Previous Move")).IsTrue();
+            await Assert.That(board.Menu.IsButtonEnabled("Next Move")).IsFalse();
+            await Assert.That(board.Menu.IsButtonEnabled("Last Move")).IsFalse();
         }
     }
 
@@ -151,13 +151,13 @@ public class ReviewTests
         using var board = BoardWindow.Open();
         board.Play("e2e4", "e7e5", "g1f3");
 
-        board.ClickButton("First Move");
+        board.Menu.ClickButton("First Move");
         var first = board.Moves.Highlighted;
-        board.ClickButton("Next Move");
+        board.Menu.ClickButton("Next Move");
         var next = board.Moves.Highlighted;
-        board.ClickButton("Last Move");
+        board.Menu.ClickButton("Last Move");
         var last = board.Moves.Highlighted;
-        board.ClickButton("Previous Move");
+        board.Menu.ClickButton("Previous Move");
 
         using (Assert.Multiple())
         {
@@ -276,7 +276,7 @@ public class ReviewTests
         board.Play("e2e4", "e7e5", "g1f3");
         board.Moves.Click(1);
 
-        board.Choose("Take Back");
+        board.Menu.Choose("Take Back");
 
         using (Assert.Multiple())
         {
@@ -295,7 +295,7 @@ public class ReviewTests
         board.Play("e2e4", "e7e5");
         board.Moves.Click(1);
 
-        board.Choose("Flip Board");
+        board.Menu.Choose("Flip Board");
         var frame = board.Capture();
 
         using (Assert.Multiple())
@@ -314,7 +314,7 @@ public class ReviewTests
         board.Play(LongGame);
         board.Moves.ScrollToTop();
 
-        board.Choose("Flip Board");
+        board.Menu.Choose("Flip Board");
 
         using (Assert.Multiple())
         {

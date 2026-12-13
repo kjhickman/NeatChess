@@ -83,7 +83,7 @@ public class TournamentGridTests
 
         board.OpenTile("Game 2");
         var opened = (board.OpenedGame, board.Sidebar.ToMove, board.Sidebar.PlayerName("White"), board.Sidebar.PlayerName("Black"), board.Tiles.Length);
-        var (rows, back, focused) = (board.Moves.Rows, board.IsButtonEnabled("Back to all games"), tab.Focus?.Game);
+        var (rows, back, focused) = (board.Moves.Rows, board.Menu.IsButtonEnabled("Back to all games"), tab.Focus?.Game);
         board.Flip();
         var flipped = tab.Focus?.Bottom;
         board.Type(Key.Left);
@@ -91,7 +91,7 @@ public class TournamentGridTests
         board.Type(Key.Home);
         var first = tab.Focus?.Viewed;
         string[] gameCommands = ["Save", "Take Back", "Game Tags…", "Resign", "Adjudicate Draw", "Adjudicate Win for White", "Adjudicate Win for Black"];
-        var enabled = gameCommands.Where(board.CanChoose).ToArray();
+        var enabled = gameCommands.Where(board.Menu.CanChoose).ToArray();
         board.Undo();
         board.Paste();
 
@@ -119,14 +119,14 @@ public class TournamentGridTests
         using var journals = new FakeEngine.JournalFolder();
         using var board = BoardWindow.Open(Engines(folder, Thinkers(journals)));
         var tab = await TwoGamesHeld(board, folder, journals);
-        var allGamesInTheGrid = (board.CanChoose("All Games"), board.ShowsButton("Back to all games"));
+        var allGamesInTheGrid = (board.Menu.CanChoose("All Games"), board.Menu.ShowsButton("Back to all games"));
 
         board.OpenTile("Game 1");
         var openedByTheTile = tab.Focus is not null;
         board.Escape();
         var afterEscape = (tab.Focus, board.Tiles, board.TournamentStatus);
         board.OpenTile("Game 2");
-        board.ClickButton("Back to all games");
+        board.Menu.ClickButton("Back to all games");
 
         using (Assert.Multiple())
         {
@@ -137,7 +137,7 @@ public class TournamentGridTests
             await Assert.That(afterEscape.TournamentStatus).IsEqualTo("Round robin · 0 of 2 games · 2 running");
             await Assert.That(tab.Focus).IsNull();
             await Assert.That(board.Tiles).IsEquivalentTo(["Game 1", "Game 2"], CollectionOrdering.Matching);
-            await Assert.That(board.CanChoose("All Games")).IsFalse();
+            await Assert.That(board.Menu.CanChoose("All Games")).IsFalse();
         }
     }
 
@@ -155,8 +155,8 @@ public class TournamentGridTests
         board.Advance(TimeSpan.FromMinutes(1) + TimeSpan.FromSeconds(1));
         await BoardWindow.Until(tab, () => tab.Run.Games.Length == 2);
         var (game, card, focused) = (board.OpenedGame, board.ResultCard, tab.Focus?.Game);
-        var (allGames, newGame) = (board.IsButtonEnabled("All games"), board.ShowsButton("New game"));
-        board.ClickButton("All games");
+        var (allGames, newGame) = (board.Menu.IsButtonEnabled("All games"), board.Menu.ShowsButton("New game"));
+        board.Menu.ClickButton("All games");
 
         using (Assert.Multiple())
         {
@@ -203,7 +203,7 @@ public class TournamentGridTests
         var tabs = log.Tabs;
         log.ChooseTab("Black · A");
         var sent = log.Sent;
-        board.ClickButton("Back to all games");
+        board.Menu.ClickButton("Back to all games");
         BoardWindow.RunFrame();
         var inTheGrid = log.EmptyText;
         board.OpenTile("Game 1");

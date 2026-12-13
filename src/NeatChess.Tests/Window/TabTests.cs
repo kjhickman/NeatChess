@@ -25,8 +25,8 @@ public class TabTests
         {
             await Assert.That(board.TabStripVisible).IsTrue();
             await Assert.That(board.TabHeaders).IsEquivalentTo([Game], CollectionOrdering.Matching);
-            await Assert.That(board.MenuBar).IsEquivalentTo(Menus, CollectionOrdering.Matching);
-            await Assert.That(board.Menu).IsEquivalentTo(Menus, CollectionOrdering.Matching);
+            await Assert.That(board.Menu.NativeLines).IsEquivalentTo(Menus, CollectionOrdering.Matching);
+            await Assert.That(board.Menu.Lines).IsEquivalentTo(Menus, CollectionOrdering.Matching);
         }
     }
 
@@ -100,9 +100,9 @@ public class TabTests
             await Assert.That(board.TabStripVisible).IsTrue();
             await Assert.That(board.TabHeaders).IsEquivalentTo([Game, "Round robin"], CollectionOrdering.Matching);
             await Assert.That(board.ActiveTab).IsEqualTo("Round robin");
-            await Assert.That(board.CanChoose("New Game…")).IsTrue();
-            await Assert.That(board.CanChoose("Take Back")).IsFalse();
-            await Assert.That(board.CanChoose("Engines…")).IsTrue();
+            await Assert.That(board.Menu.CanChoose("New Game…")).IsTrue();
+            await Assert.That(board.Menu.CanChoose("Take Back")).IsFalse();
+            await Assert.That(board.Menu.CanChoose("Engines…")).IsTrue();
         }
     }
 
@@ -119,7 +119,7 @@ public class TabTests
         {
             await Assert.That(board.ActiveTab).IsEqualTo(Game);
             await Assert.That(board.Sidebar.ToMove).IsEqualTo("Black");
-            await Assert.That(board.CanChoose("Take Back")).IsTrue();
+            await Assert.That(board.Menu.CanChoose("Take Back")).IsTrue();
             await Assert.That(board.Moves.Rows).IsEquivalentTo(["1. e4"], CollectionOrdering.Matching);
         }
     }

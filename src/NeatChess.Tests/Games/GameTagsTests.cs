@@ -30,7 +30,7 @@ public class GameTagsTests
 
         var dialog = GameTagsDialog.Open(board).Type("Event", "Club night").Type("White", "Ann");
         dialog.Ok();
-        board.Choose("Save");
+        board.Menu.Choose("Save");
         var saved = Pgn.Parse(File.ReadAllText(path));
 
         using (Assert.Multiple())

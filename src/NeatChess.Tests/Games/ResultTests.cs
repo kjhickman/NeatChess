@@ -22,7 +22,7 @@ public class ResultTests
         using var board = BoardWindow.Open();
         board.Play(FoolsMate);
 
-        board.ClickButton("Review");
+        board.Menu.ClickButton("Review");
         var dismissed = board.ResultHeadline;
         board.Type(Key.Home);
         board.Type(Key.End);
@@ -40,7 +40,7 @@ public class ResultTests
     {
         using var board = BoardWindow.Open();
         board.Play(FoolsMate);
-        board.ClickButton("Review");
+        board.Menu.ClickButton("Review");
 
         board.Undo();
         board.Play("d8h4");
@@ -71,7 +71,7 @@ public class ResultTests
         using var board = BoardWindow.Open();
         board.Play(FoolsMate);
 
-        board.ClickButton("New game");
+        board.Menu.ClickButton("New game");
         NewGameDialog.Of(board).Start();
 
         using (Assert.Multiple())
@@ -88,7 +88,7 @@ public class ResultTests
         using var board = BoardWindow.Open();
         board.Play("e2e4", "e7e5");
 
-        board.Choose("Resign");
+        board.Menu.Choose("Resign");
 
         await Assert.That(board.ResultHeadline).IsEqualTo("Resigned");
     }
@@ -102,7 +102,7 @@ public class ResultTests
         using var board = BoardWindow.Open();
         board.Play("e2e4");
 
-        board.Choose(command);
+        board.Menu.Choose(command);
 
         using (Assert.Multiple())
         {
@@ -118,7 +118,7 @@ public class ResultTests
 
         string[] commands = ["Adjudicate Draw", "Adjudicate Win for White", "Adjudicate Win for Black"];
 
-        await Assert.That(commands.Any(board.CanChoose)).IsFalse();
+        await Assert.That(commands.Any(board.Menu.CanChoose)).IsFalse();
     }
 
     [Test]
@@ -126,7 +126,7 @@ public class ResultTests
     {
         using var board = BoardWindow.Open();
         board.Play("e2e4", "e7e5");
-        board.Choose("Adjudicate Win for White");
+        board.Menu.Choose("Adjudicate Win for White");
 
         board.Undo();
 
@@ -148,7 +148,7 @@ public class ResultTests
         board.NewGame().Choose("White", "White Fake").Choose("Black", "Black Fake").Start();
         await journal.Heard("go");
 
-        board.Choose("Adjudicate Win for Black");
+        board.Menu.Choose("Adjudicate Win for Black");
         await board.EnginesSettled();
 
         using (Assert.Multiple())

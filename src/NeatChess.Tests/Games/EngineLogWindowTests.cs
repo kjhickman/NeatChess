@@ -251,7 +251,7 @@ public class EngineLogWindowTests
         using var board = BoardWindow.Open();
         EngineLogView.Open(board);
 
-        board.Choose("Engine Log…");
+        board.Menu.Choose("Engine Log…");
 
         await Assert.That(board.OwnedWindow<EngineLogWindow>()).IsNotNull();
     }

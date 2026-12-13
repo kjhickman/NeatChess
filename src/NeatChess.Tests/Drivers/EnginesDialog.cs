@@ -18,7 +18,7 @@ sealed class EnginesDialog : IDisposable
 
     public static EnginesDialog Open(BoardWindow board)
     {
-        board.Choose("Engines…");
+        board.Menu.Choose("Engines…");
         return new EnginesDialog(board.OwnedWindow<SettingsWindow>());
     }
 

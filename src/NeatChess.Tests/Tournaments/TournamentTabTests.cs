@@ -128,9 +128,9 @@ public class TournamentTabTests
         var tab = board.Tournaments.Single();
         await BoardWindow.Until(tab, () => tab.Run.Games.Length == 2);
         await journals.Started(processes: 4);
-        var stopBefore = board.IsButtonEnabled("Stop Tournament");
+        var stopBefore = board.Menu.IsButtonEnabled("Stop Tournament");
 
-        board.ClickButton("Stop Tournament");
+        board.Menu.ClickButton("Stop Tournament");
         await BoardWindow.Ended(tab);
 
         using (Assert.Multiple())
@@ -143,7 +143,7 @@ public class TournamentTabTests
                 .IsEquivalentTo([("Quick", "0.5", "1 game"), ("Brisk", "0.5", "1 game"), ("Slow", "0", "No games yet")], CollectionOrdering.Matching);
             await Assert.That(board.ResultRows).IsEquivalentTo([$"1 1 Quick Brisk {Drawn}", "2 1 Slow Quick Unfinished"], CollectionOrdering.Matching);
             await Assert.That(board.TournamentStatus).IsEqualTo("Stopped after 1 of 3 games");
-            await Assert.That(board.IsButtonEnabled("Stop Tournament")).IsFalse();
+            await Assert.That(board.Menu.IsButtonEnabled("Stop Tournament")).IsFalse();
         }
     }
 
@@ -233,7 +233,7 @@ public class TournamentTabTests
         await board.SetClipboard(AfterE4);
         string[] gameCommands = ["Save", "Take Back", "Game Tags…", "Resign", "Adjudicate Draw", "Adjudicate Win for White", "Adjudicate Win for Black"];
 
-        var enabled = gameCommands.Where(board.CanChoose).ToArray();
+        var enabled = gameCommands.Where(board.Menu.CanChoose).ToArray();
         board.Undo();
         board.TogglePalette();
         var listed = board.PaletteRows;

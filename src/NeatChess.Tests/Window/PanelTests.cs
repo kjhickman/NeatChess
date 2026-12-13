@@ -22,9 +22,9 @@ public class PanelTests
 
         using (Assert.Multiple())
         {
-            await Assert.That(board.CanChoose("Take Back")).IsFalse();
-            await Assert.That(board.CanChoose("New Game…")).IsTrue();
-            await Assert.That(board.CanChoose("Flip Board")).IsTrue();
+            await Assert.That(board.Menu.CanChoose("Take Back")).IsFalse();
+            await Assert.That(board.Menu.CanChoose("New Game…")).IsTrue();
+            await Assert.That(board.Menu.CanChoose("Flip Board")).IsTrue();
         }
     }
 
@@ -35,7 +35,7 @@ public class PanelTests
 
         board.Play("e2e4");
 
-        await Assert.That(board.CanChoose("Take Back")).IsTrue();
+        await Assert.That(board.Menu.CanChoose("Take Back")).IsTrue();
     }
 
     [Test]
@@ -45,7 +45,7 @@ public class PanelTests
         var start = board.Capture();
         board.Play("e2e4", "e7e5");
 
-        board.Choose("Take Back");
+        board.Menu.Choose("Take Back");
         var frame = board.Capture();
 
         using (Assert.Multiple())
@@ -64,7 +64,7 @@ public class PanelTests
         var start = board.Capture();
         board.Play("e2e4");
 
-        board.Choose("New Game…");
+        board.Menu.Choose("New Game…");
         NewGameDialog.Of(board).Start();
         var frame = board.Capture();
 
@@ -72,7 +72,7 @@ public class PanelTests
         {
             await Assert.That(board.Sidebar.ToMove).IsEqualTo("White");
             await Assert.That(frame.Piece("e2")).IsEquivalentTo(start.Piece("e2"), CollectionOrdering.Matching);
-            await Assert.That(board.CanChoose("Take Back")).IsFalse();
+            await Assert.That(board.Menu.CanChoose("Take Back")).IsFalse();
         }
     }
 
@@ -82,7 +82,7 @@ public class PanelTests
         using var board = BoardWindow.Open();
         var start = board.Capture();
 
-        board.Choose("Flip Board");
+        board.Menu.Choose("Flip Board");
         var flipped = board.Capture();
 
         using (Assert.Multiple())
@@ -98,7 +98,7 @@ public class PanelTests
     {
         using var board = BoardWindow.Open();
         var start = board.Capture();
-        board.FocusTitleBar("Settings…");
+        board.Menu.FocusTitleBar("Settings…");
 
         board.Flip();
         var flipped = board.Capture();
@@ -115,7 +115,7 @@ public class PanelTests
     {
         using var board = BoardWindow.Open();
         board.Play("e2e4", "e7e5");
-        board.FocusTitleBar("Settings…");
+        board.Menu.FocusTitleBar("Settings…");
 
         board.Undo();
 
@@ -129,7 +129,7 @@ public class PanelTests
     {
         using var board = BoardWindow.Open();
         board.Play("e2e4", "e7e5");
-        board.Choose("Take Back");
+        board.Menu.Choose("Take Back");
         board.Play("e7e5");
 
         board.Type(key);

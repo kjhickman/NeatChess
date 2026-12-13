@@ -24,7 +24,7 @@ public class CommandPaletteTests
     {
         using var board = BoardWindow.Open();
 
-        board.Choose("Command Palette…");
+        board.Menu.Choose("Command Palette…");
 
         using (Assert.Multiple())
         {

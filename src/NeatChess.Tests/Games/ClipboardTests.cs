@@ -19,7 +19,7 @@ public class ClipboardTests
     {
         using var board = await OpenWithClipboard("stale");
 
-        board.Choose("Copy Position (FEN)");
+        board.Menu.Choose("Copy Position (FEN)");
 
         await Assert.That(await board.ReadClipboard()).IsEqualTo("rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1");
     }
@@ -31,7 +31,7 @@ public class ClipboardTests
         board.Play("g1f3", "g8f6", "b1c3");
         board.Moves.Click(1);
 
-        board.Choose("Copy Position (FEN)");
+        board.Menu.Choose("Copy Position (FEN)");
 
         using (Assert.Multiple())
         {
@@ -47,7 +47,7 @@ public class ClipboardTests
         board.Play("e2e4", "e7e5", "g1f3");
         board.Moves.Click(1);
 
-        board.Choose("Copy Game (PGN)");
+        board.Menu.Choose("Copy Game (PGN)");
 
         await Assert.That((await board.ReadClipboard())?.TrimEnd()).EndsWith("1. e4 e5 2. Nf3 *");
     }
@@ -59,11 +59,11 @@ public class ClipboardTests
     {
         using var board = await OpenWithClipboard("stale");
         board.Play("e2e4", "e7e5");
-        board.Choose(item);
+        board.Menu.Choose(item);
         var chosen = await board.ReadClipboard();
         await board.SetClipboard("stale");
 
-        var shortcut = board.MenuShortcut(item)!;
+        var shortcut = board.Menu.Shortcut(item)!;
         board.Type(shortcut.Key, shortcut.KeyModifiers);
 
         using (Assert.Multiple())
@@ -78,9 +78,9 @@ public class ClipboardTests
     {
         using var board = await OpenWithClipboard("stale");
         board.Play("e2e4", "e7e5");
-        board.Choose("Resign");
+        board.Menu.Choose("Resign");
 
-        board.Choose("Copy Game (PGN)");
+        board.Menu.Choose("Copy Game (PGN)");
         var pgn = await board.ReadClipboard();
 
         using (Assert.Multiple())
@@ -95,9 +95,9 @@ public class ClipboardTests
     {
         using var board = await OpenWithClipboard("stale");
         board.Play(EndingTests.KnightsDance);
-        board.Choose("Claim Draw");
+        board.Menu.Choose("Claim Draw");
 
-        board.Choose("Copy Game (PGN)");
+        board.Menu.Choose("Copy Game (PGN)");
 
         await Assert.That((await board.ReadClipboard())?.TrimEnd()).EndsWith("4. Ng1 Ng8 1/2-1/2");
     }
@@ -108,7 +108,7 @@ public class ClipboardTests
         using var board = await OpenWithClipboard("stale");
         board.Play("f2f3", "e7e5", "g2g4", "d8h4");
 
-        board.Choose("Copy Game (PGN)");
+        board.Menu.Choose("Copy Game (PGN)");
 
         await Assert.That((await board.ReadClipboard())?.TrimEnd()).EndsWith("2. g4 Qh4# 0-1");
     }
@@ -120,7 +120,7 @@ public class ClipboardTests
 
         board.Paste();
         board.Play("e8d7", "e2e4");
-        board.Choose("Copy Game (PGN)");
+        board.Menu.Choose("Copy Game (PGN)");
         var pgn = await board.ReadClipboard();
 
         using (Assert.Multiple())
@@ -159,13 +159,13 @@ public class ClipboardTests
 
         board.Paste();
         var card = board.ResultCard;
-        board.ClickButton("Review");
+        board.Menu.ClickButton("Review");
         board.Play("g1f3");
 
         using (Assert.Multiple())
         {
             await Assert.That(card).IsEqualTo((score, headline, detail));
-            await Assert.That(board.CanChoose("Resign")).IsFalse();
+            await Assert.That(board.Menu.CanChoose("Resign")).IsFalse();
             await Assert.That(board.Moves.Rows).IsEquivalentTo(["1. e4 e5"], CollectionOrdering.Matching);
         }
     }
@@ -177,7 +177,7 @@ public class ClipboardTests
         board.Paste();
         var pasted = board.ResultCard;
 
-        board.Choose("Take Back");
+        board.Menu.Choose("Take Back");
 
         using (Assert.Multiple())
         {
@@ -195,7 +195,7 @@ public class ClipboardTests
         board.Paste();
         var pasted = board.ResultCard;
 
-        board.Choose("Take Back");
+        board.Menu.Choose("Take Back");
 
         using (Assert.Multiple())
         {
@@ -290,7 +290,7 @@ public class ClipboardTests
     public async Task Paste_WithButtonFocused_Pastes()
     {
         using var board = await OpenWithClipboard("1. d4 *");
-        board.FocusTitleBar("Settings…");
+        board.Menu.FocusTitleBar("Settings…");
 
         board.Paste();
 
@@ -302,9 +302,9 @@ public class ClipboardTests
     {
         using var board = await OpenWithClipboard("4k3/8/8/8/8/8/8/R3K3 w - - 100 80");
         board.Paste();
-        var claimable = board.CanChoose("Claim Draw");
+        var claimable = board.Menu.CanChoose("Claim Draw");
 
-        board.Choose("Claim Draw");
+        board.Menu.Choose("Claim Draw");
 
         using (Assert.Multiple())
         {
@@ -318,11 +318,11 @@ public class ClipboardTests
     {
         using var board = await OpenWithClipboard(BlackToMove);
         board.Paste();
-        var takeback = board.CanChoose("Take Back");
+        var takeback = board.Menu.CanChoose("Take Back");
 
-        board.Choose("New Game…");
+        board.Menu.Choose("New Game…");
         NewGameDialog.Of(board).Start();
-        board.Choose("Copy Position (FEN)");
+        board.Menu.Choose("Copy Position (FEN)");
 
         using (Assert.Multiple())
         {

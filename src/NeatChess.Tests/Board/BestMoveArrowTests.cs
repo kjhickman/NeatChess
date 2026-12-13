@@ -178,10 +178,10 @@ public class BestMoveArrowTests
         board.Play("e2e4");
         await board.Thought("Black", depth: 1);
         var best = FirstLegalMove(board);
-        var (checkedAtFirst, shown) = (board.IsMenuChecked("Best-Move Arrows"), BrightnessInsideTheArrowHead(board, best));
+        var (checkedAtFirst, shown) = (board.Menu.IsChecked("Best-Move Arrows"), BrightnessInsideTheArrowHead(board, best));
 
-        board.Choose("Best-Move Arrows");
-        var off = (board.IsMenuChecked("Best-Move Arrows"), board.Viewer.BestMove(PlayerColor.Black));
+        board.Menu.Choose("Best-Move Arrows");
+        var off = (board.Menu.IsChecked("Best-Move Arrows"), board.Viewer.BestMove(PlayerColor.Black));
         var bare = BrightnessInsideTheArrowHead(board, best);
         board.Type(Key.A);
 
@@ -190,7 +190,7 @@ public class BestMoveArrowTests
             await Assert.That(checkedAtFirst).IsTrue();
             await Assert.That(off).IsEqualTo((false, null));
             await Assert.That(shown).IsLessThan(bare - ArrowChangesBrightnessBy);
-            await Assert.That(board.IsMenuChecked("Best-Move Arrows")).IsTrue();
+            await Assert.That(board.Menu.IsChecked("Best-Move Arrows")).IsTrue();
             await Assert.That(BrightnessInsideTheArrowHead(board, best)).IsEqualTo(shown);
         }
     }
@@ -227,7 +227,7 @@ public class BestMoveArrowTests
         await board.Thought("Black", depth: 1);
         var thinking = board.Viewer.BestMove(PlayerColor.Black);
 
-        board.Choose("Resign");
+        board.Menu.Choose("Resign");
         await board.EnginesSettled();
 
         using (Assert.Multiple())

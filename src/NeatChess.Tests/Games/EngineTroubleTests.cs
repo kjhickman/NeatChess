@@ -29,7 +29,7 @@ public class EngineTroubleTests
 
         board.Play("e2e4");
         await board.EnginesSettled();
-        var (trouble, rows, canTakeBack) = (board.Sidebar.Trouble, board.Moves.Rows, board.CanChoose("Take Back"));
+        var (trouble, rows, canTakeBack) = (board.Sidebar.Trouble, board.Moves.Rows, board.Menu.CanChoose("Take Back"));
         board.Undo();
 
         using (Assert.Multiple())

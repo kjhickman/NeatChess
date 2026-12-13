@@ -43,10 +43,10 @@ public class GameTabTests
         using var folder = new TestFolder();
         using var board = BoardWindow.Open(TestEngines.List(folder, ("Fake", FakeEngine.Launch())));
         board.NewGame().Choose("Black", "Fake").Start();
-        board.Choose("Resign");
+        board.Menu.Choose("Resign");
         var finished = board.GameTab;
 
-        board.ClickButton("New game");
+        board.Menu.ClickButton("New game");
         var dialog = NewGameDialog.Of(board);
         var rematch = (dialog.Chosen("White"), dialog.Chosen("Black"));
         dialog.Start();
@@ -71,7 +71,7 @@ public class GameTabTests
         board.Play("e2e4");
         var first = board.GameTab;
 
-        board.Choose("Open…");
+        board.Menu.Choose("Open…");
 
         using (Assert.Multiple())
         {

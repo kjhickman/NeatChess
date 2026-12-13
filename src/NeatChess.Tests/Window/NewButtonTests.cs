@@ -17,10 +17,10 @@ public class NewButtonTests
 
         using (Assert.Multiple())
         {
-            await Assert.That(board.NewMenu).IsEquivalentTo(Creators, CollectionOrdering.Matching);
+            await Assert.That(board.Menu.NewItems).IsEquivalentTo(Creators, CollectionOrdering.Matching);
             foreach (var item in Creators)
             {
-                await Assert.That(board.NewMenuShortcut(item)).IsNotNull().And.IsEqualTo(board.MenuShortcut(item));
+                await Assert.That(board.Menu.NewShortcut(item)).IsNotNull().And.IsEqualTo(board.Menu.Shortcut(item));
             }
         }
     }
@@ -30,7 +30,7 @@ public class NewButtonTests
     {
         using var board = BoardWindow.OpenHome();
 
-        board.ChooseNew("New Game…");
+        board.Menu.ChooseNew("New Game…");
         var dialog = NewGameDialog.Of(board);
         var opened = dialog.IsOpen;
         dialog.Start();
@@ -48,7 +48,7 @@ public class NewButtonTests
     {
         using var board = BoardWindow.Open();
 
-        board.ChooseNew("New Tournament…");
+        board.Menu.ChooseNew("New Tournament…");
         var dialog = NewTournamentDialog.Of(board);
         var opened = dialog.IsOpen;
         dialog.Cancel();
@@ -61,8 +61,8 @@ public class NewButtonTests
     {
         using var board = BoardWindow.Open();
 
-        board.ClickTitleBar("New");
-        var open = board.NewMenuOpen;
+        board.Menu.ClickTitleBar("New");
+        var open = board.Menu.NewOpen;
         board.Flip();
         board.Escape();
 
@@ -70,7 +70,7 @@ public class NewButtonTests
         {
             await Assert.That(open).IsTrue();
             await Assert.That(board.Flipped).IsFalse();
-            await Assert.That(board.NewMenuOpen).IsFalse();
+            await Assert.That(board.Menu.NewOpen).IsFalse();
         }
     }
 
@@ -79,7 +79,7 @@ public class NewButtonTests
     {
         using var board = BoardWindow.OpenHome();
 
-        var gap = board.TitleBarBounds("New").Left - board.TitleBarBounds("Settings…").Right;
+        var gap = board.Menu.TitleBarBounds("New").Left - board.Menu.TitleBarBounds("Settings…").Right;
 
         await Assert.That(gap).IsGreaterThanOrEqualTo(0).And.IsLessThan(ButtonsApart);
     }
@@ -88,10 +88,10 @@ public class NewButtonTests
     public async Task NewButton_FollowsTheLastTab()
     {
         using var board = BoardWindow.Open();
-        var afterTheGame = board.TitleBarBounds("New").Left - board.TabBounds(Game).Right;
+        var afterTheGame = board.Menu.TitleBarBounds("New").Left - board.TabBounds(Game).Right;
 
         board.OpenTab(new TestTab("Round robin"));
-        var afterTheTournament = board.TitleBarBounds("New").Left - board.TabBounds("Round robin").Right;
+        var afterTheTournament = board.Menu.TitleBarBounds("New").Left - board.TabBounds("Round robin").Right;
 
         using (Assert.Multiple())
         {
@@ -109,13 +109,13 @@ public class NewButtonTests
             board.OpenTab(new TestTab($"Round robin tournament {round}"));
         }
 
-        var (button, strip) = (board.TitleBarBounds("New"), board.TabStripBounds);
+        var (button, strip) = (board.Menu.TitleBarBounds("New"), board.TabStripBounds);
 
         using (Assert.Multiple())
         {
             await Assert.That(strip.Width).IsLessThan(board.TabHeaders.Length * NeatTheme.MinTabWidth);
             await Assert.That(button.Left - strip.Right).IsGreaterThanOrEqualTo(0).And.IsLessThan(ButtonsApart);
-            await Assert.That(button.Right).IsLessThanOrEqualTo(board.WindowWidth - DragRoom);
+            await Assert.That(button.Right).IsLessThanOrEqualTo(board.Menu.WindowWidth - DragRoom);
         }
     }
 }

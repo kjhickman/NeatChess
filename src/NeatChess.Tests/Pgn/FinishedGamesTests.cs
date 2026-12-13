@@ -19,13 +19,13 @@ public class FinishedGamesTests
         var archive = Path.Combine(folder.Path, "finished.pgn");
         using var board = BoardWindow.Open(files: new FilePicks().AppendingTo(archive), settings: AppSettings.Load(folder.SettingsFile));
 
-        board.Choose(Append);
-        var on = board.IsMenuChecked(Append);
+        board.Menu.Choose(Append);
+        var on = board.Menu.IsChecked(Append);
         board.Play("e2e4", "e7e5");
-        board.Choose("Resign");
+        board.Menu.Choose("Resign");
         board.NewGame().Start();
         board.Play("d2d4");
-        board.Choose("Adjudicate Draw");
+        board.Menu.Choose("Adjudicate Draw");
         var games = ReadBack(archive);
 
         using (Assert.Multiple())
@@ -46,7 +46,7 @@ public class FinishedGamesTests
         using var folder = new TestFolder();
         var archive = Path.Combine(folder.Path, "finished.pgn");
         using var board = BoardWindow.Open(files: new FilePicks().AppendingTo(archive));
-        board.Choose(Append);
+        board.Menu.Choose(Append);
 
         board.Play("f2f3", "e7e5", "g2g4", "d8h4");
 
@@ -59,7 +59,7 @@ public class FinishedGamesTests
         using var folder = new TestFolder();
         var archive = Path.Combine(folder.Path, "finished.pgn");
         using var board = BoardWindow.Open(files: new FilePicks().AppendingTo(archive));
-        board.Choose(Append);
+        board.Menu.Choose(Append);
         await board.SetClipboard("1. e4 e5 1-0");
 
         board.Paste();
@@ -73,12 +73,12 @@ public class FinishedGamesTests
         using var folder = new TestFolder();
         var archive = Path.Combine(folder.Path, "finished.pgn");
         using var board = BoardWindow.Open(files: new FilePicks().AppendingTo(archive), settings: AppSettings.Load(folder.SettingsFile));
-        board.Choose(Append);
+        board.Menu.Choose(Append);
 
-        board.Choose(Append);
-        var on = board.IsMenuChecked(Append);
+        board.Menu.Choose(Append);
+        var on = board.Menu.IsChecked(Append);
         board.Play("e2e4");
-        board.Choose("Resign");
+        board.Menu.Choose("Resign");
 
         using (Assert.Multiple())
         {
@@ -93,10 +93,10 @@ public class FinishedGamesTests
     {
         using var folder = new TestFolder();
         using var board = BoardWindow.Open(files: new FilePicks().AppendingTo(folder.Path));
-        board.Choose(Append);
+        board.Menu.Choose(Append);
 
         board.Play("e2e4");
-        board.Choose("Resign");
+        board.Menu.Choose("Resign");
 
         await Assert.That(board.Notice).IsEqualTo($"NeatChess couldn't add this game to {Path.GetFileName(folder.Path)}.");
     }
@@ -106,8 +106,8 @@ public class FinishedGamesTests
     {
         using var board = BoardWindow.Open();
 
-        board.Choose(Append);
+        board.Menu.Choose(Append);
 
-        await Assert.That(board.IsMenuChecked(Append)).IsFalse();
+        await Assert.That(board.Menu.IsChecked(Append)).IsFalse();
     }
 }

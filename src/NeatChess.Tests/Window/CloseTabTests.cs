@@ -90,7 +90,7 @@ public class CloseTabTests
         var answers = new Answers().Declining();
         using var board = BoardWindow.Open(answers: answers);
         board.Play("e2e4");
-        board.Choose("Resign");
+        board.Menu.Choose("Resign");
 
         board.ClickClose(Game);
 

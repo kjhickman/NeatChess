@@ -51,7 +51,7 @@ sealed class EngineLogView
 
     public static EngineLogView Open(BoardWindow board)
     {
-        board.Choose("Engine Log…");
+        board.Menu.Choose("Engine Log…");
         Ui.RunFrame();
         return new EngineLogView(board.OwnedWindow<EngineLogWindow>());
     }

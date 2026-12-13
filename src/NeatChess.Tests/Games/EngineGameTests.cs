@@ -39,7 +39,7 @@ public class EngineGameTests
             await Assert.That(board.Flipped).IsFalse();
             await Assert.That(board.Moves.Rows.Length).IsEqualTo(2);
             await Assert.That(board.Moves.Rows.All(HasBothMoves)).IsTrue();
-            await Assert.That(board.CanChoose("Take Back")).IsTrue();
+            await Assert.That(board.Menu.CanChoose("Take Back")).IsTrue();
         }
     }
 
@@ -56,8 +56,8 @@ public class EngineGameTests
         {
             await Assert.That(board.ResultCard).IsEqualTo(("½-½", "Draw", "Fivefold repetition"));
             await Assert.That(board.Moves.Rows.Length).IsEqualTo(59);
-            await Assert.That(board.CanChoose("Take Back")).IsFalse();
-            await Assert.That(board.CanChoose("Resign")).IsFalse();
+            await Assert.That(board.Menu.CanChoose("Take Back")).IsFalse();
+            await Assert.That(board.Menu.CanChoose("Resign")).IsFalse();
         }
     }
 
@@ -220,7 +220,7 @@ public class EngineGameTests
         board.Play("e2e4");
         await journal.Heard("go");
 
-        board.Choose("Resign");
+        board.Menu.Choose("Resign");
         await board.EnginesSettled();
 
         using (Assert.Multiple())
@@ -240,7 +240,7 @@ public class EngineGameTests
         board.NewGame().Choose("Black", "Fake").Start();
         board.Play("e2e4");
         await journal.Heard("go");
-        board.Choose("Resign");
+        board.Menu.Choose("Resign");
 
         board.Undo();
         await board.EnginesSettled();
@@ -375,7 +375,7 @@ public class EngineGameTests
         await board.EnginesSettled();
         await journal.Heard("go ponder");
 
-        board.Choose("Resign");
+        board.Menu.Choose("Resign");
         await board.EnginesSettled();
 
         using (Assert.Multiple())

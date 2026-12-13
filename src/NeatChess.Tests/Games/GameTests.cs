@@ -23,7 +23,7 @@ public class GameTests
     {
         using var board = BoardWindow.Open();
         board.Play(FoolsMate);
-        board.ClickButton("Review");
+        board.Menu.ClickButton("Review");
 
         board.Play("a2a3");
 

@@ -22,7 +22,7 @@ sealed class GameTagsDialog
     /// <summary>Opens the dialog from the title bar's menu of <paramref name="board"/>.</summary>
     public static GameTagsDialog Open(BoardWindow board)
     {
-        board.Choose("Game Tags…");
+        board.Menu.Choose("Game Tags…");
         return new(board.OwnedWindow<GameTagsWindow>());
     }
 
