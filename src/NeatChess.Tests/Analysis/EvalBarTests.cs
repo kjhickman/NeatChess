@@ -4,7 +4,6 @@ namespace NeatChess.Tests;
 
 public class EvalBarTests
 {
-    const double BarMiddleLeftOfTheSquares = 14;
     const double IntoTheBar = 20;
 
     static readonly Rgb WhiteInk = new(0xF4, 0xF5, 0xF7);
@@ -12,8 +11,8 @@ public class EvalBarTests
 
     static (Rgb Top, Rgb Bottom) BarEnds(BoardWindow board)
     {
-        var unitsToAPixel = BoardMap.Side / board.Board.Map.Squares.Width;
-        var left = -BoardMap.Cell / 2 - BarMiddleLeftOfTheSquares * unitsToAPixel;
+        var map = board.Board.Map;
+        var left = -BoardMap.Cell / 2 - map.LeftInset.Width / 2 * (BoardMap.Side / map.Squares.Width);
         var frame = board.Capture();
         return (
             frame.At(board.Flipped ? "h1" : "a8", left, -IntoTheBar),
