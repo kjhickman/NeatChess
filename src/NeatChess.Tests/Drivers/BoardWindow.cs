@@ -74,6 +74,8 @@ sealed class BoardWindow : IDisposable
 
     public string? WindowTitle => _window.Title;
 
+    public WindowIcon? WindowIcon => _window.Icon;
+
     public Board Board => _window.GetVisualDescendants().OfType<Board>().Single();
 
     public bool Flipped => Viewer.Bottom == PlayerColor.Black;
