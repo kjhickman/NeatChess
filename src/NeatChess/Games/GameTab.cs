@@ -2,8 +2,9 @@ using Avalonia.Controls;
 
 /// <summary>
 /// A tab the user plays one game in. It owns the <see cref="ChessGame"/> it is built over, its <see cref="EngineSeats"/>, the
-/// <see cref="GameViewer"/> that shows it, and the <see cref="GameDesk"/> that changes it, and shows them in a <see cref="GamePane"/>.
-/// Its header names the players. Its engines and clocks keep running while another tab is active, and closing it ends them.
+/// <see cref="Analyst"/> that analyses it once it is over, the <see cref="GameViewer"/> that shows it, and the
+/// <see cref="GameDesk"/> that changes it, and shows them in a <see cref="GamePane"/>. Its header names the players. Its engines
+/// and clocks keep running while another tab is active, and closing it ends them.
 /// </summary>
 sealed class GameTab : Tab
 {
@@ -15,7 +16,8 @@ sealed class GameTab : Tab
     public GameTab(TabFrame frame, ChessGame game, string? savedTo = null)
     {
         _game = game;
-        Focus = new GameViewer(game, new EngineSeats(game, random: frame.Random), frame.NextFrame);
+        Analyst = new Analyst();
+        Focus = new GameViewer(game, new EngineSeats(game, random: frame.Random), frame.NextFrame, Analyst);
         Desk = new GameDesk(game, Focus, frame.Settings, savedTo);
         _pane = new GamePane(Focus, Desk, frame, Commands.NewGame, "New game");
         Desk.Changed += Publish;
@@ -33,16 +35,22 @@ sealed class GameTab : Tab
 
     public override GameDesk Desk { get; }
 
+    /// <summary>The engine that analyses the tab's game once it is over, off until an analysis starts. <see cref="Focus"/> follows it.</summary>
+    public Analyst Analyst { get; }
+
     public override Notice? Notice => Desk.Notice;
 
     public override void CancelInput() => _pane.Board.Cancel();
 
-    /// <summary>Stops following the game, then stops the clocks' timer, so no side runs out of time during shutdown, then ends both engines.</summary>
+    /// <summary>
+    /// Stops following the game, then stops the clocks' timer, so no side runs out of time during shutdown, then ends both players'
+    /// engines and the analysis engine.
+    /// </summary>
     public override async ValueTask DisposeAsync()
     {
         Focus.Dispose();
         _game.Dispose();
-        await Focus.Seats.DisposeAsync().ConfigureAwait(false);
+        await Task.WhenAll(Focus.Seats.DisposeAsync().AsTask(), Analyst.DisposeAsync().AsTask()).ConfigureAwait(false);
     }
 }
 
