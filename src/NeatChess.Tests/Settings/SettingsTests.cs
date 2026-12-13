@@ -39,11 +39,11 @@ public class SettingsTests
     public async Task Palette_ShowsSettingsWithTheCommaKey()
     {
         using var board = BoardWindow.Open();
-        board.TogglePalette();
+        board.Palette.Toggle();
 
         board.Type("settings");
 
-        await Assert.That(board.PaletteKeys("Settings…")[^1]).IsEqualTo(",");
+        await Assert.That(board.Palette.Keys("Settings…")[^1]).IsEqualTo(",");
     }
 
     [Test]

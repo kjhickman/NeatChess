@@ -235,9 +235,9 @@ public class TournamentTabTests
 
         var enabled = gameCommands.Where(board.Menu.CanChoose).ToArray();
         board.Undo();
-        board.TogglePalette();
-        var listed = board.PaletteRows;
-        board.TogglePalette();
+        board.Palette.Toggle();
+        var listed = board.Palette.Rows;
+        board.Palette.Toggle();
         board.Paste();
         var games = tab.Run.Games;
 

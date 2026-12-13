@@ -10,12 +10,12 @@ public class CommandPaletteTests
     {
         using var board = BoardWindow.Open();
 
-        board.TogglePalette();
+        board.Palette.Toggle();
 
         using (Assert.Multiple())
         {
-            await Assert.That(board.PaletteOpen).IsTrue();
-            await Assert.That(board.SearchFocused).IsTrue();
+            await Assert.That(board.Palette.IsOpen).IsTrue();
+            await Assert.That(board.Palette.SearchFocused).IsTrue();
         }
     }
 
@@ -28,8 +28,8 @@ public class CommandPaletteTests
 
         using (Assert.Multiple())
         {
-            await Assert.That(board.PaletteOpen).IsTrue();
-            await Assert.That(board.SearchFocused).IsTrue();
+            await Assert.That(board.Palette.IsOpen).IsTrue();
+            await Assert.That(board.Palette.SearchFocused).IsTrue();
         }
     }
 
@@ -38,9 +38,9 @@ public class CommandPaletteTests
     {
         using var board = BoardWindow.Open();
 
-        board.TogglePalette();
+        board.Palette.Toggle();
 
-        await Assert.That(board.PaletteRows).IsEquivalentTo(
+        await Assert.That(board.Palette.Rows).IsEquivalentTo(
         [
             "Open…",
             "Save",
@@ -70,9 +70,9 @@ public class CommandPaletteTests
     {
         using var board = BoardWindow.OpenHome();
 
-        board.TogglePalette();
+        board.Palette.Toggle();
 
-        await Assert.That(board.PaletteRows).IsEquivalentTo(
+        await Assert.That(board.Palette.Rows).IsEquivalentTo(
             ["Open…", "New Game…", "Paste Position or Game", "Settings…", "Engines…", "New Tournament…"],
             CollectionOrdering.Matching);
     }
@@ -81,14 +81,14 @@ public class CommandPaletteTests
     public async Task Search_ListsTheMatchingCommandWithItsKey()
     {
         using var board = BoardWindow.Open();
-        board.TogglePalette();
+        board.Palette.Toggle();
 
         board.Type("flip");
 
         using (Assert.Multiple())
         {
-            await Assert.That(board.PaletteRows).IsEquivalentTo(["Flip Board"]);
-            await Assert.That(board.PaletteKeys("Flip Board")).IsEquivalentTo(["F"]);
+            await Assert.That(board.Palette.Rows).IsEquivalentTo(["Flip Board"]);
+            await Assert.That(board.Palette.Keys("Flip Board")).IsEquivalentTo(["F"]);
         }
     }
 
@@ -96,51 +96,51 @@ public class CommandPaletteTests
     public async Task Search_ShowsEachKeyOfAChordAsItsOwnCap()
     {
         using var board = BoardWindow.Open();
-        board.TogglePalette();
+        board.Palette.Toggle();
 
         board.Type("pgn");
 
-        await Assert.That(board.PaletteKeys("Copy Game (PGN)")).Count().IsEqualTo(3);
+        await Assert.That(board.Palette.Keys("Copy Game (PGN)")).Count().IsEqualTo(3);
     }
 
     [Test]
     public async Task ACommandWithoutAKey_ShowsNoCaps()
     {
         using var board = BoardWindow.Open();
-        board.TogglePalette();
+        board.Palette.Toggle();
 
         board.Type("engines");
 
-        await Assert.That(board.PaletteKeys("Engines…")).IsEmpty();
+        await Assert.That(board.Palette.Keys("Engines…")).IsEmpty();
     }
 
     [Test]
     public async Task Search_MatchesEveryWordInAnyOrder()
     {
         using var board = BoardWindow.Open();
-        board.TogglePalette();
+        board.Palette.Toggle();
 
         board.Type("white win adjudicate");
 
-        await Assert.That(board.PaletteRows).IsEquivalentTo(["Adjudicate Win for White"]);
+        await Assert.That(board.Palette.Rows).IsEquivalentTo(["Adjudicate Win for White"]);
     }
 
     [Test]
     public async Task Search_MatchingNothing_ShowsNoRows()
     {
         using var board = BoardWindow.Open();
-        board.TogglePalette();
+        board.Palette.Toggle();
 
         board.Type("castle");
 
-        await Assert.That(board.PaletteRows).IsEmpty();
+        await Assert.That(board.Palette.Rows).IsEmpty();
     }
 
     [Test]
     public async Task Enter_RunsTheFirstRowAndClosesThePalette()
     {
         using var board = BoardWindow.Open();
-        board.TogglePalette();
+        board.Palette.Toggle();
         board.Type("flip");
 
         board.Type(Key.Enter);
@@ -148,7 +148,7 @@ public class CommandPaletteTests
         using (Assert.Multiple())
         {
             await Assert.That(board.Flipped).IsTrue();
-            await Assert.That(board.PaletteOpen).IsFalse();
+            await Assert.That(board.Palette.IsOpen).IsFalse();
         }
     }
 
@@ -156,7 +156,7 @@ public class CommandPaletteTests
     public async Task ArrowKeys_ChooseWhichRowEnterRuns()
     {
         using var board = BoardWindow.Open();
-        board.TogglePalette();
+        board.Palette.Toggle();
         board.Type("adjudicate");
 
         board.Type(Key.Down);
@@ -172,15 +172,15 @@ public class CommandPaletteTests
     public async Task ClickingARow_RunsItAndClosesThePalette()
     {
         using var board = BoardWindow.Open();
-        board.TogglePalette();
+        board.Palette.Toggle();
         board.Type("flip");
 
-        board.ClickPaletteRow("Flip Board");
+        board.Palette.Click("Flip Board");
 
         using (Assert.Multiple())
         {
             await Assert.That(board.Flipped).IsTrue();
-            await Assert.That(board.PaletteOpen).IsFalse();
+            await Assert.That(board.Palette.IsOpen).IsFalse();
         }
     }
 
@@ -188,7 +188,7 @@ public class CommandPaletteTests
     public async Task TypingAShortcutKey_WhileOpen_OnlySearches()
     {
         using var board = BoardWindow.Open();
-        board.TogglePalette();
+        board.Palette.Toggle();
 
         board.Type("fa");
 
@@ -196,8 +196,8 @@ public class CommandPaletteTests
         {
             await Assert.That(board.Flipped).IsFalse();
             await Assert.That(board.Viewer.ShowsBestMoves).IsTrue();
-            await Assert.That(board.SearchText).IsEqualTo("fa");
-            await Assert.That(board.PaletteOpen).IsTrue();
+            await Assert.That(board.Palette.SearchText).IsEqualTo("fa");
+            await Assert.That(board.Palette.IsOpen).IsTrue();
         }
     }
 
@@ -206,16 +206,16 @@ public class CommandPaletteTests
     {
         using var board = BoardWindow.Open();
 
-        board.TogglePalette();
-        var atStart = board.PaletteRows;
+        board.Palette.Toggle();
+        var atStart = board.Palette.Rows;
         board.Escape();
         board.Play("e2e4");
-        board.TogglePalette();
+        board.Palette.Toggle();
 
         using (Assert.Multiple())
         {
             await Assert.That(atStart).DoesNotContain("Take Back");
-            await Assert.That(board.PaletteRows).Contains("Take Back");
+            await Assert.That(board.Palette.Rows).Contains("Take Back");
         }
     }
 
@@ -224,17 +224,17 @@ public class CommandPaletteTests
     {
         using var board = BoardWindow.Open();
 
-        board.TogglePalette();
-        var (arrowsAtStart, flip) = (board.PaletteShowsOn("Best-Move Arrows"), board.PaletteShowsOn("Flip Board"));
+        board.Palette.Toggle();
+        var (arrowsAtStart, flip) = (board.Palette.ShowsOn("Best-Move Arrows"), board.Palette.ShowsOn("Flip Board"));
         board.Escape();
         board.Type(Key.A);
-        board.TogglePalette();
+        board.Palette.Toggle();
 
         using (Assert.Multiple())
         {
             await Assert.That(arrowsAtStart).IsTrue();
             await Assert.That(flip).IsFalse();
-            await Assert.That(board.PaletteShowsOn("Best-Move Arrows")).IsFalse();
+            await Assert.That(board.Palette.ShowsOn("Best-Move Arrows")).IsFalse();
         }
     }
 
@@ -242,16 +242,16 @@ public class CommandPaletteTests
     public async Task Escape_ClosesThePaletteAndGivesTheKeysBack()
     {
         using var board = BoardWindow.Open();
-        board.TogglePalette();
+        board.Palette.Toggle();
 
         board.Escape();
-        var open = board.PaletteOpen;
+        var open = board.Palette.IsOpen;
         board.Flip();
 
         using (Assert.Multiple())
         {
             await Assert.That(open).IsFalse();
-            await Assert.That(board.SearchFocused).IsFalse();
+            await Assert.That(board.Palette.SearchFocused).IsFalse();
             await Assert.That(board.Flipped).IsTrue();
         }
     }
@@ -260,38 +260,38 @@ public class CommandPaletteTests
     public async Task CommandK_WhileOpen_ClosesThePalette()
     {
         using var board = BoardWindow.Open();
-        board.TogglePalette();
+        board.Palette.Toggle();
 
-        board.TogglePalette();
+        board.Palette.Toggle();
 
-        await Assert.That(board.PaletteOpen).IsFalse();
+        await Assert.That(board.Palette.IsOpen).IsFalse();
     }
 
     [Test]
     public async Task ClickingBesideThePalette_ClosesIt()
     {
         using var board = BoardWindow.Open();
-        board.TogglePalette();
+        board.Palette.Toggle();
 
-        board.ClickBesidePalette();
+        board.Palette.ClickBeside();
 
-        await Assert.That(board.PaletteOpen).IsFalse();
+        await Assert.That(board.Palette.IsOpen).IsFalse();
     }
 
     [Test]
     public async Task Reopening_StartsANewSearch()
     {
         using var board = BoardWindow.Open();
-        board.TogglePalette();
+        board.Palette.Toggle();
         board.Type("flip");
         board.Escape();
 
-        board.TogglePalette();
+        board.Palette.Toggle();
 
         using (Assert.Multiple())
         {
-            await Assert.That(board.SearchText).IsEqualTo("");
-            await Assert.That(board.PaletteRows[0]).IsEqualTo("Open…");
+            await Assert.That(board.Palette.SearchText).IsEqualTo("");
+            await Assert.That(board.Palette.Rows[0]).IsEqualTo("Open…");
         }
     }
 }
