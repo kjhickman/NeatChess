@@ -5,8 +5,7 @@ using Avalonia.Media;
 
 /// <summary>
 /// The sidebar's card for an analysis: the engine's name beside the button that stops it, its status or what went wrong, and
-/// a row for each line, its score and its moves. It holds a row for every line an analysis can show and shows as many as the
-/// analysis has, so a new report only sets text. Hidden while no analysis runs.
+/// a row for each line, its score and its moves. Hidden while no analysis runs.
 /// </summary>
 sealed class AnalysisCard : Border
 {
