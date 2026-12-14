@@ -65,17 +65,17 @@ static class OpeningRows
 
         var problem = Form.Problem("OpeningProblem");
 
-        ShownFor(OpeningFields.Fen, fenRow);
-        ShownFor(OpeningFields.SuiteFile, suiteRow);
-        ShownFor(OpeningFields.SuiteOrder, suiteOptions);
-        ShownFor(OpeningFields.SuitePlies, pliesGroup);
-        ShownFor(OpeningFields.BookFile, bookRow);
-        ShownFor(OpeningFields.BookPlies, bookPliesGroup);
+        ShownFor(OpeningKind.Position, fenRow);
+        ShownFor(OpeningKind.Suite, suiteRow);
+        ShownFor(OpeningKind.Suite, suiteOptions);
+        bind.Show(_ => pliesGroup.IsVisible = editor.ShowsSuitePlies);
+        ShownFor(OpeningKind.Book, bookRow);
+        ShownFor(OpeningKind.Book, bookPliesGroup);
         bind.Show(_ => Form.ShowProblem(problem, editor.Problem));
         bind.Follow();
         return FormRows.Of(new(label, kinds), new(null, fenRow), new(null, suiteRow), new(null, suiteOptions), new(null, bookRow), new(null, bookPliesGroup), new(null, problem));
 
-        void ShownFor(OpeningFields field, Control part) => bind.Show(_ => part.IsVisible = editor.FieldsShown.HasFlag(field));
+        void ShownFor(OpeningKind kind, Control part) => bind.Show(draft => part.IsVisible = draft.Kind == kind);
 
         void Browsed(OpeningDraft draft)
         {

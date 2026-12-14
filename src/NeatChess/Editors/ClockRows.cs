@@ -28,17 +28,17 @@ static class ClockRows
         var moveTime = bind.Number(Form.Number($"{name} per move", 0.1m, 3600, 0.1m, 80), draft => draft.MoveTime, (draft, value) => draft with { MoveTime = value });
 
         var fields = Form.Below(Form.Row(
-            ShownFor(ClockFields.Moves, Form.Group(moves, Form.Unit("moves in"))),
-            ShownFor(ClockFields.BaseTime, Form.Group(minutes, Form.Unit("min"), seconds, Form.Unit(SecondsUnit))),
-            ShownFor(ClockFields.Increment, Form.Group(Form.Unit("+"), increment, Form.Unit(SecondsUnit))),
-            ShownFor(ClockFields.MoveTime, Form.Group(moveTime, Form.Unit("s a move")))));
-        bind.Show(draft => fields.IsVisible = draft.Fields != ClockFields.None);
+            ShownFor(Form.Group(moves, Form.Unit("moves in")), ClockKind.MovesPerPeriod),
+            ShownFor(Form.Group(minutes, Form.Unit("min"), seconds, Form.Unit(SecondsUnit)), ClockKind.WholeGame, ClockKind.MovesPerPeriod, ClockKind.Hourglass),
+            ShownFor(Form.Group(Form.Unit("+"), increment, Form.Unit(SecondsUnit)), ClockKind.WholeGame, ClockKind.MovesPerPeriod),
+            ShownFor(Form.Group(moveTime, Form.Unit("s a move")), ClockKind.PerMove)));
+        bind.Show(draft => fields.IsVisible = draft.Kind != ClockKind.NoLimit);
         bind.Follow();
         return FormRows.Of(new(label, kinds), new(null, fields));
 
-        Control ShownFor(ClockFields field, Control group)
+        Control ShownFor(Control group, params ClockKind[] usedBy)
         {
-            bind.Show(draft => group.IsVisible = draft.Fields.HasFlag(field));
+            bind.Show(draft => group.IsVisible = usedBy.Contains(draft.Kind));
             return group;
         }
     }

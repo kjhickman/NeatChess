@@ -10,18 +10,6 @@ enum OpeningKind : byte
     Book,
 }
 
-[Flags]
-enum OpeningFields : byte
-{
-    None = 0,
-    Fen = 1,
-    SuiteFile = 2,
-    SuiteOrder = 4,
-    SuitePlies = 8,
-    BookFile = 16,
-    BookPlies = 32,
-}
-
 /// <summary>
 /// What the opening editor shows: a kind, and every field any kind uses, so a field keeps its value while the user tries other
 /// kinds, as <see cref="ClockDraft"/> does. <see cref="Fen"/>, <see cref="SuitePath"/>, and <see cref="BookPath"/> are the text the
@@ -32,15 +20,6 @@ sealed record OpeningDraft(OpeningKind Kind, string Fen, string SuitePath, Suite
 {
     public static readonly OpeningDraft Fresh =
         new(OpeningKind.Standard, Fen: "", SuitePath: "", SuiteOrder.InOrder, SuitePlies: null, BookPath: "", BookPlies: 16);
-
-    public OpeningFields Fields => Kind switch
-    {
-        OpeningKind.Standard => OpeningFields.None,
-        OpeningKind.Position => OpeningFields.Fen,
-        OpeningKind.Suite => OpeningFields.SuiteFile | OpeningFields.SuiteOrder | OpeningFields.SuitePlies,
-        OpeningKind.Book => OpeningFields.BookFile | OpeningFields.BookPlies,
-        _ => throw new ArgumentOutOfRangeException(nameof(Kind), Kind, null),
-    };
 
     /// <summary>This draft showing <paramref name="opening"/>, with the fields its kind doesn't use left as they were.</summary>
     public OpeningDraft Showing(Opening opening) => opening switch
@@ -87,9 +66,8 @@ sealed class OpeningEditor : IDraftEditor<OpeningDraft>
 
     public OpeningDraft Draft { get; private set; }
 
-    /// <summary>The fields the editor shows: its draft's, without the plies while the suite read is EPD, which has no moves.</summary>
-    public OpeningFields FieldsShown =>
-        _suite?.Suite is { HasMoves: false } ? Draft.Fields & ~OpeningFields.SuitePlies : Draft.Fields;
+    /// <summary>Whether the editor shows the suite's plies: while its draft is a suite, unless the suite read is EPD, which has no moves.</summary>
+    public bool ShowsSuitePlies => Draft.Kind == OpeningKind.Suite && _suite?.Suite is not { HasMoves: false };
 
     /// <summary>The opening the draft sets, or null while it can't start or a suite or book path waits to be read.</summary>
     public Opening? Chosen => Choice.Opening;

@@ -10,17 +10,6 @@ enum ClockKind : byte
     Hourglass,
 }
 
-/// <summary>The fields a time editor shows for one <see cref="ClockKind"/>.</summary>
-[Flags]
-enum ClockFields : byte
-{
-    None = 0,
-    BaseTime = 1,
-    Moves = 2,
-    Increment = 4,
-    MoveTime = 8,
-}
-
 /// <summary>
 /// What one time editor shows: a kind, and every field any kind uses, so a field keeps its value while the user tries other kinds.
 /// <see cref="Minutes"/> and <see cref="Seconds"/> are the base time of a whole game, a period, or an hourglass. <see cref="Moves"/>
@@ -30,16 +19,6 @@ enum ClockFields : byte
 sealed record ClockDraft(ClockKind Kind, int Minutes, int Seconds, int Moves, decimal Increment, decimal MoveTime)
 {
     public static readonly ClockDraft Fresh = new(ClockKind.NoLimit, Minutes: 5, Seconds: 0, Moves: 40, Increment: 0, MoveTime: 1);
-
-    public ClockFields Fields => Kind switch
-    {
-        ClockKind.NoLimit => ClockFields.None,
-        ClockKind.WholeGame => ClockFields.BaseTime | ClockFields.Increment,
-        ClockKind.MovesPerPeriod => ClockFields.Moves | ClockFields.BaseTime | ClockFields.Increment,
-        ClockKind.PerMove => ClockFields.MoveTime,
-        ClockKind.Hourglass => ClockFields.BaseTime,
-        _ => throw new ArgumentOutOfRangeException(nameof(Kind), Kind, null),
-    };
 
     /// <summary>The control this draft sets, or null when its base time is zero, which no clock can start from.</summary>
     public TimeControl? Control => Kind switch
