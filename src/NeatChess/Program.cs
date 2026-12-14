@@ -8,6 +8,7 @@ static class Program
     static void Main(string[] args) =>
         AppBuilder.Configure<App>()
             .UsePlatformDetect()
+            .With(new MacOSPlatformOptions { DisableDefaultApplicationMenuItems = true })
             .StartWithClassicDesktopLifetime(args);
 }
 
@@ -16,7 +17,7 @@ sealed class App : Application
     public App()
     {
         Name = "NeatChess";
-        NativeMenu.SetMenu(this, []);
+        NativeMenu.SetMenu(this, AppMenu.Create(Name));
     }
 
     static string DataFolder => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "NeatChess");
