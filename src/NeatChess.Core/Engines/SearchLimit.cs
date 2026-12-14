@@ -21,26 +21,10 @@ sealed record SearchLimit
         TimeSpan margin = default)
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(own.Increment, TimeSpan.Zero, nameof(own));
-        if (opponent?.Increment < TimeSpan.Zero)
-        {
-            throw new ArgumentOutOfRangeException(nameof(opponent), opponent, null);
-        }
-
-        if (movesToGo <= 0)
-        {
-            throw new ArgumentOutOfRangeException(nameof(movesToGo), movesToGo, null);
-        }
-
-        if (depth <= 0)
-        {
-            throw new ArgumentOutOfRangeException(nameof(depth), depth, null);
-        }
-
-        if (nodes <= 0)
-        {
-            throw new ArgumentOutOfRangeException(nameof(nodes), nodes, null);
-        }
-
+        ArgumentOutOfRangeException.ThrowIfLessThan(opponent?.Increment ?? TimeSpan.Zero, TimeSpan.Zero, nameof(opponent));
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(movesToGo ?? 1, nameof(movesToGo));
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(depth ?? 1, nameof(depth));
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(nodes ?? 1, nameof(nodes));
         ArgumentOutOfRangeException.ThrowIfLessThan(margin, TimeSpan.Zero);
         (Control, Own, Opponent, MovesToGo, Depth, Nodes, Margin) = (control, own, opponent, movesToGo, depth, nodes, margin);
     }
