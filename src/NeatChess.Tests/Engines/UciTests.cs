@@ -14,17 +14,13 @@ public class UciTests
     static readonly TimeSpan Minute = TimeSpan.FromMinutes(1);
 
     [Test]
-    public async Task IdLines_ParseNameAndAuthor()
+    public async Task IdNameLine_ParsesTheName()
     {
-        using (Assert.Multiple())
-        {
-            await Assert.That(Uci.Parse("id name Stockfish 19")).IsEqualTo(new UciMessage.IdName("Stockfish 19"));
-            await Assert.That(Uci.Parse("id author the Stockfish developers (see AUTHORS file)"))
-                .IsEqualTo(new UciMessage.IdAuthor("the Stockfish developers (see AUTHORS file)"));
-        }
+        await Assert.That(Uci.Parse("id name Stockfish 19")).IsEqualTo(new UciMessage.IdName("Stockfish 19"));
     }
 
     [Test]
+    [Arguments("id author the Stockfish developers (see AUTHORS file)")]
     [Arguments("Stockfish 19 by the Stockfish developers (see AUTHORS file)")]
     [Arguments("info string NNUE evaluation using nn-1a298aa575a0.nnue (109MiB, (86896, 1024, 32, 32, 1))")]
     [Arguments("info depth 4 currmove e7e5 currmovenumber 1")]

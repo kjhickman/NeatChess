@@ -4,7 +4,7 @@
 /// </summary>
 sealed record EngineLaunch(string Command, string Arguments, string WorkingDirectory);
 
-sealed record EngineIdentity(string Name, string? Author, IReadOnlyList<EngineOption> Options);
+sealed record EngineIdentity(string Name, IReadOnlyList<EngineOption> Options);
 
 /// <summary>
 /// Bounds on every wait inside <see cref="Engine"/>. A wait that reaches its bound kills the engine and fails with the matching

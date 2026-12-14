@@ -275,14 +275,13 @@ public class EngineTests
     }
 
     [Test]
-    public async Task Probe_ReadsNameAuthorAndOptions()
+    public async Task Probe_ReadsNameAndOptions()
     {
         var identity = await Engine.ProbeAsync(FakeEngine.Launch(), FakeEngine.Timeouts);
 
         using (Assert.Multiple())
         {
             await Assert.That(identity.Name).IsEqualTo("Fake");
-            await Assert.That(identity.Author).IsEqualTo("NeatChess");
             await Assert.That(identity.Options.Select(option => $"{option.GetType().Name} {option.Name} {option.DefaultText}")).IsEquivalentTo(
             [
                 "SpinOption Hash 16",

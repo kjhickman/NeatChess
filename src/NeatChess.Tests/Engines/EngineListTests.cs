@@ -93,7 +93,7 @@ public class EngineListTests
         var entry = Entry("My Fake")
             .WithValue(new SpinOption("Hash", 16, 1, 1024), "512")
             .WithValue(new CheckOption("Ponder", false), "true");
-        var upgraded = new EngineIdentity("Fake 2", null, [new SpinOption("Hash", 16, 1, 256), new CheckOption("Ponder", false)]);
+        var upgraded = new EngineIdentity("Fake 2", [new SpinOption("Hash", 16, 1, 256), new CheckOption("Ponder", false)]);
 
         var relaunched = entry.Relaunched(entry.Launch with { Arguments = "--new" }, upgraded);
 
@@ -107,7 +107,7 @@ public class EngineListTests
     }
 
     static EngineEntry Entry(string name) =>
-        EngineEntry.Create(new EngineLaunch("fake", "", ""), new EngineIdentity(name, null, []));
+        EngineEntry.Create(new EngineLaunch("fake", "", ""), new EngineIdentity(name, []));
 
     static EngineOption Declared(IReadOnlyList<EngineOption> options, string name) => options.Single(option => option.Name == name);
 }
