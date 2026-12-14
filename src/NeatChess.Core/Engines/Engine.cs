@@ -184,6 +184,22 @@ sealed partial class Engine : IAsyncDisposable
         }
     }
 
+    /// <summary>Disposes the engine that <paramref name="starting"/> returns, once it has started. One that never starts needs nothing.</summary>
+    public static async Task DisposeOnceStartedAsync(Task<Engine> starting)
+    {
+        Engine engine;
+        try
+        {
+            engine = await starting.ConfigureAwait(false);
+        }
+        catch (Exception failure) when (failure is EngineException or OperationCanceledException)
+        {
+            return;
+        }
+
+        await engine.DisposeAsync().ConfigureAwait(false);
+    }
+
     Task RunAsync(Func<Task> step, CancellationToken cancel) =>
         RunAsync(
             async () =>

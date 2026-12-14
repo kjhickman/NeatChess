@@ -267,20 +267,7 @@ sealed class Analyst : IAsyncDisposable
     void Quit(Task<Engine> starting)
     {
         _ending.RemoveAll(static ending => ending.IsCompleted);
-        _ending.Add(Task.Run(async () =>
-        {
-            Engine engine;
-            try
-            {
-                engine = await starting.ConfigureAwait(false);
-            }
-            catch (Exception failure) when (failure is EngineException or OperationCanceledException)
-            {
-                return;
-            }
-
-            await engine.DisposeAsync().ConfigureAwait(false);
-        }));
+        _ending.Add(Task.Run(() => Engine.DisposeOnceStartedAsync(starting)));
     }
 
     void ForwardThinking() => ThinkingChangedOnReadingThread?.Invoke();
