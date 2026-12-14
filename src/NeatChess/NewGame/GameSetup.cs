@@ -139,12 +139,6 @@ sealed class GameSetup : IEditor
     /// <summary>The <see cref="Blocker"/> after the title of its page, such as "Opening: There's no file at this path."</summary>
     public string? BlockerText => Blocker is { } blocker ? $"{PageTitle(blocker.Page)}: {blocker.Problem}" : null;
 
-    /// <summary>
-    /// Whether nothing keeps Start off. A suite, book, or tablebase path waiting to be read doesn't, until <see cref="TryBegin"/>
-    /// reads it.
-    /// </summary>
-    public bool CanStart => Blocker is null;
-
     /// <summary>Whether each side has its own time editor, instead of one shared editor for both.</summary>
     public bool OwnTimes => _ownTimes;
 
