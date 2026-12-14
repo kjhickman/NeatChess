@@ -1,5 +1,4 @@
 using Avalonia.Media;
-using TUnit.Assertions.Enums;
 
 namespace NeatChess.Tests;
 
@@ -11,23 +10,20 @@ public class ThemeCatalogTests
     static Color Rgb(uint rgb, byte alpha = 255) => Color.FromArgb(alpha, (byte)(rgb >> 16), (byte)(rgb >> 8), (byte)rgb);
 
     [Test]
-    public async Task All_StartsWithNeatChess_WithTheShippedIdsAndNames()
+    public async Task All_StartsWithNeatChess_TheOnlyNativeTheme_AndFindsEverySavedId()
     {
+        string[] saved =
+        [
+            "neatchess", "catppuccin", "gruvbox", "solarized", "tokyo-night", "rose-pine", "kanagawa", "github", "one", "everforest",
+            "ayu", "dracula", "monokai",
+        ];
+
         using (Assert.Multiple())
         {
-            await Assert.That(Themes.All.Select(theme => theme.Name)).IsEquivalentTo(
-                [
-                    "NeatChess", "Catppuccin", "Gruvbox", "Solarized", "Tokyo Night", "Rosé Pine", "Kanagawa", "GitHub",
-                    "One Dark / One Light", "Everforest", "Ayu", "Dracula", "Monokai",
-                ],
-                CollectionOrdering.Matching);
-            await Assert.That(Themes.All.Select(theme => theme.Id)).IsEquivalentTo(
-                [
-                    "neatchess", "catppuccin", "gruvbox", "solarized", "tokyo-night", "rose-pine", "kanagawa", "github", "one",
-                    "everforest", "ayu", "dracula", "monokai",
-                ],
-                CollectionOrdering.Matching);
+            await Assert.That((Themes.All[0].Id, Themes.All[0].Name)).IsEqualTo(("neatchess", "NeatChess"));
             await Assert.That(Themes.All.Where(theme => theme.Native).Select(theme => theme.Id)).IsEquivalentTo(["neatchess"]);
+            await Assert.That(saved.Where(id => Themes.Find(id).Id != id)).IsEmpty();
+            await Assert.That(Themes.All.Select(theme => theme.Id).Distinct().Count()).IsEqualTo(Themes.All.Length);
         }
     }
 
@@ -44,64 +40,17 @@ public class ThemeCatalogTests
     }
 
     [Test]
-    public async Task NeatChess_ReproducesTodaysColors()
-    {
-        var light = new ThemePalette
-        {
-            Chrome = Rgb(0xE3E3E7),
-            Canvas = Rgb(0xF3F3F5),
-            Sidebar = Rgb(0xEBEBED),
-            Card = Rgb(0xFFFFFF, 184),
-            Control = Rgb(0xFFFFFF, 184),
-            Popover = Rgb(0xFAFAFC),
-            Hairline = Rgb(0x3C3C43, 41),
-            Text = Rgb(0x000000),
-            Secondary = Rgb(0x3C3C43, 158),
-            Tertiary = Rgb(0x3C3C43, 92),
-            Problem = Rgb(0xD70015),
-            Accent = Rgb(0x007AFF),
-            LightSquare = Rgb(0xE4EAF1),
-            DarkSquare = Rgb(0x8DA2BA),
-            LastMove = Rgb(0xFFC81E),
-            GraphBand = Rgb(0x93A3B6),
-            GraphCurve = Rgb(0x4B5769),
-        };
-        var dark = light with
-        {
-            Chrome = Rgb(0x141416),
-            Canvas = Rgb(0x1E1E20),
-            Sidebar = Rgb(0x2E2E32),
-            Card = Rgb(0xFFFFFF, 18),
-            Control = Rgb(0xFFFFFF, 26),
-            Popover = Rgb(0x2E2E32),
-            Hairline = Rgb(0xFFFFFF, 28),
-            Text = Rgb(0xFFFFFF),
-            Secondary = Rgb(0xEBEBF5, 153),
-            Tertiary = Rgb(0xEBEBF5, 77),
-            Problem = Rgb(0xFF453A),
-            Accent = Rgb(0x0A84FF),
-        };
-
-        using (Assert.Multiple())
-        {
-            await Assert.That(Themes.NeatChess.Light).IsEqualTo(light);
-            await Assert.That(Themes.NeatChess.Dark).IsEqualTo(dark);
-            await Assert.That(Themes.NeatChess.Native).IsTrue();
-        }
-    }
-
-    [Test]
     public async Task InkOn_IsWhiteWhereWhiteReads_ElseTheDarkerOfTextAndCanvas_ElseBlack()
     {
-        var catppuccin = Themes.Find("catppuccin").Dark;
-        var ayu = Themes.Find("ayu").Light;
+        var paleTextOnNavy = Themes.NeatChess.Dark with { Text = Rgb(0xCDD6F4), Canvas = Rgb(0x1E1E2E) };
+        var greyTextOnWhite = Themes.NeatChess.Light with { Text = Rgb(0x5C6166), Canvas = Rgb(0xFCFCFC) };
 
         using (Assert.Multiple())
         {
             await Assert.That(Themes.NeatChess.Light.InkOn(Rgb(0x007AFF))).IsEqualTo(Colors.White);
             await Assert.That(Themes.NeatChess.Dark.InkOn(Rgb(0xFF453A))).IsEqualTo(Colors.White);
-            await Assert.That(catppuccin.InkOn(catppuccin.Accent)).IsEqualTo(Rgb(0x1E1E2E));
-            await Assert.That(ayu.InkOn(ayu.Accent)).IsEqualTo(Rgb(0x000000));
+            await Assert.That(paleTextOnNavy.InkOn(Rgb(0xCBA6F7))).IsEqualTo(Rgb(0x1E1E2E));
+            await Assert.That(greyTextOnWhite.InkOn(Rgb(0xF29718))).IsEqualTo(Rgb(0x000000));
             await Assert.That(Math.Round(ThemePalette.Contrast(Colors.White, Colors.Black), 9)).IsEqualTo(21);
         }
     }

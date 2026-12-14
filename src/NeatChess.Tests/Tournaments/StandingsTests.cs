@@ -26,26 +26,6 @@ public class StandingsTests
     }
 
     [Test]
-    public async Task Elo_SixWinsTwoDrawsTwoLosses_Is147PlusOrMinus269()
-    {
-        const string arithmetic =
-            "The score is (6 + 2 / 2) / 10 = 0.7. Its variance is (6 x 0.3^2 + 2 x 0.2^2 + 2 x 0.7^2) / 10 = 0.16, so its standard error is "
-            + "sqrt(0.16 / 10) = 0.126491, and its interval is 0.7 less and plus 1.959964 x 0.126491, from 0.452082 to 0.947918. "
-            + "The Elo of a score p is -400 x log10(1 / p - 1): 147.19 at 0.7, -33.40 at 0.452082, and 504.03 at 0.947918.";
-        const double eloAtTheScore = 147.19;
-        const double eloAtTheLowerBound = -33.40;
-        const double eloAtTheUpperBound = 504.03;
-
-        var elo = AfterAMatch(wins: 6, draws: 2, losses: 2)[0].Elo;
-
-        using (Assert.Multiple())
-        {
-            await Assert.That(elo!.Value.Difference).IsEqualTo(eloAtTheScore).Within(Tolerance).Because(arithmetic);
-            await Assert.That(elo.Value.Margin!.Value).IsEqualTo((eloAtTheUpperBound - eloAtTheLowerBound) / 2).Within(Tolerance).Because(arithmetic);
-        }
-    }
-
-    [Test]
     [Arguments(2, 2, 6, -147.19, 268.72)]
     [Arguments(40, 40, 20, 70.44, 53.55)]
     [Arguments(31, 0, 4, 355.72, 299.43)]

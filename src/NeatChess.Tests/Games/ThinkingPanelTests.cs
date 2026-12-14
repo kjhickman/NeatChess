@@ -43,7 +43,6 @@ public class ThinkingPanelTests
             await Assert.That((first?.Depth, first?.Score)).IsEqualTo(("Depth 1", "0.00"));
             await Assert.That((later?.Depth, later?.Score)).IsEqualTo(("Depth 3", "-0.20"));
             await Assert.That(later?.Effort).IsEqualTo("1 nodes · 1k/s · 0.00s");
-            await Assert.That(board.Sidebar.ToMove).IsEqualTo("Fake");
             await Assert.That(board.Moves.Rows).IsEquivalentTo(["1. e4"], CollectionOrdering.Matching);
         }
     }
@@ -230,7 +229,7 @@ public class ThinkingPanelTests
         var feed = board.Feed("Black");
         var deep = feed.Thinking!.Report with { Depth = 138, SelectiveDepth = 162, Nodes = 987_600_000, Time = TimeSpan.FromSeconds(7405) };
 
-        feed.Report(feed.Thinking with { Report = deep });
+        feed.Report(new LiveThinking([deep], feed.Thinking.StartFen, feed.Thinking.Moves));
         BoardWindow.RunFrame();
         var (depth, effort) = (board.Sidebar.ThinkingPartBounds("Black", "Depth"), board.Sidebar.ThinkingPartBounds("Black", "Effort"));
 

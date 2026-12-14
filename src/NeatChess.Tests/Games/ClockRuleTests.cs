@@ -8,7 +8,6 @@ namespace NeatChess.Tests;
 
 public class ClockRuleTests
 {
-    const string OnlyBlacksKing = "4k3/8/8/8/8/8/8/R3K3 w - - 0 1";
     const string KnightAgainstRook = "r3k3/8/8/8/8/8/8/4K1N1 b - - 0 1";
     const string ThreefoldWithWhiteToMove = "1. Nf3 Nf6 2. Ng1 Ng8 3. Nf3 Nf6 4. Ng1 Ng8 *";
     const string ThreeMovesEach = "1. e4 e5 2. Nf3 Nc6 3. Bb5 a6 *";
@@ -75,21 +74,6 @@ public class ClockRuleTests
         {
             await Assert.That(game.Result).IsNull();
             await Assert.That(game.Clocks.Remaining(PlayerColor.White)).IsEqualTo(Milliseconds(100));
-        }
-    }
-
-    [Test]
-    public async Task FlagFall_OpponentHasOnlyAKing_IsADraw()
-    {
-        var game = TwoPeopleOn(OneMinute);
-        game.TryLoad(OnlyBlacksKing);
-
-        _time.Pass(Minute);
-
-        using (Assert.Multiple())
-        {
-            await Assert.That(game.Result?.Reason).IsEqualTo(ResultReason.OutOfTime);
-            await Assert.That(game.Result?.Winner).IsNull();
         }
     }
 
@@ -170,10 +154,12 @@ public class ClockRuleTests
         game.Play("e2e4");
         _time.Pass(Seconds(3));
         game.Play("e7e5");
+        _time.Pass(Seconds(4));
+        game.Play("g1f3");
 
         using (Assert.Multiple())
         {
-            await Assert.That(game.Clocks.Remaining(PlayerColor.White)).IsEqualTo(Seconds(57));
+            await Assert.That(game.Clocks.Remaining(PlayerColor.White)).IsEqualTo(Seconds(55));
             await Assert.That(game.Clocks.Remaining(PlayerColor.Black)).IsEqualTo(Seconds(59));
         }
     }

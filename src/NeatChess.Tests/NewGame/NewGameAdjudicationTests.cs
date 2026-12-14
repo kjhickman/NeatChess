@@ -175,24 +175,4 @@ public class NewGameAdjudicationTests
             await Assert.That(board.Viewer.Game.PlyCount).IsEqualTo(6);
         }
     }
-
-    [Test]
-    public async Task MoveLimit_TwoEngines_DrawAtTheSetMove()
-    {
-        using var folder = new TestFolder();
-        using var board = WithTwoEngines(folder);
-
-        board.NewGame()
-            .Choose("White", "White Fake").Choose("Black", "Black Fake")
-            .Toggle("Move limit").Enter("Move limit moves", 5)
-            .Start();
-        await board.EnginesSettled(WholeGame);
-
-        using (Assert.Multiple())
-        {
-            await Assert.That(board.ResultCard).IsEqualTo(("½-½", "Adjudicated", "Move limit"));
-            await Assert.That(board.Moves.Rows.Length).IsEqualTo(5);
-            await Assert.That(board.Viewer.Game.PlyCount).IsEqualTo(10);
-        }
-    }
 }

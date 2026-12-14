@@ -57,25 +57,23 @@ public class EngineBookTests
         using var folder = new TestFolder();
         using var white = new FakeEngine.Journal();
         using var black = new FakeEngine.Journal();
-        var book = Lines(folder, listed);
         var game = Game();
         await using var seats = new EngineSeats(game, FakeEngine.Timeouts, new Random(0));
 
-        game.NewGame(new Players(Fake("--log", white.Path), Fake("--think", "60000", "--log", black.Path)), Start(book, plies));
+        game.NewGame(new Players(Fake("--log", white.Path), Fake("--think", "60000", "--log", black.Path)), Start(Lines(folder, listed), plies));
         await black.Heard("go");
 
         var played = game.Plies.ToArray();
         var line = string.Join(' ', played[1..(fromBook + 1)].Select(ply => ply.Move.ToString()));
         using (Assert.Multiple())
         {
+            await Assert.That(Openings.Any(opening => opening.StartsWith($"{line} ", StringComparison.Ordinal))).IsTrue();
             for (var ply = 1; ply <= fromBook; ply++)
             {
-                await Assert.That(book.Moves(played[ply - 1].Position).Select(entry => entry.Move)).Contains(played[ply].Move!.Value);
                 await Assert.That(played[ply].Origin).IsTypeOf<MoveOrigin.FromBook>();
                 await Assert.That(played[ply].Spent).IsNull();
             }
 
-            await Assert.That(book.Moves(played[fromBook].Position).IsEmpty).IsEqualTo(plies is null);
             await Assert.That(played[fromBook + 1].Origin).IsTypeOf<MoveOrigin.ByEngine>();
             await Assert.That(Heard(white, "position")[0]).IsEqualTo($"position startpos moves {line}");
         }

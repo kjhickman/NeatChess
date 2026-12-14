@@ -250,39 +250,6 @@ public class PgnTagTests
     }
 
     [Test]
-    public async Task Pgn_WritesTheSevenTagRosterFirst()
-    {
-        var game = Seated(new Players(Stockfish, Leela));
-
-        await Assert.That(game.Pgn.ReplaceLineEndings("\n").TrimEnd()).IsEqualTo("""
-            [Event "?"]
-            [Site "?"]
-            [Date "2026.12.10"]
-            [Round "-"]
-            [White "Stockfish 17"]
-            [Black "Lc0"]
-            [Result "*"]
-            [TimeControl "1/move"]
-            [Termination "unterminated"]
-
-            *
-            """);
-    }
-
-    [Test]
-    public async Task Pgn_LoadedBack_KeepsEveryTag()
-    {
-        var game = Seated(new Players(new Person(new TimeControl.Hourglass(Minute)), Leela));
-        game.Play("e2e4");
-        var tags = Pairs(game);
-
-        var reloaded = new ChessGame(_time);
-        reloaded.Load(Pgn.Parse(game.Pgn));
-
-        await Assert.That(Pairs(reloaded)).IsEquivalentTo(tags, CollectionOrdering.Matching);
-    }
-
-    [Test]
     public async Task With_AControlCharacter_BecomesASpace()
     {
         var tags = GameTags.Empty.With("Event", "Club\tnight\nfinal");

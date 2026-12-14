@@ -6,8 +6,6 @@ namespace NeatChess.Tests;
 
 public class EngineSeatsTests
 {
-    const string BlackToMove = "4k3/8/8/8/8/8/4P3/4K3 b - - 0 12";
-
     static readonly TimeSpan WholeGame = TimeSpan.FromSeconds(60);
     static readonly EngineTimeouts ShortHandshake = FakeEngine.Timeouts with { Handshake = TimeSpan.FromSeconds(1) };
     static readonly EngineTimeouts ShortStop = FakeEngine.Timeouts with
@@ -134,22 +132,6 @@ public class EngineSeatsTests
         last.Report(last.Thinking!);
 
         await Assert.That(reports).IsEqualTo(0);
-    }
-
-    [Test]
-    public async Task NewGame_EngineAsWhite_OpensTheGame()
-    {
-        var game = Unclocked();
-        await using var seats = new EngineSeats(game, FakeEngine.Timeouts);
-
-        game.NewGame(new Players(Fake(), new Person()));
-        await Settle(seats);
-
-        using (Assert.Multiple())
-        {
-            await Assert.That(game.PlyCount).IsEqualTo(1);
-            await Assert.That(game.PersonCanMove()).IsTrue();
-        }
     }
 
     [Test]

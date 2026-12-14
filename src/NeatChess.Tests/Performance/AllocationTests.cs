@@ -183,6 +183,6 @@ public class AllocationTests
         }
 
         Move[] played = [.. game.Plies[1..].ToArray().Select(ply => ply.Move!.Value)];
-        return new(new Thinking(depth, Score.Centipawns(depth), pv, TimeSpan.FromMilliseconds(depth), depth * 1000L, depth), Fen.Format(game.Plies[0].Position), played);
+        return new([new Thinking(depth, Score.Centipawns(depth), pv, TimeSpan.FromMilliseconds(depth), depth * 1000L, depth)], Fen.Format(game.Plies[0].Position), played);
     }
 }

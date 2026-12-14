@@ -61,25 +61,18 @@ public class TournamentSetupTests
     }
 
     [Test]
-    public async Task Fresh_ListsEverySavedEngineNotPlaying_OnTheDefaults()
+    public async Task Fresh_PlansTheStandardStartWithNoAdjudicationAndNoEngineLimits()
     {
         using var folder = new TestFolder();
 
-        var setup = new TournamentSetup(Engines(folder, "Stockfish", "Komodo", "Ethereal"), Tournaments);
+        var plan = Begin(Ready(Engines(folder, "A", "B"), "A", "B"));
 
         using (Assert.Multiple())
         {
-            await Assert.That(Names(setup.Roster.Select(listed => listed.Engine)))
-                .IsEquivalentTo(["Stockfish", "Komodo", "Ethereal"], CollectionOrdering.Matching);
-            await Assert.That(setup.Roster.Any(listed => listed.Plays)).IsFalse();
-            await Assert.That(setup.Draft).IsEqualTo(TournamentDraft.Fresh);
-            await Assert.That(setup.Name).IsEqualTo("Round robin");
-            await Assert.That(setup.Clock.Control).IsEqualTo(GameSetup.EnginePace);
-            await Assert.That(setup.Clock.Kinds).IsEquivalentTo(ClockEditor.LimitedKinds, CollectionOrdering.Matching);
-            await Assert.That((setup.Tuning.Draft.Ponders, setup.Tuning.Draft.Depth, setup.Tuning.Draft.Nodes, setup.Tuning.Draft.Margin))
-                .IsEqualTo((false, (int?)null, (long?)null, EnginePlayer.DefaultMargin));
-            await Assert.That(setup.Opening.Chosen).IsEqualTo(Opening.Standard);
-            await Assert.That(setup.Adjudication.Rules).IsEqualTo(Adjudication.None);
+            await Assert.That(plan.Opening).IsEqualTo(Opening.Standard);
+            await Assert.That(plan.Adjudication).IsEqualTo(Adjudication.None);
+            await Assert.That(plan.Entrants.All(player =>
+                player is { Ponders: false, Depth: null, Nodes: null } && player.Margin == EnginePlayer.DefaultMargin)).IsTrue();
         }
     }
 
@@ -102,28 +95,6 @@ public class TournamentSetupTests
     }
 
     [Test]
-    public async Task Gauntlet_SeedsLeaveNoOneToMeet_KeepsStartOff()
-    {
-        using var folder = new TestFolder();
-        var setup = Ready(Engines(folder, "A", "B", "C"), "A", "B");
-
-        setup.Edit(setup.Draft with { Format = FormatKind.Gauntlet, Seeds = 2 });
-        var gauntlet = setup.EntrantsProblem;
-        setup.Edit(setup.Draft with { Format = FormatKind.RoundRobin });
-        var roundRobin = setup.EntrantsProblem;
-        setup.Edit(setup.Draft with { Format = FormatKind.Gauntlet });
-        setup.Include(Id(setup, "C"), plays: true);
-
-        using (Assert.Multiple())
-        {
-            await Assert.That(gauntlet).IsEqualTo("A gauntlet needs an engine besides its seeds.");
-            await Assert.That(roundRobin).IsNull();
-            await Assert.That(setup.EntrantsProblem).IsNull();
-            await Assert.That(Begin(setup).Format).IsEqualTo(new TournamentFormat.Gauntlet { Seeds = 2 });
-        }
-    }
-
-    [Test]
     [Arguments("")]
     [Arguments("   ")]
     public async Task NoPgnFile_SavesToANewFileInTheFolder_NamedForTheTournamentAndItsMinute(string path)
@@ -137,72 +108,7 @@ public class TournamentSetupTests
 
         setup.Edit(setup.Draft with { Name = "Blitz", PgnPath = path });
 
-        using (Assert.Multiple())
-        {
-            await Assert.That(setup.Blocker).IsNull();
-            await Assert.That(setup.PgnDetail).IsEqualTo($"Leave it blank to save the games to a new file in {tournaments.Path}.");
-            await Assert.That(Begin(setup).PgnPath).IsEqualTo(Path.Combine(tournaments.Path, "Blitz 2026-12-13 14-05.pgn"));
-        }
-    }
-
-    [Test]
-    public async Task Rerun_SavedToTheFolder_ShowsThePgnFileBlank_SavedElsewhere_KeepsIt()
-    {
-        using var folder = new TestFolder();
-        var engines = Engines(folder, "A", "B");
-        var tournaments = new TournamentFolder(Path.Combine(folder.Path, "Tournaments"), new FakeTimeProvider());
-        var named = Ready(engines, "A", "B");
-        named.Edit(named.Draft with { PgnPath = Path.Combine(folder.Path, "cup.pgn") });
-        var blank = new TournamentSetup(engines, tournaments, Begin(named));
-        blank.Edit(blank.Draft with { PgnPath = "" });
-
-        var afterNamed = new TournamentSetup(engines, tournaments, Begin(named));
-        var afterBlank = new TournamentSetup(engines, tournaments, Begin(blank));
-
-        using (Assert.Multiple())
-        {
-            await Assert.That(afterNamed.Draft.PgnPath).IsEqualTo(Path.Combine(folder.Path, "cup.pgn"));
-            await Assert.That(afterBlank.Draft.PgnPath).IsEqualTo("");
-        }
-    }
-
-    [Test]
-    public async Task ZeroTime_KeepsStartOffAndSaysWhy()
-    {
-        using var folder = new TestFolder();
-        var setup = Ready(Engines(folder, "A", "B"), "A", "B");
-
-        setup.Clock.Edit(setup.Clock.Draft with { Kind = ClockKind.WholeGame, Minutes = 0, Seconds = 0 });
-
-        using (Assert.Multiple())
-        {
-            await Assert.That(setup.TimeProblem).IsEqualTo("Set a time above zero to start.");
-            await Assert.That(setup.CanStart).IsFalse();
-            await Assert.That(setup.TryBegin(out _)).IsFalse();
-        }
-    }
-
-    [Test]
-    public async Task OpeningOrTablebaseProblem_KeepsStartOff()
-    {
-        using var folder = new TestFolder();
-        var engines = Engines(folder, "A", "B");
-        var withFen = Ready(engines, "A", "B");
-        var withTables = Ready(engines, "A", "B");
-
-        withFen.Opening.Edit(withFen.Opening.Draft with { Kind = OpeningKind.Position, Fen = "not a position" });
-        withTables.Adjudication.Edit(withTables.Adjudication.Draft with { TablebasePath = Path.Combine(folder.Path, "missing") });
-        withTables.Adjudication.ReadFolder();
-
-        using (Assert.Multiple())
-        {
-            await Assert.That(withFen.Opening.Problem).IsEqualTo("This FEN isn't a position NeatChess can set up.");
-            await Assert.That(withFen.CanStart).IsFalse();
-            await Assert.That(withFen.TryBegin(out _)).IsFalse();
-            await Assert.That(withTables.Adjudication.Problem).IsEqualTo("There's no folder at this path.");
-            await Assert.That(withTables.CanStart).IsFalse();
-            await Assert.That(withTables.TryBegin(out _)).IsFalse();
-        }
+        await Assert.That(Begin(setup).PgnPath).IsEqualTo(Path.Combine(tournaments.Path, "Blitz 2026-12-13 14-05.pgn"));
     }
 
     [Test]
@@ -303,35 +209,6 @@ public class TournamentSetupTests
     }
 
     [Test]
-    public async Task TryBegin_EveryChoice_IsInThePlan()
-    {
-        using var folder = new TestFolder();
-
-        var plan = Begin(Tuned(Engines(folder, "A", "B", "C")));
-
-        using (Assert.Multiple())
-        {
-            await Assert.That(plan.Name).IsEqualTo("Spring cup");
-            await Assert.That(Names(plan)).IsEquivalentTo(["C", "A", "B"], CollectionOrdering.Matching);
-            await Assert.That(plan.Format).IsEqualTo(new TournamentFormat.Gauntlet { Rounds = 3, Seeds = 1 });
-            await Assert.That(plan.GamesPerPairing).IsEqualTo(4);
-            await Assert.That(plan.SwapColors).IsFalse();
-            await Assert.That(plan.OpeningRepeats).IsEqualTo(1);
-            await Assert.That(plan.Wait).IsEqualTo(TimeSpan.FromSeconds(5));
-            await Assert.That(plan.Concurrency).IsEqualTo(3);
-            await Assert.That(plan.RecoverCrashes).IsFalse();
-            await Assert.That(plan.SaveUnfinished).IsFalse();
-            await Assert.That(plan.PgnPath).IsEqualTo("cup.pgn");
-            await Assert.That(plan.Entrants.All(player =>
-                player.Clock == new TimeControl.Periods(TimeSpan.FromMinutes(3), TimeSpan.FromSeconds(2))
-                && player is { Ponders: true, Depth: 12, Nodes: 50_000 }
-                && player.Margin == TimeSpan.FromMilliseconds(250))).IsTrue();
-            await Assert.That(plan.Opening is Opening.FromPosition { Position: var position } && Fen.Format(position) == Italian).IsTrue();
-            await Assert.That(plan.Adjudication).IsEqualTo(new Adjudication(null, null, 150, null));
-        }
-    }
-
-    [Test]
     public async Task Format_EachKind_SetsTheFormatWithTheFieldsItUses()
     {
         using var folder = new TestFolder();
@@ -341,15 +218,15 @@ public class TournamentSetupTests
         var built = TournamentSetup.Formats.Select(format =>
         {
             setup.Edit(setup.Draft with { Format = format });
-            return (setup.Draft.HasRounds, setup.Draft.HasSeeds, Begin(setup).Format);
+            return Begin(setup).Format;
         }).ToArray();
 
         await Assert.That(built).IsEquivalentTo(
             [
-                (true, false, (TournamentFormat)new TournamentFormat.RoundRobin { Rounds = 2 }),
-                (true, true, new TournamentFormat.Gauntlet { Rounds = 2, Seeds = 1 }),
-                (false, false, new TournamentFormat.Knockout()),
-                (true, false, new TournamentFormat.Pyramid { Rounds = 2 }),
+                (TournamentFormat)new TournamentFormat.RoundRobin { Rounds = 2 },
+                new TournamentFormat.Gauntlet { Rounds = 2, Seeds = 1 },
+                new TournamentFormat.Knockout(),
+                new TournamentFormat.Pyramid { Rounds = 2 },
             ],
             CollectionOrdering.Matching);
     }

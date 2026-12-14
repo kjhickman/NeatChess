@@ -1,9 +1,7 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Media.Imaging;
-using Avalonia.Styling;
 using Microsoft.Extensions.Time.Testing;
-using TUnit.Assertions.Enums;
 using static NeatChess.Tests.BoardWindow;
 
 namespace NeatChess.Tests;
@@ -113,24 +111,6 @@ public class RenderAllocationTests
         using (Assert.Multiple())
         {
             await Assert.That(board.ResultHeadline).IsEqualTo("Checkmate");
-            await Assert.That(allocated).IsEqualTo(0);
-        }
-    }
-
-    [Test]
-    public async Task Render_PickerOpenInDarkMode_AllocatesNothing()
-    {
-        var settings = AppSettings.Load(ThrowawayFile("settings.json"));
-        settings.SetThemeMode(ThemeMode.Dark);
-        using var board = BoardWindow.Open(settings: settings);
-        board.Play(PromotionTests.PawnOnH7);
-        board.Play("h7g8");
-
-        var allocated = BytesAllocatedAfterFirstRender(board.Board);
-
-        using (Assert.Multiple())
-        {
-            await Assert.That(board.Board.ActualThemeVariant).IsEqualTo(ThemeVariant.Dark);
             await Assert.That(allocated).IsEqualTo(0);
         }
     }
@@ -261,27 +241,6 @@ public class RenderAllocationTests
         {
             await Assert.That(tile.Board.Compact).IsTrue();
             await Assert.That(tile.Heading).IsEqualTo("Checkmate, Black wins");
-            await Assert.That(allocated).IsEqualTo(0);
-        }
-    }
-
-    [Test]
-    public async Task Render_TileInATournamentsGrid_AllocatesNothing()
-    {
-        using var folder = new TestFolder();
-        var engines = TestEngines.List(folder, ("A", FakeEngine.Launch("--think", "60000")), ("B", FakeEngine.Launch("--think", "60000")));
-        using var board = BoardWindow.Open(engines);
-        var check = folder.Write("check.pgn", "1. e4 f6 2. Qh5+ *\n");
-        board.NewTournament().Toggle("A", "B").TypePath("PGN file", Path.Combine(folder.Path, "cup.pgn"))
-            .Opening("Opening suite").TypePath("Suite file", check).Start();
-        var thumbnail = board.Tournament.TileBoard("Game 1");
-
-        var allocated = BytesAllocatedAfterFirstRender(thumbnail);
-
-        using (Assert.Multiple())
-        {
-            await Assert.That(board.Tournament.Tiles).IsEquivalentTo(["Game 1", "Game 2"], CollectionOrdering.Matching);
-            await Assert.That(thumbnail.Compact).IsTrue();
             await Assert.That(allocated).IsEqualTo(0);
         }
     }

@@ -95,9 +95,6 @@ sealed class BoardWindow : IDisposable
             ? (_ui.Named<TextBlock>("ResultScore").Text, _ui.Named<TextBlock>("ResultHeadline").Text, _ui.Named<TextBlock>("ResultDetail").Text)
             : null;
 
-    /// <summary>The label of each button on the result card, in order.</summary>
-    public string[] ResultButtons => [.. _ui.Within(_ui.Named<Control>("Result")).All<Button>().Select(Ui.LabelOf)];
-
     /// <summary>
     /// Opens a window on its home tab, then opens a game between two people in a tab of its own, which <see cref="Viewer"/> and
     /// <see cref="Desk"/> read and <see cref="ViewerChanges"/> counts the changes of. See <see cref="OpenHome"/> for the rest.

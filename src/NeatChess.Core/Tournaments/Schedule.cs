@@ -103,12 +103,6 @@ sealed class Schedule
         return waits ? new ScheduleStep.AwaitResults() : new ScheduleStep.Complete();
     }
 
-    /// <summary>
-    /// The entrant who won the encounter at <paramref name="encounter"/> in <see cref="Encounters"/>, or null while it isn't
-    /// decided. Only a knockout decides its encounters.
-    /// </summary>
-    public int? WinnerOf(int encounter, ReadOnlySpan<TournamentGame> games) => Winners(games)[encounter];
-
     internal ImmutableArray<int?> Winners(ReadOnlySpan<TournamentGame> games) =>
         [.. Stages(Tallies(games)).Select(stage => (stage as Stage.Closed)?.Winner)];
 

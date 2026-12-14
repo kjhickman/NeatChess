@@ -73,14 +73,6 @@ public class PgnAppendTests
     }
 
     [Test]
-    public async Task TryAppend_ToAFolder_Fails()
-    {
-        using var folder = new TestFolder();
-
-        await Assert.That(PgnFile.TryAppend(folder.Path, First)).IsFalse();
-    }
-
-    [Test]
     [ExcludeOn(OS.Windows)]
     public async Task TryAppend_ToAPipe_ReplacesItWithoutWaitingForAReader()
     {

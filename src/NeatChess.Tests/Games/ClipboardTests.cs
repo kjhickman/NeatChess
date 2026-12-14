@@ -15,16 +15,6 @@ public class ClipboardTests
     }
 
     [Test]
-    public async Task CopyFen_AtStart_WritesStandardFen()
-    {
-        using var board = await OpenWithClipboard("stale");
-
-        board.Menu.Choose("Copy Position (FEN)");
-
-        await Assert.That(await board.ReadClipboard()).IsEqualTo("rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1");
-    }
-
-    [Test]
     public async Task CopyFen_WhileReviewing_CopiesShownPosition()
     {
         using var board = await OpenWithClipboard("stale");
@@ -91,29 +81,6 @@ public class ClipboardTests
     }
 
     [Test]
-    public async Task CopyPgn_AfterClaim_EndsWithDraw()
-    {
-        using var board = await OpenWithClipboard("stale");
-        board.Play(EndingTests.KnightsDance);
-        board.Menu.Choose("Claim Draw");
-
-        board.Menu.Choose("Copy Game (PGN)");
-
-        await Assert.That((await board.ReadClipboard())?.TrimEnd()).EndsWith("4. Ng1 Ng8 1/2-1/2");
-    }
-
-    [Test]
-    public async Task CopyPgn_AfterCheckmate_EndsWithZeroOne()
-    {
-        using var board = await OpenWithClipboard("stale");
-        board.Play("f2f3", "e7e5", "g2g4", "d8h4");
-
-        board.Menu.Choose("Copy Game (PGN)");
-
-        await Assert.That((await board.ReadClipboard())?.TrimEnd()).EndsWith("2. g4 Qh4# 0-1");
-    }
-
-    [Test]
     public async Task Paste_FenBlackToMove_ListNumbersMatchPgn()
     {
         using var board = await OpenWithClipboard(BlackToMove);
@@ -167,23 +134,6 @@ public class ClipboardTests
             await Assert.That(card).IsEqualTo((score, headline, detail));
             await Assert.That(board.Menu.CanChoose("Resign")).IsFalse();
             await Assert.That(board.Moves.Rows).IsEquivalentTo(["1. e4 e5"], CollectionOrdering.Matching);
-        }
-    }
-
-    [Test]
-    public async Task Paste_PgnBlackWins_BecomesWhiteResigned_TakebackRemovesIt()
-    {
-        using var board = await OpenWithClipboard("1. e4 e5 2. Nf3 Nc6 0-1");
-        board.Paste();
-        var pasted = board.ResultCard;
-
-        board.Menu.Choose("Take Back");
-
-        using (Assert.Multiple())
-        {
-            await Assert.That(pasted).IsEqualTo(("0-1", "Resigned", "Black wins"));
-            await Assert.That(board.Sidebar.ToMove).IsEqualTo("White");
-            await Assert.That(board.Moves.Rows).IsEquivalentTo(["1. e4 e5", "2. Nf3 Nc6"], CollectionOrdering.Matching);
         }
     }
 

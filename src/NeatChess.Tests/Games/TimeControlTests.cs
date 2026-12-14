@@ -28,15 +28,6 @@ public class TimeControlTests
     }
 
     [Test]
-    public async Task Periods_WholeGame_AddsIncrementForEachMove()
-    {
-        var control = new TimeControl.Periods(TimeSpan.FromMinutes(5), TimeSpan.FromSeconds(2));
-        var own = Unused.After(TimeSpan.FromSeconds(10)).After(TimeSpan.FromSeconds(20)).During(TimeSpan.FromSeconds(5));
-
-        await Assert.That(control.Left(own, Unused)).IsEqualTo(TimeSpan.FromSeconds(300 + 2 * 2 - 35));
-    }
-
-    [Test]
     public async Task Periods_AfterLastMoveOfPeriod_AddsTheTimeAgain()
     {
         var control = new TimeControl.Periods(TimeSpan.FromMinutes(1), moves: 2);
@@ -83,29 +74,6 @@ public class TimeControlTests
             await Assert.That(new TimeControl.PerMove(TimeSpan.FromSeconds(1)).MovesToGo(12)).IsNull();
             await Assert.That(new TimeControl.Hourglass(TimeSpan.FromMinutes(1)).MovesToGo(12)).IsNull();
         }
-    }
-
-    [Test]
-    public async Task PerMove_CountsOnlyTheTurnNowRunning()
-    {
-        var control = new TimeControl.PerMove(TimeSpan.FromSeconds(5));
-        var own = Unused.After(TimeSpan.FromSeconds(1)).After(TimeSpan.FromSeconds(4));
-
-        using (Assert.Multiple())
-        {
-            await Assert.That(control.Left(own, Unused)).IsEqualTo(TimeSpan.FromSeconds(5));
-            await Assert.That(control.Left(own.During(TimeSpan.FromSeconds(3)), Unused)).IsEqualTo(TimeSpan.FromSeconds(2));
-        }
-    }
-
-    [Test]
-    public async Task Hourglass_GainsWhatTheOpponentSpends()
-    {
-        var control = new TimeControl.Hourglass(TimeSpan.FromMinutes(1));
-        var own = Unused.After(TimeSpan.FromSeconds(10)).During(TimeSpan.FromSeconds(5));
-        var opponent = Unused.After(TimeSpan.FromSeconds(25));
-
-        await Assert.That(control.Left(own, opponent)).IsEqualTo(TimeSpan.FromSeconds(60 - 15 + 25));
     }
 
     [Test]

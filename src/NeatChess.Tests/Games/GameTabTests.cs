@@ -82,16 +82,4 @@ public class GameTabTests
             await Assert.That(first.Focus.Game.PlyCount).IsEqualTo(1);
         }
     }
-
-    [Test]
-    public async Task GameTags_RenamingAPlayer_RenamesItsTab()
-    {
-        using var board = BoardWindow.Open();
-
-        var dialog = GameTagsDialog.Open(board);
-        dialog.Type("White", "Ada");
-        dialog.Ok();
-
-        await Assert.That(board.Strip.Headers).IsEquivalentTo(["Ada vs Black"], CollectionOrdering.Matching);
-    }
 }

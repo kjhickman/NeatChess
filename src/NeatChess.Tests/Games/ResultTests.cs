@@ -13,7 +13,7 @@ public class ResultTests
 
         board.Play(FoolsMate);
 
-        await Assert.That(board.ResultHeadline).IsEqualTo("Checkmate");
+        await Assert.That(board.ResultCard).IsEqualTo(("0-1", "Checkmate", "Black wins"));
     }
 
     [Test]
@@ -63,34 +63,6 @@ public class ResultTests
             await Assert.That(reviewing).IsNull();
             await Assert.That(board.ResultHeadline).IsEqualTo("Checkmate");
         }
-    }
-
-    [Test]
-    public async Task NewGame_FromCard_StartsOver()
-    {
-        using var board = BoardWindow.Open();
-        board.Play(FoolsMate);
-
-        board.Menu.ClickButton("New game");
-        NewGameDialog.Of(board).Start();
-
-        using (Assert.Multiple())
-        {
-            await Assert.That(board.Sidebar.ToMove).IsEqualTo("White");
-            await Assert.That(board.ResultHeadline).IsNull();
-            await Assert.That(board.Moves.Rows.Length).IsEqualTo(0);
-        }
-    }
-
-    [Test]
-    public async Task Resign_ShowsResigned()
-    {
-        using var board = BoardWindow.Open();
-        board.Play("e2e4", "e7e5");
-
-        board.Menu.Choose("Resign");
-
-        await Assert.That(board.ResultHeadline).IsEqualTo("Resigned");
     }
 
     [Test]

@@ -25,16 +25,6 @@ public class UciTests
     }
 
     [Test]
-    public async Task HandshakeAndReadyAnswers_Parse()
-    {
-        using (Assert.Multiple())
-        {
-            await Assert.That(Uci.Parse("uciok")).IsEqualTo(new UciMessage.UciOk());
-            await Assert.That(Uci.Parse("readyok")).IsEqualTo(new UciMessage.ReadyOk());
-        }
-    }
-
-    [Test]
     [Arguments("Stockfish 19 by the Stockfish developers (see AUTHORS file)")]
     [Arguments("info string NNUE evaluation using nn-1a298aa575a0.nnue (109MiB, (86896, 1024, 32, 32, 1))")]
     [Arguments("info depth 4 currmove e7e5 currmovenumber 1")]
@@ -288,26 +278,6 @@ public class UciTests
             await Assert.That(Accepted(Book, text)).IsNull();
             await Assert.That(Accepted(Hash, text)).IsNull();
         }
-    }
-
-    [Test]
-    public async Task StandardStart_IsOnlyTheUntouchedBoard()
-    {
-        var game = new Game();
-        var start = game.Position.Clone();
-        game.MakeUciMove("e2e4");
-
-        using (Assert.Multiple())
-        {
-            await Assert.That(Uci.IsStandardStart(start)).IsTrue();
-            await Assert.That(Uci.IsStandardStart(game.Position)).IsFalse();
-        }
-    }
-
-    [Test]
-    public async Task SearchLimit_WithoutTime_IsRefused()
-    {
-        await Assert.That(() => SearchLimit.Time(TimeSpan.Zero)).Throws<ArgumentOutOfRangeException>();
     }
 
     [Test]

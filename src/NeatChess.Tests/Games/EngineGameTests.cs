@@ -22,28 +22,6 @@ public class EngineGameTests
         [.. journal.Received.SkipWhile(line => !line.StartsWith("go ponder", StringComparison.Ordinal)).Skip(1)];
 
     [Test]
-    public async Task PersonPlaysWhite_EngineAnswersEachMove()
-    {
-        using var folder = new TestFolder();
-        using var board = BoardWindow.Open(TestEngines.List(folder, ("Fake", FakeEngine.Launch())));
-        board.Flip();
-        board.NewGame().Choose("Black", "Fake").Start();
-
-        board.Play("e2e4");
-        await board.EnginesSettled();
-        board.Play("d2d4");
-        await board.EnginesSettled();
-
-        using (Assert.Multiple())
-        {
-            await Assert.That(board.Flipped).IsFalse();
-            await Assert.That(board.Moves.Rows.Length).IsEqualTo(2);
-            await Assert.That(board.Moves.Rows.All(HasBothMoves)).IsTrue();
-            await Assert.That(board.Menu.CanChoose("Take Back")).IsTrue();
-        }
-    }
-
-    [Test]
     public async Task TwoEngines_PlayAFullGameToAResult()
     {
         using var folder = new TestFolder();
@@ -76,30 +54,6 @@ public class EngineGameTests
         board.Play("d2d4");
 
         await Assert.That(board.Moves.Rows).IsEquivalentTo(["1. e4"], CollectionOrdering.Matching);
-    }
-
-    [Test]
-    public async Task TakeBack_WhileTheEngineThinks_StopsItAndGivesTheTurnBack()
-    {
-        using var folder = new TestFolder();
-        using var journal = new FakeEngine.Journal();
-        using var board = BoardWindow.Open(TestEngines.List(folder, ("Fake", Thinking(journal))));
-        board.NewGame().Choose("Black", "Fake").Start();
-        board.Play("e2e4");
-        await journal.Heard("go");
-
-        board.Undo();
-        await board.EnginesSettled();
-        var (rows, toMove) = (board.Moves.Rows.Length, board.Sidebar.ToMove);
-        board.Play("d2d4");
-
-        using (Assert.Multiple())
-        {
-            await Assert.That(journal.Received).Contains("stop");
-            await Assert.That(rows).IsEqualTo(0);
-            await Assert.That(toMove).IsEqualTo("White");
-            await Assert.That(board.Moves.Rows).IsEquivalentTo(["1. d4"], CollectionOrdering.Matching);
-        }
     }
 
     [Test]
@@ -186,31 +140,6 @@ public class EngineGameTests
     }
 
     [Test]
-    public async Task NewGame_EnterInTheSetup_IsARematch()
-    {
-        using var folder = new TestFolder();
-        using var board = BoardWindow.Open(TestEngines.List(folder, ("Fake", FakeEngine.Launch())));
-        board.NewGame().Choose("Black", "Fake").Start();
-        board.Play("e2e4");
-        await board.EnginesSettled();
-
-        var setup = board.NewGame();
-        var offered = (setup.Chosen("White"), setup.Chosen("Black"));
-        setup.Press(Key.Enter);
-        var restarted = board.Moves.Rows.Length;
-        board.Play("d2d4");
-        await board.EnginesSettled();
-
-        using (Assert.Multiple())
-        {
-            await Assert.That(offered).IsEqualTo(("Person", "Fake"));
-            await Assert.That(restarted).IsEqualTo(0);
-            await Assert.That(board.Moves.Rows.Length).IsEqualTo(1);
-            await Assert.That(HasBothMoves(board.Moves.Rows[0])).IsTrue();
-        }
-    }
-
-    [Test]
     public async Task Resign_WhileTheEngineThinks_ResignsThePersonAndStopsTheEngine()
     {
         using var folder = new TestFolder();
@@ -280,21 +209,6 @@ public class EngineGameTests
             await Assert.That(board.Strip.Headers).IsEquivalentTo(["White vs Black", "White vs Black"], CollectionOrdering.Matching);
             await Assert.That(board.Moves.Rows).IsEmpty();
         }
-    }
-
-    [Test]
-    public async Task Close_WhileTheEngineThinks_EndsItsProcess()
-    {
-        using var folder = new TestFolder();
-        using var journal = new FakeEngine.Journal();
-        var board = BoardWindow.Open(TestEngines.List(folder, ("Fake", Thinking(journal))));
-        board.NewGame().Choose("Black", "Fake").Start();
-        board.Play("e2e4");
-        await journal.Heard("go");
-
-        board.Dispose();
-
-        await Assert.That(journal.EngineIsRunning).IsFalse();
     }
 
     [Test]

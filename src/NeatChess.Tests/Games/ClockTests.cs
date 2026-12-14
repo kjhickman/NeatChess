@@ -57,23 +57,6 @@ public class ClockTests
     }
 
     [Test]
-    public async Task Increment_ShowsOnTheMoversClock()
-    {
-        using var board = TwoPeopleOn(new TimeControl.Periods(Minute, increment: Seconds(2)));
-
-        board.Advance(Seconds(5));
-        board.Play("e2e4");
-        board.Advance(Seconds(3));
-        board.Play("e7e5");
-
-        using (Assert.Multiple())
-        {
-            await Assert.That(board.Sidebar.Clock("White")).IsEqualTo("0:57");
-            await Assert.That(board.Sidebar.Clock("Black")).IsEqualTo("0:59");
-        }
-    }
-
-    [Test]
     public async Task FlagFall_OpponentHasOnlyAKing_IsADraw()
     {
         using var board = TwoPeopleOn(OneMinute);
@@ -197,27 +180,6 @@ public class ClockTests
         {
             await Assert.That(board.Sidebar.ReviewBarVisible).IsTrue();
             await Assert.That(board.Sidebar.Clock("White")).IsEqualTo("0:55");
-        }
-    }
-
-    [Test]
-    public async Task Rematch_KeepsEachPlayersClock()
-    {
-        using var folder = new TestFolder();
-        var engines = TestEngines.List(folder, ("Fake", FakeEngine.Launch()));
-        var engine = new EnginePlayer(engines.Entries[0], Ponders: false, new TimeControl.Periods(Minute * 3));
-        using var board = Playing(new Person(new TimeControl.Periods(Minute * 5)), engine, engines);
-        board.Play("e2e4");
-        await board.EnginesSettled();
-
-        board.NewGame().Start();
-        await board.EnginesSettled();
-
-        using (Assert.Multiple())
-        {
-            await Assert.That(board.Moves.Rows).IsEmpty();
-            await Assert.That(board.Sidebar.Clock("White")).IsEqualTo("5:00");
-            await Assert.That(board.Sidebar.Clock("Black")).IsEqualTo("3:00");
         }
     }
 }

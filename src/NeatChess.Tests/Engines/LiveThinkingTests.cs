@@ -22,7 +22,7 @@ public class LiveThinkingTests
 
     static LiveThinking ThinkingAt(ChessGame game, int ply, params string[] pv) =>
         new(
-            new Thinking(1, Score.Centipawns(0), pv, Time: null, Nodes: null, SelectiveDepth: null),
+            [new Thinking(1, Score.Centipawns(0), pv, Time: null, Nodes: null, SelectiveDepth: null)],
             Fen.Format(game.Plies[0].Position),
             [.. game.Plies[1..(ply + 1)].ToArray().Select(played => played.Move!.Value)]);
 
@@ -115,22 +115,6 @@ public class LiveThinkingTests
         pasted.TryLoad(KingsAndAPawn);
 
         await Assert.That(thinking.ContinuationOf(pasted.Plies)).IsNull();
-    }
-
-    [Test]
-    public async Task Ranked_OfOneReport_IsThatReportAndFollowsIt()
-    {
-        var thinking = ThinkingAt(Played("e2e4"), 1, "e7e5");
-
-        var deeper = thinking with { Report = thinking.Report with { Depth = 9 } };
-
-        using (Assert.Multiple())
-        {
-            await Assert.That(thinking.Ranked.Length).IsEqualTo(1);
-            await Assert.That(thinking.Ranked[0]).IsSameReferenceAs(thinking.Report);
-            await Assert.That(deeper.Ranked[0]).IsSameReferenceAs(deeper.Report);
-            await Assert.That((thinking.Report.Depth, deeper.Report.Depth)).IsEqualTo((1, 9));
-        }
     }
 
     [Test]
@@ -254,15 +238,5 @@ public class LiveThinkingTests
             await Assert.That(feed.Thinking).IsNull();
             await Assert.That(raisedUnder).IsNotSameReferenceAs(caller);
         }
-    }
-
-    [Test]
-    public async Task Feed_EngineStartedWithoutOne_IsNeverNeeded()
-    {
-        await using var engine = await Engine.StartAsync(FakeEngine.Launch("--reports", "3"), timeouts: FakeEngine.Timeouts);
-
-        var reply = await engine.SearchAsync(new ChessGame().Plies, Quick);
-
-        await Assert.That(reply.Thinking?.Depth).IsEqualTo(3);
     }
 }

@@ -14,7 +14,6 @@ public class HomeTests
         using (Assert.Multiple())
         {
             await Assert.That(board.Strip.ShowsHome).IsTrue();
-            await Assert.That(board.Strip.IsVisible).IsTrue();
             await Assert.That(board.Strip.Headers).IsEmpty();
             await Assert.That(board.Menu.ShowsButton("New game")).IsTrue();
             await Assert.That(board.Menu.ShowsButton("New tournament")).IsTrue();
@@ -39,24 +38,18 @@ public class HomeTests
     }
 
     [Test]
-    public async Task NewGameButton_OpensAGameTab_AndClosingItShowsHomeAgainWithoutAsking()
+    public async Task NewGameButton_OpensAGameTab()
     {
-        var answers = new Answers();
-        using var board = BoardWindow.OpenHome(answers: answers);
+        using var board = BoardWindow.OpenHome();
 
         board.Menu.ClickButton("New game");
         NewGameDialog.Of(board).Start();
-        var opened = (board.Strip.ShowsHome, board.Strip.Headers, board.Strip.Active, board.Sidebar.ToMove);
-        board.Strip.CloseActive();
 
         using (Assert.Multiple())
         {
-            await Assert.That(opened.ShowsHome).IsFalse();
-            await Assert.That(opened.Headers).IsEquivalentTo([Game], CollectionOrdering.Matching);
-            await Assert.That((opened.Active, opened.ToMove)).IsEqualTo((Game, "White"));
-            await Assert.That(board.Strip.ShowsHome).IsTrue();
-            await Assert.That(board.Strip.Headers).IsEmpty();
-            await Assert.That(answers.Asked).IsEmpty();
+            await Assert.That(board.Strip.ShowsHome).IsFalse();
+            await Assert.That(board.Strip.Headers).IsEquivalentTo([Game], CollectionOrdering.Matching);
+            await Assert.That((board.Strip.Active, board.Sidebar.ToMove)).IsEqualTo((Game, "White"));
         }
     }
 

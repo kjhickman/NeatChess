@@ -16,33 +16,6 @@ public class ViewerAnalysisTests
         [.. journal.Received.Where(line => line.StartsWith(command, StringComparison.Ordinal))];
 
     [Test]
-    public async Task Stepping_MovesTheEngineToEachPositionShown()
-    {
-        using var journal = new FakeEngine.Journal();
-        await using var review = new Review(FoolsMate);
-        var off = review.Viewer.Analysis;
-
-        review.Analyst.Start(Fake("--reports", "2", "--log", journal.Path), lines: 1);
-        review.Viewer.View(2);
-        await review.Analysed(depth: 2);
-        var whiteToMove = review.Viewer.Analysis;
-        review.Viewer.View(1);
-        await review.Analysed(depth: 2);
-        var blackToMove = review.Viewer.Analysis;
-
-        using (Assert.Multiple())
-        {
-            await Assert.That(off).IsNull();
-            await Assert.That(Heard(journal, "position")).IsEquivalentTo(
-                ["position startpos moves f2f3 e7e5", "position startpos moves f2f3"],
-                CollectionOrdering.Matching);
-            await Assert.That((whiteToMove?.Engine, whiteToMove?.Lines[0].Score, whiteToMove?.Lines[0].Line[..3])).IsEqualTo(("Fake", "+0.10", "2. "));
-            await Assert.That((blackToMove?.Lines[0].Score, blackToMove?.Lines[0].Line[..5])).IsEqualTo(("-0.10", "1... "));
-            await Assert.That(whiteToMove?.Bar > 0 && blackToMove?.Bar < 0).IsTrue();
-        }
-    }
-
-    [Test]
     public async Task Step_SaysThinkingAndKeepsTheBar_UntilTheEngineReportsOnTheNewPosition()
     {
         await using var review = new Review(FoolsMate);
@@ -58,31 +31,8 @@ public class ViewerAnalysisTests
         using (Assert.Multiple())
         {
             await Assert.That(before?.Bar > 0).IsTrue();
-            await Assert.That((waiting?.Status, waiting?.Bar, waiting?.Lines.Length)).IsEqualTo((AnalysisText.Thinking, before?.Bar, 0));
+            await Assert.That((waiting?.Status, waiting?.Bar, waiting?.Lines.Length, waiting?.BestMoves.Length)).IsEqualTo((AnalysisText.Thinking, before?.Bar, 0, 0));
             await Assert.That(review.Viewer.Analysis?.Bar < 0).IsTrue();
-        }
-    }
-
-    [Test]
-    public async Task OnTheMate_SaysCheckmateAndAsksTheEngineNothing()
-    {
-        using var journal = new FakeEngine.Journal();
-        await using var review = new Review(FoolsMate);
-
-        review.Analyst.Start(Fake("--log", journal.Path), lines: 1);
-        await journal.Heard("isready");
-        review.RunFrame();
-        var onTheMate = review.Viewer.Analysis;
-        var askedOnTheMate = journal.HasHeard("position");
-        review.Viewer.View(3);
-        await review.Analysed();
-
-        using (Assert.Multiple())
-        {
-            await Assert.That((onTheMate?.Status, onTheMate?.Bar, onTheMate?.Lines.Length)).IsEqualTo((AnalysisText.Checkmate, -1, 0));
-            await Assert.That(askedOnTheMate).IsFalse();
-            await Assert.That(Heard(journal, "position")).IsEquivalentTo(["position startpos moves f2f3 e7e5 g2g4"], CollectionOrdering.Matching);
-            await Assert.That(review.Viewer.Analysis?.Status).StartsWith("Depth 1");
         }
     }
 

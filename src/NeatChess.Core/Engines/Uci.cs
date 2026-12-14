@@ -69,7 +69,7 @@ static class Uci
         _ => $"setoption name {option.Name} value {value}",
     };
 
-    public static bool IsStandardStart(Position position) => Fen.Format(position) == StandardFen;
+    static bool IsStandardStart(Position position) => Fen.Format(position) == StandardFen;
 
     public static string Position(Position start, ReadOnlySpan<Move> moves)
     {

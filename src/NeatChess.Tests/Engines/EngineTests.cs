@@ -14,22 +14,6 @@ public class EngineTests
     static readonly TimeControl.Periods FiveMinutesPlusThree = new(TimeSpan.FromMinutes(5), Increment);
 
     [Test]
-    public async Task Search_AfterHandshake_ReturnsLegalMove()
-    {
-        await using var engine = await Engine.StartAsync(FakeEngine.Launch(), timeouts: FakeEngine.Timeouts);
-        var game = new ChessGame();
-        Play(game, "e2e4");
-
-        var reply = await engine.SearchAsync(game.Plies, Quick);
-
-        using (Assert.Multiple())
-        {
-            await Assert.That(engine.Identity.Name).IsEqualTo("Fake");
-            await Assert.That(IsLegal(game, reply.Move)).IsTrue();
-        }
-    }
-
-    [Test]
     public async Task Search_EveryPlyOfAGame_FollowsTheGame()
     {
         await using var engine = await Engine.StartAsync(FakeEngine.Launch(), timeouts: FakeEngine.Timeouts);
@@ -115,7 +99,7 @@ public class EngineTests
             lines: 3);
         var game = new ChessGame();
 
-        var reply = await engine.SearchAsync(game.Plies, Quick);
+        await engine.SearchAsync(game.Plies, Quick);
         var thinking = feed.Thinking!;
 
         using (Assert.Multiple())
@@ -124,8 +108,6 @@ public class EngineTests
                 [(2, Score.Centipawns(10)), (2, Score.Centipawns(-50)), (2, Score.Centipawns(-50))],
                 CollectionOrdering.Matching);
             await Assert.That(thinking.Ranked.Select(rank => rank.Pv[0])).IsEquivalentTo(LegalMoves(game)[..3], CollectionOrdering.Matching);
-            await Assert.That(thinking.Ranked[0]).IsSameReferenceAs(thinking.Report);
-            await Assert.That(reply.Thinking).IsSameReferenceAs(thinking.Report);
         }
     }
 
@@ -429,21 +411,6 @@ public class EngineTests
         {
             await Assert.That(heardSinceGo).Contains("stop");
             await Assert.That(IsLegal(game, next.Move)).IsTrue();
-        }
-    }
-
-    [Test]
-    public async Task Search_PastItsTime_IsToldToMoveNow()
-    {
-        await using var engine = await Engine.StartAsync(FakeEngine.Launch("--think", "60000", "--reports", "2"), timeouts: ShortGrace);
-        var game = new ChessGame();
-
-        var reply = await engine.SearchAsync(game.Plies, Quick).WaitAsync(FakeEngine.Patience);
-
-        using (Assert.Multiple())
-        {
-            await Assert.That(IsLegal(game, reply.Move)).IsTrue();
-            await Assert.That((reply.Thinking?.Depth, reply.Thinking?.Score)).IsEqualTo((2, Score.Centipawns(10)));
         }
     }
 

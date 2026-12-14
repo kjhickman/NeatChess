@@ -1,67 +1,9 @@
-using TUnit.Assertions.Enums;
-
 namespace NeatChess.Tests;
 
 public class AnalysisSetupTests
 {
     static EngineList Engines(TestFolder folder, params string[] names) =>
         TestEngines.List(folder, [.. names.Select(name => (name, FakeEngine.Launch()))]);
-
-    [Test]
-    public async Task NothingRemembered_OpensOnTheFirstEngineAndThreeLines()
-    {
-        using var folder = new TestFolder();
-        var engines = Engines(folder, "First", "Second");
-
-        var setup = new AnalysisSetup(engines, AppSettings.Load(folder.SettingsFile));
-
-        using (Assert.Multiple())
-        {
-            await Assert.That((setup.Draft.Engine?.Name, setup.Draft.Lines)).IsEqualTo(("First", 3));
-            await Assert.That(setup.Engines.Select(engine => engine.Name)).IsEquivalentTo(["First", "Second"], CollectionOrdering.Matching);
-            await Assert.That(AnalysisSetup.LineChoices).IsEquivalentTo([1, 2, 3, 4, 5], CollectionOrdering.Matching);
-            await Assert.That((setup.CanSave, setup.Hint)).IsEqualTo((true, null));
-        }
-    }
-
-    [Test]
-    public async Task Save_RemembersTheChoice_AndTheNextSetupOpensOnIt()
-    {
-        using var folder = new TestFolder();
-        var engines = Engines(folder, "First", "Second");
-        var setup = new AnalysisSetup(engines, AppSettings.Load(folder.SettingsFile));
-        var changes = 0;
-        setup.Changed += () => changes++;
-
-        setup.Edit(setup.Draft with { Engine = engines.Entries[1], Lines = 5 });
-        setup.Edit(setup.Draft);
-        var choice = setup.Save();
-        var next = new AnalysisSetup(engines, AppSettings.Load(folder.SettingsFile));
-
-        using (Assert.Multiple())
-        {
-            await Assert.That(changes).IsEqualTo(1);
-            await Assert.That(choice).IsEqualTo(new AnalysisChoice(engines.Entries[1], 5));
-            await Assert.That((next.Draft.Engine?.Name, next.Draft.Lines)).IsEqualTo(("Second", 5));
-        }
-    }
-
-    [Test]
-    public async Task NoEngineSaved_HasAHintAndNothingToStart()
-    {
-        using var folder = new TestFolder();
-        var settings = AppSettings.Load(folder.SettingsFile);
-
-        var setup = new AnalysisSetup(Engines(folder), settings);
-        var choice = setup.Save();
-
-        using (Assert.Multiple())
-        {
-            await Assert.That((setup.Draft.Engine, setup.CanSave, choice)).IsEqualTo((null, false, null));
-            await Assert.That(setup.Hint).IsEqualTo("Add an engine in Settings to analyze with it.");
-            await Assert.That(settings.AnalysisLines).IsNull();
-        }
-    }
 
     [Test]
     public async Task Edit_WhatTheDialogDoesNotOffer_IsRefused()

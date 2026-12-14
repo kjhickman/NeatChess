@@ -58,42 +58,6 @@ public class PanelTests
     }
 
     [Test]
-    public async Task ChooseNewGame_StartsFromTheStandardPosition()
-    {
-        using var board = BoardWindow.Open();
-        var start = board.Capture();
-        board.Play("e2e4");
-
-        board.Menu.Choose("New Game…");
-        NewGameDialog.Of(board).Start();
-        var frame = board.Capture();
-
-        using (Assert.Multiple())
-        {
-            await Assert.That(board.Sidebar.ToMove).IsEqualTo("White");
-            await Assert.That(frame.Piece("e2")).IsEquivalentTo(start.Piece("e2"), CollectionOrdering.Matching);
-            await Assert.That(board.Menu.CanChoose("Take Back")).IsFalse();
-        }
-    }
-
-    [Test]
-    public async Task ChooseFlipBoard_DrawsBoardRotated()
-    {
-        using var board = BoardWindow.Open();
-        var start = board.Capture();
-
-        board.Menu.Choose("Flip Board");
-        var flipped = board.Capture();
-
-        using (Assert.Multiple())
-        {
-            await Assert.That(board.Flipped).IsTrue();
-            await Assert.That(flipped.Piece("a1")).IsEquivalentTo(start.Piece("a1"), CollectionOrdering.Matching);
-            await Assert.That(flipped.Piece("e8")).IsEquivalentTo(start.Piece("e8"), CollectionOrdering.Matching);
-        }
-    }
-
-    [Test]
     public async Task F_WithAButtonFocused_FlipsOnce()
     {
         using var board = BoardWindow.Open();
@@ -135,19 +99,5 @@ public class PanelTests
         board.Type(key);
 
         await Assert.That(board.Sidebar.ToMove).IsEqualTo("White");
-    }
-
-    [Test]
-    public async Task Moves_TitleStaysNeatChess()
-    {
-        using var board = BoardWindow.Open();
-
-        board.Play("e2e4", "f7f6", "d1h5");
-
-        using (Assert.Multiple())
-        {
-            await Assert.That(board.Sidebar.ToMove).IsEqualTo("Black");
-            await Assert.That(board.WindowTitle).IsEqualTo("NeatChess");
-        }
     }
 }

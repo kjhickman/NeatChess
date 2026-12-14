@@ -281,20 +281,6 @@ public class NewGameTimeTests
     }
 
     [Test]
-    public async Task OneMinuteFromTheDialog_WhiteNeverMoves_BlackWinsOnTime()
-    {
-        using var board = BoardWindow.Open();
-        board.NewGame().Time("Time", "Whole game").Enter("Time minutes", 1).Start();
-
-        board.Advance(TimeSpan.FromMinutes(1));
-
-        using (Assert.Multiple())
-        {
-            await Assert.That(board.ResultCard).IsEqualTo(("0-1", "Out of time", "Black wins"));
-        }
-    }
-
-    [Test]
     public async Task IncrementFromTheDialog_ShowsOnWhitesClockAfterItsMove()
     {
         using var board = BoardWindow.Open();

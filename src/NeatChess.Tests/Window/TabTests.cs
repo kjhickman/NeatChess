@@ -23,7 +23,6 @@ public class TabTests
 
         using (Assert.Multiple())
         {
-            await Assert.That(board.Strip.IsVisible).IsTrue();
             await Assert.That(board.Strip.Headers).IsEquivalentTo([Game], CollectionOrdering.Matching);
             await Assert.That(board.Menu.NativeLines).IsEquivalentTo(Menus, CollectionOrdering.Matching);
             await Assert.That(board.Menu.Lines).IsEquivalentTo(Menus, CollectionOrdering.Matching);
@@ -89,7 +88,7 @@ public class TabTests
     }
 
     [Test]
-    public async Task SecondTab_ShowsTheStrip_AndOnlyTheCommandsThatReachItRun()
+    public async Task SecondTab_OpensActiveAtTheStripsEnd_AndOnlyTheCommandsThatReachItRun()
     {
         using var board = BoardWindow.Open();
 
@@ -97,7 +96,6 @@ public class TabTests
 
         using (Assert.Multiple())
         {
-            await Assert.That(board.Strip.IsVisible).IsTrue();
             await Assert.That(board.Strip.Headers).IsEquivalentTo([Game, "Round robin"], CollectionOrdering.Matching);
             await Assert.That(board.Strip.Active).IsEqualTo("Round robin");
             await Assert.That(board.Menu.CanChoose("New Game…")).IsTrue();

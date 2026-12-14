@@ -15,11 +15,6 @@ readonly record struct LineMove(Move Move, string San);
 /// </summary>
 sealed record LiveThinking
 {
-    public LiveThinking(Thinking report, string startFen, IReadOnlyList<Move> moves)
-        : this([report], startFen, moves)
-    {
-    }
-
     /// <exception cref="ArgumentException"><paramref name="ranked"/> holds no line.</exception>
     public LiveThinking(ImmutableArray<Thinking> ranked, string startFen, IReadOnlyList<Move> moves)
     {
@@ -36,14 +31,10 @@ sealed record LiveThinking
     /// once every better one is, and a lesser line may be a depth behind the best, as engines write them. An engine that ranks
     /// no lines reports one.
     /// </summary>
-    public ImmutableArray<Thinking> Ranked { get; private init; }
+    public ImmutableArray<Thinking> Ranked { get; }
 
     /// <summary>The best line, which is the first of <see cref="Ranked"/>.</summary>
-    public Thinking Report
-    {
-        get => Ranked[0];
-        init => Ranked = Ranked.SetItem(0, value);
-    }
+    public Thinking Report => Ranked[0];
 
     public string StartFen { get; }
 

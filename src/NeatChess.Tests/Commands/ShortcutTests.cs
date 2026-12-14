@@ -10,41 +10,6 @@ public class ShortcutTests
     static Rgb Corner(Frame frame, string square) => frame.At(square, -30, -30);
 
     [Test]
-    public async Task Undo_AfterMove_RestoresPositionAndTurn()
-    {
-        using var board = BoardWindow.Open();
-        var start = board.Capture();
-        board.Play("e2e4");
-
-        board.Undo();
-        var frame = board.Capture();
-
-        using (Assert.Multiple())
-        {
-            await Assert.That(board.Sidebar.ToMove).IsEqualTo("White");
-            await Assert.That(frame.Piece("e2")).IsEquivalentTo(start.Piece("e2"), CollectionOrdering.Matching);
-            await Assert.That(frame.Piece("e4")).IsEquivalentTo(start.Piece("e4"), CollectionOrdering.Matching);
-        }
-    }
-
-    [Test]
-    public async Task Undo_TwoMoves_TintsPreviousMove()
-    {
-        using var board = BoardWindow.Open();
-        var start = board.Capture();
-        board.Play("e2e4", "e7e5");
-
-        board.Undo();
-        var frame = board.Capture();
-
-        using (Assert.Multiple())
-        {
-            await Assert.That(Corner(frame, "e2")).IsNotEqualTo(Corner(start, "e2"));
-            await Assert.That(Corner(frame, "e7")).IsEqualTo(Corner(start, "e7"));
-        }
-    }
-
-    [Test]
     public async Task Undo_AtStart_ChangesNothing()
     {
         using var board = BoardWindow.Open();
@@ -93,25 +58,6 @@ public class ShortcutTests
         {
             await Assert.That(toMove).IsEqualTo("Black");
             await Assert.That(board.ResultCard).IsEqualTo(("0-1", "Checkmate", "Black wins"));
-        }
-    }
-
-    [Test]
-    public async Task NewGame_ResetsPositionTurnAndTint()
-    {
-        using var board = BoardWindow.Open();
-        var start = board.Capture();
-        board.Play("e2e4");
-
-        board.NewGame().Start();
-        var frame = board.Capture();
-
-        using (Assert.Multiple())
-        {
-            await Assert.That(board.Sidebar.ToMove).IsEqualTo("White");
-            await Assert.That(frame.Piece("e2")).IsEquivalentTo(start.Piece("e2"), CollectionOrdering.Matching);
-            await Assert.That(Corner(frame, "e2")).IsEqualTo(Corner(start, "e2"));
-            await Assert.That(Corner(frame, "e4")).IsEqualTo(Corner(start, "e4"));
         }
     }
 

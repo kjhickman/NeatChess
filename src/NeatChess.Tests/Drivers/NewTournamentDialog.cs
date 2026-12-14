@@ -57,8 +57,6 @@ sealed class NewTournamentDialog
 
     public string? TimeProblem => Problem("TimeProblem");
 
-    public string? OpeningProblem => Problem("OpeningProblem");
-
     public string? AdjudicationProblem => Problem("AdjudicationProblem");
 
     /// <summary>Every engine's check box label, top to bottom.</summary>

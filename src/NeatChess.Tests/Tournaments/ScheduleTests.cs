@@ -289,7 +289,7 @@ public class ScheduleTests
 
         var games = Play(schedule, _ => WhiteWins);
 
-        await Assert.That(schedule.WinnerOf(0, games.AsSpan())).IsNull();
+        await Assert.That(schedule.Winners(games.AsSpan())[0]).IsNull();
     }
 
     [Test]
@@ -305,7 +305,7 @@ public class ScheduleTests
             await Assert.That(Pairings(games)).IsEquivalentTo([(1, (0, 3)), (1, (1, 2)), (2, (0, 1))], CollectionOrdering.Matching);
             await Assert.That(games.Select(game => game.Slot.Number)).IsEquivalentTo([1, 2, 3], CollectionOrdering.Matching);
             await Assert.That(schedule.Next(games.AsSpan())).IsEqualTo(new ScheduleStep.Complete());
-            await Assert.That(schedule.WinnerOf(2, games.AsSpan())).IsEqualTo(0);
+            await Assert.That(schedule.Winners(games.AsSpan())[2]).IsEqualTo(0);
         }
     }
 
@@ -338,7 +338,7 @@ public class ScheduleTests
         using (Assert.Multiple())
         {
             await Assert.That(Pairings(games[4..])).IsEquivalentTo([(2, (4, 7)), (2, (5, 6)), (3, (6, 7))], CollectionOrdering.Matching);
-            await Assert.That(schedule.WinnerOf(6, games.AsSpan())).IsEqualTo(7);
+            await Assert.That(schedule.Winners(games.AsSpan())[6]).IsEqualTo(7);
         }
     }
 
@@ -407,7 +407,7 @@ public class ScheduleTests
             await Assert.That((third.Number, third.Round, third.Tiebreak)).IsEqualTo((3, 1, true));
             await Assert.That(fourth).IsEqualTo(third with { Number = 4, White = third.Black, Black = third.White });
             await Assert.That(whileThePairRuns).IsEqualTo(new ScheduleStep.AwaitResults());
-            await Assert.That(schedule.WinnerOf(0, tied)).IsNull();
+            await Assert.That(schedule.Winners(tied)[0]).IsNull();
         }
     }
 
@@ -431,7 +431,7 @@ public class ScheduleTests
             await Assert.That(sixth).IsEqualTo(fifth with { Number = 6, White = fifth.Black, Black = fifth.White });
             await Assert.That(schedule.Next([.. tiedTwice, WonByWhite(fifth), Running(sixth)])).IsEqualTo(new ScheduleStep.AwaitResults());
             await Assert.That(schedule.Next(decided)).IsEqualTo(new ScheduleStep.Complete());
-            await Assert.That(schedule.WinnerOf(0, decided)).IsEqualTo(fifth.White);
+            await Assert.That(schedule.Winners(decided)[0]).IsEqualTo(fifth.White);
         }
     }
 

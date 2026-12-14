@@ -11,8 +11,6 @@ sealed class StripDriver(Ui ui, TabList tabs)
     /// <summary>Whether the window shows its home tab.</summary>
     public bool ShowsHome => ui.All<Control>().Any(control => control.Name == "Home" && control.IsEffectivelyVisible);
 
-    public bool IsVisible => Strip.IsEffectivelyVisible;
-
     /// <summary>Each header in the tab strip, in strip order, by accessible name.</summary>
     public string[] Headers => [.. ui.Within(Strip).All<ToggleButton>().Select(Ui.LabelOf)];
 

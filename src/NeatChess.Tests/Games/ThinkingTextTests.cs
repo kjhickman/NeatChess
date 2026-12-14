@@ -72,11 +72,10 @@ public class ThinkingTextTests
     [Arguments("4k3/8/8/8/8/8/4P3/4K3 w - - 0 24", "e2e3 e8d7 e3e4", "24. e3 Kd7 25. e4")]
     [Arguments("4k3/8/8/8/8/8/4P3/4K3 b - - 0 24", "e8d7 e2e3 d7d6", "24... Kd7 25. e3 Kd6")]
     [Arguments("4k3/8/8/8/8/8/4P3/4K3 b - - 0 24", "e8d7", "24... Kd7")]
-    [Arguments("4k3/8/8/8/8/8/4P3/4K3 w - - 0 24", "e2e5", "")]
     public async Task Numbered_CountsMovesFromThePositionTheLineStartsIn(string fen, string variation, string shown)
     {
         Fen.TryParse(fen, out var from);
-        var thinking = new LiveThinking(Report(Score.Centipawns(0)) with { Pv = variation.Split(' ') }, fen, []);
+        var thinking = new LiveThinking([Report(Score.Centipawns(0)) with { Pv = variation.Split(' ') }], fen, []);
 
         await Assert.That(ThinkingText.Numbered(from!, thinking.Line(1, from!))).IsEqualTo(shown);
     }

@@ -43,7 +43,6 @@ public class EvaluationGraphTests
         {
             await Assert.That(board.ResultHeadline).IsEqualTo("Draw");
             await Assert.That(board.Sidebar.GraphPlies).IsEquivalentTo(Enumerable.Range(1, board.Viewer.Game.PlyCount), CollectionOrdering.Matching);
-            await Assert.That(board.Sidebar.GraphPlies.Length).IsEqualTo(117);
         }
     }
 

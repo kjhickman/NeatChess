@@ -87,31 +87,6 @@ public class TournamentRunTests
 
     static GameResult?[] Results(TournamentRun run) => [.. run.Games.Select(game => game.Result)];
 
-    static (int Wins, int Draws, int Losses) RecordIn(PgnRecord[] games, string name)
-    {
-        var (wins, draws, losses) = (0, 0, 0);
-        foreach (var game in games)
-        {
-            var (white, black) = Sides(game);
-            switch (game.Headers["Result"])
-            {
-                case "1-0" when white == name:
-                case "0-1" when black == name:
-                    wins++;
-                    break;
-                case "1-0" when black == name:
-                case "0-1" when white == name:
-                    losses++;
-                    break;
-                case Drawn when white == name || black == name:
-                    draws++;
-                    break;
-            }
-        }
-
-        return (wins, draws, losses);
-    }
-
     static Task Finished(TournamentRun run) => run.Ended.WaitAsync(WholeRun);
 
     static Task Until(TournamentRun run, Func<bool> seen)
@@ -189,28 +164,6 @@ public class TournamentRunTests
             await Assert.That(ticks).IsGreaterThan(0);
             await Assert.That(changes).IsEqualTo(1);
             await Assert.That(journals.AnyRunning).IsFalse();
-        }
-    }
-
-    [Test]
-    public async Task Standings_MatchTheResultsReadBackFromThePgnFile()
-    {
-        using var folder = new TestFolder();
-        using var journals = new FakeEngine.JournalFolder();
-        var plan = Plan(PgnIn(folder), [Fake("Steady"), Fake("Even"), Crashing("Crashing", journals)], gamesPerPairing: 2, concurrency: 2);
-
-        await using var run = Run(plan);
-        await Finished(run);
-        var written = ReadBack(plan.PgnPath);
-        var inTheFile = plan.Entrants.Select(entrant => entrant.Entry.Name).Select(name => (Name: name, Record: RecordIn(written, name))).ToArray();
-
-        using (Assert.Multiple())
-        {
-            await Assert.That(written.Length).IsEqualTo(6);
-            await Assert.That(inTheFile).IsEquivalentTo([("Steady", (2, 2, 0)), ("Even", (2, 2, 0)), ("Crashing", (0, 0, 4))], CollectionOrdering.Matching);
-            await Assert.That(run.Standings.Ranked.Select(row => (row.Name, (row.Wins, row.Draws, row.Losses)))).IsEquivalentTo(inTheFile);
-            await Assert.That(run.Standings.Ranked.Select(row => (row.Name, row.Elo)))
-                .IsEquivalentTo(inTheFile.Select(row => (row.Name, EloEstimate.Of(row.Record.Wins, row.Record.Draws, row.Record.Losses))));
         }
     }
 

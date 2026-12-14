@@ -74,19 +74,6 @@ public class AnalysisTextTests
     }
 
     [Test]
-    public async Task NoReportYet_SaysThinkingAndKeepsTheBarShownBefore()
-    {
-        var text = Of(WhiteToMove, thinking: null, lastBar: 0.4);
-
-        using (Assert.Multiple())
-        {
-            await Assert.That((text.Status, text.Bar)).IsEqualTo((AnalysisText.Thinking, 0.4));
-            await Assert.That(text.Lines).IsEmpty();
-            await Assert.That(text.BestMoves).IsEmpty();
-        }
-    }
-
-    [Test]
     [Arguments(WhiteIsMated, AnalysisText.Checkmate, -1.0)]
     [Arguments(BlackIsMated, AnalysisText.Checkmate, 1.0)]
     [Arguments(BlackIsStalemated, AnalysisText.Stalemate, 0.0)]

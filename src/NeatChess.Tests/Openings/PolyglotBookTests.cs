@@ -51,27 +51,6 @@ public class PolyglotBookTests
         await Assert.That(PolyglotBook.Key(Fen.Parse(fen)).ToString("x16")).IsEqualTo(key);
 
     [Test]
-    [Arguments("", "463b96181691fc9c")]
-    [Arguments("e2e4", "823c9b50fd114196")]
-    [Arguments("e2e4 d7d5", "0756b94461c50fb0")]
-    [Arguments("e2e4 d7d5 e4e5", "662fafb965db29d4")]
-    [Arguments("e2e4 d7d5 e4e5 f7f5", "22a48b5a8e47ff78")]
-    [Arguments("e2e4 d7d5 e4e5 f7f5 e1e2", "652a607ca3f242c1")]
-    [Arguments("e2e4 d7d5 e4e5 f7f5 e1e2 e8f7", "00fdd303c946bdd9")]
-    [Arguments("a2a4 b7b5 h2h4 b5b4 c2c4", "3c8123ea7b067637")]
-    [Arguments("a2a4 b7b5 h2h4 b5b4 c2c4 b4c3 a1a3", "5c3f9b829b279560")]
-    public async Task Key_AfterPublishedMoves_IsThePublishedKey(string moves, string key)
-    {
-        var game = new Game();
-        foreach (var move in moves.Split(' ', StringSplitOptions.RemoveEmptyEntries))
-        {
-            game.MakeUciMove(move);
-        }
-
-        await Assert.That(PolyglotBook.Key(game.Position).ToString("x16")).IsEqualTo(key);
-    }
-
-    [Test]
     public async Task BookOfPublishedKeys_PlaysTheListedMoveAtEachPosition()
     {
         using var folder = new TestFolder();

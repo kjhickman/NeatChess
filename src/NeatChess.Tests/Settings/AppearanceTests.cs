@@ -33,12 +33,7 @@ public class AppearanceTests
             await Assert.That(settings.Modes).IsEquivalentTo(["Light", "Dark", "System"], CollectionOrdering.Matching);
             await Assert.That(settings.Mode).IsEqualTo("System");
             await Assert.That(settings.Theme).IsEqualTo("NeatChess");
-            await Assert.That(settings.Themes).IsEquivalentTo(
-                [
-                    "NeatChess", "Catppuccin", "Gruvbox", "Solarized", "Tokyo Night", "Rosé Pine", "Kanagawa", "GitHub",
-                    "One Dark / One Light", "Everforest", "Ayu", "Dracula", "Monokai",
-                ],
-                CollectionOrdering.Matching);
+            await Assert.That(settings.Themes).IsEquivalentTo(Themes.All.Select(theme => theme.Name), CollectionOrdering.Matching);
         }
     }
 

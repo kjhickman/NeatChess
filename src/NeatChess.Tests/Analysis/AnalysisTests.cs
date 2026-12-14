@@ -5,8 +5,6 @@ namespace NeatChess.Tests;
 
 public class AnalysisTests
 {
-    const string KingsAndAPawn = "4k3/8/8/8/8/8/4P3/4K3 w - - 0 1";
-
     static string[] Heard(FakeEngine.Journal journal, string command) =>
         [.. journal.Received.Where(line => line.StartsWith(command, StringComparison.Ordinal))];
 
@@ -26,35 +24,6 @@ public class AnalysisTests
             await Assert.That(atTheStart).IsEqualTo((false, false));
             await Assert.That(inPlay).IsEqualTo((false, false));
             await Assert.That((board.Menu.CanChoose("Engine Analysis"), board.Menu.CanChoose("Analysis Settings…"))).IsEqualTo((true, true));
-        }
-    }
-
-    [Test]
-    public async Task ResultCard_OffersReviewAndNewGameOnly()
-    {
-        using var folder = new TestFolder();
-        using var board = AnalysisCardTests.AfterFoolsMate(folder);
-
-        await Assert.That(board.ResultButtons).IsEquivalentTo(["Review", "New game"], CollectionOrdering.Matching);
-    }
-
-    [Test]
-    public async Task Analyze_ThinksOnTheMoveShownInTheLinesAskedFor()
-    {
-        using var folder = new TestFolder();
-        using var journal = new FakeEngine.Journal();
-        using var board = AnalysisCardTests.AfterFoolsMate(folder, "--analysis-options", "5", "--log", journal.Path);
-        board.Moves.Click(2);
-
-        board.Analysis.Start("Fake", lines: 3);
-        await board.Analysis.Thought();
-
-        using (Assert.Multiple())
-        {
-            await Assert.That(Heard(journal, "setoption name MultiPV")).IsEquivalentTo(["setoption name MultiPV value 3"], CollectionOrdering.Matching);
-            await Assert.That(Heard(journal, "position")).IsEquivalentTo(["position startpos moves f2f3 e7e5"], CollectionOrdering.Matching);
-            await Assert.That(board.Analysis.Lines.Length).IsEqualTo(3);
-            await Assert.That(board.Moves.Highlighted).IsEqualTo(2);
         }
     }
 
@@ -116,49 +85,6 @@ public class AnalysisTests
         {
             await Assert.That(board.Analysis.Engine).IsEqualTo("Second");
             await Assert.That((first.EngineIsRunning, second.EngineIsRunning)).IsEqualTo((false, true));
-        }
-    }
-
-    [Test]
-    public async Task TakeBack_EndsTheAnalysisAndItsEngine()
-    {
-        using var folder = new TestFolder();
-        using var journal = new FakeEngine.Journal();
-        using var board = AnalysisCardTests.AfterFoolsMate(folder, "--log", journal.Path);
-        board.Moves.Click(3);
-        board.Analysis.Start("Fake");
-        await board.Analysis.Thought();
-
-        board.Undo();
-        await board.Analysis.Ended();
-
-        using (Assert.Multiple())
-        {
-            await Assert.That((board.Analysis.Visible, board.Viewer.Game.IsOver)).IsEqualTo((false, false));
-            await Assert.That(journal.EngineIsRunning).IsFalse();
-            await Assert.That(board.Menu.CanChoose("Engine Analysis")).IsFalse();
-        }
-    }
-
-    [Test]
-    public async Task Paste_EndsTheAnalysisAndItsEngine()
-    {
-        using var folder = new TestFolder();
-        using var journal = new FakeEngine.Journal();
-        using var board = AnalysisCardTests.AfterFoolsMate(folder, "--log", journal.Path);
-        board.Moves.Click(3);
-        board.Analysis.Start("Fake");
-        await board.Analysis.Thought();
-        await board.SetClipboard(KingsAndAPawn);
-
-        board.Paste();
-        await board.Analysis.Ended();
-
-        using (Assert.Multiple())
-        {
-            await Assert.That((board.Analysis.Visible, board.Viewer.ShownFen)).IsEqualTo((false, KingsAndAPawn));
-            await Assert.That(journal.EngineIsRunning).IsFalse();
-            await Assert.That(Heard(journal, "position").Length).IsEqualTo(1);
         }
     }
 

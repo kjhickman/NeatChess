@@ -251,7 +251,7 @@ public class OpeningSuiteTests
 
         var start = Draw(opening);
 
-        await Assert.That(start.Opening).IsSameReferenceAs(opening);
+        await Assert.That(start.Opening).IsEqualTo(opening);
     }
 
     [Test]

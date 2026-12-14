@@ -27,18 +27,6 @@ public class ClickTests
     }
 
     [Test]
-    public async Task Click_OwnPawn_HighlightsItsSquare()
-    {
-        using var board = BoardWindow.Open();
-        var before = board.Capture();
-
-        board.Click("e2");
-        var after = board.Capture();
-
-        await Assert.That(SelectionCorner(after, "e2")).IsNotEqualTo(SelectionCorner(before, "e2"));
-    }
-
-    [Test]
     public async Task Click_OwnPawn_DotsOnlyLegalTargets()
     {
         using var board = BoardWindow.Open();

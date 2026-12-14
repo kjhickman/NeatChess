@@ -9,16 +9,6 @@ public class GameTests
     static Rgb AboveKing(Frame frame, string square) => frame.At(square, 0, -29);
 
     [Test]
-    public async Task Play_FoolsMate_ResultCardAnnouncesBlackWins()
-    {
-        using var board = BoardWindow.Open();
-
-        board.Play(FoolsMate);
-
-        await Assert.That(board.ResultCard).IsEqualTo(("0-1", "Checkmate", "Black wins"));
-    }
-
-    [Test]
     public async Task Click_AfterCheckmate_IsIgnored()
     {
         using var board = BoardWindow.Open();
@@ -30,18 +20,6 @@ public class GameTests
         await Assert.That(board.Moves.Rows).IsEquivalentTo(["1. f3 e5", "2. g4 Qh4#"], CollectionOrdering.Matching);
     }
 
-
-    [Test]
-    public async Task Render_NoCheck_KingHasNoGlow()
-    {
-        using var board = BoardWindow.Open();
-        var start = board.Capture();
-
-        board.Play("e2e4", "f7f6");
-        var frame = board.Capture();
-
-        await Assert.That(AboveKing(frame, "e8")).IsEqualTo(AboveKing(start, "e8"));
-    }
 
     [Test]
     public async Task Render_KingInCheck_GlowsOnlyOnCheckedKing()

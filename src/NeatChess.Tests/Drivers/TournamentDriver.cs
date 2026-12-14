@@ -37,9 +37,6 @@ sealed class TournamentDriver(Ui ui)
             .Select(Ui.LabelOf),
     ];
 
-    /// <summary>The board of the tile named <paramref name="tile"/>, such as "Game 3".</summary>
-    public Board TileBoard(string tile) => ui.Within(ui.Labelled<GameTile>(tile)).All<Board>().Single();
-
     /// <summary>Clicks the tile named <paramref name="tile"/>, such as "Game 3", which opens its game at full size.</summary>
     public void OpenTile(string tile) => ui.Click(ui.Labelled<GameTile>(tile));
 

@@ -139,22 +139,6 @@ public class NewTournamentDialogTests
     }
 
     [Test]
-    public async Task Open_FewerThanTwoSavedEngines_SaysToAddThem()
-    {
-        using var folder = new TestFolder();
-        var engines = Engines(folder, "Stockfish");
-        using var board = BoardWindow.Open(engines);
-
-        var dialog = Open(board, engines).Toggle("Stockfish");
-
-        using (Assert.Multiple())
-        {
-            await Assert.That(dialog.EntrantsProblem).IsEqualTo("Add at least two engines with Engines… to hold a tournament.");
-            await Assert.That(dialog.CanStart).IsFalse();
-        }
-    }
-
-    [Test]
     public async Task Start_TwoEnginesAndAPgnFile_ClosesWithTheirPlan()
     {
         using var folder = new TestFolder();
@@ -310,23 +294,6 @@ public class NewTournamentDialogTests
         using (Assert.Multiple())
         {
             await Assert.That(dialog.TimeProblem).IsEqualTo("Set a time above zero to start.");
-            await Assert.That(dialog.CanStart).IsFalse();
-        }
-    }
-
-    [Test]
-    public async Task Opening_SuiteMissing_KeepsStartOffAndSaysWhatNewGameSays()
-    {
-        using var folder = new TestFolder();
-        var engines = Engines(folder, "A", "B");
-        using var board = BoardWindow.Open(engines);
-        var dialog = Open(board, engines).Toggle("A", "B").TypePath("PGN file", Path.Combine(folder.Path, "games.pgn"));
-
-        dialog.Opening("Opening suite").TypePath("Suite file", Path.Combine(folder.Path, "missing.pgn"));
-
-        using (Assert.Multiple())
-        {
-            await Assert.That(dialog.OpeningProblem).IsEqualTo("There's no file at this path.");
             await Assert.That(dialog.CanStart).IsFalse();
         }
     }
