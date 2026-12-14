@@ -63,17 +63,12 @@ sealed record ClockDraft(ClockKind Kind, int Minutes, int Seconds, int Moves, de
 /// One time editor: the draft it shows, the kinds its picker offers, and the control the draft sets. The setup that owns it seats
 /// <see cref="Control"/> on the sides the editor sets.
 /// </summary>
-sealed class ClockEditor(ClockDraft draft, ImmutableArray<ClockKind> kinds) : IDraftEditor<ClockDraft>
+sealed class ClockEditor(ClockDraft draft, ImmutableArray<ClockKind> kinds) : DraftEditor<ClockDraft>(draft)
 {
     public static ImmutableArray<ClockKind> AllKinds { get; } = [.. Enum.GetValues<ClockKind>()];
 
     /// <summary>Every kind but No limit, for an editor that sets an engine's clock.</summary>
     public static ImmutableArray<ClockKind> LimitedKinds { get; } = AllKinds.Remove(ClockKind.NoLimit);
-
-    /// <summary>Raised when the draft or the kinds offered change.</summary>
-    public event Action? Changed;
-
-    public ClockDraft Draft { get; private set; } = draft;
 
     public ImmutableArray<ClockKind> Kinds { get; private set; } = kinds;
 
@@ -83,27 +78,8 @@ sealed class ClockEditor(ClockDraft draft, ImmutableArray<ClockKind> kinds) : ID
     /// <summary>Why the draft sets no control: its base time is zero. Null while it sets one.</summary>
     public string? Problem => Control is null ? "Set a time above zero to start." : null;
 
-    /// <summary>Shows the draft the user edited. A draft whose base time is zero sets no control, and <see cref="Problem"/> names it.</summary>
-    /// <exception cref="ArgumentException">The editor doesn't offer the draft's kind.</exception>
-    public void Edit(ClockDraft draft)
-    {
-        if (!Kinds.Contains(draft.Kind))
-        {
-            throw new ArgumentException($"The editor doesn't offer {draft.Kind}.", nameof(draft));
-        }
-
-        Show(draft);
-    }
-
     /// <summary>Shows a draft the owning setup chose, whether or not the editor offers its kind.</summary>
-    public void Show(ClockDraft draft)
-    {
-        if (draft != Draft)
-        {
-            Draft = draft;
-            Changed?.Invoke();
-        }
-    }
+    public void Show(ClockDraft draft) => Publish(draft);
 
     /// <summary>Changes the kinds the picker offers, keeping the draft.</summary>
     public void Offer(ImmutableArray<ClockKind> kinds)
@@ -111,7 +87,16 @@ sealed class ClockEditor(ClockDraft draft, ImmutableArray<ClockKind> kinds) : ID
         if (!kinds.SequenceEqual(Kinds))
         {
             Kinds = kinds;
-            Changed?.Invoke();
+            RaiseChanged();
+        }
+    }
+
+    /// <exception cref="ArgumentException">The editor doesn't offer the draft's kind.</exception>
+    protected override void Check(ClockDraft draft)
+    {
+        if (!Kinds.Contains(draft.Kind))
+        {
+            throw new ArgumentException($"The editor doesn't offer {draft.Kind}.", nameof(draft));
         }
     }
 }

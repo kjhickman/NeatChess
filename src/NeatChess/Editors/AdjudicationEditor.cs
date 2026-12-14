@@ -42,23 +42,18 @@ sealed record AdjudicationDraft(
 /// The adjudication editor: its draft, the tablebase folder read for it, and its sentence. A folder the user types waits to be read
 /// until <see cref="ReadFolder"/>, so typing a path reads no folder.
 /// </summary>
-sealed class AdjudicationEditor : IDraftEditor<AdjudicationDraft>
+sealed class AdjudicationEditor : DraftEditor<AdjudicationDraft>
 {
     readonly TablebaseAdjudication? _kept;
     TablebaseRead? _tablebase;
 
     /// <summary>Starts on <paramref name="kept"/>, the previous game's rules. Its tablebases are never read again.</summary>
     public AdjudicationEditor(Adjudication kept)
+        : base(AdjudicationDraft.Fresh.Showing(kept))
     {
         _kept = kept.Tablebase;
-        Draft = AdjudicationDraft.Fresh.Showing(kept);
         ReadTablebase();
     }
-
-    /// <summary>Raised when the draft changes or the editor reads its folder.</summary>
-    public event Action? Changed;
-
-    public AdjudicationDraft Draft { get; private set; }
 
     /// <summary>
     /// The rules the draft turns on, judging by the tablebases read for its folder. A folder that waits to be read, or can't be
@@ -71,24 +66,15 @@ sealed class AdjudicationEditor : IDraftEditor<AdjudicationDraft>
     /// </summary>
     public string? Problem => _tablebase?.DraftPath == TablebasePath ? _tablebase.Problem : null;
 
-    /// <summary>Shows the draft the user edited. A tablebase folder it changes waits for <see cref="ReadFolder"/>.</summary>
-    /// <exception cref="ArgumentOutOfRangeException">The draft's move limit is zero or less.</exception>
-    public void Edit(AdjudicationDraft draft)
-    {
-        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(draft.MoveLimit, nameof(draft));
-        if (draft != Draft)
-        {
-            Draft = draft;
-            Changed?.Invoke();
-        }
-    }
-
     /// <summary>Reads the tablebase folder the draft shows when its path changed since it was read.</summary>
     public void ReadFolder()
     {
         ReadTablebase();
-        Changed?.Invoke();
+        RaiseChanged();
     }
+
+    /// <exception cref="ArgumentOutOfRangeException">The draft's move limit is zero or less.</exception>
+    protected override void Check(AdjudicationDraft draft) => ArgumentOutOfRangeException.ThrowIfNegativeOrZero(draft.MoveLimit, nameof(draft));
 
     string TablebasePath => Draft.TablebasePath.Trim();
 

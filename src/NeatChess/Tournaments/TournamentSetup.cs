@@ -109,7 +109,7 @@ sealed record RosterEntry(EngineEntry Engine, bool Plays);
 /// about them. Each problem that keeps Start off belongs to the page that shows it. It never starts anything. Start hands back the
 /// plan from <see cref="TryBegin"/>.
 /// </summary>
-sealed class TournamentSetup : IDraftEditor<TournamentDraft>
+sealed class TournamentSetup : DraftEditor<TournamentDraft>
 {
     public const string FormatLabel = "Format";
 
@@ -133,6 +133,7 @@ sealed class TournamentSetup : IDraftEditor<TournamentDraft>
     /// </summary>
     /// <param name="folder">Where the games go while the PGN file is blank.</param>
     public TournamentSetup(EngineList engines, TournamentFolder folder, TournamentPlan? previous = null)
+        : base(previous is null ? TournamentDraft.Fresh : TournamentDraft.Fresh.Showing(previous))
     {
         _folder = folder;
         var kept = previous?.Entrants ?? [];
@@ -145,10 +146,9 @@ sealed class TournamentSetup : IDraftEditor<TournamentDraft>
                 .Where(entry => !kept.Any(player => player.Entry.Id == entry.Id))
                 .Select(entry => new RosterEntry(entry, Plays: false)),
         ];
-        Draft = previous is null ? TournamentDraft.Fresh : TournamentDraft.Fresh.Showing(previous);
         if (folder.Holds(Draft.PgnPath))
         {
-            Draft = Draft with { PgnPath = "" };
+            Publish(Draft with { PgnPath = "" });
         }
 
         Clock = new ClockEditor(ClockDraft.Fresh.Showing(previous?.Entrants[0].Clock ?? GameSetup.EnginePace), ClockEditor.LimitedKinds);
@@ -159,17 +159,11 @@ sealed class TournamentSetup : IDraftEditor<TournamentDraft>
 
         Opening = new OpeningEditor(previous?.Opening ?? global::Opening.Standard);
         Adjudication = new AdjudicationEditor(previous?.Adjudication ?? global::Adjudication.None);
-        Clock.Changed += Relay;
-        Tuning.Changed += Relay;
-        Opening.Changed += Relay;
-        Adjudication.Changed += Relay;
+        Clock.Changed += RaiseChanged;
+        Tuning.Changed += RaiseChanged;
+        Opening.Changed += RaiseChanged;
+        Adjudication.Changed += RaiseChanged;
     }
-
-    /// <summary>
-    /// Raised when the dialog shows another page, an engine starts or stops playing or moves in the list, the draft changes, or an
-    /// editor changes, reads its file, or reads its folder.
-    /// </summary>
-    public event Action? Changed;
 
     public static ImmutableArray<FormatKind> Formats { get; } = [.. Enum.GetValues<FormatKind>()];
 
@@ -181,8 +175,6 @@ sealed class TournamentSetup : IDraftEditor<TournamentDraft>
 
     /// <summary>The engines that play, in seed order: the order of <see cref="Roster"/>.</summary>
     public ImmutableArray<EngineEntry> Entrants => [.. Roster.Where(listed => listed.Plays).Select(listed => listed.Engine)];
-
-    public TournamentDraft Draft { get; private set; }
 
     /// <summary>The time editor every engine plays on. It offers no No limit.</summary>
     public ClockEditor Clock { get; }
@@ -268,7 +260,7 @@ sealed class TournamentSetup : IDraftEditor<TournamentDraft>
         if (page != Page)
         {
             Page = page;
-            Changed?.Invoke();
+            RaiseChanged();
         }
     }
 
@@ -283,7 +275,7 @@ sealed class TournamentSetup : IDraftEditor<TournamentDraft>
         if (Roster[index].Plays != plays)
         {
             Roster = Roster.SetItem(index, Roster[index] with { Plays = plays });
-            Changed?.Invoke();
+            RaiseChanged();
         }
     }
 
@@ -297,26 +289,7 @@ sealed class TournamentSetup : IDraftEditor<TournamentDraft>
         {
             var listed = Roster[from];
             Roster = Roster.RemoveAt(from).Insert(to, listed);
-            Changed?.Invoke();
-        }
-    }
-
-    /// <summary>Shows the draft the user edited.</summary>
-    /// <exception cref="ArgumentOutOfRangeException">
-    /// The draft's rounds, seeds, games per pairing, games per opening, or games at once are zero or less, or its wait is below zero.
-    /// </exception>
-    public void Edit(TournamentDraft draft)
-    {
-        ArgumentOutOfRangeException.ThrowIfLessThan(draft.Rounds, 1);
-        ArgumentOutOfRangeException.ThrowIfLessThan(draft.Seeds, 1);
-        ArgumentOutOfRangeException.ThrowIfLessThan(draft.GamesPerPairing, 1);
-        ArgumentOutOfRangeException.ThrowIfLessThan(draft.OpeningRepeats, 1);
-        ArgumentOutOfRangeException.ThrowIfLessThan(draft.Concurrency, 1);
-        ArgumentOutOfRangeException.ThrowIfLessThan(draft.Wait, TimeSpan.Zero);
-        if (draft != Draft)
-        {
-            Draft = draft;
-            Changed?.Invoke();
+            RaiseChanged();
         }
     }
 
@@ -349,6 +322,19 @@ sealed class TournamentSetup : IDraftEditor<TournamentDraft>
         return plan is not null;
     }
 
+    /// <exception cref="ArgumentOutOfRangeException">
+    /// The draft's rounds, seeds, games per pairing, games per opening, or games at once are zero or less, or its wait is below zero.
+    /// </exception>
+    protected override void Check(TournamentDraft draft)
+    {
+        ArgumentOutOfRangeException.ThrowIfLessThan(draft.Rounds, 1);
+        ArgumentOutOfRangeException.ThrowIfLessThan(draft.Seeds, 1);
+        ArgumentOutOfRangeException.ThrowIfLessThan(draft.GamesPerPairing, 1);
+        ArgumentOutOfRangeException.ThrowIfLessThan(draft.OpeningRepeats, 1);
+        ArgumentOutOfRangeException.ThrowIfLessThan(draft.Concurrency, 1);
+        ArgumentOutOfRangeException.ThrowIfLessThan(draft.Wait, TimeSpan.Zero);
+    }
+
     int IndexOf(Guid engine)
     {
         for (var index = 0; index < Roster.Length; index++)
@@ -361,6 +347,4 @@ sealed class TournamentSetup : IDraftEditor<TournamentDraft>
 
         throw new ArgumentException("No saved engine has this id.", nameof(engine));
     }
-
-    void Relay() => Changed?.Invoke();
 }

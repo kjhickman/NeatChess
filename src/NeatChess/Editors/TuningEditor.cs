@@ -11,36 +11,20 @@ sealed record TuningDraft(bool Ponders, int? Depth, long? Nodes, TimeSpan Margin
 /// An engine's pondering and limits, as a setup dialog edits them. It starts without pondering or limits. The setup that owns it puts
 /// them on its engines through <see cref="On"/>.
 /// </summary>
-sealed class TuningEditor : IDraftEditor<TuningDraft>
+sealed class TuningEditor() : DraftEditor<TuningDraft>(TuningDraft.Fresh)
 {
-    /// <summary>Raised when pondering or a limit changes.</summary>
-    public event Action? Changed;
-
-    public TuningDraft Draft { get; private set; } = TuningDraft.Fresh;
-
-    /// <summary>Shows the draft the user edited.</summary>
-    /// <exception cref="ArgumentOutOfRangeException">The draft's depth or node count is zero or less, or its margin is below zero.</exception>
-    public void Edit(TuningDraft draft)
-    {
-        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(draft.Depth ?? 1, nameof(draft));
-        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(draft.Nodes ?? 1, nameof(draft));
-        ArgumentOutOfRangeException.ThrowIfLessThan(draft.Margin, TimeSpan.Zero, nameof(draft));
-        Show(draft);
-    }
-
     /// <summary>Shows <paramref name="engine"/>'s pondering and limits.</summary>
-    public void Show(EnginePlayer engine) => Show(new TuningDraft(engine.Ponders, engine.Depth, engine.Nodes, engine.Margin));
+    public void Show(EnginePlayer engine) => Publish(new TuningDraft(engine.Ponders, engine.Depth, engine.Nodes, engine.Margin));
 
     /// <summary><paramref name="engine"/> with this editor's pondering and limits.</summary>
     public EnginePlayer On(EnginePlayer engine) =>
         engine with { Ponders = Draft.Ponders, Depth = Draft.Depth, Nodes = Draft.Nodes, Margin = Draft.Margin };
 
-    void Show(TuningDraft draft)
+    /// <exception cref="ArgumentOutOfRangeException">The draft's depth or node count is zero or less, or its margin is below zero.</exception>
+    protected override void Check(TuningDraft draft)
     {
-        if (draft != Draft)
-        {
-            Draft = draft;
-            Changed?.Invoke();
-        }
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(draft.Depth ?? 1, nameof(draft));
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(draft.Nodes ?? 1, nameof(draft));
+        ArgumentOutOfRangeException.ThrowIfLessThan(draft.Margin, TimeSpan.Zero, nameof(draft));
     }
 }

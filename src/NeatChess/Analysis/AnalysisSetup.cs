@@ -23,7 +23,7 @@ sealed record AnalysisChoice(EngineEntry Engine, int Lines)
 /// The Analysis Settings dialog's model: the engines it offers, and the draft its pickers edit. It opens on
 /// <see cref="AnalysisChoice.Remembered"/>, and <see cref="Save"/> remembers the draft. It never touches a game or an analyst.
 /// </summary>
-sealed class AnalysisSetup : IDraftEditor<AnalysisDraft>
+sealed class AnalysisSetup : DraftEditor<AnalysisDraft>
 {
     public const string EngineLabel = "Engine";
     public const string LinesLabel = "Lines";
@@ -35,39 +35,21 @@ sealed class AnalysisSetup : IDraftEditor<AnalysisDraft>
     readonly AppSettings _settings;
 
     public AnalysisSetup(EngineList engines, AppSettings settings)
+        : base(AnalysisChoice.Remembered(engines, settings) is { } remembered
+            ? new AnalysisDraft(remembered.Engine, remembered.Lines)
+            : new AnalysisDraft(Engine: null, AnalysisChoice.DefaultLines))
     {
         _settings = settings;
         Engines = engines.Entries;
-        var remembered = AnalysisChoice.Remembered(engines, settings);
-        Draft = new(remembered?.Engine, remembered?.Lines ?? AnalysisChoice.DefaultLines);
     }
-
-    public event Action? Changed;
 
     /// <summary>Every saved engine, in the order the user arranged.</summary>
     public ImmutableArray<EngineEntry> Engines { get; }
-
-    public AnalysisDraft Draft { get; private set; }
 
     /// <summary>What to do when there is no engine to analyse with, or null.</summary>
     public string? Hint => Engines.IsEmpty ? NoEngine : null;
 
     public bool CanSave => Draft.Engine is not null;
-
-    /// <exception cref="ArgumentException">The draft's engine isn't one of <see cref="Engines"/>, or its lines aren't one of <see cref="LineChoices"/>.</exception>
-    public void Edit(AnalysisDraft draft)
-    {
-        if (draft.Engine is { } engine && !Engines.Contains(engine) || !LineChoices.Contains(draft.Lines))
-        {
-            throw new ArgumentException("The dialog doesn't offer that engine or that many lines.", nameof(draft));
-        }
-
-        if (draft != Draft)
-        {
-            Draft = draft;
-            Changed?.Invoke();
-        }
-    }
 
     /// <summary>
     /// Saves the draft as the choice every analysis starts with from now on and returns it, or null while there is no engine. A
@@ -82,5 +64,14 @@ sealed class AnalysisSetup : IDraftEditor<AnalysisDraft>
 
         _settings.SetAnalysis(engine.Id, Draft.Lines);
         return new(engine, Draft.Lines);
+    }
+
+    /// <exception cref="ArgumentException">The draft's engine isn't one of <see cref="Engines"/>, or its lines aren't one of <see cref="LineChoices"/>.</exception>
+    protected override void Check(AnalysisDraft draft)
+    {
+        if (draft.Engine is { } engine && !Engines.Contains(engine) || !LineChoices.Contains(draft.Lines))
+        {
+            throw new ArgumentException("The dialog doesn't offer that engine or that many lines.", nameof(draft));
+        }
     }
 }

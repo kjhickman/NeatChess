@@ -36,7 +36,7 @@ sealed record OpeningDraft(OpeningKind Kind, string Fen, string SuitePath, Suite
 /// types waits to be read until <see cref="ReadFile"/>, so typing a path reads no file. A suite is read again when its file changed
 /// since it was read, and a book only when its path changed, because a book lives in memory once read.
 /// </summary>
-sealed class OpeningEditor : IDraftEditor<OpeningDraft>
+sealed class OpeningEditor : DraftEditor<OpeningDraft>
 {
     readonly Opening _kept;
     SuiteRead? _suite;
@@ -48,23 +48,18 @@ sealed class OpeningEditor : IDraftEditor<OpeningDraft>
     /// again.
     /// </summary>
     public OpeningEditor(Opening kept)
+        : base(OpeningDraft.Fresh.Showing(kept))
     {
         _kept = kept;
-        Draft = OpeningDraft.Fresh.Showing(kept);
         ReadSuite();
         ReadBook();
     }
-
-    /// <summary>Raised when the draft changes or the editor reads its file.</summary>
-    public event Action? Changed;
 
     /// <summary>The opening kinds the editor offers, in the order its picker lists them.</summary>
     public static ImmutableArray<OpeningKind> Kinds { get; } = [.. Enum.GetValues<OpeningKind>()];
 
     /// <summary>The orders the suite's order picker offers, in the order it lists them.</summary>
     public static ImmutableArray<SuiteOrder> Orders { get; } = [SuiteOrder.InOrder, SuiteOrder.AtRandom];
-
-    public OpeningDraft Draft { get; private set; }
 
     /// <summary>Whether the editor shows the suite's plies: while its draft is a suite, unless the suite read is EPD, which has no moves.</summary>
     public bool ShowsSuitePlies => Draft.Kind == OpeningKind.Suite && _suite?.Suite is not { HasMoves: false };
@@ -79,25 +74,12 @@ sealed class OpeningEditor : IDraftEditor<OpeningDraft>
     /// </summary>
     public string? Problem => Choice.Problem;
 
-    /// <summary>Shows the draft the user edited. A suite or book path it changes waits for <see cref="ReadFile"/>.</summary>
-    /// <exception cref="ArgumentOutOfRangeException">The draft's suite plies or book plies are zero or less.</exception>
-    public void Edit(OpeningDraft draft)
-    {
-        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(draft.SuitePlies ?? 1, nameof(draft));
-        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(draft.BookPlies ?? 1, nameof(draft));
-        if (draft != Draft)
-        {
-            Draft = draft;
-            Changed?.Invoke();
-        }
-    }
-
     /// <summary>Reads the suite or book file the draft shows when its path changed since it was read, and a suite whose file changed since.</summary>
     public void ReadFile()
     {
         ReadSuite();
         ReadBook();
-        Changed?.Invoke();
+        RaiseChanged();
     }
 
     /// <summary>
@@ -118,8 +100,15 @@ sealed class OpeningEditor : IDraftEditor<OpeningDraft>
         }
 
         _suite = _suite! with { Problem = problem };
-        Changed?.Invoke();
+        RaiseChanged();
         return false;
+    }
+
+    /// <exception cref="ArgumentOutOfRangeException">The draft's suite plies or book plies are zero or less.</exception>
+    protected override void Check(OpeningDraft draft)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(draft.SuitePlies ?? 1, nameof(draft));
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(draft.BookPlies ?? 1, nameof(draft));
     }
 
     string SuitePath => Draft.SuitePath.Trim();
