@@ -1,4 +1,5 @@
 using TUnit.Assertions.Enums;
+using static NeatChess.Tests.GameMoves;
 
 namespace NeatChess.Tests;
 
@@ -7,13 +8,6 @@ public class AnalystTests
     static readonly EngineTimeouts ShortStop = FakeEngine.Timeouts with { Stop = TimeSpan.FromMilliseconds(300) };
 
     static EngineEntry Fake(params string[] script) => TestEngines.Entry("Fake", FakeEngine.Launch(script));
-
-    static ChessGame Played(params string[] moves)
-    {
-        var game = new ChessGame();
-        game.Play(moves);
-        return game;
-    }
 
     static Task ThoughtAbout(Analyst analyst, ChessGame game, int lines = 1) =>
         FakeEngine.Thought(analyst.Feed!, thinking => thinking.IsAbout(game.Plies) && thinking.Ranked.Length == lines);

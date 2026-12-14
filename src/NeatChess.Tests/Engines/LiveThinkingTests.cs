@@ -3,6 +3,7 @@ using ChessLite;
 using ChessLite.Movement;
 using ChessLite.Parsing;
 using TUnit.Assertions.Enums;
+using static NeatChess.Tests.GameMoves;
 
 namespace NeatChess.Tests;
 
@@ -12,13 +13,6 @@ public class LiveThinkingTests
 
     static readonly SearchLimit Quick = SearchLimit.Time(TimeSpan.FromMilliseconds(50));
     static readonly SearchLimit Long = SearchLimit.Time(TimeSpan.FromMinutes(1));
-
-    static ChessGame Played(params string[] moves)
-    {
-        var game = new ChessGame();
-        game.Play(moves);
-        return game;
-    }
 
     static LiveThinking ThinkingAt(ChessGame game, int ply, params string[] pv) =>
         new(

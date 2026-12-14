@@ -2,6 +2,7 @@ using ChessLite;
 using ChessLite.Movement;
 using Microsoft.Extensions.Time.Testing;
 using TUnit.Assertions.Enums;
+using static NeatChess.Tests.GameMoves;
 
 namespace NeatChess.Tests;
 
@@ -35,12 +36,6 @@ public class EngineBookTests
         new Opening.FromBook(book, plies).TryDraw(new Random(0), out var start, out _)
             ? start
             : throw new InvalidOperationException("A book always draws the standard position.");
-
-    static string LegalMove(Game game, int at)
-    {
-        Span<Move> moves = stackalloc Move[218];
-        return game.WriteLegalMoves(moves) > at ? moves[at].ToString() : throw new ArgumentOutOfRangeException(nameof(at), at, null);
-    }
 
     ChessGame Game() => new(_time);
 

@@ -17,9 +17,6 @@ public class ForfeitRuleTests
 
     static EngineTrouble Quit(PlayerColor side) => new(side, EngineFailure.Exited, ExitCode: 3, EngineText: null);
 
-    static ChessGame.HeldTurn Held(ChessGame game) =>
-        game.TryHoldTurn(out var turn) ? turn : throw new InvalidOperationException("No engine is to move.");
-
     ChessGame Seated(Players players)
     {
         var game = new ChessGame(_time);
@@ -69,7 +66,7 @@ public class ForfeitRuleTests
     public async Task Forfeit_AfterTheDeadline_BeforeTheWake_LosesOnTime()
     {
         var game = Seated(TwoEngines);
-        Held(game).TryBeginSearch(out _);
+        game.Held().TryBeginSearch(out _);
         _time.Advance(TimeSpan.FromMilliseconds(1100));
 
         game.Forfeit(Quit(PlayerColor.White));
@@ -87,7 +84,7 @@ public class ForfeitRuleTests
     {
         var game = Seated(new Players(new Person(), Komodo));
         game.Play("e2e4");
-        var turn = Held(game);
+        var turn = game.Held();
         turn.TryPlay(MoveIn(turn, "e7e5"), thinking: null);
         game.Forfeit(Quit(PlayerColor.Black));
         var forfeited = game.Result?.Reason;

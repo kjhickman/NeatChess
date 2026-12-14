@@ -15,9 +15,6 @@ public class LoadRuleTests
 
     readonly FakeTimeProvider _time = new();
 
-    static ChessGame.HeldTurn Held(ChessGame game) =>
-        game.TryHoldTurn(out var turn) ? turn : throw new InvalidOperationException("No engine is to move.");
-
     static Thinking Thought(int centipawns) => new(12, Score.Centipawns(centipawns), ["e2e4"], TimeSpan.FromSeconds(1), Nodes: 1000, SelectiveDepth: 14);
 
     ChessGame Ended(string ending)
@@ -26,7 +23,7 @@ public class LoadRuleTests
         game.NewGame(new Players(Fake, Fake), adjudication: ending == "move limit" ? Adjudication.None with { MoveLimit = 1 } : null);
         foreach (var (uci, centipawns) in (ReadOnlySpan<(string, int)>)[("e2e4", 30), ("e7e5", -25)])
         {
-            var turn = Held(game);
+            var turn = game.Held();
             turn.TryBeginSearch(out _);
             _time.Pass(TimeSpan.FromSeconds(1));
             turn.TryPlay(MoveIn(turn, uci), Thought(centipawns));
@@ -38,7 +35,7 @@ public class LoadRuleTests
                 game.Forfeit(new EngineTrouble(PlayerColor.White, EngineFailure.Exited, ExitCode: 3, EngineText: null));
                 break;
             case "time":
-                Held(game).TryBeginSearch(out _);
+                game.Held().TryBeginSearch(out _);
                 _time.Pass(TimeSpan.FromMinutes(6));
                 break;
         }

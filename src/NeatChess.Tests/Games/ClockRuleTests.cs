@@ -22,9 +22,6 @@ public class ClockRuleTests
 
     static EnginePlayer EngineOn(TimeControl.Limited clock) => TestEngines.Player("Fake", FakeEngine.Launch()) with { Clock = clock };
 
-    static ChessGame.HeldTurn Held(ChessGame game) =>
-        game.TryHoldTurn(out var turn) ? turn : throw new InvalidOperationException("No engine is to move.");
-
     ChessGame Started(Player white, Player black)
     {
         var game = new ChessGame(_time);
@@ -36,7 +33,7 @@ public class ClockRuleTests
 
     void EngineReplies(ChessGame game, string uci, TimeSpan after)
     {
-        var turn = Held(game);
+        var turn = game.Held();
         turn.TryBeginSearch(out _);
         _time.Pass(after);
         turn.TryPlay(MoveIn(turn, uci), thinking: null);
@@ -109,7 +106,7 @@ public class ClockRuleTests
     {
         var game = Started(new Person(), EngineOn(OneSecondAMove) with { Margin = FromMilliseconds(100) });
         game.Play("e2e4");
-        Held(game).TryBeginSearch(out _);
+        game.Held().TryBeginSearch(out _);
 
         _time.Pass(FromSeconds(5));
 
@@ -212,7 +209,7 @@ public class ClockRuleTests
     {
         var game = Started(new Person(), EngineOn(OneSecondAMove) with { Margin = FromMilliseconds(100) });
         game.Play("e2e4");
-        var turn = Held(game);
+        var turn = game.Held();
         turn.TryBeginSearch(out _);
         _time.Advance(FromMilliseconds(1100));
 
@@ -232,7 +229,7 @@ public class ClockRuleTests
     {
         var game = Started(new Person(), EngineOn(OneSecondAMove) with { Margin = FromMilliseconds(100) });
         game.Play("e2e4");
-        var turn = Held(game);
+        var turn = game.Held();
         turn.TryBeginSearch(out _);
         _time.Pass(FromMilliseconds(1050));
 
@@ -608,7 +605,7 @@ public class ClockRuleTests
 
         _time.Pass(FromSeconds(5));
         var waiting = (game.Clocks.Runs(PlayerColor.Black), game.Clocks.Remaining(PlayerColor.Black), game.Result, ticks);
-        Held(game).TryBeginSearch(out _);
+        game.Held().TryBeginSearch(out _);
         var ticksAtTheStart = ticks;
         _time.Pass(FromMilliseconds(400));
 
@@ -629,7 +626,7 @@ public class ClockRuleTests
         var game = Started(new Person(clock), engine);
         _time.Pass(FromSeconds(2));
         game.Play("e2e4");
-        var turn = Held(game);
+        var turn = game.Held();
 
         var began = turn.TryBeginSearch(out var limit);
         _time.Pass(FromSeconds(3));
@@ -655,7 +652,7 @@ public class ClockRuleTests
     {
         var game = Started(new Person(OneMinute), EngineOn(OneSecondAMove));
         game.Play("e2e4");
-        var turn = Held(game);
+        var turn = game.Held();
         game.TryLoad(KnightAgainstRook);
 
         var began = turn.TryBeginSearch(out var limit);

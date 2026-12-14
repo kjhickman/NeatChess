@@ -26,14 +26,17 @@ static class GameMoves
         }
     }
 
+    public static ChessGame.HeldTurn Held(this ChessGame game) =>
+        game.TryHoldTurn(out var turn) ? turn : throw new InvalidOperationException("No engine is to move.");
+
     public static bool PersonCanMove(this ChessGame game) => game.TryTakeTurn(out _);
 
-    public static string FirstLegalMove(this ChessGame game)
+    public static string FirstLegalMove(this ChessGame game) => LegalMove(new Game(game.Plies[^1].Position), 0);
+
+    public static string LegalMove(Game game, int at)
     {
-        Span<Move> legal = stackalloc Move[218];
-        return new Game(game.Plies[^1].Position).WriteLegalMoves(legal) > 0
-            ? legal[0].ToString()
-            : throw new InvalidOperationException("The game holds no legal move.");
+        Span<Move> moves = stackalloc Move[218];
+        return game.WriteLegalMoves(moves) > at ? moves[at].ToString() : throw new ArgumentOutOfRangeException(nameof(at), at, null);
     }
 
     /// <summary>
@@ -58,6 +61,13 @@ static class GameMoves
         new Game(turn.Line[^1].Position).TryParseUciMove(uci, out var move)
             ? move
             : throw new ArgumentException($"{uci} is not legal at the end of the line.", nameof(uci));
+
+    public static ChessGame Played(params string[] moves)
+    {
+        var game = new ChessGame();
+        game.Play(moves);
+        return game;
+    }
 
     /// <summary>A start at the standard position whose line is <paramref name="uciMoves"/>, keeping <paramref name="opening"/>.</summary>
     public static GameStart Start(Opening opening, params string[] uciMoves)

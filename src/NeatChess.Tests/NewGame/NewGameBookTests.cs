@@ -3,6 +3,7 @@ using Avalonia.Threading;
 using ChessLite;
 using ChessLite.Movement;
 using TUnit.Assertions.Enums;
+using static NeatChess.Tests.GameMoves;
 
 namespace NeatChess.Tests;
 
@@ -13,12 +14,6 @@ public class NewGameBookTests
     const string EighteenPlies = "e2e4 e7e5 g1f3 b8c6 f1b5 a7a6 b5a4 g8f6 d2d3 f8e7 c2c3 b7b5 a4b3 d7d6 h2h3 c8b7 b1d2 d8d7";
 
     static NewGameDialog FromBook(BoardWindow board, string path) => board.NewGame().Opening("Polyglot book").TypePath("Book file", path);
-
-    static string LegalMove(Game game, int at)
-    {
-        Span<Move> moves = stackalloc Move[218];
-        return game.WriteLegalMoves(moves) > at ? moves[at].ToString() : throw new ArgumentOutOfRangeException(nameof(at), at, null);
-    }
 
     [Test]
     public async Task Book_Pick_OffersItsFileAndSixteenPlies()

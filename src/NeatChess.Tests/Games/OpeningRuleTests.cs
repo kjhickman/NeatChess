@@ -29,9 +29,6 @@ public class OpeningRuleTests
             ? Start(new Opening.FromBook(book, plies: null))
             : throw new InvalidOperationException($"The test's book could not be read: {problem}.");
 
-    static ChessGame.HeldTurn Held(ChessGame game) =>
-        game.TryHoldTurn(out var turn) ? turn : throw new InvalidOperationException("No engine is to move.");
-
     [Test]
     public async Task NewGame_WithALine_PlaysItInOneStartedChange()
     {
@@ -163,7 +160,7 @@ public class OpeningRuleTests
         var clock = new TimeControl.Periods(Minute, increment: TimeSpan.FromSeconds(1));
         var engine = TestEngines.Player("Fake", FakeEngine.Launch()) with { Clock = clock };
         var game = Started(new Players(engine, new Person(clock)), FromBook(folder, "e2e4"));
-        var turn = Held(game);
+        var turn = game.Held();
 
         _time.Pass(TimeSpan.FromSeconds(3));
         var played = turn.TryPlayFromBook(MoveIn(turn, "e2e4"));
@@ -184,7 +181,7 @@ public class OpeningRuleTests
     {
         using var folder = new TestFolder();
         var game = Started(new Players(TestEngines.Player("Fake", FakeEngine.Launch()), new Person()), FromBook(folder, "e2e4"));
-        var turn = Held(game);
+        var turn = game.Held();
 
         turn.TryBeginSearch(out _);
         var played = turn.TryPlayFromBook(MoveIn(turn, "e2e4"));
