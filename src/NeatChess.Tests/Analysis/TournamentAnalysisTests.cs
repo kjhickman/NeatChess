@@ -28,7 +28,7 @@ public class TournamentAnalysisTests
             .Toggle("A", "B").TypePath("PGN file", folder.PgnFile).Start();
         var tab = board.Strip.Tournaments.Single();
         await journals.Heard("go", processes: 1);
-        BoardWindow.RunFrame();
+        Ui.RunFrame();
         return tab;
     }
 

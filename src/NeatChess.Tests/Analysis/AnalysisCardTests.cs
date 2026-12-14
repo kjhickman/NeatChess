@@ -78,7 +78,7 @@ public class AnalysisCardTests
         var none = (board.Analysis.CanSwitch, board.Analysis.Engine, board.Analysis.Hint, board.Menu.CanChoose("Engine Analysis"));
 
         engines.Put(TestEngines.Entry("Fake", FakeEngine.Launch()));
-        BoardWindow.RunFrame();
+        Ui.RunFrame();
 
         using (Assert.Multiple())
         {

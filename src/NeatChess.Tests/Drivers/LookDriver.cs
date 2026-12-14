@@ -17,9 +17,6 @@ sealed class LookDriver(Ui ui)
     /// <summary>The window's text color, which Fluent2 gives every text that sets none.</summary>
     public Color Text => ((ISolidColorBrush)ui.Window.Foreground!).Color;
 
-    /// <summary>The accent the board selects with.</summary>
-    public Color Accent => ui.All<Board>().First().Look.Accent;
-
     /// <summary>Opens the title bar's menu, reads the background it floats on, and closes it with Escape.</summary>
     public Color MenuBackground()
     {

@@ -42,7 +42,7 @@ public class AnalysisTests
         await board.Analysis.Thought();
         board.Type(Key.End);
         await journal.Heard("stop");
-        BoardWindow.RunFrame();
+        Ui.RunFrame();
 
         using (Assert.Multiple())
         {

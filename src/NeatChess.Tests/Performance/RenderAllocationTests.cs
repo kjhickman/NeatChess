@@ -286,7 +286,7 @@ public class RenderAllocationTests
         var swatch = new ThemeSwatch(Themes.Find("catppuccin"));
         var window = new Window { Width = 200, Height = 100, Content = swatch };
         window.Show();
-        BoardWindow.RunFrame();
+        Ui.RunFrame();
 
         var allocated = BytesAllocatedAfterFirstRender(swatch);
         window.Close();
@@ -313,7 +313,7 @@ public class RenderAllocationTests
 
         settings.SetThemeMode(ThemeMode.Dark);
         settings.SetTheme("dracula");
-        BoardWindow.RunFrame();
+        Ui.RunFrame();
         var graph = board.Sidebar.Graph;
         var allocated = BytesAllocatedAfterFirstRender(graph);
 

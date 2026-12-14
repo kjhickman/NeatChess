@@ -275,7 +275,7 @@ public class EngineLogWindowTests
         FakeEngine.BlockTheUiThreadUntil(() => feed.Thinking?.Report.Depth == 3, "wrote");
 
         log.Close();
-        BoardWindow.RunFrame();
+        Ui.RunFrame();
 
         await Assert.That(log.Updates).IsEqualTo(updates);
     }
@@ -321,7 +321,7 @@ public class EngineLogWindowTests
         File.WriteAllText(hold, "");
         FakeEngine.BlockTheUiThreadUntil(() => feed.Thinking?.Report.Depth == Depths, "wrote");
         var rowsWhileBlocked = log.Lines.Length;
-        BoardWindow.RunFrame();
+        Ui.RunFrame();
 
         using (Assert.Multiple())
         {

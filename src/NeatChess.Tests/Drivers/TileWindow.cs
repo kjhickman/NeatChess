@@ -60,7 +60,7 @@ sealed class TileWindow : IDisposable
     /// <summary>Runs what is posted to the UI thread and renders the window's next frame, then reads the tile's board from it.</summary>
     public Frame Capture()
     {
-        BoardWindow.RunFrame();
+        Ui.RunFrame();
         using var bitmap = _window.CaptureRenderedFrame()
             ?? throw new InvalidOperationException("The headless window rendered no frame.");
         var pixelsPerUnit = bitmap.PixelSize.Width / _window.ClientSize.Width;

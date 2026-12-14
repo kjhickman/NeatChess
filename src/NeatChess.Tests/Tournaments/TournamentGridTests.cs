@@ -17,7 +17,7 @@ public class TournamentGridTests
         var suite = folder.Write("open.pgn", ThreePlies);
         Ready(board.NewTournament().Opening("Opening suite").TypePath("Suite file", suite), folder.PgnFile, "A", "B").Start();
         await journals.Heard("go", processes: 2);
-        BoardWindow.RunFrame();
+        Ui.RunFrame();
         return board.Strip.Tournaments.Single();
     }
 
@@ -35,7 +35,7 @@ public class TournamentGridTests
         var tab = board.Strip.Tournaments.Single();
         await journals.Started(processes: 8);
         await journals.Heard("go", processes: 4);
-        BoardWindow.RunFrame();
+        Ui.RunFrame();
 
         using (Assert.Multiple())
         {
@@ -247,10 +247,10 @@ public class TournamentGridTests
         log.ChooseTab("Black · A");
         var sent = log.Sent;
         board.Menu.ClickButton("Back to all games");
-        BoardWindow.RunFrame();
+        Ui.RunFrame();
         var inTheGrid = log.EmptyText;
         board.Tournament.OpenTile("Game 1");
-        BoardWindow.RunFrame();
+        Ui.RunFrame();
 
         using (Assert.Multiple())
         {

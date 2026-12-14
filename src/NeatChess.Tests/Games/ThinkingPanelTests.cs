@@ -157,7 +157,7 @@ public class ThinkingPanelTests
         File.WriteAllText(hold, "");
         FakeEngine.BlockTheUiThreadUntil(() => feed.Thinking?.Report.Depth == Depths);
         var (reports, shownWhileBlocked) = (feed.Log.ReadFrom(0, [], out _) - lines, board.Sidebar.Thinking("Black")?.Depth);
-        BoardWindow.RunFrame();
+        Ui.RunFrame();
 
         using (Assert.Multiple())
         {
@@ -199,7 +199,7 @@ public class ThinkingPanelTests
         FakeEngine.BlockTheUiThreadUntil(() => feed.Thinking?.Report.Depth == 3);
 
         board.Dispose();
-        BoardWindow.RunFrame();
+        Ui.RunFrame();
 
         await Assert.That(board.Sidebar.ThinkingUpdates).IsEqualTo(updates);
     }
@@ -215,7 +215,7 @@ public class ThinkingPanelTests
         var deep = feed.Thinking!.Report with { Depth = 138, SelectiveDepth = 162, Nodes = 987_600_000, Time = TimeSpan.FromSeconds(7405) };
 
         feed.Report(new LiveThinking([deep], feed.Thinking.StartFen, feed.Thinking.Moves));
-        BoardWindow.RunFrame();
+        Ui.RunFrame();
         var (depth, effort) = (board.Sidebar.ThinkingPartBounds("Black", "Depth"), board.Sidebar.ThinkingPartBounds("Black", "Effort"));
 
         using (Assert.Multiple())

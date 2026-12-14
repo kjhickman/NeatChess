@@ -28,15 +28,15 @@ public class ReviewTests
         using var folder = new TestFolder();
         using var board = BoardWindow.Open(TestEngines.List(folder, ("Fake", FakeEngine.Launch("--analysis-options", "5"))));
         board.Play(LongGame);
-        BoardWindow.RunFrame();
+        Ui.RunFrame();
         var inPlay = (board.Analysis.Visible, board.Moves.IsVisible(LongGame.Length));
 
         board.Menu.Choose("Resign");
-        BoardWindow.RunFrame();
+        Ui.RunFrame();
         var over = (board.Analysis.Visible, board.Moves.IsVisible(LongGame.Length));
         board.Analysis.Toggle();
         await board.Analysis.Thought();
-        BoardWindow.RunFrame();
+        Ui.RunFrame();
 
         using (Assert.Multiple())
         {

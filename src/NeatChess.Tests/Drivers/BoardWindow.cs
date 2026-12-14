@@ -272,9 +272,6 @@ sealed class BoardWindow : IDisposable
     public EngineFeed Feed(string side) => Viewer.Seats.Feed(Enum.Parse<PlayerColor>(side))
         ?? throw new InvalidOperationException($"No engine plays {side}.");
 
-    /// <inheritdoc cref="Ui.RunFrame"/>
-    public static void RunFrame() => Ui.RunFrame();
-
     /// <summary>
     /// Waits until <paramref name="tab"/>'s tournament has ended and every engine it started has quit, then lets the window show
     /// how it ended.

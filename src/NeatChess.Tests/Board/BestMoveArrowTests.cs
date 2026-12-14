@@ -158,7 +158,7 @@ public class BestMoveArrowTests
 
         board.Paste();
         await FakeEngine.Thought(board.Feed("Black"), thinking => thinking.StartFen == BlackPawnAboutToPromote && thinking.Moves.Count == 1);
-        BoardWindow.RunFrame();
+        Ui.RunFrame();
         var shown = BrightnessBesideTheArrowHead(board, "a2a1");
         board.Type(Key.A);
         var bare = BrightnessBesideTheArrowHead(board, "a2a1");

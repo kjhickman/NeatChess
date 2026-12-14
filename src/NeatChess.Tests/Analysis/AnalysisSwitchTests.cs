@@ -46,7 +46,7 @@ public class AnalysisSwitchTests
         var remembered = board.Analysis.Engine;
 
         engines.Remove(engines.Entries[1].Id);
-        BoardWindow.RunFrame();
+        Ui.RunFrame();
         var afterTheDelete = board.Analysis.Engine;
         board.Analysis.Toggle();
         await first.Heard("isready");
@@ -71,7 +71,7 @@ public class AnalysisSwitchTests
 
         board.Menu.ClickButton("Review");
         await journal.Heard("isready");
-        BoardWindow.RunFrame();
+        Ui.RunFrame();
 
         using (Assert.Multiple())
         {
@@ -118,7 +118,7 @@ public class AnalysisSwitchTests
         {
             board.Menu.ClickButton("Review");
             await second.Heard("isready");
-            BoardWindow.RunFrame();
+            Ui.RunFrame();
             await Assert.That(board.Analysis.IsOn).IsTrue();
             board.Analysis.Toggle();
         }
