@@ -28,6 +28,14 @@ static class GameMoves
 
     public static bool PersonCanMove(this ChessGame game) => game.TryTakeTurn(out _);
 
+    public static string FirstLegalMove(this IReadOnlyChessGame game)
+    {
+        Span<Move> legal = stackalloc Move[218];
+        return new Game(game.Plies[^1].Position).WriteLegalMoves(legal) > 0
+            ? legal[0].ToString()
+            : throw new InvalidOperationException("The game holds no legal move.");
+    }
+
     /// <summary>
     /// The SAN of the line the fake engine expects from the game's last position: the first legal move, the first legal reply, and
     /// so on for <paramref name="moves"/> moves.
