@@ -8,25 +8,16 @@ public class EndingTests
     internal static readonly string[] KnightsDance = ["g1f3", "g8f6", "f3g1", "f6g8", "g1f3", "g8f6", "f3g1", "f6g8"];
 
     [Test]
-    public async Task Resign_WhiteToMove_WhiteResigns()
+    [Arguments("e2e4 e7e5", "0-1", "Black wins")]
+    [Arguments("e2e4", "1-0", "White wins")]
+    public async Task Resign_TheSideToMoveResigns(string moves, string score, string winner)
     {
         using var board = BoardWindow.Open();
-        board.Play("e2e4", "e7e5");
+        board.Play(moves.Split(' '));
 
         board.Menu.Choose("Resign");
 
-        await Assert.That(board.ResultCard).IsEqualTo(("0-1", "Resigned", "Black wins"));
-    }
-
-    [Test]
-    public async Task Resign_BlackToMove_BlackResigns()
-    {
-        using var board = BoardWindow.Open();
-        board.Play("e2e4");
-
-        board.Menu.Choose("Resign");
-
-        await Assert.That(board.ResultCard).IsEqualTo(("1-0", "Resigned", "White wins"));
+        await Assert.That(board.ResultCard).IsEqualTo((score, "Resigned", winner));
     }
 
     [Test]
