@@ -38,7 +38,11 @@ sealed record TournamentPlan
         ArgumentOutOfRangeException.ThrowIfLessThan(openingRepeats, 1);
         ArgumentOutOfRangeException.ThrowIfLessThan(wait, TimeSpan.Zero);
         ArgumentOutOfRangeException.ThrowIfLessThan(concurrency, 1);
-        format.Check(entrants.Length);
+        if (!format.CanSeat(entrants.Length))
+        {
+            throw new ArgumentOutOfRangeException(nameof(entrants), entrants.Length, "The format can't seat this many entrants.");
+        }
+
         (Name, Entrants, Format, GamesPerPairing, SwapColors) = (name, entrants, format, gamesPerPairing, swapColors);
         (Opening, OpeningRepeats, Adjudication) = (opening, openingRepeats, adjudication);
         (Wait, Concurrency, RecoverCrashes, SaveUnfinished, PgnPath) = (wait, concurrency, recoverCrashes, saveUnfinished, pgnPath);

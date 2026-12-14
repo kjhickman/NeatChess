@@ -53,9 +53,6 @@ sealed record Adjudication
 
         return seen == moves;
     }
-
-    internal static PlayerColor MoverOf(ReadOnlySpan<Ply> plies, int ply) =>
-        plies[ply - 1].Position.WhiteToMove ? PlayerColor.White : PlayerColor.Black;
 }
 
 /// <summary>
@@ -138,7 +135,7 @@ sealed record ResignAdjudication
     GameResult? Lost(ReadOnlySpan<Ply> plies, int loserLatest, int winnerLatest) =>
         Adjudication.EachScore(plies, loserLatest, MoveCount, IsLost)
         && (!BothAgree || Adjudication.EachScore(plies, winnerLatest, MoveCount, IsWon))
-            ? GameResult.ResignAdjudicated(Adjudication.MoverOf(plies, loserLatest))
+            ? GameResult.ResignAdjudicated(plies[loserLatest - 1].Position.WhiteToMove ? PlayerColor.White : PlayerColor.Black)
             : null;
 
     bool IsLost(Score score) => score.Kind == ScoreKind.Mate ? score.Value < 0 : score.Value <= -Centipawns;

@@ -82,7 +82,7 @@ sealed class ChessGame : IDisposable
     /// The side <see cref="Resign"/> resigns: the side to move when both sides are people, the person's side when one is, and null
     /// when neither is.
     /// </summary>
-    public PlayerColor? ResigningSide => _players.HasPerson ? _players.LonePerson ?? SideToMove : null;
+    public PlayerColor? ResigningSide => _players is (Person, Person) ? SideToMove : _players.LonePerson;
 
     public bool CanResign => !IsOver && ResigningSide is not null;
 
@@ -110,7 +110,12 @@ sealed class ChessGame : IDisposable
     public string Pgn => _sheet.ToPgn(_result, _tags);
 
     /// <summary>Takes a person's turn. Fails when the game is over or an engine is to move, so board input can't move for an engine.</summary>
-    public bool TryTakeTurn(out Turn turn) => Turn.TryTake(this, out turn);
+    public bool TryTakeTurn(out Turn turn)
+    {
+        var open = !IsOver && _players[SideToMove] is Person;
+        turn = open ? new Turn(this) : default;
+        return open;
+    }
 
     /// <summary>Holds an engine's turn. Fails when the game is over or a person is to move, so an engine can't move for a person.</summary>
     public bool TryHoldTurn([NotNullWhen(true)] out HeldTurn? turn)
@@ -252,15 +257,12 @@ sealed class ChessGame : IDisposable
     /// neither. Each loaded move records the origin <see cref="MoveComment.Read"/> reads from its comment and no time.
     /// <see cref="Tags"/> become the record's, as <see cref="GameTags.Read"/> reads them, Termination included.
     /// </summary>
-    public void Load(PgnRecord record) =>
-        Reset(Scoresheet.Of(record), GameResult.FromPgn(record.Result), GameChange.Loaded, GameTags.Read(record.Headers));
-
-    /// <summary>
-    /// Loads <paramref name="record"/> as <see cref="Load(PgnRecord)"/> does, with <paramref name="result"/> in place of the one
-    /// <see cref="GameResult.FromPgn"/> guesses from the PGN. A result the moves give, such as checkmate, still stands.
-    /// </summary>
-    public void Load(PgnRecord record, GameResult result) =>
-        Reset(Scoresheet.Of(record), result, GameChange.Loaded, GameTags.Read(record.Headers));
+    /// <param name="result">
+    /// The result in place of the one <see cref="GameResult.FromPgn"/> guesses from the PGN, or null to take that guess. A result
+    /// the moves give, such as checkmate, still stands.
+    /// </param>
+    public void Load(PgnRecord record, GameResult? result = null) =>
+        Reset(Scoresheet.Of(record), result ?? GameResult.FromPgn(record.Result), GameChange.Loaded, GameTags.Read(record.Headers));
 
     int? TakeBackTarget
     {
@@ -331,14 +333,7 @@ sealed class ChessGame : IDisposable
     {
         readonly ChessGame _owner;
 
-        Turn(ChessGame owner) => _owner = owner;
-
-        public static bool TryTake(ChessGame game, out Turn turn)
-        {
-            var open = !game.IsOver && game._players[game.SideToMove] is Person;
-            turn = open ? new Turn(game) : default;
-            return open;
-        }
+        internal Turn(ChessGame owner) => _owner = owner;
 
         public bool IsMine(Square square) => _owner._sheet.IsMine(square);
 

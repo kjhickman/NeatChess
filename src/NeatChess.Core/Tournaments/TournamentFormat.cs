@@ -16,14 +16,6 @@ abstract record TournamentFormat
 
     internal virtual bool CanSeat(int entrants) => true;
 
-    internal void Check(int entrants)
-    {
-        if (!CanSeat(entrants))
-        {
-            throw new ArgumentOutOfRangeException(nameof(entrants), entrants, "The format can't seat this many entrants.");
-        }
-    }
-
     /// <summary>
     /// A format whose pairings are the same in each of <see cref="Rounds"/> rounds. The side that has White in a pairing's first
     /// game is chosen so that each entrant has White against about half of the entrants it meets.

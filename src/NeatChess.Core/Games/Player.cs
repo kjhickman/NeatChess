@@ -56,8 +56,6 @@ sealed record Players(Player White, Player Black)
 
     public Player this[PlayerColor side] => side == PlayerColor.White ? White : Black;
 
-    public bool HasPerson => White is Person || Black is Person;
-
     /// <summary>The side a person plays when exactly one side is a person. Null when both sides are people or neither is.</summary>
     public PlayerColor? LonePerson => (White, Black) switch
     {
