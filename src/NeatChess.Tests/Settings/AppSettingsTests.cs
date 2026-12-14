@@ -200,6 +200,45 @@ public class AppSettingsTests
     }
 
     [Test]
+    public async Task SetAnalysisOn_IsOffUntilSet_AndKeepsTheLastChoice()
+    {
+        using var folder = new TestFolder();
+        var settings = AppSettings.Load(folder.SettingsFile);
+        var unset = settings.AnalysisOn;
+
+        settings.SetAnalysisOn(true);
+        var on = AppSettings.Load(folder.SettingsFile).AnalysisOn;
+        settings.SetAnalysisOn(false);
+
+        using (Assert.Multiple())
+        {
+            await Assert.That((unset, on)).IsEqualTo((false, true));
+            await Assert.That(AppSettings.Load(folder.SettingsFile).AnalysisOn).IsFalse();
+            await Assert.That(settings.Problem).IsEqualTo(AppSettingsProblem.None);
+        }
+    }
+
+    [Test]
+    [Arguments("\"true\"")]
+    [Arguments("1")]
+    [Arguments("[true]")]
+    [Arguments("null")]
+    public async Task Load_AnalysisOnOfTheWrongType_ReadsAsOff_AndKeepsTheRestOfTheFile(string on)
+    {
+        using var folder = new TestFolder();
+        File.WriteAllText(folder.SettingsFile, $$"""{ "analysisOn": {{on}}, "analysisLines": 4, "theme": "gruvbox" }""");
+
+        var settings = AppSettings.Load(folder.SettingsFile);
+
+        using (Assert.Multiple())
+        {
+            await Assert.That((settings.AnalysisOn, settings.AnalysisLines)).IsEqualTo((false, 4));
+            await Assert.That((settings.Theme, settings.Problem)).IsEqualTo(("gruvbox", AppSettingsProblem.None));
+            await Assert.That(File.Exists(AppSettings.UnreadableCopy(folder.SettingsFile))).IsFalse();
+        }
+    }
+
+    [Test]
     public async Task SetAppendFinishedGamesTo_FolderCantBeMade_IsNotSavedButKeptInMemory()
     {
         using var folder = new TestFolder();
