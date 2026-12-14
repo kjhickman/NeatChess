@@ -32,6 +32,3 @@ sealed class EngineException(EngineFailure failure, int? exitCode = null, string
 
     public string? EngineText { get; } = engineText;
 }
-
-/// <summary>A null <see cref="ExitCode"/> means the operating system reported none.</summary>
-readonly record struct EngineExit(int? ExitCode);

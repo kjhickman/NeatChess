@@ -190,7 +190,7 @@ sealed class Analyst : IAsyncDisposable
         }
 
         var analysing = new Analysing(starting.Entry, starting.Feed, engine);
-        engine.Exited += exit => Fail(analysing, new EngineException(EngineFailure.Exited, exit.ExitCode));
+        engine.Exited += exitCode => Fail(analysing, new EngineException(EngineFailure.Exited, exitCode));
         _session = analysing;
         Search(analysing);
     }

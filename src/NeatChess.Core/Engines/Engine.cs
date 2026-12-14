@@ -16,7 +16,7 @@ sealed partial class Engine : IAsyncDisposable
     readonly UciConversation _conversation;
     readonly SynchronizationContext? _owner;
     readonly SemaphoreSlim _turn = new(1, 1);
-    Action<EngineExit>? _exited;
+    Action<int?>? _exited;
     Task? _watch;
     int _disposed;
 
@@ -35,9 +35,9 @@ sealed partial class Engine : IAsyncDisposable
     /// once, on the <see cref="SynchronizationContext"/> that called <see cref="StartAsync"/>, even when the engine ended before the
     /// first handler was added. Never raised for <see cref="DisposeAsync"/> or for a kill after a timeout, which the failing call
     /// reports. A call in flight when the engine exits also fails with <see cref="EngineFailure.Exited"/>, so a handler must be safe
-    /// to run after that failure was handled.
+    /// to run after that failure was handled. A handler gets the exit code, null when the operating system reported none.
     /// </summary>
-    public event Action<EngineExit>? Exited
+    public event Action<int?>? Exited
     {
         add
         {
@@ -247,14 +247,13 @@ sealed partial class Engine : IAsyncDisposable
             return;
         }
 
-        var exit = new EngineExit(end.ExitCode);
         if (_owner is null)
         {
-            _exited?.Invoke(exit);
+            _exited?.Invoke(end.ExitCode);
         }
         else
         {
-            _owner.Post(_ => _exited?.Invoke(exit), null);
+            _owner.Post(_ => _exited?.Invoke(end.ExitCode), null);
         }
     }
 

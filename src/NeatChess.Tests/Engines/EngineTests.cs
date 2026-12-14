@@ -298,7 +298,7 @@ public class EngineTests
     public async Task Search_EngineExits_FailsAndRaisesExited()
     {
         await using var engine = await Engine.StartAsync(FakeEngine.Launch("--exit-on-go", "3"), timeouts: FakeEngine.Timeouts);
-        var exited = new TaskCompletionSource<EngineExit>();
+        var exited = new TaskCompletionSource<int?>();
         engine.Exited += exit => exited.TrySetResult(exit);
 
         var failure = await Assert.ThrowsAsync<EngineException>(() => engine.SearchAsync(new ChessGame().Plies, Quick));
@@ -309,7 +309,7 @@ public class EngineTests
         {
             await Assert.That(failure!.Failure).IsEqualTo(EngineFailure.Exited);
             await Assert.That(failure.ExitCode).IsEqualTo(3);
-            await Assert.That(exit.ExitCode).IsEqualTo(3);
+            await Assert.That(exit).IsEqualTo(3);
             await Assert.That(later!.Failure).IsEqualTo(EngineFailure.Exited);
         }
     }
@@ -322,7 +322,7 @@ public class EngineTests
         journal.KillEngine();
         await Assert.ThrowsAsync<EngineException>(() => engine.SearchAsync(new ChessGame().Plies, Quick));
         await Task.Delay(200);
-        var exited = new TaskCompletionSource<EngineExit>();
+        var exited = new TaskCompletionSource<int?>();
 
         engine.Exited += exit => exited.TrySetResult(exit);
 
@@ -334,7 +334,7 @@ public class EngineTests
     {
         using var journal = new FakeEngine.Journal();
         await using var engine = await Engine.StartAsync(FakeEngine.Launch("--log", journal.Path), timeouts: FakeEngine.Timeouts);
-        var exited = new TaskCompletionSource<EngineExit>();
+        var exited = new TaskCompletionSource<int?>();
         engine.Exited += exit => exited.TrySetResult(exit);
 
         journal.KillEngine();

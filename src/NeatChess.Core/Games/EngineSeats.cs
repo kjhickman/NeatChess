@@ -338,9 +338,9 @@ sealed class EngineSeats : IAsyncDisposable
             try
             {
                 var engine = await starting;
-                engine.Exited += exit =>
+                engine.Exited += exitCode =>
                 {
-                    Fail(starting, new EngineException(EngineFailure.Exited, exit.ExitCode));
+                    Fail(starting, new EngineException(EngineFailure.Exited, exitCode));
                     ShowFailure();
                 };
             }
