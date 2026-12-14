@@ -1,7 +1,4 @@
-using Avalonia;
-using Avalonia.Automation;
 using Avalonia.Controls;
-using Avalonia.Layout;
 using Avalonia.Media;
 
 /// <summary>
@@ -12,59 +9,32 @@ using Avalonia.Media;
 sealed class GameTagsWindow : Window
 {
     const double TextWidth = 320;
+    const double RowGap = 8;
 
     public GameTagsWindow(GameTagsDraft draft)
     {
-        Title = "Game Tags";
-        SizeToContent = SizeToContent.WidthAndHeight;
-        CanResize = false;
-        WindowStartupLocation = WindowStartupLocation.CenterOwner;
-
-        var fields = Table();
+        List<FormRow> fields = [];
         foreach (var (name, label) in draft.Edited)
         {
-            var box = new TextBox { Text = draft.Text(name), Width = TextWidth };
-            AutomationProperties.SetName(box, label);
+            var box = Form.TextField(label, TextWidth);
+            box.Text = draft.Text(name);
             box.TextChanged += (_, _) => draft.Edit(name, box.Text ?? "");
-            AddRow(fields, Form.Unit(label), box);
+            fields.Add(new(Form.Unit(label), box));
         }
 
-        var layout = new StackPanel { Spacing = 12, Margin = new Thickness(22, 20, 22, 18) };
-        layout.Children.Add(fields);
+        List<Control> parts = [FormRows.Of([.. fields]).Grid(RowGap)];
         if (draft.Others.Length > 0)
         {
-            var others = Table();
+            var others = FormRows.Of([.. draft.Others.Select(tag => new FormRow(
+                Form.Unit(tag.Name),
+                new TextBlock { Text = tag.Value, TextWrapping = TextWrapping.Wrap, MaxWidth = TextWidth }))]).Grid(RowGap);
             others.Name = "OtherTags";
-            foreach (var tag in draft.Others)
-            {
-                AddRow(others, Form.Unit(tag.Name), new TextBlock { Text = tag.Value, TextWrapping = TextWrapping.Wrap, MaxWidth = TextWidth });
-            }
-
-            layout.Children.AddRange([new TextBlock { Text = "Other tags", Classes = { NeatTheme.Section } }, others]);
+            parts.AddRange([new TextBlock { Text = "Other tags", Classes = { NeatTheme.Section } }, others]);
         }
 
         var ok = Form.Action("OK", NeatTheme.Primary);
         ok.IsDefault = true;
         ok.Click += (_, _) => Close(true);
-        var cancel = Form.Action("Cancel", NeatTheme.Secondary);
-        cancel.IsCancel = true;
-        cancel.Click += (_, _) => Close(false);
-        var actions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 6, 0, 0) };
-        actions.Children.AddRange([cancel, ok]);
-        layout.Children.Add(actions);
-
-        Content = new Border { Classes = { NeatTheme.Canvas }, Child = layout };
-    }
-
-    static Grid Table() => new() { ColumnDefinitions = new ColumnDefinitions("Auto,Auto"), ColumnSpacing = 16, RowSpacing = 8 };
-
-    static void AddRow(Grid table, Control label, Control field)
-    {
-        var row = table.RowDefinitions.Count;
-        table.RowDefinitions.Add(new RowDefinition(GridLength.Auto));
-        Grid.SetRow(label, row);
-        Grid.SetRow(field, row);
-        Grid.SetColumn(field, 1);
-        table.Children.AddRange([label, field]);
+        Dialog.Small(this, "Game Tags", parts, Dialog.Cancel(this, false), ok);
     }
 }

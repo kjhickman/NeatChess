@@ -46,10 +46,10 @@ sealed class FormRows
         return new(held);
     }
 
-    /// <summary>The rows in a label column and a field column.</summary>
-    public Grid Grid()
+    /// <summary>The rows in a label column and a field column, <paramref name="rowSpacing"/> apart.</summary>
+    public Grid Grid(double rowSpacing = 0)
     {
-        var form = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,Auto"), ColumnSpacing = 16 };
+        var form = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,Auto"), ColumnSpacing = 16, RowSpacing = rowSpacing };
         foreach (var (label, field) in _rows)
         {
             var row = form.RowDefinitions.Count;

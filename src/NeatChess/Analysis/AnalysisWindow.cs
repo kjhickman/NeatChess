@@ -1,6 +1,4 @@
-using Avalonia;
 using Avalonia.Controls;
-using Avalonia.Layout;
 using Avalonia.Media;
 
 /// <summary>
@@ -12,11 +10,6 @@ sealed class AnalysisWindow : Window
 {
     public AnalysisWindow(AnalysisSetup setup)
     {
-        Title = "Analysis Settings";
-        SizeToContent = SizeToContent.WidthAndHeight;
-        CanResize = false;
-        WindowStartupLocation = WindowStartupLocation.CenterOwner;
-
         var bind = new DraftBinder<AnalysisDraft>(setup);
         var engineLabel = Form.Label(AnalysisSetup.EngineLabel, above: 0);
         var engine = bind.Pick<EngineEntry?>(
@@ -51,19 +44,12 @@ sealed class AnalysisWindow : Window
                 Close(choice);
             }
         };
-        var cancel = Form.Action("Cancel", NeatTheme.Secondary);
-        cancel.IsCancel = true;
-        cancel.Click += (_, _) => Close(null);
-        var actions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 6, 0, 0) };
-        actions.Children.AddRange([cancel, save]);
 
         bind.Show(_ => save.IsEnabled = setup.CanSave);
         bind.Follow();
 
         var form = FormRows.Of(new(engineLabel, engine), new(linesLabel, lines)).Grid();
-        var layout = new StackPanel { Spacing = 12, Margin = new Thickness(22, 20, 22, 18) };
-        layout.Children.AddRange([form, hint, actions]);
-        Content = new Border { Classes = { NeatTheme.Canvas }, Child = layout };
+        Dialog.Small(this, "Analysis Settings", [form, hint], Dialog.Cancel(this, null), save);
         Opened += (_, _) => save.Focus();
     }
 }

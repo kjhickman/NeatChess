@@ -1,6 +1,4 @@
-using Avalonia;
 using Avalonia.Controls;
-using Avalonia.Layout;
 using Avalonia.Media;
 
 /// <summary>
@@ -12,23 +10,11 @@ sealed class ConfirmWindow : Window
 {
     public ConfirmWindow(Confirmation confirmation)
     {
-        Title = "NeatChess";
-        SizeToContent = SizeToContent.WidthAndHeight;
-        CanResize = false;
-        WindowStartupLocation = WindowStartupLocation.CenterOwner;
-
-        var question = new TextBlock { Text = confirmation.Question, Classes = { NeatTheme.Title }, TextWrapping = TextWrapping.Wrap, MaxWidth = 300 };
+        var question = new TextBlock { Text = confirmation.Question, Classes = { NeatTheme.Title }, TextWrapping = TextWrapping.Wrap, MinWidth = 280, MaxWidth = 300 };
         var act = Form.Action(confirmation.Action, NeatTheme.Destructive);
         act.Click += (_, _) => Close(true);
-        var cancel = Form.Action("Cancel", NeatTheme.Secondary);
-        cancel.IsCancel = true;
+        var cancel = Dialog.Cancel(this, false);
         cancel.IsDefault = true;
-        cancel.Click += (_, _) => Close(false);
-        var actions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, HorizontalAlignment = HorizontalAlignment.Right };
-        actions.Children.AddRange([cancel, act]);
-
-        var layout = new StackPanel { Spacing = 18, Margin = new Thickness(22, 20, 22, 18), MinWidth = 280 };
-        layout.Children.AddRange([question, actions]);
-        Content = new Border { Classes = { NeatTheme.Canvas }, Child = layout };
+        Dialog.Small(this, "NeatChess", [question], cancel, act);
     }
 }

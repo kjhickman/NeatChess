@@ -18,11 +18,7 @@ sealed class StartFooter<TPage> : DockPanel
     public StartFooter(Window dialog, Func<TPage?> blocked, Action<TPage> show)
     {
         Start.IsDefault = true;
-        var cancel = Form.Action("Cancel", NeatTheme.Secondary);
-        cancel.IsCancel = true;
-        cancel.Click += (_, _) => dialog.Close(null);
-        var actions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
-        actions.Children.AddRange([cancel, Start]);
+        var actions = Dialog.Actions(Dialog.Cancel(dialog, null), Start);
 
         _blocker = new Button { Name = "Blocker", Classes = { NeatTheme.ProblemLink }, Content = _blockerText, VerticalAlignment = VerticalAlignment.Center };
         _blocker.Click += (_, _) =>
