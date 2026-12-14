@@ -92,7 +92,7 @@ sealed partial class Engine
             if (quit is not null && !HasEnded)
             {
                 Send(quit);
-                await EndWithinAsync(Timeouts.Quit).ConfigureAwait(false);
+                await WithinAsync(_ended.Task, Timeouts.Quit).ConfigureAwait(false);
             }
 
             if (!HasEnded)
@@ -127,10 +127,10 @@ sealed partial class Engine
 
         async Task RecordEndAsync()
         {
-            if (!await ExitsWithinAsync(Timeouts.Quit).ConfigureAwait(false))
+            if (!await WithinAsync(_process.WaitForExitAsync(), Timeouts.Quit).ConfigureAwait(false))
             {
                 Kill();
-                await ExitsWithinAsync(Timeouts.Quit).ConfigureAwait(false);
+                await WithinAsync(_process.WaitForExitAsync(), Timeouts.Quit).ConfigureAwait(false);
             }
 
             _ended.TrySetResult(new ProcessEnd(_process.HasExited ? _process.ExitCode : null, Volatile.Read(ref _requested) == 1));
@@ -140,7 +140,7 @@ sealed partial class Engine
         {
             Volatile.Write(ref _requested, 1);
             Kill();
-            await EndWithinAsync(Timeouts.Quit).ConfigureAwait(false);
+            await WithinAsync(_ended.Task, Timeouts.Quit).ConfigureAwait(false);
         }
 
         void Kill()
@@ -154,28 +154,16 @@ sealed partial class Engine
             }
         }
 
-        async Task<bool> ExitsWithinAsync(TimeSpan limit)
+        static async Task<bool> WithinAsync(Task task, TimeSpan limit)
         {
-            using var deadline = new CancellationTokenSource(limit);
             try
             {
-                await _process.WaitForExitAsync(deadline.Token).ConfigureAwait(false);
+                await task.WaitAsync(limit).ConfigureAwait(false);
                 return true;
-            }
-            catch (OperationCanceledException)
-            {
-                return false;
-            }
-        }
-
-        async Task EndWithinAsync(TimeSpan limit)
-        {
-            try
-            {
-                await _ended.Task.WaitAsync(limit).ConfigureAwait(false);
             }
             catch (TimeoutException)
             {
+                return false;
             }
         }
 
