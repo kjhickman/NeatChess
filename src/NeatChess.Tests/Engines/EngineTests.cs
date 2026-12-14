@@ -138,22 +138,12 @@ public class EngineTests
     }
 
     [Test]
-    public async Task Search_PastItsTime_MoveCarriesTheReportFromBeforeTheStop()
+    [Arguments("--report-at-start")]
+    [Arguments("--multipv 2")]
+    public async Task Search_PastItsTime_MoveCarriesTheBestLineReportedBeforeTheStop(string flags)
     {
         await using var engine = await Engine.StartAsync(
-            FakeEngine.Launch("--think", "60000", "--report-at-start", "--reports", "2"),
-            timeouts: ShortGrace);
-
-        var reply = await engine.SearchAsync(new ChessGame().Plies, Quick).WaitAsync(FakeEngine.Patience);
-
-        await Assert.That((reply.Thinking?.Depth, reply.Thinking?.Score)).IsEqualTo((2, Score.Centipawns(10)));
-    }
-
-    [Test]
-    public async Task Search_PastItsTimeUnderMultiPv_MoveCarriesTheBestLine()
-    {
-        await using var engine = await Engine.StartAsync(
-            FakeEngine.Launch("--think", "60000", "--multipv", "2", "--reports", "2"),
+            FakeEngine.Launch(["--think", "60000", .. flags.Split(' '), "--reports", "2"]),
             timeouts: ShortGrace);
 
         var reply = await engine.SearchAsync(new ChessGame().Plies, Quick).WaitAsync(FakeEngine.Patience);
