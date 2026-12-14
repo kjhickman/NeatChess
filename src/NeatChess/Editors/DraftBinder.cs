@@ -1,6 +1,5 @@
 using System.Collections.Immutable;
 using Avalonia.Controls;
-using Avalonia.Input;
 
 /// <summary>
 /// Binds a form's controls to one <see cref="IDraftEditor{TDraft}"/>, both ways, one call per control: each bind names how the
@@ -49,15 +48,7 @@ sealed class DraftBinder<TDraft>(IDraftEditor<TDraft> editor)
         box.TextChanged += (_, _) => Edit(draft => edit(draft, box.Text ?? ""));
         if (read is not null)
         {
-            box.LostFocus += (_, _) => Guard(read);
-            box.KeyDown += (_, e) =>
-            {
-                if (e.Key == Key.Enter)
-                {
-                    Guard(read);
-                    e.Handled = true;
-                }
-            };
+            Form.OnCommit(box, () => Guard(read));
         }
 
         _shows.Add(draft => Form.ShowText(box, show(draft)));

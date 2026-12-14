@@ -2,6 +2,7 @@ using System.Globalization;
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
+using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
 
@@ -82,6 +83,23 @@ static class Form
 
         AutomationProperties.SetName(box, name);
         return box;
+    }
+
+    /// <summary>
+    /// Runs <paramref name="commit"/> when the user leaves <paramref name="box"/> or presses Enter in it. That Enter goes no further, so
+    /// it never also presses the dialog's default button.
+    /// </summary>
+    public static void OnCommit(TextBox box, Action commit)
+    {
+        box.LostFocus += (_, _) => commit();
+        box.KeyDown += (_, e) =>
+        {
+            if (e.Key == Key.Enter)
+            {
+                commit();
+                e.Handled = true;
+            }
+        };
     }
 
     /// <summary>Shows <paramref name="text"/> in <paramref name="box"/> only when it differs, so the caret stays where the user typed.</summary>

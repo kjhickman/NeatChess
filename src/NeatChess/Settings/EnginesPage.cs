@@ -4,7 +4,6 @@ using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Controls.Templates;
-using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
 
@@ -59,14 +58,7 @@ sealed class EnginesPage : DockPanel
 
         _list.ContainerPrepared += (_, e) => AutomationProperties.SetName(e.Container, _listed[e.Index].Name);
         _list.SelectionChanged += (_, _) => _bind.Guard(() => editor.Select((_list.SelectedItem as EngineEntry)?.Id));
-        _name.LostFocus += (_, _) => editor.Rename(_name.Text ?? "");
-        _name.KeyDown += (_, e) =>
-        {
-            if (e.Key == Key.Enter)
-            {
-                editor.Rename(_name.Text ?? "");
-            }
-        };
+        Form.OnCommit(_name, () => editor.Rename(_name.Text ?? ""));
         _bind.Text(_command, draft => draft.Command, (draft, command) => draft with { Command = command });
         _bind.Text(_arguments, draft => draft.Arguments, (draft, arguments) => draft with { Arguments = arguments });
         _bind.Text(_folder, draft => draft.WorkingDirectory, (draft, folder) => draft with { WorkingDirectory = folder });
@@ -262,14 +254,7 @@ sealed class OptionTable : Grid
             case StringOption text:
             {
                 var box = new TextBox();
-                box.LostFocus += (_, _) => Set(text, box.Text ?? "");
-                box.KeyDown += (_, e) =>
-                {
-                    if (e.Key == Key.Enter)
-                    {
-                        Set(text, box.Text ?? "");
-                    }
-                };
+                Form.OnCommit(box, () => Set(text, box.Text ?? ""));
                 return (box, entry => Form.ShowText(box, entry.ValueOf(text)));
             }
 
