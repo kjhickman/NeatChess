@@ -314,19 +314,14 @@ static class Uci
 
         public ReadOnlySpan<char> Next()
         {
-            var start = 0;
-            while (start < _rest.Length && char.IsWhiteSpace(_rest[start]))
-            {
-                start++;
-            }
-
-            var end = start;
+            _rest = _rest.TrimStart();
+            var end = 0;
             while (end < _rest.Length && !char.IsWhiteSpace(_rest[end]))
             {
                 end++;
             }
 
-            var word = _rest[start..end];
+            var word = _rest[..end];
             _rest = _rest[end..];
             return word;
         }
