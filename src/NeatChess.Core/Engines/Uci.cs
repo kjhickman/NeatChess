@@ -59,18 +59,12 @@ static class Uci
     static readonly string StandardFen = Fen.Format(new Game());
 
     /// <summary><paramref name="value"/> has passed <see cref="EngineOption.TryAccept"/>.</summary>
-    public static string SetOption(EngineOption option, string value) => value switch
-    {
-        "" => $"setoption name {option.Name} value {EmptyText}",
-        _ => $"setoption name {option.Name} value {value}",
-    };
-
-    static bool IsStandardStart(Position position) => Fen.Format(position) == StandardFen;
+    public static string SetOption(EngineOption option, string value) => $"setoption name {option.Name} value {(value is "" ? EmptyText : value)}";
 
     public static string Position(Position start, ReadOnlySpan<Move> moves)
     {
         var text = new StringBuilder("position ");
-        text.Append(IsStandardStart(start) ? "startpos" : $"fen {Fen.Format(start)}");
+        text.Append(Fen.Format(start) == StandardFen ? "startpos" : $"fen {Fen.Format(start)}");
         if (!moves.IsEmpty)
         {
             text.Append(" moves");

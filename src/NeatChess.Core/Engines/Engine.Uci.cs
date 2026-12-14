@@ -18,7 +18,7 @@ sealed partial class Engine
             {
                 HeardOnReadingThread = message =>
                 {
-                    if (ThinkingHeardOnReadingThread(message) is { } thinking)
+                    if (_watched is { } watched && message is UciMessage.Info info && watched.HeardOnReadingThread(info) is { } thinking)
                     {
                         feed.Report(thinking);
                     }
@@ -178,9 +178,6 @@ sealed partial class Engine
                 await StopAsync().ConfigureAwait(false);
             }
         }
-
-        LiveThinking? ThinkingHeardOnReadingThread(UciMessage message) =>
-            _watched is { } watched && message is UciMessage.Info info ? watched.HeardOnReadingThread(info) : null;
 
         static Guessed? Guess(SearchRequest request, Move move, string? reply)
         {
