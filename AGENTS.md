@@ -12,7 +12,7 @@ src/
 │   ├── Openings/           # How a game opens: positions, opening suites, and Polyglot books
 │   ├── Pgn/                # PGN files, tags, and move comments
 │   ├── Tournaments/        # Tournament plans, formats, schedule, standings, and the run that plays them
-│   └── Settings/           # The saved settings file
+│   └── Settings/           # The saved settings file, and SavedFile, which saves it and the engine list
 ├── NeatChess/              # The Avalonia app
 │   ├── Window/             # The window, its tabs, the tab strip, the home tab, and MacToolbar, which centers macOS's traffic lights
 │   ├── Commands/           # Every user action, and the menus, keys, and palette that run them

@@ -39,10 +39,10 @@ sealed class EngineListEditor : IDraftEditor<EngineLaunch>, IDisposable
 
     public string? Problem => _failure ?? _engines.Problem switch
     {
-        EngineListProblem.None => null,
-        EngineListProblem.Unreadable =>
-            $"NeatChess couldn't read the saved engine list, so it set the file aside as {Path.GetFileName(EngineList.UnreadableCopy(_engines.Path))}.",
-        EngineListProblem.NotSaved => "NeatChess couldn't save the engine list. Your changes last until NeatChess quits.",
+        SavedFileProblem.None => null,
+        SavedFileProblem.Unreadable =>
+            $"NeatChess couldn't read the saved engine list, so it set the file aside as {Path.GetFileName(SavedFile.UnreadableCopy(_engines.Path))}.",
+        SavedFileProblem.NotSaved => "NeatChess couldn't save the engine list. Your changes last until NeatChess quits.",
         var problem => throw new InvalidOperationException($"No sentence for {problem}."),
     };
 

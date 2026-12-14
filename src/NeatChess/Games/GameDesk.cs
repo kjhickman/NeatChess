@@ -132,7 +132,7 @@ sealed class GameDesk
     public void SetAppendFinishedGamesTo(string? path)
     {
         _settings.SetAppendFinishedGamesTo(path);
-        Publish(_settings.Problem == AppSettingsProblem.NotSaved ? "NeatChess couldn't save its settings." : null);
+        Publish(_settings.Problem == SavedFileProblem.NotSaved ? "NeatChess couldn't save its settings." : null);
     }
 
     bool HasPlayedMoves

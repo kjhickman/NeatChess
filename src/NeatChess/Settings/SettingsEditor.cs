@@ -63,10 +63,10 @@ sealed class SettingsEditor : IDisposable
 
     public string? Problem => _settings.Problem switch
     {
-        AppSettingsProblem.None => null,
-        AppSettingsProblem.Unreadable =>
-            $"NeatChess couldn't read its saved settings, so it set the file aside as {Path.GetFileName(AppSettings.UnreadableCopy(_settings.Path))}.",
-        AppSettingsProblem.NotSaved => "NeatChess couldn't save its settings. Your changes last until NeatChess quits.",
+        SavedFileProblem.None => null,
+        SavedFileProblem.Unreadable =>
+            $"NeatChess couldn't read its saved settings, so it set the file aside as {Path.GetFileName(SavedFile.UnreadableCopy(_settings.Path))}.",
+        SavedFileProblem.NotSaved => "NeatChess couldn't save its settings. Your changes last until NeatChess quits.",
         var problem => throw new InvalidOperationException($"No sentence for {problem}."),
     };
 
