@@ -61,7 +61,7 @@ sealed class GameDesk
     /// <summary>The name the Save As picker suggests: the saved file's, or the game's <see cref="Title"/>.</summary>
     public string SuggestedFileName => SavedTo is { } saved
         ? Path.GetFileName(saved)
-        : string.Join('_', $"{Title}.pgn".Split(Path.GetInvalidFileNameChars()));
+        : TournamentFolder.FileName($"{Title}.pgn");
 
     /// <summary>
     /// What to ask before the game is thrown away: null once it is over, and before any move is played in it, so a game whose

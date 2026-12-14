@@ -19,11 +19,10 @@ static partial class PieceShapes
 
     readonly record struct Paint(Geometry Geometry, IBrush Brush);
 
-    const double CellSize = 64;
     const double ArtSize = 45;
     const double MiterLimit = 4;
 
-    static readonly Matrix ArtToCell = Matrix.CreateScale(CellSize / ArtSize, CellSize / ArtSize);
+    static readonly Matrix ArtToCell = Matrix.CreateScale(BoardMap.Cell / ArtSize, BoardMap.Cell / ArtSize);
     static readonly ImmutableSolidColorBrush White = new(Colors.White);
     static readonly ImmutableSolidColorBrush Black = new(Colors.Black);
     static readonly Paint[][] Pieces;

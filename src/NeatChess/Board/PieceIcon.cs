@@ -36,7 +36,7 @@ sealed class PieceIcon : Control
             return;
         }
 
-        using var scale = context.PushTransform(Matrix.CreateScale(Width / 64, Width / 64));
+        using var scale = context.PushTransform(Matrix.CreateScale(Width / BoardMap.Cell, Width / BoardMap.Cell));
         if (_piece >= PieceType.BlackPawn && ActualThemeVariant == ThemeVariant.Dark)
         {
             PieceShapes.DrawHalo(context, _piece, Halo);
