@@ -73,6 +73,7 @@ sealed class ChessWindow : Window
         Background = Brushes.Transparent;
         if (chrome.Toolbar)
         {
+            Classes.Add(NeatTheme.TallTitleBar);
             MacToolbar.Attach(this);
         }
 

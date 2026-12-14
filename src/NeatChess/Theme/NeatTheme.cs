@@ -46,6 +46,7 @@ static class NeatTheme
     public const string Running = "running";
     public const string Chrome = "chrome";
     public const string TitleBar = "title-bar";
+    public const string TallTitleBar = "tall-title-bar";
     public const string Panel = "panel";
     public const string Sidebar = "sidebar";
     public const string Translucent = "translucent";
@@ -84,7 +85,7 @@ static class NeatTheme
     public const string DialogFooter = "dialog-footer";
     public const string ProblemLink = "problem-link";
 
-    public const double TitleBarHeight = 52;
+    public const double TitleBarHeight = 44;
     public const double PanelGap = 8;
     public const double SidebarWidth = 300;
     public const double MinTabWidth = 96;
@@ -506,7 +507,7 @@ static class NeatTheme
             x => x.OfType<ToggleButton>().Class(TabHeader),
             [
                 .. Quiet,
-                (Layoutable.HeightProperty, 34.0),
+                (Layoutable.HeightProperty, 32.0),
                 (Layoutable.HorizontalAlignmentProperty, HorizontalAlignment.Stretch),
                 (ContentControl.HorizontalContentAlignmentProperty, HorizontalAlignment.Left),
                 (TemplatedControl.CornerRadiusProperty, new CornerRadius(8)),
@@ -515,6 +516,9 @@ static class NeatTheme
                 (TemplatedControl.FontWeightProperty, FontWeight.Medium),
                 (TemplatedControl.ForegroundProperty, Dynamic(SecondaryText)),
             ]),
+        Style(
+            x => x.OfType<Window>().Class(TallTitleBar).Descendant().OfType<ToggleButton>().Class(TabHeader),
+            (Layoutable.HeightProperty, 34.0)),
         Style(
             x => x.OfType<Grid>().Class(TabPill).Class(":pointerover").Child().OfType<ToggleButton>().Class(TabHeader).Class(Closable),
             (TemplatedControl.PaddingProperty, new Thickness(12, 0, 32, 0))),
