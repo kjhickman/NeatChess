@@ -6,8 +6,8 @@ using ChessLite.Primitives;
 /// <summary>
 /// What an analysis says about the position the board shows. <see cref="Lines"/> holds one <see cref="ThinkingText"/> for each
 /// line the engine ranks, best first, scored from White's point of view and written out from that position, and
-/// <see cref="BestMoves"/> holds the first move of each. <see cref="Status"/> is the best line's depth and effort, such as
-/// "Depth 24/31 · 1.2M nodes · 850k/s · 12.3s", <see cref="Thinking"/> until the engine reports on the position,
+/// <see cref="BestMoves"/> holds the first move of each. <see cref="Status"/> is the best line's depth and speed, such as
+/// "Depth 24/31 · 850k/s", <see cref="Thinking"/> until the engine reports on the position,
 /// <see cref="Checkmate"/> or <see cref="Stalemate"/> on a position with no legal move, and empty beside a
 /// <see cref="Problem"/>, which says why the engine stopped, such as "Stockfish quit with exit code 3".
 /// </summary>
@@ -70,10 +70,11 @@ sealed record AnalysisText(
             }
         }
 
-        var best = lines[0];
+        var depth = lines[0].Depth;
+        var speed = ThinkingText.Speed(thinking.Ranked[0]);
         return new(
             engine,
-            best.Effort is "" ? best.Depth : $"{best.Depth} · {best.Effort}",
+            speed is "" ? depth : $"{depth} · {speed}",
             null,
             lines.DrainToImmutable(),
             bestMoves.DrainToImmutable(),

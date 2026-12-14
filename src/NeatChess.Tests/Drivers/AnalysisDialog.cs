@@ -24,12 +24,12 @@ sealed class AnalysisDialog
 
     public string? Hint => _ui.Named<TextBlock>("Hint") is { IsEffectivelyVisible: true } hint ? hint.Text : null;
 
-    public bool CanAnalyze => _ui.Labelled<Button>("Analyze").IsEffectivelyEnabled;
+    public bool CanSave => _ui.Labelled<Button>("Save").IsEffectivelyEnabled;
 
     /// <summary>Opens the dialog from the title bar's menu of <paramref name="board"/>.</summary>
     public static AnalysisDialog Open(BoardWindow board)
     {
-        board.Menu.Choose("Analyze Game…");
+        board.Menu.Choose("Analysis Settings…");
         return Of(board);
     }
 
@@ -56,7 +56,7 @@ sealed class AnalysisDialog
         return this;
     }
 
-    public void Analyze() => _ui.Click(_ui.Labelled<Button>("Analyze"));
+    public void Save() => _ui.Click(_ui.Labelled<Button>("Save"));
 
     public void Cancel() => _ui.Click(_ui.Labelled<Button>("Cancel"));
 

@@ -10,7 +10,7 @@ public class TabTests
     [
         "File: Open…, Save, Save As…, Append Finished Games…",
         "Edit: Copy Position (FEN), Copy Game (PGN), Paste Position or Game, Settings…",
-        "Game: New Game…, Take Back, Game Tags…, Flip Board, Best-Move Arrows, Command Palette…, Analyze Game…, Stop Analysis, Claim Draw, "
+        "Game: New Game…, Take Back, Game Tags…, Flip Board, Best-Move Arrows, Command Palette…, Engine Analysis, Analysis Settings…, Claim Draw, "
             + "Resign, Adjudicate Draw, Adjudicate Win for White, Adjudicate Win for Black, Engines…, Engine Log…",
         "Tournament: New Tournament…, All Games, Stop Tournament",
         "Window: Next Tab, Previous Tab, Close Tab",

@@ -44,6 +44,10 @@ sealed record ThinkingText(string Score, string Depth, string Effort, string Lin
         return text.ToString().TrimEnd();
     }
 
+    /// <summary>How fast the engine searched for <paramref name="report"/>, such as <c>850k/s</c>, or empty when it didn't say.</summary>
+    public static string Speed(Thinking report) =>
+        report is { Nodes: { } nodes, Time.TotalSeconds: > 0 and var seconds } ? $"{Compact(nodes / seconds)}/s" : "";
+
     static string ScoreText(Score score)
     {
         var bound = score.Bound switch
@@ -67,9 +71,9 @@ sealed record ThinkingText(string Score, string Depth, string Effort, string Lin
         if (report.Nodes is { } nodes)
         {
             parts.Add($"{Compact(nodes)} nodes");
-            if (report.Time is { TotalSeconds: > 0 } spent)
+            if (Speed(report) is { Length: > 0 } speed)
             {
-                parts.Add($"{Compact(nodes / spent.TotalSeconds)}/s");
+                parts.Add(speed);
             }
         }
 

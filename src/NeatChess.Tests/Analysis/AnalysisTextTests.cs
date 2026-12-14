@@ -49,8 +49,9 @@ public class AnalysisTextTests
     [Test]
     [Arguments(null, null, null, "Depth 12")]
     [Arguments(31, null, null, "Depth 12/31")]
-    [Arguments(31, 1_200_000L, 12.34, "Depth 12/31 · 1.2M nodes · 97.2k/s · 12.3s")]
-    public async Task Status_IsTheBestLinesDepthAndEffort(int? selectiveDepth, long? nodes, double? seconds, string status)
+    [Arguments(31, 1_200_000L, null, "Depth 12/31")]
+    [Arguments(31, 1_200_000L, 12.34, "Depth 12/31 · 97.2k/s")]
+    public async Task Status_IsTheBestLinesDepthAndSpeed(int? selectiveDepth, long? nodes, double? seconds, string status)
     {
         var thinking = About(
             WhiteToMove,

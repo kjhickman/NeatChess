@@ -11,50 +11,31 @@ public class AnalysisTests
         [.. journal.Received.Where(line => line.StartsWith(command, StringComparison.Ordinal))];
 
     [Test]
-    public async Task AnalyzeGame_RunsOnlyOnceTheGameIsOver()
+    public async Task AnalysisCommands_RunOnlyOnceTheGameIsOver()
     {
         using var folder = new TestFolder();
         using var board = BoardWindow.Open(TestEngines.List(folder, ("Fake", FakeEngine.Launch())));
-        var atTheStart = board.Menu.CanChoose("Analyze Game…");
+        var atTheStart = (board.Menu.CanChoose("Engine Analysis"), board.Menu.CanChoose("Analysis Settings…"));
         board.Play("e2e4");
-        var inPlay = board.Menu.CanChoose("Analyze Game…");
+        var inPlay = (board.Menu.CanChoose("Engine Analysis"), board.Menu.CanChoose("Analysis Settings…"));
 
         board.Menu.Choose("Resign");
 
         using (Assert.Multiple())
         {
-            await Assert.That((atTheStart, inPlay)).IsEqualTo((false, false));
-            await Assert.That(board.Menu.CanChoose("Analyze Game…")).IsTrue();
+            await Assert.That(atTheStart).IsEqualTo((false, false));
+            await Assert.That(inPlay).IsEqualTo((false, false));
+            await Assert.That((board.Menu.CanChoose("Engine Analysis"), board.Menu.CanChoose("Analysis Settings…"))).IsEqualTo((true, true));
         }
     }
 
     [Test]
-    public async Task ResultCardAnalyze_OpensTheDialog_AndAnalysingDismissesTheResult()
-    {
-        using var folder = new TestFolder();
-        using var board = AnalysisCardTests.AfterFoolsMate(folder);
-        var offered = (board.ResultHeadline, board.Menu.ShowsButton("Analyze"));
-
-        board.Menu.ClickButton("Analyze");
-        AnalysisDialog.Of(board).Analyze();
-
-        using (Assert.Multiple())
-        {
-            await Assert.That(offered).IsEqualTo(("Checkmate", true));
-            await Assert.That(board.ResultCard).IsNull();
-            await Assert.That((board.Analysis.Engine, board.Analysis.Status)).IsEqualTo(("Fake", "Checkmate"));
-        }
-    }
-
-    [Test]
-    public async Task ResultCard_AtTheSmallestWindow_ShowsEachButtonInFull()
+    public async Task ResultCard_OffersReviewAndNewGameOnly()
     {
         using var folder = new TestFolder();
         using var board = AnalysisCardTests.AfterFoolsMate(folder);
 
-        board.Resize(760, 520);
-
-        await Assert.That(board.Menu.ClippedButtons("Review", "Analyze", "New game")).IsEmpty();
+        await Assert.That(board.ResultButtons).IsEquivalentTo(["Review", "New game"], CollectionOrdering.Matching);
     }
 
     [Test]
@@ -77,8 +58,8 @@ public class AnalysisTests
         using (Assert.Multiple())
         {
             await Assert.That(board.ResultCard?.Headline).IsEqualTo("Out of time");
-            await Assert.That((board.Menu.ShowsButton("Review"), board.Menu.ShowsButton("Analyze"))).IsEqualTo((true, false));
-            await Assert.That(board.Menu.CanChoose("Analyze Game…")).IsFalse();
+            await Assert.That((board.ResultButtons.Length, board.Analysis.Visible)).IsEqualTo((2, false));
+            await Assert.That(board.Menu.CanChoose("Engine Analysis")).IsFalse();
         }
     }
 
@@ -166,7 +147,7 @@ public class AnalysisTests
     }
 
     [Test]
-    public async Task AnalyzeAgain_ReplacesTheEngine()
+    public async Task GearSave_WhileOn_StartsOverWithTheNewEngine()
     {
         using var folder = new TestFolder();
         using var first = new FakeEngine.Journal();
@@ -208,7 +189,7 @@ public class AnalysisTests
         {
             await Assert.That((board.Analysis.Visible, board.Viewer.Game.IsOver)).IsEqualTo((false, false));
             await Assert.That(journal.EngineIsRunning).IsFalse();
-            await Assert.That(board.Menu.CanChoose("Analyze Game…")).IsFalse();
+            await Assert.That(board.Menu.CanChoose("Engine Analysis")).IsFalse();
         }
     }
 

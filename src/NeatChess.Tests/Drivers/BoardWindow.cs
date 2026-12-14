@@ -36,7 +36,10 @@ sealed class BoardWindow : IDisposable
         Tournaments = tournaments;
         _ui = new Ui(window);
         Sidebar = new SidebarDriver(_ui, () => Viewer);
-        Analysis = new AnalysisDriver(_ui, () => GameTab, () => AnalysisDialog.Open(this));
+        Analysis = new AnalysisDriver(
+            _ui,
+            () => window.Tabs.Active.Analysis ?? throw new InvalidOperationException("The active tab analyses no game."),
+            () => AnalysisDialog.Of(this));
         Moves = new MovesDriver(_ui);
         Menu = new MenuDriver(_ui);
         Palette = new PaletteDriver(_ui);
@@ -91,6 +94,9 @@ sealed class BoardWindow : IDisposable
         _ui.Named<Control>("Result").IsEffectivelyVisible
             ? (_ui.Named<TextBlock>("ResultScore").Text, _ui.Named<TextBlock>("ResultHeadline").Text, _ui.Named<TextBlock>("ResultDetail").Text)
             : null;
+
+    /// <summary>The label of each button on the result card, in order.</summary>
+    public string[] ResultButtons => [.. _ui.Within(_ui.Named<Control>("Result")).All<Button>().Select(Ui.LabelOf)];
 
     /// <summary>
     /// Opens a window on its home tab, then opens a game between two people in a tab of its own, which <see cref="Viewer"/> and
@@ -185,13 +191,6 @@ sealed class BoardWindow : IDisposable
     public void Chord(Key key) => Type(key, Hotkeys.CommandModifiers);
 
     public void Advance(TimeSpan span) => _time.Pass(span);
-
-    /// <summary>Makes the window <paramref name="width"/> by <paramref name="height"/>, as dragging its edge does, and lets it lay out.</summary>
-    public void Resize(double width, double height)
-    {
-        (_window.Width, _window.Height) = (width, height);
-        RunFrame();
-    }
 
     public void Escape() => Type(Key.Escape);
 

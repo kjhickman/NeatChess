@@ -69,6 +69,19 @@ sealed class CommandSet
 
     public Button Button(Command command, string label) => CommandButton(Find(command), label);
 
+    /// <summary>
+    /// A switch that runs <paramref name="command"/>. Unlike a menu item's check mark, which the set keeps for the window's life,
+    /// its IsChecked is kept by the view that shows it, so a view that goes away leaves nothing behind.
+    /// </summary>
+    public ToggleSwitch Switch(Command command)
+    {
+        var bound = Find(command);
+        var toggle = new ToggleSwitch { Command = bound, OnContent = null, OffContent = null };
+        AutomationProperties.SetName(toggle, command.Title);
+        ToolTip.SetTip(toggle, command.Title);
+        return toggle;
+    }
+
     /// <summary>Closes <paramref name="tab"/>, active or not, the way Close Tab closes the active one, so a running one asks first.</summary>
     public async void Close(Tab tab)
     {
