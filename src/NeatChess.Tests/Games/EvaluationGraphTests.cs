@@ -99,6 +99,36 @@ public class EvaluationGraphTests
     }
 
     [Test]
+    public async Task Graph_HidesOnceTheGameIsOver()
+    {
+        using var folder = new TestFolder();
+        using var board = AgainstBlack(folder);
+        board.Play("e2e4");
+        await board.EnginesSettled();
+        var inPlay = board.Sidebar.GraphVisible;
+
+        board.Menu.Choose("Resign");
+
+        using (Assert.Multiple())
+        {
+            await Assert.That(inPlay).IsTrue();
+            await Assert.That(board.Sidebar.GraphVisible).IsFalse();
+            await Assert.That(board.Sidebar.GraphPlies).IsEquivalentTo([2], CollectionOrdering.Matching);
+        }
+    }
+
+    [Test]
+    public async Task Paste_AFinishedEngineGame_ShowsNoGraph()
+    {
+        using var board = BoardWindow.Open();
+        await board.SetClipboard("1. e4 {+0.20/18 1.2s} 1... e5 {-0.20/9 0.4s} 2. Qh5 {+0.10/18 1.2s} 1-0");
+
+        board.Paste();
+
+        await Assert.That((board.Viewer.Game.IsOver, board.Sidebar.GraphVisible, board.Sidebar.GraphPlies.Length)).IsEqualTo((true, false, 3));
+    }
+
+    [Test]
     public async Task Paste_AnEngineGameWithEvaluations_ShowsThemAndMutesItsBookMoves()
     {
         using var board = BoardWindow.Open();
