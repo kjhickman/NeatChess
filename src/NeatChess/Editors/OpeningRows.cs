@@ -8,22 +8,16 @@ using Avalonia.Platform.Storage;
 /// </summary>
 static class OpeningRows
 {
-    public const string OpeningLabel = "Opening";
-    public const string FenLabel = "FEN";
-    public const string SuiteFileLabel = "Suite file";
-    public const string BrowseSuiteLabel = "Browse for a suite file";
-    public const string SuiteFilesLabel = "Opening suites";
-    public const string SuiteOrderLabel = "Order";
-    public const string PliesLabel = "Plies";
-    public const string PliesUnit = "plies";
-    public const string AllPlies = "All";
-    public const string BookFileLabel = "Book file";
-    public const string BrowseBookLabel = "Browse for a book file";
-    public const string BookFilesLabel = "Polyglot books";
-    public const string BookPliesLabel = "Book plies";
+    const string OpeningLabel = "Opening";
+    const string FenLabel = "FEN";
+    const string SuiteFileLabel = "Suite file";
+    const string SuiteOrderLabel = "Order";
+    const string PliesUnit = "plies";
+    const string AllPlies = "All";
+    const string BookFileLabel = "Book file";
 
-    static readonly FilePickerFileType[] SuiteFiles = [new(SuiteFilesLabel) { Patterns = ["*.pgn", "*.epd"] }, FilePickerFileTypes.All];
-    static readonly FilePickerFileType[] BookFiles = [new(BookFilesLabel) { Patterns = ["*.bin"] }, FilePickerFileTypes.All];
+    static readonly FilePickerFileType[] SuiteFiles = [new("Opening suites") { Patterns = ["*.pgn", "*.epd"] }, FilePickerFileTypes.All];
+    static readonly FilePickerFileType[] BookFiles = [new("Polyglot books") { Patterns = ["*.bin"] }, FilePickerFileTypes.All];
 
     public static string KindLabel(OpeningKind kind) => kind switch
     {
@@ -52,20 +46,20 @@ static class OpeningRows
         var fenRow = Form.Below(Form.Group(Form.Unit(FenLabel), fen));
 
         var suitePath = bind.Text(Form.TextField(SuiteFileLabel, Form.TextWidth), draft => draft.SuitePath, (draft, path) => draft with { SuitePath = path }, editor.ReadFile);
-        var browseSuite = Form.Browse(BrowseSuiteLabel, owner => files.OpenFile(owner, SuiteFiles), path => Browsed(editor.Draft with { SuitePath = path }));
+        var browseSuite = Form.Browse("Browse for a suite file", owner => files.OpenFile(owner, SuiteFiles), path => Browsed(editor.Draft with { SuitePath = path }));
         var suiteRow = Form.Below(Form.Group(Form.Unit(SuiteFileLabel), suitePath, browseSuite));
 
         var orders = bind.Pick(Form.Picker(SuiteOrderLabel), () => OpeningEditor.Orders, OrderLabel, draft => draft.Order, (draft, order) => draft with { Order = order });
-        var plies = bind.OptionalNumber(Form.Number(PliesLabel, 1, 999, 1, 64), draft => draft.SuitePlies, (draft, value) => draft with { SuitePlies = (int?)value });
+        var plies = bind.OptionalNumber(Form.Number("Plies", 1, 999, 1, 64), draft => draft.SuitePlies, (draft, value) => draft with { SuitePlies = (int?)value });
         plies.PlaceholderText = AllPlies;
         var pliesGroup = Form.Group(plies, Form.Unit(PliesUnit));
         var suiteOptions = Form.Below(Form.Row(Form.Group(Form.Unit(SuiteOrderLabel), orders), pliesGroup));
 
         var bookPath = bind.Text(Form.TextField(BookFileLabel, Form.TextWidth), draft => draft.BookPath, (draft, path) => draft with { BookPath = path }, editor.ReadFile);
-        var browseBook = Form.Browse(BrowseBookLabel, owner => files.OpenFile(owner, BookFiles), path => Browsed(editor.Draft with { BookPath = path }));
+        var browseBook = Form.Browse("Browse for a book file", owner => files.OpenFile(owner, BookFiles), path => Browsed(editor.Draft with { BookPath = path }));
         var bookRow = Form.Below(Form.Group(Form.Unit(BookFileLabel), bookPath, browseBook));
 
-        var bookPlies = bind.OptionalNumber(Form.Number(BookPliesLabel, 1, 999, 1, 64), draft => draft.BookPlies, (draft, value) => draft with { BookPlies = (int?)value });
+        var bookPlies = bind.OptionalNumber(Form.Number("Book plies", 1, 999, 1, 64), draft => draft.BookPlies, (draft, value) => draft with { BookPlies = (int?)value });
         bookPlies.PlaceholderText = AllPlies;
         var bookPliesGroup = Form.Below(Form.Group(bookPlies, Form.Unit(PliesUnit)));
 

@@ -10,12 +10,19 @@ using Avalonia.Media;
 static class TournamentRows
 {
     const double EntryHeight = 32;
+    const string NameLabel = "Name";
+    const string RoundsLabel = "Rounds";
+    const string SeedsLabel = "Seeds";
+    const string SwapColorsLabel = "Swap colors within a pairing";
+    const string RecoverCrashesLabel = "Restart crashed engines";
+    const string SaveUnfinishedLabel = "Save unfinished games";
+    const string PgnFileLabel = "PGN file";
 
     /// <summary>Every saved engine in the order the user arranged, each with a check box and buttons that move it, then the engines' problem.</summary>
     public static StackPanel Entrants(TournamentSetup setup)
     {
         var bind = new DraftBinder<TournamentDraft>(setup);
-        var detail = new TextBlock { Text = TournamentSetup.EntrantsDetail, Classes = { NeatTheme.Caption }, Margin = new Thickness(0, 0, 0, 8) };
+        var detail = new TextBlock { Text = "Tick each engine that plays. The order of the list is the seed order.", Classes = { NeatTheme.Caption }, Margin = new Thickness(0, 0, 0, 8) };
         var list = new Grid
         {
             Name = "Entrants",
@@ -68,8 +75,8 @@ static class TournamentRows
     public static FormRows NameAndFormat(TournamentSetup setup)
     {
         var bind = new DraftBinder<TournamentDraft>(setup);
-        var nameLabel = Form.Label(TournamentSetup.NameLabel, above: 0);
-        var name = bind.Text(Form.TextField(TournamentSetup.NameLabel, Form.PickerWidth), draft => draft.Name, (draft, text) => draft with { Name = text });
+        var nameLabel = Form.Label(NameLabel, above: 0);
+        var name = bind.Text(Form.TextField(NameLabel, Form.PickerWidth), draft => draft.Name, (draft, text) => draft with { Name = text });
         name.HorizontalAlignment = HorizontalAlignment.Left;
         name.Margin = nameLabel.Margin;
 
@@ -81,10 +88,10 @@ static class TournamentRows
             draft => draft.Format,
             (draft, format) => draft with { Format = format });
 
-        var rounds = bind.Number(Form.Number(TournamentSetup.RoundsLabel, 1, 999, 1, 64), draft => draft.Rounds, (draft, value) => draft with { Rounds = (int)value });
-        var seeds = bind.Number(Form.Number(TournamentSetup.SeedsLabel, 1, 999, 1, 64), draft => draft.Seeds, (draft, value) => draft with { Seeds = (int)value });
-        var roundsGroup = Form.Group(Form.Unit(TournamentSetup.RoundsLabel), rounds);
-        var seedsGroup = Form.Group(Form.Unit(TournamentSetup.SeedsLabel), seeds);
+        var rounds = bind.Number(Form.Number(RoundsLabel, 1, 999, 1, 64), draft => draft.Rounds, (draft, value) => draft with { Rounds = (int)value });
+        var seeds = bind.Number(Form.Number(SeedsLabel, 1, 999, 1, 64), draft => draft.Seeds, (draft, value) => draft with { Seeds = (int)value });
+        var roundsGroup = Form.Group(Form.Unit(RoundsLabel), rounds);
+        var seedsGroup = Form.Group(Form.Unit(SeedsLabel), seeds);
         var options = Form.Below(Form.Row(roundsGroup, seedsGroup));
 
         bind.Show(draft =>
@@ -102,36 +109,36 @@ static class TournamentRows
     public static FormRows Games(TournamentSetup setup)
     {
         var bind = new DraftBinder<TournamentDraft>(setup);
-        var gamesLabel = Form.Label(TournamentSetup.GamesLabel, Form.SectionGap);
+        var gamesLabel = Form.Label("Games", Form.SectionGap);
         var perPairing = bind.Number(
-            Form.Number(TournamentSetup.GamesPerPairingName, 1, 999, 1, 64),
+            Form.Number("Games per pairing", 1, 999, 1, 64),
             draft => draft.GamesPerPairing,
             (draft, value) => draft with { GamesPerPairing = (int)value });
         var perOpening = bind.Number(
-            Form.Number(TournamentSetup.GamesPerOpeningName, 1, 999, 1, 64),
+            Form.Number("Games per opening", 1, 999, 1, 64),
             draft => draft.OpeningRepeats,
             (draft, value) => draft with { OpeningRepeats = (int)value });
         var atOnce = bind.Number(
-            Form.Number(TournamentSetup.GamesAtOnceName, 1, 99, 1, 64),
+            Form.Number("Games at once", 1, 99, 1, 64),
             draft => draft.Concurrency,
             (draft, value) => draft with { Concurrency = (int)value });
         var games = Form.Row(
-            Form.Group(perPairing, Form.Unit(TournamentSetup.PerPairingUnit)),
-            Form.Group(perOpening, Form.Unit(TournamentSetup.PerOpeningUnit)),
-            Form.Group(atOnce, Form.Unit(TournamentSetup.AtOnceUnit)));
+            Form.Group(perPairing, Form.Unit("per pairing")),
+            Form.Group(perOpening, Form.Unit("per opening")),
+            Form.Group(atOnce, Form.Unit("at once")));
         games.Margin = gamesLabel.Margin;
 
         var swapColors = Form.Below(bind.Check(
-            Form.Check(TournamentSetup.SwapColorsLabel, TournamentSetup.SwapColorsLabel),
+            Form.Check(SwapColorsLabel, SwapColorsLabel),
             draft => draft.SwapColors,
             (draft, swaps) => draft with { SwapColors = swaps }));
 
-        var waitLabel = Form.Label(TournamentSetup.WaitLabel, Form.SideGap);
+        var waitLabel = Form.Label("Wait", Form.SideGap);
         var wait = bind.Number(
-            Form.Number(TournamentSetup.WaitName, 0, 3600, 1, 64),
+            Form.Number("Wait between games", 0, 3600, 1, 64),
             draft => (decimal)draft.Wait.TotalSeconds,
             (draft, value) => draft with { Wait = TimeSpan.FromSeconds((double)value) });
-        var waitGroup = Form.Group(wait, Form.Unit(TournamentSetup.WaitUnit));
+        var waitGroup = Form.Group(wait, Form.Unit("s between games"));
         waitGroup.Margin = waitLabel.Margin;
 
         bind.Follow();
@@ -145,10 +152,10 @@ static class TournamentRows
     public static FormRows Output(TournamentSetup setup, IFileDialogs files)
     {
         var bind = new DraftBinder<TournamentDraft>(setup);
-        var label = Form.Label(TournamentSetup.PgnFileLabel, above: 0);
-        var path = bind.Text(Form.TextField(TournamentSetup.PgnFileLabel, Form.TextWidth), draft => draft.PgnPath, (draft, text) => draft with { PgnPath = text });
+        var label = Form.Label(PgnFileLabel, above: 0);
+        var path = bind.Text(Form.TextField(PgnFileLabel, Form.TextWidth), draft => draft.PgnPath, (draft, text) => draft with { PgnPath = text });
         var browse = Form.Browse(
-            TournamentSetup.BrowsePgnLabel,
+            "Browse for a PGN file",
             owner => files.AppendPgn(owner, setup.SuggestedFileName),
             chosen => setup.Edit(setup.Draft with { PgnPath = chosen }));
         var row = Form.Group(path, browse);
@@ -163,12 +170,12 @@ static class TournamentRows
         });
 
         var recover = bind.Check(
-            Form.Check(TournamentSetup.RecoverCrashesLabel, TournamentSetup.RecoverCrashesLabel),
+            Form.Check(RecoverCrashesLabel, RecoverCrashesLabel),
             draft => draft.RecoverCrashes,
             (draft, recovers) => draft with { RecoverCrashes = recovers });
         recover.Margin = new Thickness(0, Form.SectionGap, 0, 0);
         var saveUnfinished = Form.Below(bind.Check(
-            Form.Check(TournamentSetup.SaveUnfinishedLabel, TournamentSetup.SaveUnfinishedLabel),
+            Form.Check(SaveUnfinishedLabel, SaveUnfinishedLabel),
             draft => draft.SaveUnfinished,
             (draft, saves) => draft with { SaveUnfinished = saves }));
 

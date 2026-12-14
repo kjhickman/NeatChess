@@ -3,11 +3,7 @@ using Avalonia.Controls;
 /// <summary>A time editor's rows: its kind picker, then the groups of fields its kind uses, each shown only for the kinds that use it.</summary>
 static class ClockRows
 {
-    public const string MovesUnit = "moves in";
-    public const string MinutesUnit = "min";
-    public const string SecondsUnit = "s";
-    public const string IncrementSign = "+";
-    public const string MoveTimeUnit = "s a move";
+    const string SecondsUnit = "s";
 
     public static string KindLabel(ClockKind kind) => kind switch
     {
@@ -32,10 +28,10 @@ static class ClockRows
         var moveTime = bind.Number(Form.Number($"{name} per move", 0.1m, 3600, 0.1m, 80), draft => draft.MoveTime, (draft, value) => draft with { MoveTime = value });
 
         var fields = Form.Below(Form.Row(
-            ShownFor(ClockFields.Moves, Form.Group(moves, Form.Unit(MovesUnit))),
-            ShownFor(ClockFields.BaseTime, Form.Group(minutes, Form.Unit(MinutesUnit), seconds, Form.Unit(SecondsUnit))),
-            ShownFor(ClockFields.Increment, Form.Group(Form.Unit(IncrementSign), increment, Form.Unit(SecondsUnit))),
-            ShownFor(ClockFields.MoveTime, Form.Group(moveTime, Form.Unit(MoveTimeUnit)))));
+            ShownFor(ClockFields.Moves, Form.Group(moves, Form.Unit("moves in"))),
+            ShownFor(ClockFields.BaseTime, Form.Group(minutes, Form.Unit("min"), seconds, Form.Unit(SecondsUnit))),
+            ShownFor(ClockFields.Increment, Form.Group(Form.Unit("+"), increment, Form.Unit(SecondsUnit))),
+            ShownFor(ClockFields.MoveTime, Form.Group(moveTime, Form.Unit("s a move")))));
         bind.Show(draft => fields.IsVisible = draft.Fields != ClockFields.None);
         bind.Follow();
         return FormRows.Of(new(label, kinds), new(null, fields));

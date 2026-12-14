@@ -111,27 +111,7 @@ sealed record RosterEntry(EngineEntry Engine, bool Plays);
 /// </summary>
 sealed class TournamentSetup : IDraftEditor<TournamentDraft>
 {
-    public const string EntrantsDetail = "Tick each engine that plays. The order of the list is the seed order.";
-    public const string NameLabel = "Name";
     public const string FormatLabel = "Format";
-    public const string RoundsLabel = "Rounds";
-    public const string SeedsLabel = "Seeds";
-    public const string GamesLabel = "Games";
-    public const string GamesPerPairingName = "Games per pairing";
-    public const string PerPairingUnit = "per pairing";
-    public const string GamesPerOpeningName = "Games per opening";
-    public const string PerOpeningUnit = "per opening";
-    public const string GamesAtOnceName = "Games at once";
-    public const string AtOnceUnit = "at once";
-    public const string SwapColorsLabel = "Swap colors within a pairing";
-    public const string WaitLabel = "Wait";
-    public const string WaitName = "Wait between games";
-    public const string WaitUnit = "s between games";
-    public const string RecoverCrashesLabel = "Restart crashed engines";
-    public const string SaveUnfinishedLabel = "Save unfinished games";
-    public const string PgnFileLabel = "PGN file";
-    public const string BrowsePgnLabel = "Browse for a PGN file";
-    public const string TuningName = "Each engine";
 
     /// <summary>Each problem that keeps Start off, with the page that shows it, in the order of the pages.</summary>
     static readonly (TournamentPage Page, Func<TournamentSetup, string?> Problem)[] ProblemPages =

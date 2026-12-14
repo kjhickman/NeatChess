@@ -38,7 +38,7 @@ sealed class NewTournamentWindow : Window
                 Page(TournamentPage.Time, global::Icon.Timer, FormRows.Join(
                     ClockRows.For(setup.Clock, GameSetup.EditorLabel(null), above: 0),
                     FormRows.Of(new FormRow(null, timeProblem)),
-                    TuningRows.For(setup.Tuning, TournamentSetup.TuningName)).Fields()),
+                    TuningRows.For(setup.Tuning, "Each engine")).Fields()),
                 Page(TournamentPage.Opening, global::Icon.BookOpen, OpeningRows.For(setup.Opening, files, above: 0).Fields()),
                 Page(TournamentPage.Adjudication, global::Icon.Scale, AdjudicationRows.For(setup.Adjudication, files, above: 0).Fields()),
                 Page(TournamentPage.Output, global::Icon.FileOutput, TournamentRows.Output(setup, files).Grid()),
