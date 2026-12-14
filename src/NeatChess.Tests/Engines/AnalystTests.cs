@@ -1,13 +1,12 @@
 using TUnit.Assertions.Enums;
 using static NeatChess.Tests.GameMoves;
+using static NeatChess.Tests.TestEngines;
 
 namespace NeatChess.Tests;
 
 public class AnalystTests
 {
     static readonly EngineTimeouts ShortStop = FakeEngine.Timeouts with { Stop = TimeSpan.FromMilliseconds(300) };
-
-    static EngineEntry Fake(params string[] script) => TestEngines.Entry("Fake", FakeEngine.Launch(script));
 
     static Task ThoughtAbout(Analyst analyst, ChessGame game, int lines = 1) =>
         FakeEngine.Thought(analyst.Feed!, thinking => thinking.IsAbout(game.Plies) && thinking.Ranked.Length == lines);
@@ -30,7 +29,7 @@ public class AnalystTests
 
         analyst.Follow(game.Plies);
         var off = (analyst.IsOn, analyst.Entry, analyst.Feed, analyst.Thinking);
-        var entry = Fake("--analysis-options", "5", "--log", journal.Path);
+        var entry = FakeEntry("--analysis-options", "5", "--log", journal.Path);
         analyst.Start(entry, lines: 3);
         await ThoughtAbout(analyst, game, lines: 3);
 
@@ -57,7 +56,7 @@ public class AnalystTests
         var (waiting, positions) = await QueuedContext.RunOn(context =>
         {
             var analyst = new Analyst(FakeEngine.Timeouts);
-            analyst.Start(Fake("--log", journal.Path), lines: 1);
+            analyst.Start(FakeEntry("--log", journal.Path), lines: 1);
             context.RunUntil(() => journal.HasHeard("isready"));
             context.RunPending();
             var waiting = (analyst.IsOn, analyst.Failure, analyst.Thinking, journal.HasHeard("position"));
@@ -83,7 +82,7 @@ public class AnalystTests
         await using var analyst = new Analyst(FakeEngine.Timeouts);
         var (first, second) = (Played("e2e4"), Played("e2e4", "e7e5"));
         analyst.Follow(first.Plies);
-        analyst.Start(Fake("--log", journal.Path), lines: 1);
+        analyst.Start(FakeEntry("--log", journal.Path), lines: 1);
         await ThoughtAbout(analyst, first);
         var report = analyst.Thinking;
         var heard = journal.Received.Length;
@@ -110,7 +109,7 @@ public class AnalystTests
         await using var analyst = new Analyst(FakeEngine.Timeouts);
         var (first, second) = (Played("e2e4"), Played("e2e4", "e7e5"));
         analyst.Follow(first.Plies);
-        analyst.Start(Fake(), lines: 1);
+        analyst.Start(FakeEntry(), lines: 1);
         await ThoughtAbout(analyst, first);
 
         analyst.Follow(second.Plies);
@@ -132,7 +131,7 @@ public class AnalystTests
         await using var analyst = new Analyst(FakeEngine.Timeouts);
         var game = Played("e2e4", "e7e5", "g1f3", "b8c6");
         analyst.Follow(game.Plies[..1]);
-        analyst.Start(Fake("--log", journal.Path), lines: 1);
+        analyst.Start(FakeEntry("--log", journal.Path), lines: 1);
         await FakeEngine.Thought(analyst.Feed!, thinking => thinking.Moves.Count == 0);
 
         for (var plies = 2; plies <= 5; plies++)
@@ -154,7 +153,7 @@ public class AnalystTests
         await using var analyst = new Analyst(FakeEngine.Timeouts);
         var (played, mated, other) = (Played(GameMoves.FoolsMate[..3]), Played(GameMoves.FoolsMate), Played("e2e4"));
         analyst.Follow(played.Plies);
-        analyst.Start(Fake("--log", journal.Path), lines: 1);
+        analyst.Start(FakeEntry("--log", journal.Path), lines: 1);
         await ThoughtAbout(analyst, played);
         var heard = journal.Received.Length;
 
@@ -189,11 +188,11 @@ public class AnalystTests
         await using var analyst = new Analyst(FakeEngine.Timeouts);
         var game = Played("e2e4");
         analyst.Follow(game.Plies);
-        analyst.Start(Fake("--log", first.Path), lines: 1);
+        analyst.Start(FakeEntry("--log", first.Path), lines: 1);
         await ThoughtAbout(analyst, game);
         var firstFeed = analyst.Feed;
 
-        analyst.Start(Fake("--log", second.Path), lines: 1);
+        analyst.Start(FakeEntry("--log", second.Path), lines: 1);
         var rightAfter = analyst.Thinking;
         await ThoughtAbout(analyst, game);
         await analyst.Ended.WaitAsync(FakeEngine.Patience);
@@ -212,7 +211,7 @@ public class AnalystTests
     {
         await using var analyst = new Analyst(FakeEngine.Timeouts);
 
-        await Assert.That(() => analyst.Start(Fake(), lines: 0)).Throws<ArgumentOutOfRangeException>();
+        await Assert.That(() => analyst.Start(FakeEntry(), lines: 0)).Throws<ArgumentOutOfRangeException>();
     }
 
     [Test]
@@ -222,7 +221,7 @@ public class AnalystTests
         await using var analyst = new Analyst(FakeEngine.Timeouts);
         var game = Played("e2e4");
         analyst.Follow(game.Plies);
-        analyst.Start(Fake("--log", journal.Path), lines: 1);
+        analyst.Start(FakeEntry("--log", journal.Path), lines: 1);
         await ThoughtAbout(analyst, game);
         var changes = 0;
         analyst.Changed += () => changes++;
@@ -245,7 +244,7 @@ public class AnalystTests
         using var journal = new FakeEngine.Journal();
         await using var analyst = new Analyst(FakeEngine.Timeouts);
         analyst.Follow(new ChessGame().Plies);
-        analyst.Start(Fake("--mute", "--log", journal.Path), lines: 1);
+        analyst.Start(FakeEntry("--mute", "--log", journal.Path), lines: 1);
         await journal.EngineStarted();
 
         analyst.Stop();
@@ -272,7 +271,7 @@ public class AnalystTests
         var failed = (analyst.IsOn, analyst.Entry, analyst.Failure?.Failure, analyst.Thinking);
         analyst.Follow(Played("d2d4").Plies);
         var stands = analyst.Failure?.Failure;
-        analyst.Start(Fake("--log", journal.Path), lines: 1);
+        analyst.Start(FakeEntry("--log", journal.Path), lines: 1);
         var restarted = analyst.Failure;
         await journal.Heard("go infinite");
 
@@ -295,7 +294,7 @@ public class AnalystTests
         analyst.Follow(game.Plies);
 
         analyst.Start(missing, lines: 1);
-        analyst.Start(Fake(), lines: 1);
+        analyst.Start(FakeEntry(), lines: 1);
         await ThoughtAbout(analyst, game);
 
         await Assert.That((analyst.Entry?.Name, analyst.Failure)).IsEqualTo(("Fake", null));
@@ -307,7 +306,7 @@ public class AnalystTests
         await using var analyst = new Analyst(FakeEngine.Timeouts);
         analyst.Follow(new ChessGame().Plies);
 
-        analyst.Start(Fake("--exit-on-go", "3"), lines: 1);
+        analyst.Start(FakeEntry("--exit-on-go", "3"), lines: 1);
         await NextChange(analyst);
         var failed = (analyst.IsOn, analyst.Failure?.Failure, analyst.Failure?.ExitCode, analyst.Feed?.Log.ReadFrom(0, [], out _) > 0);
         analyst.Stop();
@@ -326,7 +325,7 @@ public class AnalystTests
         await using var analyst = new Analyst(FakeEngine.Timeouts);
         var (played, mated) = (Played(GameMoves.FoolsMate[..3]), Played(GameMoves.FoolsMate));
         analyst.Follow(played.Plies);
-        analyst.Start(Fake("--log", journal.Path), lines: 1);
+        analyst.Start(FakeEntry("--log", journal.Path), lines: 1);
         await ThoughtAbout(analyst, played);
         analyst.Follow(mated.Plies);
         await journal.Heard("stop");
@@ -345,7 +344,7 @@ public class AnalystTests
         await using var analyst = new Analyst(ShortStop);
         var (first, second) = (Played("e2e4"), Played("e2e4", "e7e5"));
         analyst.Follow(first.Plies);
-        analyst.Start(Fake("--ignore-stop", "--log", journal.Path), lines: 1);
+        analyst.Start(FakeEntry("--ignore-stop", "--log", journal.Path), lines: 1);
         await ThoughtAbout(analyst, first);
         var changes = 0;
         analyst.Changed += () => changes++;
@@ -372,7 +371,7 @@ public class AnalystTests
         var analyst = new Analyst(FakeEngine.Timeouts);
         var game = Played("e2e4");
         analyst.Follow(game.Plies);
-        analyst.Start(Fake("--log", journal.Path), lines: 1);
+        analyst.Start(FakeEntry("--log", journal.Path), lines: 1);
         await ThoughtAbout(analyst, game);
 
         await analyst.DisposeAsync();
@@ -393,7 +392,7 @@ public class AnalystTests
         {
             var analyst = new Analyst(FakeEngine.Timeouts);
             analyst.Follow(new ChessGame().Plies);
-            analyst.Start(Fake("--log", journal.Path), lines: 1);
+            analyst.Start(FakeEntry("--log", journal.Path), lines: 1);
             context.RunUntilSent(analyst.Feed!.Log, "go infinite");
             return analyst.DisposeAsync().AsTask().Wait(FakeEngine.Patience);
         });

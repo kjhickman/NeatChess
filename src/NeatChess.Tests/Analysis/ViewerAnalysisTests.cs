@@ -1,6 +1,7 @@
 using Avalonia.Threading;
 using Microsoft.Extensions.Time.Testing;
 using TUnit.Assertions.Enums;
+using static NeatChess.Tests.TestEngines;
 
 namespace NeatChess.Tests;
 
@@ -8,13 +9,11 @@ public class ViewerAnalysisTests
 {
     const string KingsAndAPawn = "4k3/8/8/8/8/8/4P3/4K3 w - - 0 1";
 
-    static EngineEntry Fake(params string[] script) => TestEngines.Entry("Fake", FakeEngine.Launch(script));
-
     [Test]
     public async Task Step_SaysThinkingAndKeepsTheBar_UntilTheEngineReportsOnTheNewPosition()
     {
         await using var review = new Review(GameMoves.FoolsMate);
-        review.Analyst.Start(Fake("--reports", "2"), lines: 1);
+        review.Analyst.Start(FakeEntry("--reports", "2"), lines: 1);
         review.Viewer.View(2);
         await review.Analysed(depth: 2);
         var before = review.Viewer.Analysis;
@@ -37,7 +36,7 @@ public class ViewerAnalysisTests
         await using var review = new Review(GameMoves.FoolsMate);
         var finished = review.Viewer.ShowsResult;
 
-        review.Analyst.Start(Fake(), lines: 1);
+        review.Analyst.Start(FakeEntry(), lines: 1);
         var analysing = (review.Viewer.ShowsResult, review.Viewer.Analysis?.Status);
         review.Analyst.Stop();
 
@@ -54,7 +53,7 @@ public class ViewerAnalysisTests
     {
         using var journal = new FakeEngine.Journal();
         await using var review = new Review(GameMoves.FoolsMate);
-        review.Analyst.Start(Fake("--log", journal.Path), lines: 1);
+        review.Analyst.Start(FakeEntry("--log", journal.Path), lines: 1);
         review.Viewer.View(3);
         await review.Analysed();
 
@@ -74,7 +73,7 @@ public class ViewerAnalysisTests
     {
         using var journal = new FakeEngine.Journal();
         await using var review = new Review(GameMoves.FoolsMate);
-        review.Analyst.Start(Fake("--log", journal.Path), lines: 1);
+        review.Analyst.Start(FakeEntry("--log", journal.Path), lines: 1);
         review.Viewer.View(3);
         await review.Analysed();
 
@@ -93,7 +92,7 @@ public class ViewerAnalysisTests
     public async Task StepAndGameChange_WhileAnalysing_EachRaiseChangedOnce()
     {
         await using var review = new Review(GameMoves.FoolsMate);
-        review.Analyst.Start(Fake(), lines: 1);
+        review.Analyst.Start(FakeEntry(), lines: 1);
         review.Viewer.View(3);
         await review.Analysed();
         var heard = new List<string>();
@@ -112,7 +111,7 @@ public class ViewerAnalysisTests
         await using var review = new Review(GameMoves.FoolsMate);
         review.Viewer.View(3);
 
-        review.Analyst.Start(Fake("--exit-on-go", "3"), lines: 1);
+        review.Analyst.Start(FakeEntry("--exit-on-go", "3"), lines: 1);
         await review.Until(() => review.Analyst.Failure is not null);
         var failed = review.Viewer.Analysis;
         review.Viewer.View(2);
@@ -137,7 +136,7 @@ public class ViewerAnalysisTests
         review.Viewer.View(3);
         var updates = 0;
         review.Viewer.ThinkingChanged += () => updates++;
-        review.Analyst.Start(Fake("--reports", $"{Depths}", "--hold", hold), lines: 1);
+        review.Analyst.Start(FakeEntry("--reports", $"{Depths}", "--hold", hold), lines: 1);
         await review.Analysed(depth: 1);
         var feed = review.Analyst.Feed!;
         var (updatesBefore, shallow) = (updates, review.Viewer.Analysis?.Status);

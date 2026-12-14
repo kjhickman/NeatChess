@@ -20,7 +20,7 @@ public class ClockRuleTests
 
     readonly FakeTimeProvider _time = new();
 
-    static EnginePlayer EngineOn(TimeControl.Limited clock) => TestEngines.Player("Fake", FakeEngine.Launch()) with { Clock = clock };
+    static EnginePlayer EngineOn(TimeControl.Limited clock) => TestEngines.Fake() with { Clock = clock };
 
     ChessGame Started(Player white, Player black)
     {

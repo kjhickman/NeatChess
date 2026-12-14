@@ -3,6 +3,7 @@ using ChessLite.Movement;
 using Microsoft.Extensions.Time.Testing;
 using TUnit.Assertions.Enums;
 using static NeatChess.Tests.GameMoves;
+using static NeatChess.Tests.TestEngines;
 
 namespace NeatChess.Tests;
 
@@ -21,8 +22,6 @@ public class EngineBookTests
     static readonly TimeControl.Limited MinutePlusOne = new TimeControl.Periods(Minute, increment: TimeSpan.FromSeconds(1));
 
     readonly FakeTimeProvider _time = new();
-
-    static EnginePlayer Fake(params string[] script) => TestEngines.Player("Fake", FakeEngine.Launch(script));
 
     static PolyglotBook Book(string path) =>
         PolyglotBook.TryRead(path, out var book, out var problem)

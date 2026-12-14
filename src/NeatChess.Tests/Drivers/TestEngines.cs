@@ -27,4 +27,10 @@ static class TestEngines
     public static Task Settle(this EngineSeats seats) => seats.Settled.WaitAsync(FakeEngine.Patience);
 
     public static EnginePlayer Player(string name, EngineLaunch launch) => new(Entry(name, launch), Ponders: false, Pace);
+
+    /// <summary>A player named "Fake" that runs <see cref="ScriptedEngine"/> with <paramref name="script"/>.</summary>
+    public static EnginePlayer Fake(params string[] script) => Player("Fake", FakeEngine.Launch(script));
+
+    /// <summary>A saved engine named "Fake" that runs <see cref="ScriptedEngine"/> with <paramref name="script"/>.</summary>
+    public static EngineEntry FakeEntry(params string[] script) => Entry("Fake", FakeEngine.Launch(script));
 }

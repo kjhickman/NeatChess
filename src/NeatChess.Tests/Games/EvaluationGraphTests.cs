@@ -8,7 +8,7 @@ namespace NeatChess.Tests;
 public class EvaluationGraphTests
 {
     static readonly TimeSpan WholeGame = TimeSpan.FromSeconds(60);
-    static readonly EnginePlayer Fake = TestEngines.Player("Fake", FakeEngine.Launch());
+    static readonly EnginePlayer Fake = TestEngines.Fake();
 
     static Thinking Scored(Score score) => new(1, score, [], Time: null, Nodes: null, SelectiveDepth: null);
 

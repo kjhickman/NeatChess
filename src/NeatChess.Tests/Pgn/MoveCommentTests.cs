@@ -8,10 +8,7 @@ namespace NeatChess.Tests;
 
 public partial class MoveCommentTests
 {
-    static readonly EnginePlayer Fake = TestEngines.Player("Fake", FakeEngine.Launch()) with
-    {
-        Clock = new TimeControl.Periods(TimeSpan.FromMinutes(5)),
-    };
+    static readonly EnginePlayer Fake = TestEngines.Fake() with { Clock = new TimeControl.Periods(TimeSpan.FromMinutes(5)) };
 
     static Thinking Thought(int depth, Score score, TimeSpan? time) => new(depth, score, ["e2e4"], time, Nodes: 1000, SelectiveDepth: 20);
 

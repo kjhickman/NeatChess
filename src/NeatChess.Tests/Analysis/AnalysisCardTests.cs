@@ -77,7 +77,7 @@ public class AnalysisCardTests
         using var board = BoardWindow.AfterFoolsMate(engines);
         var none = (board.Analysis.CanSwitch, board.Analysis.Engine, board.Analysis.Hint, board.Menu.CanChoose("Engine Analysis"));
 
-        engines.Put(TestEngines.Entry("Fake", FakeEngine.Launch()));
+        engines.Put(TestEngines.FakeEntry());
         Ui.RunFrame();
 
         using (Assert.Multiple())

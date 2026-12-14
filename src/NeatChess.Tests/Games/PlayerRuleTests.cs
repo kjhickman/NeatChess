@@ -12,7 +12,7 @@ public class PlayerRuleTests
     const string FoolsMate = "1. f3 e5 2. g4 Qh4# 0-1";
     const string ThreefoldWithWhiteToMove = "1. Nf3 Nf6 2. Ng1 Ng8 3. Nf3 Nf6 4. Ng1 Ng8 *";
 
-    static readonly EnginePlayer Fake = TestEngines.Player("Fake", FakeEngine.Launch());
+    static readonly EnginePlayer Fake = TestEngines.Fake();
     static readonly Players PersonAsWhite = new(new Person(), Fake);
     static readonly Players PersonAsBlack = new(Fake, new Person());
     static readonly Players TwoEngines = new(Fake, Fake);

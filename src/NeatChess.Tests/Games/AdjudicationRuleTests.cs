@@ -9,7 +9,7 @@ namespace NeatChess.Tests;
 public class AdjudicationRuleTests
 {
     static readonly string[] Line = ["g1f3", "g8f6", "b1c3", "b8c6", "d2d3", "d7d6", "e2e3", "e7e6"];
-    static readonly EnginePlayer Fake = TestEngines.Player("Fake", FakeEngine.Launch());
+    static readonly EnginePlayer Fake = TestEngines.Fake();
     static readonly Players TwoEngines = new(Fake, Fake);
     static readonly Players PersonAsWhite = new(new Person(), Fake);
     static readonly Score? NoScore = null;

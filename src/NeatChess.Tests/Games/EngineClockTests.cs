@@ -14,8 +14,7 @@ public class EngineClockTests
 
     readonly FakeTimeProvider _time = new();
 
-    static EnginePlayer Fake(TimeControl.Limited clock, params string[] script) =>
-        TestEngines.Player("Fake", FakeEngine.Launch(script)) with { Clock = clock };
+    static EnginePlayer Fake(TimeControl.Limited clock, params string[] script) => TestEngines.Fake(script) with { Clock = clock };
 
     ChessGame Started(Player white, Player black)
     {

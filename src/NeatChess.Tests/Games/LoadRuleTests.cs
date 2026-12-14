@@ -8,10 +8,7 @@ namespace NeatChess.Tests;
 
 public class LoadRuleTests
 {
-    static readonly EnginePlayer Fake = TestEngines.Player("Fake", FakeEngine.Launch()) with
-    {
-        Clock = new TimeControl.Periods(TimeSpan.FromMinutes(5)),
-    };
+    static readonly EnginePlayer Fake = TestEngines.Fake() with { Clock = new TimeControl.Periods(TimeSpan.FromMinutes(5)) };
 
     readonly FakeTimeProvider _time = new();
 

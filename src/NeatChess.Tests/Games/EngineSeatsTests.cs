@@ -1,6 +1,7 @@
 using ChessLite;
 using Microsoft.Extensions.Time.Testing;
 using TUnit.Assertions.Enums;
+using static NeatChess.Tests.TestEngines;
 
 namespace NeatChess.Tests;
 
@@ -13,8 +14,6 @@ public class EngineSeatsTests
         Stop = TimeSpan.FromMilliseconds(300),
         SearchGrace = TimeSpan.FromMilliseconds(100),
     };
-
-    static EnginePlayer Fake(params string[] script) => TestEngines.Player("Fake", FakeEngine.Launch(script));
 
     static ChessGame Unclocked() => new(new FakeTimeProvider());
 
