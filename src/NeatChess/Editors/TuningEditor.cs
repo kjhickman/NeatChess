@@ -22,21 +22,9 @@ sealed class TuningEditor : IDraftEditor<TuningDraft>
     /// <exception cref="ArgumentOutOfRangeException">The draft's depth or node count is zero or less, or its margin is below zero.</exception>
     public void Edit(TuningDraft draft)
     {
-        if (draft.Depth <= 0)
-        {
-            throw new ArgumentOutOfRangeException(nameof(draft), draft.Depth, "The depth must be above zero.");
-        }
-
-        if (draft.Nodes <= 0)
-        {
-            throw new ArgumentOutOfRangeException(nameof(draft), draft.Nodes, "The node count must be above zero.");
-        }
-
-        if (draft.Margin < TimeSpan.Zero)
-        {
-            throw new ArgumentOutOfRangeException(nameof(draft), draft.Margin, "The margin can't be below zero.");
-        }
-
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(draft.Depth ?? 1, nameof(draft));
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(draft.Nodes ?? 1, nameof(draft));
+        ArgumentOutOfRangeException.ThrowIfLessThan(draft.Margin, TimeSpan.Zero, nameof(draft));
         Show(draft);
     }
 

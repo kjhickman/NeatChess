@@ -75,11 +75,7 @@ sealed class AdjudicationEditor : IDraftEditor<AdjudicationDraft>
     /// <exception cref="ArgumentOutOfRangeException">The draft's move limit is zero or less.</exception>
     public void Edit(AdjudicationDraft draft)
     {
-        if (draft.MoveLimit <= 0)
-        {
-            throw new ArgumentOutOfRangeException(nameof(draft), draft.MoveLimit, "The move limit must be above zero.");
-        }
-
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(draft.MoveLimit, nameof(draft));
         if (draft != Draft)
         {
             Draft = draft;

@@ -83,16 +83,8 @@ sealed class OpeningEditor : IDraftEditor<OpeningDraft>
     /// <exception cref="ArgumentOutOfRangeException">The draft's suite plies or book plies are zero or less.</exception>
     public void Edit(OpeningDraft draft)
     {
-        if (draft.SuitePlies <= 0)
-        {
-            throw new ArgumentOutOfRangeException(nameof(draft), draft.SuitePlies, "Suite plies must be above zero.");
-        }
-
-        if (draft.BookPlies <= 0)
-        {
-            throw new ArgumentOutOfRangeException(nameof(draft), draft.BookPlies, "Book plies must be above zero.");
-        }
-
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(draft.SuitePlies ?? 1, nameof(draft));
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(draft.BookPlies ?? 1, nameof(draft));
         if (draft != Draft)
         {
             Draft = draft;
