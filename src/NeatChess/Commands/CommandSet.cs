@@ -95,33 +95,7 @@ sealed class CommandSet
     /// </summary>
     public NativeMenu MenuBar()
     {
-        var bar = new NativeMenu();
-        foreach (var (title, sections) in Menus)
-        {
-            var menu = new NativeMenu();
-            foreach (var section in Sections(sections))
-            {
-                if (menu.Items.Count > 0)
-                {
-                    menu.Items.Add(new NativeMenuItemSeparator());
-                }
-
-                foreach (var bound in section)
-                {
-                    var item = new NativeMenuItem(bound.Command.Title) { Command = bound, Gesture = bound.NativeGesture };
-                    if (bound.Command.Toggles)
-                    {
-                        item.ToggleType = MenuItemToggleType.CheckBox;
-                        ShowCheckMark(bound, on => item.IsChecked = on);
-                    }
-
-                    menu.Items.Add(item);
-                }
-            }
-
-            bar.Items.Add(new NativeMenuItem(title) { Menu = menu });
-        }
-
+        NativeMenu bar = [.. Lay<NativeMenuItemBase>((title, items) => new NativeMenuItem(title) { Menu = [.. items] }, () => new NativeMenuItemSeparator(), NativeItem)];
         ShowCheckMarks();
         return bar;
     }
@@ -150,40 +124,58 @@ sealed class CommandSet
         return button;
     }
 
-    MenuFlyout Menu()
+    static MenuFlyout Flyout(List<Control> items)
     {
         var flyout = new MenuFlyout { Placement = PlacementMode.BottomEdgeAlignedLeft };
-        foreach (var (title, sections) in Menus)
-        {
-            var menu = new MenuItem { Header = title };
-            foreach (var section in Sections(sections))
-            {
-                if (menu.Items.Count > 0)
-                {
-                    menu.Items.Add(new Separator());
-                }
-
-                foreach (var bound in section)
-                {
-                    menu.Items.Add(Item(bound));
-                }
-            }
-
-            flyout.Items.Add(menu);
-        }
-
+        items.ForEach(item => flyout.Items.Add(item));
         return flyout;
     }
 
-    MenuFlyout Creators()
+    static MenuItem Submenu(string title, List<Control> items)
     {
-        var flyout = new MenuFlyout { Placement = PlacementMode.BottomEdgeAlignedLeft };
-        foreach (var command in Commands.Creators)
+        var menu = new MenuItem { Header = title };
+        items.ForEach(item => menu.Items.Add(item));
+        return menu;
+    }
+
+    MenuFlyout Menu() => Flyout(Lay<Control>(Submenu, () => new Separator(), Item));
+
+    MenuFlyout Creators() => Flyout([.. Commands.Creators.Select(command => Item(Find(command)))]);
+
+    /// <summary>
+    /// Lays out <see cref="Menus"/> once for either kind of menu: <paramref name="menu"/> builds each menu from its items, which are
+    /// its sections' commands in order, with a separator between two sections.
+    /// </summary>
+    List<TItem> Lay<TItem>(Func<string, List<TItem>, TItem> menu, Func<TItem> separator, Func<Bound, TItem> item) =>
+    [
+        .. Menus.Select(entry =>
         {
-            flyout.Items.Add(Item(Find(command)));
+            List<TItem> items = [];
+            foreach (var section in entry.Sections)
+            {
+                var commands = Array.FindAll(_bound, bound => bound.Command.Menu == section);
+                if (commands.Length > 0 && items.Count > 0)
+                {
+                    items.Add(separator());
+                }
+
+                items.AddRange(commands.Select(item));
+            }
+
+            return menu(entry.Title, items);
+        }),
+    ];
+
+    NativeMenuItem NativeItem(Bound bound)
+    {
+        var item = new NativeMenuItem(bound.Command.Title) { Command = bound, Gesture = bound.NativeGesture };
+        if (bound.Command.Toggles)
+        {
+            item.ToggleType = MenuItemToggleType.CheckBox;
+            ShowCheckMark(bound, on => item.IsChecked = on);
         }
 
-        return flyout;
+        return item;
     }
 
     MenuItem Item(Bound bound)
@@ -207,11 +199,6 @@ sealed class CommandSet
             show();
         }
     }
-
-    IEnumerable<Bound[]> Sections(IEnumerable<MenuSection> sections) =>
-        sections
-            .Select(section => Array.FindAll(_bound, bound => bound.Command.Menu == section))
-            .Where(section => section.Length > 0);
 
     void OnKeyDown(object? sender, KeyEventArgs e)
     {
