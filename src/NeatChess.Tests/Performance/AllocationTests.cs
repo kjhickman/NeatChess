@@ -171,7 +171,7 @@ public class AllocationTests
         return values[values.Length / 2];
     }
 
-    static LiveThinking Thought(IReadOnlyChessGame game, int depth)
+    static LiveThinking Thought(ChessGame game, int depth)
     {
         var line = new Game(game.Plies[^1].Position);
         var pv = new List<string>();

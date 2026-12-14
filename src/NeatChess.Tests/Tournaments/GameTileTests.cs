@@ -9,7 +9,7 @@ public class GameTileTests
     static readonly TimeControl OneMinute = new TimeControl.Periods(TimeSpan.FromMinutes(1));
     static readonly TimeSpan TenSeconds = TimeSpan.FromSeconds(10);
 
-    static Task ClockRuns(IReadOnlyChessGame game, PlayerColor side)
+    static Task ClockRuns(ChessGame game, PlayerColor side)
     {
         var running = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         game.ClockTicked += Look;

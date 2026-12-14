@@ -41,7 +41,7 @@ sealed class GameViewer : IDisposable
     /// The analyst of the game shown at full size, which the viewer keeps on the line that leads to the position it shows, stops
     /// when the game changes, and reads through the same frame as the players' engines. Null for a view that offers no analysis.
     /// </param>
-    public GameViewer(IReadOnlyChessGame game, EngineSeats seats, Action<Action<TimeSpan>> nextFrame, Analyst? analyst = null)
+    public GameViewer(ChessGame game, EngineSeats seats, Action<Action<TimeSpan>> nextFrame, Analyst? analyst = null)
         : this(game, seats)
     {
         _thinkingGate = new FrameGate(nextFrame, OnThinkingChanged);
@@ -56,7 +56,7 @@ sealed class GameViewer : IDisposable
         }
     }
 
-    GameViewer(IReadOnlyChessGame game, EngineSeats seats)
+    GameViewer(ChessGame game, EngineSeats seats)
     {
         Game = game;
         Seats = seats;
@@ -72,9 +72,9 @@ sealed class GameViewer : IDisposable
     /// no <see cref="Thinking"/> and no <see cref="BestMove"/>, and never raises <see cref="ThinkingChanged"/>, so a view of it
     /// changes only when the game, its seats, or the viewer does.
     /// </summary>
-    public static GameViewer WithoutThinking(IReadOnlyChessGame game, EngineSeats seats) => new(game, seats);
+    public static GameViewer WithoutThinking(ChessGame game, EngineSeats seats) => new(game, seats);
 
-    public IReadOnlyChessGame Game { get; }
+    public ChessGame Game { get; }
 
     public EngineSeats Seats { get; }
 

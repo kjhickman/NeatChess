@@ -4,7 +4,7 @@ using ChessLite;
 /// The user's control of a game: the <see cref="ChessGame"/> itself, so the commands that change a game reach it only here, and the
 /// game's file. It saves and pastes games, edits their tags, appends each finished game to the file the settings name, and holds
 /// every sentence those show, and those the window shows when it opens a file or a pasted game in a new tab. A
-/// <see cref="GameViewer"/> shows the same game and can't change it.
+/// <see cref="GameViewer"/> shows the same game and never changes it.
 /// </summary>
 sealed class GameDesk
 {

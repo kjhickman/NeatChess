@@ -137,7 +137,7 @@ sealed class TournamentView : IAsyncDisposable
         await Task.WhenAll(_ending).ConfigureAwait(false);
     }
 
-    void Show(GameSlot slot, IReadOnlyChessGame game, EngineSeats seats, ChessGame? replay)
+    void Show(GameSlot slot, ChessGame game, EngineSeats seats, ChessGame? replay)
     {
         Close();
         var viewer = new GameViewer(game, seats, _nextFrame, new Analyst());

@@ -10,7 +10,7 @@ using ChessLite.Primitives;
 /// reads the result off the moves, settles the clock, and raises <see cref="Changed"/> once. Only the turns nested here can play a
 /// move.
 /// </summary>
-sealed class ChessGame : IReadOnlyChessGame, IDisposable
+sealed class ChessGame : IDisposable
 {
     readonly TimeProvider _time;
     readonly GameClock _clock;
@@ -34,24 +34,36 @@ sealed class ChessGame : IReadOnlyChessGame, IDisposable
         Reset(Scoresheet.Of(GameStart.Standard), declared: null, GameChange.Started);
     }
 
-    /// <inheritdoc/>
+    /// <summary>
+    /// Raised once per change, after it, on the thread that made it. A side that runs out of time is a
+    /// <see cref="GameChange.Declared"/>.
+    /// </summary>
     public event Action<GameChange>? Changed;
 
-    /// <inheritdoc/>
+    /// <summary>
+    /// Raised on the game's thread about ten times a second while a clock runs down, and when an engine's clock starts. Nothing
+    /// about the game changed but the time, so it never comes with <see cref="Changed"/>.
+    /// </summary>
     public event Action? ClockTicked;
 
-    /// <inheritdoc/>
+    /// <summary>Both clocks as they stand now. Each read takes the time again.</summary>
     public Clocks Clocks => _clock.At(_time.GetTimestamp());
 
     public Players Players => _players;
 
-    /// <inheritdoc/>
+    /// <summary>How this game opened. Only <see cref="NewGame"/> replaces it, so a paste or a Take Back keeps it.</summary>
     public Opening Opening => _opening;
 
-    /// <inheritdoc/>
+    /// <summary>
+    /// The rules that end this game before the rules of chess do. Only <see cref="NewGame"/> replaces them, so a paste or a Take
+    /// Back keeps them. They judge the game after every change, the start included.
+    /// </summary>
     public Adjudication Adjudication => _adjudication;
 
-    /// <inheritdoc/>
+    /// <summary>
+    /// The game's PGN tags. <see cref="NewGame"/> and a loaded FEN give fresh ones for the players, and a loaded PGN keeps its own.
+    /// Every other change keeps them, and every change but a loaded PGN sets Termination to say how the game stands.
+    /// </summary>
     public GameTags Tags => _tags;
 
     public PlayerColor SideToMove => _sheet.SideToMove;
@@ -78,7 +90,7 @@ sealed class ChessGame : IReadOnlyChessGame, IDisposable
 
     public bool CanResign => !IsOver && ResigningSide is not null;
 
-    /// <inheritdoc/>
+    /// <summary>The claim a person to move can make. An engine never claims, so its game runs on to an automatic draw.</summary>
     public DrawClaim AvailableClaim
     {
         get
@@ -95,7 +107,10 @@ sealed class ChessGame : IReadOnlyChessGame, IDisposable
 
     public bool CanClaimDraw => AvailableClaim != DrawClaim.None;
 
-    /// <inheritdoc/>
+    /// <summary>
+    /// The game as PGN: its <see cref="Tags"/>, the tags ChessLite writes from the game, the moves, each with the comment
+    /// <see cref="MoveComment.Write"/> gives it, and the result.
+    /// </summary>
     public string Pgn => _sheet.ToPgn(_result, _tags);
 
     public int MoveNumberAt(int ply) => FirstMoveNumber + (ply - 1 + (StartsWithBlack ? 1 : 0)) / 2;

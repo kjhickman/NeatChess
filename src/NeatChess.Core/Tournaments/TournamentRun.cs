@@ -33,16 +33,15 @@ abstract record TournamentEnd
 
 /// <summary>
 /// A game a tournament plays with engines, as one of the run's lanes holds it. The app shows it through <see cref="Game"/> and
-/// <see cref="Seats"/>, the same way it shows the user's game. It can't change it: <see cref="Game"/> is read-only, and only the
-/// run holds the <see cref="ChessGame"/>.
+/// <see cref="Seats"/>, the same way it shows the user's game, and never changes it: only the run does.
 /// </summary>
 sealed class LiveGame
 {
-    internal LiveGame(GameSlot slot, IReadOnlyChessGame game, EngineSeats seats) => (Slot, Game, Seats) = (slot, game, seats);
+    internal LiveGame(GameSlot slot, ChessGame game, EngineSeats seats) => (Slot, Game, Seats) = (slot, game, seats);
 
     public GameSlot Slot { get; }
 
-    public IReadOnlyChessGame Game { get; }
+    public ChessGame Game { get; }
 
     /// <summary>The game's engines while it runs. Once it stops running they are retired, and give no feed and no trouble.</summary>
     public EngineSeats Seats { get; }

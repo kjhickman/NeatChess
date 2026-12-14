@@ -11,7 +11,7 @@ sealed record GamePlan(Players Players, Opening Opening, Adjudication Adjudicati
     /// <summary>The plan a fresh game has: two people with no clocks, the standard position, and no adjudication.</summary>
     public static readonly GamePlan Fresh = new(Players.TwoPeople, Opening.Standard, Adjudication.None);
 
-    public static GamePlan Of(IReadOnlyChessGame game) => new(game.Players, game.Opening, game.Adjudication);
+    public static GamePlan Of(ChessGame game) => new(game.Players, game.Opening, game.Adjudication);
 }
 
 /// <summary>The pages of the New Game dialog, in the order its nav lists them.</summary>

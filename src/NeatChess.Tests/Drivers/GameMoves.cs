@@ -28,7 +28,7 @@ static class GameMoves
 
     public static bool PersonCanMove(this ChessGame game) => game.TryTakeTurn(out _);
 
-    public static string FirstLegalMove(this IReadOnlyChessGame game)
+    public static string FirstLegalMove(this ChessGame game)
     {
         Span<Move> legal = stackalloc Move[218];
         return new Game(game.Plies[^1].Position).WriteLegalMoves(legal) > 0
@@ -40,7 +40,7 @@ static class GameMoves
     /// The SAN of the line the fake engine expects from the game's last position: the first legal move, the first legal reply, and
     /// so on for <paramref name="moves"/> moves.
     /// </summary>
-    public static string[] FirstLegalLine(this IReadOnlyChessGame game, int moves)
+    public static string[] FirstLegalLine(this ChessGame game, int moves)
     {
         var line = new Game(game.Plies[^1].Position);
         var sans = new List<string>();
