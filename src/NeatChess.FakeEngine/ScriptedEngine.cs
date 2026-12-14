@@ -52,10 +52,7 @@ public static class ScriptedEngine
 
     static readonly TimeSpan HoldCheck = TimeSpan.FromMilliseconds(5);
 
-    public static int Main(string[] args)
-    {
-        return new Conversation(Script.Parse(args)).Run();
-    }
+    public static int Main(string[] args) => new Conversation(Script.Parse(args)).Run();
 
     sealed record Script
     {
@@ -148,18 +145,16 @@ public static class ScriptedEngine
         int? _multiPv;
         TimeSpan _ponderhitThinks;
 
-        Script Script { get; } = script;
-
         Game Game { get; set; } = new();
 
         bool IsPondering => _search is { Due: null, Infinite: false };
 
-        bool IsQuiet => Script.QuietAfter is { } quiet && _moves >= quiet;
+        bool IsQuiet => script.QuietAfter is { } quiet && _moves >= quiet;
 
         public int Run()
         {
             _log?.WriteLine(Environment.ProcessId);
-            if (Script.Banner is { } banner)
+            if (script.Banner is { } banner)
             {
                 Say(banner);
             }
@@ -178,10 +173,10 @@ public static class ScriptedEngine
                 }
                 else if (_heldMove is { } held && untilDue != TimeSpan.Zero)
                 {
-                    if (File.Exists(Script.Hold))
+                    if (File.Exists(script.Hold))
                     {
                         _heldMove = null;
-                        ReportThinking(held, first: 2, last: Script.Reports);
+                        ReportThinking(held, first: 2, last: script.Reports);
                     }
                 }
                 else if (!_heard.IsCompleted)
@@ -198,7 +193,7 @@ public static class ScriptedEngine
         void StartThinking(TimeSpan think)
         {
             _search = new Search(DateTime.UtcNow + think);
-            if (Script.ReportAtStart)
+            if (script.ReportAtStart)
             {
                 ReportAtStart();
             }
@@ -213,7 +208,7 @@ public static class ScriptedEngine
         {
             _search = new Search(Due: null, Infinite: true);
             ReportAtStart();
-            if (Script.EndInfinite)
+            if (script.EndInfinite)
             {
                 MoveNow();
             }
@@ -221,17 +216,17 @@ public static class ScriptedEngine
 
         void ReportAtStart()
         {
-            var held = Script.Hold is not null;
-            ReportThinking(Choice, first: 1, last: held ? 1 : Script.Reports);
+            var held = script.Hold is not null;
+            ReportThinking(Choice, first: 1, last: held ? 1 : script.Reports);
             _heldMove = held ? Choice : null;
         }
 
-        TimeSpan ThinkTime(TimeSpan? moveTime, TimeSpan? timeLeft) => (Script.Budget, moveTime, timeLeft) switch
+        TimeSpan ThinkTime(TimeSpan? moveTime, TimeSpan? timeLeft) => (script.Budget, moveTime, timeLeft) switch
         {
-            (null, _, _) => Script.Think,
+            (null, _, _) => script.Think,
             (_, { } fixedTime, _) => fixedTime,
             ({ } share, null, { } left) => left / share,
-            _ => Script.Think,
+            _ => script.Think,
         };
 
         void StartPondering() => _search = new Search(Due: null);
@@ -244,9 +239,9 @@ public static class ScriptedEngine
             {
                 StopThinking();
                 var move = Choice;
-                if (!Script.ReportAtStart && !search.Infinite)
+                if (!script.ReportAtStart && !search.Infinite)
                 {
-                    ReportThinking(move, first: 1, last: Script.Reports);
+                    ReportThinking(move, first: 1, last: script.Reports);
                 }
 
                 Move(move);
@@ -254,7 +249,7 @@ public static class ScriptedEngine
             }
         }
 
-        string Choice => Script.Move ?? FirstLegalMove(Game) ?? "0000";
+        string Choice => script.Move ?? FirstLegalMove(Game) ?? "0000";
 
         void ReportThinking(string move, int first, int last)
         {
@@ -273,7 +268,7 @@ public static class ScriptedEngine
         {
             var line = Game.Clone();
             var moves = new List<string>();
-            for (var next = move; next is not null && moves.Count < Script.Variation; next = FirstLegalMove(line))
+            for (var next = move; next is not null && moves.Count < script.Variation; next = FirstLegalMove(line))
             {
                 moves.Add(next);
                 if (!line.TryParseUciMove(next, out var legal))
@@ -301,7 +296,7 @@ public static class ScriptedEngine
             {
                 if (_multiPv is not { } asked)
                 {
-                    return Script.MultiPv;
+                    return script.MultiPv;
                 }
 
                 Span<Move> moves = stackalloc Move[218];
@@ -326,7 +321,7 @@ public static class ScriptedEngine
         {
             switch (words)
             {
-                case ["uci"] when !Script.Mute:
+                case ["uci"] when !script.Mute:
                     Say("id name Fake");
                     Say("id author NeatChess");
                     Say("option name Hash type spin default 16 min 1 max 1024");
@@ -334,7 +329,7 @@ public static class ScriptedEngine
                     Say("option name Style type combo default Normal var Solid var Normal var Risky");
                     Say("option name Clear Hash type button");
                     Say("option name Book type string default <empty>");
-                    if (Script.AnalysisOptions is { } most)
+                    if (script.AnalysisOptions is { } most)
                     {
                         Say($"option name MultiPV type spin default 1 min 1 max {most}");
                         Say("option name UCI_AnalyseMode type check default false");
@@ -345,7 +340,7 @@ public static class ScriptedEngine
                 case ["setoption", "name", "Ponder", "value", var value] when bool.TryParse(value, out var on):
                     _ponder = on;
                     break;
-                case ["setoption", "name", "MultiPV", "value", var value] when Script.AnalysisOptions is { } allowed && int.TryParse(value, out var lines):
+                case ["setoption", "name", "MultiPV", "value", var value] when script.AnalysisOptions is { } allowed && int.TryParse(value, out var lines):
                     _multiPv = Math.Clamp(lines, 1, allowed);
                     break;
                 case ["isready"]:
@@ -358,7 +353,7 @@ public static class ScriptedEngine
                     }
 
                     break;
-                case ["go", ..] when Script.ExitOnGo is { } exitCode:
+                case ["go", ..] when script.ExitOnGo is { } exitCode:
                     return exitCode;
                 case ["go", "infinite"]:
                     StartAnalysing();
@@ -378,10 +373,10 @@ public static class ScriptedEngine
                 case ["ponderhit"] when IsPondering:
                     StartThinking(_ponderhitThinks);
                     break;
-                case ["stop"] when !Script.IgnoreStop:
+                case ["stop"] when !script.IgnoreStop:
                     MoveNow();
                     break;
-                case ["quit"] when !Script.IgnoreQuit:
+                case ["quit"] when !script.IgnoreQuit:
                     return 0;
             }
 
@@ -391,14 +386,14 @@ public static class ScriptedEngine
         void Report(int depth, int centipawns, string move)
         {
             var ranks = Ranks;
-            var score = Script.Mate is { } mate ? $"mate {mate}" : $"cp {centipawns}";
-            var lines = new List<string> { $"info depth {depth}{(ranks is null ? "" : " multipv 1")} score {score} nodes {Script.Nodes} time 1 pv {Line(move)}" };
+            var score = script.Mate is { } mate ? $"mate {mate}" : $"cp {centipawns}";
+            var lines = new List<string> { $"info depth {depth}{(ranks is null ? "" : " multipv 1")} score {score} nodes {script.Nodes} time 1 pv {Line(move)}" };
             for (var rank = 2; rank <= ranks; rank++)
             {
-                lines.Add($"info depth {depth} multipv {rank} score cp -50 nodes {Script.Nodes} time 1 pv {Line(LegalMove(Game, rank - 1) ?? move)}");
+                lines.Add($"info depth {depth} multipv {rank} score cp -50 nodes {script.Nodes} time 1 pv {Line(LegalMove(Game, rank - 1) ?? move)}");
             }
 
-            if (Script.WorstFirst)
+            if (script.WorstFirst)
             {
                 lines.Reverse();
             }
@@ -406,12 +401,9 @@ public static class ScriptedEngine
             lines.ForEach(Say);
         }
 
-        string Line(string move) => Script.Variation > 1 ? Variation(move) : move;
+        string Line(string move) => script.Variation > 1 ? Variation(move) : move;
 
-        void Move(string move)
-        {
-            Say(Guess(move) is { } reply ? $"bestmove {move} ponder {reply}" : $"bestmove {move}");
-        }
+        void Move(string move) => Say(Guess(move) is { } reply ? $"bestmove {move} ponder {reply}" : $"bestmove {move}");
 
         TimeSpan ThinkTimeFor(string[] fields) =>
             ThinkTime(Milliseconds(fields, "movetime"), Milliseconds(fields, Game.Position.WhiteToMove ? "wtime" : "btime"));
@@ -423,7 +415,7 @@ public static class ScriptedEngine
 
         string? Guess(string move)
         {
-            if (!_ponder || Script.Move is not null || !Game.TryParseUciMove(move, out var played))
+            if (!_ponder || script.Move is not null || !Game.TryParseUciMove(move, out var played))
             {
                 return null;
             }
