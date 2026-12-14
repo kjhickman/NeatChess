@@ -53,8 +53,6 @@ sealed class TournamentTab : Tab
 
     public override string Header => Plan.Name;
 
-    public override bool CanClose => true;
-
     public override Confirmation? CloseConfirmation => View.EndConfirmation;
 
     public override Control Content => _content;

@@ -26,8 +26,6 @@ sealed class GameTab : Tab
 
     public override string Header => Desk.Title;
 
-    public override bool CanClose => true;
-
     public override Confirmation? CloseConfirmation => Desk.EndConfirmation;
 
     public override Control Content => _pane;

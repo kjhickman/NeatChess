@@ -33,8 +33,4 @@ sealed class HomeTab : Tab
     public override bool CanClose => false;
 
     public override Control Content { get; }
-
-    public override Notice? Notice => null;
-
-    public override ValueTask DisposeAsync() => ValueTask.CompletedTask;
 }

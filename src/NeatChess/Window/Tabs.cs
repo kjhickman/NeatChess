@@ -30,7 +30,7 @@ abstract class Tab : IAsyncDisposable
     public abstract string Header { get; }
 
     /// <summary>Whether the user can close the tab. Only the home tab can't.</summary>
-    public abstract bool CanClose { get; }
+    public virtual bool CanClose => true;
 
     /// <summary>What to ask before the tab closes, or null to close it at once, as while nothing it runs would be lost.</summary>
     public virtual Confirmation? CloseConfirmation => null;
@@ -42,7 +42,7 @@ abstract class Tab : IAsyncDisposable
     /// What the window says about the tab, or null. The window shows each notice once, when the tab first gives it, however often
     /// the tab changes after, and a null hides the one it shows.
     /// </summary>
-    public abstract Notice? Notice { get; }
+    public virtual Notice? Notice => null;
 
     /// <summary>
     /// The game the tab shows at full size, which the commands that view a game act on: navigation, Flip Board, Best-Move Arrows,
@@ -64,7 +64,7 @@ abstract class Tab : IAsyncDisposable
     {
     }
 
-    public abstract ValueTask DisposeAsync();
+    public virtual ValueTask DisposeAsync() => ValueTask.CompletedTask;
 
     protected void Publish() => Changed?.Invoke();
 }
