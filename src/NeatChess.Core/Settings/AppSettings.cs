@@ -63,6 +63,12 @@ sealed class AppSettings
     /// </summary>
     public int? AnalysisLines => _file.AnalysisLines;
 
+    /// <summary>
+    /// Whether the user last left analysis on, so the next review starts analysing. False before the first choice, and when the
+    /// saved value isn't a boolean.
+    /// </summary>
+    public bool AnalysisOn => _file.AnalysisOn ?? false;
+
     public AppSettingsProblem Problem { get; private set; }
 
     /// <summary>
@@ -102,6 +108,8 @@ sealed class AppSettings
 
     /// <summary>Saves the engine and the number of lines an analysis started with, in one change.</summary>
     public void SetAnalysis(Guid engine, int lines) => Commit(_file with { AnalysisEngine = engine.ToString("D"), AnalysisLines = lines });
+
+    public void SetAnalysisOn(bool on) => Commit(_file with { AnalysisOn = on });
 
     static string Name(ThemeMode mode) => mode.ToString().ToLowerInvariant();
 
