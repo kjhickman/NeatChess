@@ -32,7 +32,6 @@ static class NeatTheme
     public const string Headline = "headline";
     public const string Detail = "detail";
     public const string Card = "card";
-    public const string Divider = "divider";
     public const string WhiteAvatar = "white-avatar";
     public const string BlackAvatar = "black-avatar";
     public const string PlayerName = "player";
@@ -229,23 +228,13 @@ static class NeatTheme
         Style(
             x => x.OfType<Window>().Class(Translucent).Descendant().OfType<Border>().Class(Chrome),
             (Border.BackgroundProperty, Dynamic(TranslucentChromeBrush))),
-        Style(
-            x => x.OfType<Border>().Class(Panel),
-            [(Border.BackgroundProperty, Dynamic(CanvasBrush)), (Border.ClipToBoundsProperty, true), .. Framed]),
-        Style(
-            x => x.OfType<Border>().Class(Sidebar),
-            [(Border.BackgroundProperty, Dynamic(SidebarBrush)), (Border.PaddingProperty, new Thickness(14)), .. Framed]),
+        Style(x => x.OfType<Border>().Class(Panel), [.. Framed(CanvasBrush, 12), (Border.ClipToBoundsProperty, true)]),
+        Style(x => x.OfType<Border>().Class(Sidebar), [.. Framed(SidebarBrush, 12), (Border.PaddingProperty, new Thickness(14))]),
     ];
 
     static Style[] Dialogs() =>
     [
-        Style(
-            x => x.OfType<Border>().Class(EngineRoster),
-            (Border.BackgroundProperty, Dynamic(CardBrush)),
-            (Border.BorderBrushProperty, Dynamic(HairlineBrush)),
-            (Border.BorderThicknessProperty, new Thickness(0.5)),
-            (Border.CornerRadiusProperty, new CornerRadius(10)),
-            (Border.ClipToBoundsProperty, true)),
+        Style(x => x.OfType<Border>().Class(EngineRoster), [.. Framed(CardBrush, 10), (Border.ClipToBoundsProperty, true)]),
         Style(
             x => x.OfType<Border>().Class(PageNav),
             (Border.BackgroundProperty, Dynamic(SidebarBrush)),
@@ -283,17 +272,7 @@ static class NeatTheme
 
     static Style[] CardsAndPopovers() =>
     [
-        Style(
-            x => x.OfType<Border>().Class(Card),
-            (Border.BackgroundProperty, Dynamic(CardBrush)),
-            (Border.BorderBrushProperty, Dynamic(HairlineBrush)),
-            (Border.BorderThicknessProperty, new Thickness(0.5)),
-            (Border.CornerRadiusProperty, new CornerRadius(18))),
-        Style(
-            x => x.OfType<Border>().Class(Divider),
-            (Border.BackgroundProperty, Dynamic(HairlineBrush)),
-            (Layoutable.HeightProperty, 0.5),
-            (Layoutable.MarginProperty, new Thickness(52, 0, 0, 0))),
+        Style(x => x.OfType<Border>().Class(Card), Framed(CardBrush, 18)),
         Style(
             x => x.OfType<Border>().Class(WhiteAvatar),
             [(Border.BackgroundProperty, Brushes.White), .. Avatar]),
@@ -397,13 +376,7 @@ static class NeatTheme
 
     static Style[] Controls() =>
     [
-        Style(
-            x => x.OfType<Border>().Class(Segmented),
-            (Border.BackgroundProperty, Dynamic(CardBrush)),
-            (Border.BorderBrushProperty, Dynamic(HairlineBrush)),
-            (Border.BorderThicknessProperty, new Thickness(0.5)),
-            (Border.CornerRadiusProperty, new CornerRadius(19)),
-            (Border.PaddingProperty, new Thickness(3))),
+        Style(x => x.OfType<Border>().Class(Segmented), [.. Framed(CardBrush, 19), (Border.PaddingProperty, new Thickness(3))]),
         Style(x => x.OfType<MenuFlyoutPresenter>().Descendant().OfType<Separator>(), (Layoutable.MarginProperty, new Thickness(10, 1))),
         Style(
             x => x.OfType<Button>().Class(Tool),
@@ -420,13 +393,12 @@ static class NeatTheme
             (ContentPresenter.ForegroundProperty, Dynamic(PrimaryText))),
         Style(
             x => x.OfType<Button>().Class(Primary),
-            (TemplatedControl.BackgroundProperty, Dynamic(AccentBrush)),
-            (TemplatedControl.ForegroundProperty, Dynamic(OnAccentBrush)),
-            (TemplatedControl.BorderThicknessProperty, new Thickness(0)),
-            (TemplatedControl.CornerRadiusProperty, new CornerRadius(14)),
-            (TemplatedControl.PaddingProperty, new Thickness(10, 5)),
-            (TemplatedControl.FontSizeProperty, 12.5),
-            (TemplatedControl.FontWeightProperty, FontWeight.SemiBold)),
+            [
+                (TemplatedControl.BackgroundProperty, Dynamic(AccentBrush)),
+                (TemplatedControl.ForegroundProperty, Dynamic(OnAccentBrush)),
+                (TemplatedControl.BorderThicknessProperty, new Thickness(0)),
+                .. Pill(5, 12.5),
+            ]),
         Style(x => x.OfType<Button>().Class(Primary).Class(":pointerover").Presenter(), AccentFill),
         Style(
             x => x.OfType<Button>().Class(Primary).Class(":pressed").Presenter(),
@@ -438,31 +410,22 @@ static class NeatTheme
         Style(x => x.OfType<CheckBox>(), (TemplatedControl.CornerRadiusProperty, new CornerRadius(4))),
         Style(
             x => x.OfType<Button>().Class(Secondary),
-            (TemplatedControl.BackgroundProperty, Dynamic(ControlBrush)),
-            (TemplatedControl.BorderBrushProperty, Dynamic(HairlineBrush)),
-            (TemplatedControl.BorderThicknessProperty, new Thickness(0.5)),
-            (TemplatedControl.CornerRadiusProperty, new CornerRadius(14)),
-            (TemplatedControl.PaddingProperty, new Thickness(10, 7)),
-            (TemplatedControl.FontSizeProperty, 13.0),
-            (TemplatedControl.FontWeightProperty, FontWeight.SemiBold)),
+            [
+                (TemplatedControl.BackgroundProperty, Dynamic(ControlBrush)),
+                (TemplatedControl.BorderBrushProperty, Dynamic(HairlineBrush)),
+                (TemplatedControl.BorderThicknessProperty, new Thickness(0.5)),
+                .. Pill(7, 13),
+            ]),
         Style(
             x => x.OfType<Button>().Class(Destructive),
-            (TemplatedControl.BackgroundProperty, Dynamic(ProblemText)),
-            (TemplatedControl.ForegroundProperty, Dynamic(OnProblemBrush)),
-            (TemplatedControl.BorderThicknessProperty, new Thickness(0)),
-            (TemplatedControl.CornerRadiusProperty, new CornerRadius(14)),
-            (TemplatedControl.PaddingProperty, new Thickness(10, 7)),
-            (TemplatedControl.FontSizeProperty, 13.0),
-            (TemplatedControl.FontWeightProperty, FontWeight.SemiBold)),
-        Style(
-            x => x.OfType<Button>().Class(Destructive).Class(":pointerover").Presenter(),
-            (ContentPresenter.BackgroundProperty, Dynamic(ProblemText)),
-            (ContentPresenter.ForegroundProperty, Dynamic(OnProblemBrush))),
-        Style(
-            x => x.OfType<Button>().Class(Destructive).Class(":pressed").Presenter(),
-            (ContentPresenter.BackgroundProperty, Dynamic(ProblemText)),
-            (ContentPresenter.ForegroundProperty, Dynamic(OnProblemBrush)),
-            (Visual.OpacityProperty, 0.85)),
+            [
+                (TemplatedControl.BackgroundProperty, Dynamic(ProblemText)),
+                (TemplatedControl.ForegroundProperty, Dynamic(OnProblemBrush)),
+                (TemplatedControl.BorderThicknessProperty, new Thickness(0)),
+                .. Pill(7, 13),
+            ]),
+        Style(x => x.OfType<Button>().Class(Destructive).Class(":pointerover").Presenter(), ProblemFill),
+        Style(x => x.OfType<Button>().Class(Destructive).Class(":pressed").Presenter(), [.. ProblemFill, (Visual.OpacityProperty, 0.85)]),
         Style(
             x => x.OfType<Button>().Class(Launch),
             (TemplatedControl.CornerRadiusProperty, new CornerRadius(20)),
@@ -474,7 +437,6 @@ static class NeatTheme
             x => x.OfType<ToggleButton>().Class(Ply),
             [.. Chip(26, 12, 8), (Layoutable.MarginProperty, new Thickness(2, 1)), (ContentControl.HorizontalContentAlignmentProperty, HorizontalAlignment.Left)]),
         Style(x => x.OfType<ToggleButton>().Class(Ply).Class(Book), (TemplatedControl.ForegroundProperty, Dynamic(SecondaryText))),
-        Style(x => x.OfType<ToggleButton>().Class(Ply).Class(":checked"), (TemplatedControl.FontWeightProperty, FontWeight.SemiBold)),
         Style(x => x.OfType<ToggleButton>().Class(Ply).Class(":checked").Presenter(), AccentFill),
     ];
 
@@ -500,7 +462,6 @@ static class NeatTheme
                 x.OfType<Grid>().Class(TabPill).Child().OfType<ToggleButton>().Class(TabHeader).Class(":pointerover").Presenter()),
             HairlineHover),
         Style(x => x.OfType<ToggleButton>().Class(TabHeader).Class(":checked").Presenter(), CheckedChip),
-        Style(x => x.OfType<ToggleButton>().Class(TabHeader).Class(":checked"), (TemplatedControl.FontWeightProperty, FontWeight.SemiBold)),
         Style(
             x => x.OfType<ToggleButton>().Class(PageLink),
             [
@@ -511,7 +472,6 @@ static class NeatTheme
             ]),
         Style(x => x.OfType<ToggleButton>().Class(PageLink).Class(":pointerover").Presenter(), HairlineHover),
         Style(x => x.OfType<ToggleButton>().Class(PageLink).Class(":checked").Presenter(), CheckedChip),
-        Style(x => x.OfType<ToggleButton>().Class(PageLink).Class(":checked"), (TemplatedControl.FontWeightProperty, FontWeight.SemiBold)),
         Style(
             x => x.OfType<ToggleButton>().Class(PageLink).Class(":disabled").Presenter(),
             (ContentPresenter.BackgroundProperty, Brushes.Transparent),
@@ -521,7 +481,6 @@ static class NeatTheme
             [.. Chip(30, 15, 16), (TemplatedControl.ForegroundProperty, Dynamic(SecondaryText))]),
         Style(x => x.OfType<ToggleButton>().Class(Segment).Class(":pointerover").Presenter(), HairlineHover),
         Style(x => x.OfType<ToggleButton>().Class(Segment).Class(":checked").Presenter(), AccentFill),
-        Style(x => x.OfType<ToggleButton>().Class(Segment).Class(":checked"), (TemplatedControl.FontWeightProperty, FontWeight.SemiBold)),
         Style(
             x => x.OfType<Button>().Class(TabClose),
             [
@@ -672,7 +631,9 @@ static class NeatTheme
         Style(
             x => Selectors.Or(
                 x.OfType<ToggleButton>().Class(ThemeTile).Class(":pointerover").Presenter(),
-                x.OfType<ToggleButton>().Class(ThemeTile).Class(":pressed").Presenter()),
+                x.OfType<ToggleButton>().Class(ThemeTile).Class(":pressed").Presenter(),
+                x.OfType<Button>().Class(Tile).Class(":pointerover").Presenter(),
+                x.OfType<Button>().Class(Tile).Class(":pressed").Presenter()),
             (ContentPresenter.BackgroundProperty, Dynamic(CardBrush)),
             (ContentPresenter.BorderBrushProperty, Dynamic(AccentRing)),
             (ContentPresenter.ForegroundProperty, Dynamic(PrimaryText))),
@@ -682,7 +643,9 @@ static class NeatTheme
             (ContentPresenter.BorderBrushProperty, Dynamic(AccentBrush)),
             (ContentPresenter.BorderThicknessProperty, new Thickness(2)),
             (ContentPresenter.ForegroundProperty, Dynamic(PrimaryText))),
-        Style(x => x.OfType<ToggleButton>().Class(ThemeTile).Class(":checked"), (TemplatedControl.FontWeightProperty, FontWeight.SemiBold)),
+        Style(
+            x => Selectors.Or([.. new[] { Ply, TabHeader, PageLink, Segment, ThemeTile }.Select(toggle => x.OfType<ToggleButton>().Class(toggle).Class(":checked"))]),
+            (TemplatedControl.FontWeightProperty, FontWeight.SemiBold)),
         Style(x => x.OfType<Board>().Class(Thumbnail), (Board.CompactProperty, true)),
         Style(
             x => x.OfType<Button>().Class(Tile),
@@ -695,13 +658,6 @@ static class NeatTheme
             (Layoutable.VerticalAlignmentProperty, VerticalAlignment.Stretch),
             (ContentControl.HorizontalContentAlignmentProperty, HorizontalAlignment.Stretch),
             (ContentControl.VerticalContentAlignmentProperty, VerticalAlignment.Stretch)),
-        Style(
-            x => Selectors.Or(
-                x.OfType<Button>().Class(Tile).Class(":pointerover").Presenter(),
-                x.OfType<Button>().Class(Tile).Class(":pressed").Presenter()),
-            (ContentPresenter.BackgroundProperty, Dynamic(CardBrush)),
-            (ContentPresenter.BorderBrushProperty, Dynamic(AccentRing)),
-            (ContentPresenter.ForegroundProperty, Dynamic(PrimaryText))),
         Style(x => x.OfType<Button>().Class(Tile).Descendant().OfType<TextBlock>().Class(PlayerName), (TextBlock.FontSizeProperty, 12.0)),
         Style(x => x.OfType<Button>().Class(Tile).Descendant().OfType<TextBlock>().Class(Clock), (TextBlock.FontSizeProperty, 12.5)),
         Style(
@@ -741,11 +697,12 @@ static class NeatTheme
         (Layoutable.VerticalAlignmentProperty, VerticalAlignment.Center),
     ];
 
-    static (AvaloniaProperty, object?)[] Framed =>
+    static (AvaloniaProperty, object?)[] Framed(string background, double cornerRadius) =>
     [
+        (Border.BackgroundProperty, Dynamic(background)),
         (Border.BorderBrushProperty, Dynamic(HairlineBrush)),
         (Border.BorderThicknessProperty, new Thickness(0.5)),
-        (Border.CornerRadiusProperty, new CornerRadius(12)),
+        (Border.CornerRadiusProperty, new CornerRadius(cornerRadius)),
     ];
 
     static (AvaloniaProperty, object?)[] Quiet =>
@@ -759,6 +716,12 @@ static class NeatTheme
     [
         (ContentPresenter.BackgroundProperty, Dynamic(AccentBrush)),
         (ContentPresenter.ForegroundProperty, Dynamic(OnAccentBrush)),
+    ];
+
+    static (AvaloniaProperty, object?)[] ProblemFill =>
+    [
+        (ContentPresenter.BackgroundProperty, Dynamic(ProblemText)),
+        (ContentPresenter.ForegroundProperty, Dynamic(OnProblemBrush)),
     ];
 
     static (AvaloniaProperty, object?)[] HairlineHover =>
@@ -783,6 +746,14 @@ static class NeatTheme
         (TemplatedControl.PaddingProperty, new Thickness(padding, 0)),
         (TemplatedControl.FontSizeProperty, 13.0),
         (TemplatedControl.FontWeightProperty, FontWeight.Medium),
+    ];
+
+    static (AvaloniaProperty, object?)[] Pill(double padding, double fontSize) =>
+    [
+        (TemplatedControl.CornerRadiusProperty, new CornerRadius(14)),
+        (TemplatedControl.PaddingProperty, new Thickness(10, padding)),
+        (TemplatedControl.FontSizeProperty, fontSize),
+        (TemplatedControl.FontWeightProperty, FontWeight.SemiBold),
     ];
 
     static (AvaloniaProperty, object?)[] IconOnly =>

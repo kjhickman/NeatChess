@@ -44,7 +44,7 @@ sealed class Sidebar : Border
         Width = NeatTheme.SidebarWidth;
         Classes.Add(NeatTheme.Sidebar);
 
-        var divider = new Border { Classes = { NeatTheme.Divider }, UseLayoutRounding = false };
+        var divider = new Border { Classes = { NeatTheme.Rule }, Margin = new Thickness(52, 0, 0, 0), UseLayoutRounding = false };
         Grid.SetRow(divider, 1);
         var players = new Grid { RowDefinitions = new RowDefinitions("Auto,Auto,Auto") };
         players.Children.AddRange([_white, divider, _black]);
