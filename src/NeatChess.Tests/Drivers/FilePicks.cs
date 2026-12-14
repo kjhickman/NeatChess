@@ -21,37 +21,17 @@ sealed class FilePicks : IFileDialogs
 
     public IReadOnlyList<string> AppendSuggestions => _appendSuggested;
 
-    public FilePicks AppendingTo(string path)
-    {
-        _appends.Enqueue(path);
-        return this;
-    }
+    public FilePicks AppendingTo(string path) => Queue(_appends, path);
 
-    public FilePicks Opening(string path)
-    {
-        _opens.Enqueue(path);
-        return this;
-    }
+    public FilePicks Opening(string path) => Queue(_opens, path);
 
-    public FilePicks SavingTo(string path)
-    {
-        _saves.Enqueue(path);
-        return this;
-    }
+    public FilePicks SavingTo(string path) => Queue(_saves, path);
 
     /// <summary>Answers the next Browse… for a file, such as a suite or a book, with <paramref name="path"/>.</summary>
-    public FilePicks PickingFile(string path)
-    {
-        _files.Enqueue(path);
-        return this;
-    }
+    public FilePicks PickingFile(string path) => Queue(_files, path);
 
     /// <summary>Answers the next Browse… for a folder, such as a tablebase folder, with <paramref name="path"/>.</summary>
-    public FilePicks PickingFolder(string path)
-    {
-        _folders.Enqueue(path);
-        return this;
-    }
+    public FilePicks PickingFolder(string path) => Queue(_folders, path);
 
     public Task<string?> OpenPgn(Window owner) => Task.FromResult(_opens.TryDequeue(out var path) ? path : null);
 
@@ -71,4 +51,10 @@ sealed class FilePicks : IFileDialogs
         Task.FromResult(_files.TryDequeue(out var path) ? path : null);
 
     public Task<string?> OpenFolder(Window owner) => Task.FromResult(_folders.TryDequeue(out var path) ? path : null);
+
+    FilePicks Queue(Queue<string> queue, string path)
+    {
+        queue.Enqueue(path);
+        return this;
+    }
 }
