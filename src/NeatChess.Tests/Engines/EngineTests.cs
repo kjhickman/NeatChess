@@ -1,7 +1,6 @@
 using System.Collections.Concurrent;
 using ChessLite;
 using ChessLite.Movement;
-using ChessLite.Primitives;
 using TUnit.Assertions.Enums;
 
 namespace NeatChess.Tests;
@@ -677,7 +676,7 @@ public class EngineTests
         var game = new ChessGame();
         var first = await engine.SearchAsync(game.Plies, Quick);
         Play(game, first.Move.ToString());
-        var guess = FirstLegalMove(game);
+        var guess = game.FirstLegalMove();
         var before = journal.Received.Length;
 
         await engine.PonderAsync(Quick);
@@ -701,7 +700,7 @@ public class EngineTests
         var game = new ChessGame();
         var first = await engine.SearchAsync(game.Plies, Quick);
         Play(game, first.Move.ToString());
-        var guess = FirstLegalMove(game);
+        var guess = game.FirstLegalMove();
         var played = guess == "e7e5" ? "d7d5" : "e7e5";
         var before = journal.Received.Length;
         await engine.PonderAsync(Quick);
@@ -733,7 +732,7 @@ public class EngineTests
         var game = new ChessGame();
         Play(game, (await engine.SearchAsync(game.Plies, Quick)).Move.ToString());
         await engine.PonderAsync(Quick);
-        Play(game, FirstLegalMove(game));
+        Play(game, game.FirstLegalMove());
 
         var reply = await engine.SearchAsync(game.Plies, Quick);
 
@@ -747,7 +746,7 @@ public class EngineTests
         var game = new ChessGame();
         Play(game, (await engine.SearchAsync(game.Plies, Quick)).Move.ToString());
         await engine.PonderAsync(Quick);
-        Play(game, FirstLegalMove(game));
+        Play(game, game.FirstLegalMove());
 
         var reply = await engine.SearchAsync(game.Plies, Quick);
 
@@ -760,7 +759,7 @@ public class EngineTests
         await using var engine = await Engine.StartAsync(FakeEngine.Launch("--quiet-after", "1"), timeouts: FakeEngine.Timeouts, ponder: true);
         var game = new ChessGame();
         Play(game, (await engine.SearchAsync(game.Plies, Quick)).Move.ToString());
-        var guess = FirstLegalMove(game);
+        var guess = game.FirstLegalMove();
         await engine.PonderAsync(Quick);
         Play(game, guess == "e7e5" ? "d7d5" : "e7e5");
 
@@ -781,7 +780,7 @@ public class EngineTests
 
         await engine.StopPonderingAsync();
         var stopping = journal.Received[before..];
-        Play(game, FirstLegalMove(game));
+        Play(game, game.FirstLegalMove());
         before = journal.Received.Length;
         await engine.SearchAsync(game.Plies, Quick);
 
@@ -831,7 +830,7 @@ public class EngineTests
         var game = new ChessGame();
         Play(game, (await engine.SearchAsync(game.Plies, Quick)).Move.ToString());
         await engine.PonderAsync(Quick);
-        Play(game, FirstLegalMove(game));
+        Play(game, game.FirstLegalMove());
 
         var cancelled = engine.SearchAsync(game.Plies, SearchLimit.Time(TimeSpan.FromSeconds(60)), cancel.Token);
         await journal.Heard("ponderhit");
@@ -929,9 +928,6 @@ public class EngineTests
         }
     }
 
-    static string FirstLegalMove(ChessGame game) =>
-        LegalMoves(game) is [var first, ..] ? first : throw new InvalidOperationException("The game holds no legal move.");
-
     static string[] LegalMoves(ChessGame game)
     {
         var board = new Game(game.Plies[0].Position);
@@ -944,19 +940,7 @@ public class EngineTests
         return [.. moves[..board.WriteLegalMoves(moves)].ToArray().Select(move => move.ToString())];
     }
 
-    static void Play(ChessGame game, params string[] moves)
-    {
-        foreach (var uci in moves)
-        {
-            if (!game.TryTakeTurn(out var turn)
-                || !turn.TryGetLegalMove(Enum.Parse<Square>(uci[..2]), Enum.Parse<Square>(uci[2..4]), PromotedPieceType.None, out var move))
-            {
-                throw new InvalidOperationException($"{uci} is not legal here.");
-            }
-
-            turn.Play(move);
-        }
-    }
+    static void Play(ChessGame game, params string[] moves) => game.Play(moves);
 
     static bool IsLegal(ChessGame game, Move move) =>
         game.TryTakeTurn(out var turn) && turn.TryGetLegalMove(move.From, move.To, move.PromotedPieceType, out var legal) && legal == move;

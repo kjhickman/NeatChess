@@ -28,13 +28,6 @@ public class LiveThinkingTests
 
     static string[]? Sans(IReadOnlyList<LineMove>? line) => line?.Select(move => move.San).ToArray();
 
-    static string FirstLegalMove(ChessGame game)
-    {
-        Span<Move> legal = stackalloc Move[218];
-        new Game(game.Plies[^1].Position).WriteLegalMoves(legal);
-        return legal[0].ToString();
-    }
-
     [Test]
     public async Task ContinuationOf_CoordinatesFromTheLastPosition_AreSanWithTheirMoves()
     {
@@ -208,7 +201,7 @@ public class LiveThinkingTests
         await engine.PonderAsync(Quick);
         await pondering;
         var whilePondering = Sans(feed.Thinking!.ContinuationOf(game.Plies));
-        game.Play(FirstLegalMove(game));
+        game.Play(game.FirstLegalMove());
         var afterTheHit = Sans(feed.Thinking.ContinuationOf(game.Plies));
 
         using (Assert.Multiple())

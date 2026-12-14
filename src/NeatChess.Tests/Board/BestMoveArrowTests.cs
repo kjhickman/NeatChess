@@ -29,13 +29,6 @@ public class BestMoveArrowTests
         return board;
     }
 
-    static string FirstLegalMove(BoardWindow board)
-    {
-        Span<Move> legal = stackalloc Move[218];
-        new Game(board.Viewer.Game.Plies[^1].Position).WriteLegalMoves(legal);
-        return legal[0].ToString();
-    }
-
     static string[] LegalMovesShown(BoardWindow board)
     {
         Span<Move> legal = stackalloc Move[218];
@@ -61,7 +54,7 @@ public class BestMoveArrowTests
         using var folder = new TestFolder();
         using var board = AgainstThinkingBlack(folder);
         board.Play("e2e4");
-        var expected = FirstLegalMove(board);
+        var expected = board.Viewer.Game.FirstLegalMove();
         var bare = BrightnessInsideTheArrowHead(board, expected);
 
         await board.Thought("Black", depth: 1);
@@ -83,7 +76,7 @@ public class BestMoveArrowTests
 
         board.Play("e2e4");
         await board.EnginesSettled();
-        var expected = FirstLegalMove(board);
+        var expected = board.Viewer.Game.FirstLegalMove();
         var bare = BrightnessInsideTheArrowHead(board, expected);
         board.Type(Key.A);
 
@@ -101,7 +94,7 @@ public class BestMoveArrowTests
     {
         using var folder = new TestFolder();
         using var board = await WhiteEngineWaitsWhileBlackEngineThinks(folder, ofAnotherMove: "g8f6");
-        var expected = FirstLegalMove(board);
+        var expected = board.Viewer.Game.FirstLegalMove();
         var shown = (BrightnessInsideTheArrowHead(board, expected), BrightnessInsideTheArrowHead(board, "g8f6"));
 
         board.Type(Key.A);
@@ -122,7 +115,7 @@ public class BestMoveArrowTests
     {
         using var folder = new TestFolder();
         using var board = await WhiteEngineWaitsWhileBlackEngineThinks(folder);
-        var both = FirstLegalMove(board);
+        var both = board.Viewer.Game.FirstLegalMove();
         var shown = (Head: BrightnessInsideTheArrowHead(board, both), Rim: BrightnessBesideTheArrowHead(board, both));
 
         board.Type(Key.A);
@@ -144,7 +137,7 @@ public class BestMoveArrowTests
         using var folder = new TestFolder();
         using var board = await WhiteEngineWaitsWhileBlackEngineThinks(folder, ofAnotherMove: "a7a5");
 
-        var whiteExpects = FirstLegalMove(board);
+        var whiteExpects = board.Viewer.Game.FirstLegalMove();
         var (shorterHead, longerHead) = (BrightnessInsideTheArrowHead(board, whiteExpects), BrightnessInsideTheArrowHead(board, "a7a5"));
 
         using (Assert.Multiple())
@@ -186,7 +179,7 @@ public class BestMoveArrowTests
         using var board = AgainstThinkingBlack(folder);
         board.Play("e2e4");
         await board.Thought("Black", depth: 1);
-        var best = FirstLegalMove(board);
+        var best = board.Viewer.Game.FirstLegalMove();
         var (checkedAtFirst, shown) = (board.Menu.IsChecked("Best-Move Arrows"), BrightnessInsideTheArrowHead(board, best));
 
         board.Menu.Choose("Best-Move Arrows");
@@ -211,7 +204,7 @@ public class BestMoveArrowTests
         using var board = AgainstThinkingBlack(folder);
         board.Play("e2e4");
         await board.Thought("Black", depth: 1);
-        var best = FirstLegalMove(board);
+        var best = board.Viewer.Game.FirstLegalMove();
         var shown = BrightnessInsideTheArrowHead(board, best);
 
         board.Type(Key.Home);
