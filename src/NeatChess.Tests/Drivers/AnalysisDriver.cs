@@ -23,6 +23,9 @@ sealed class AnalysisDriver(Ui ui, Func<AnalysisSwitch> analysis, Func<AnalysisD
     /// <summary>The card's status line, or null while the card or the line is hidden, as beside a problem.</summary>
     public string? Status => Shown("AnalysisStatus");
 
+    /// <summary>Whether the card's status line shows all of its text, with none trimmed away.</summary>
+    public bool ShowsWholeStatus => ui.Named<TextBlock>("AnalysisStatus").TextLayout.TextLines.All(line => !line.HasCollapsed);
+
     /// <summary>What the card says went wrong with the engine, or null while it says nothing did.</summary>
     public string? Problem => Shown("AnalysisProblem");
 
