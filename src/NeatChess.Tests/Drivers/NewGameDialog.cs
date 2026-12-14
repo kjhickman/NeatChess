@@ -29,6 +29,11 @@ sealed class NewGameDialog
 
     public bool OwnsTimes => _ui.Labelled<CheckBox>("Give each side its own time").IsChecked == true;
 
+    public double Width => _window.Bounds.Width;
+
+    /// <summary>Where the middle of the dialog lies across the screen, in the screen's pixels.</summary>
+    public double Middle => _window.Position.X + _window.Bounds.Width * _window.DesktopScaling / 2;
+
     public static NewGameDialog Of(BoardWindow board) => new(board.OwnedWindow<NewGameWindow>());
 
     public string? Chosen(string side) => Picker(side).SelectedItem as string;
@@ -37,13 +42,20 @@ sealed class NewGameDialog
 
     public NewGameDialog Choose(string side, string player) => Pick(Picker(side), player);
 
+    /// <summary>Clicks Engine options, which shows or hides each engine's pondering and limits and the adjudication rules.</summary>
+    public NewGameDialog EngineOptions()
+    {
+        _ui.Click(_ui.Showing<Button>(GameSetup.EngineOptionsLabel));
+        return this;
+    }
+
     public bool ShowsPonder(string side) => PonderBox(side).IsEffectivelyVisible;
 
     public bool Ponders(string side) => PonderBox(side).IsChecked == true;
 
     public NewGameDialog TogglePonder(string side)
     {
-        _ui.Click(PonderBox(side));
+        _ui.Click(_ui.Showing<CheckBox>(PonderName(side)));
         return this;
     }
 
@@ -63,14 +75,14 @@ sealed class NewGameDialog
     /// <summary>Clicks the check box a user knows by <paramref name="name"/>, such as "Draw adjudication".</summary>
     public NewGameDialog Toggle(string name)
     {
-        _ui.Click(_ui.Labelled<CheckBox>(name));
+        _ui.Click(_ui.Showing<CheckBox>(name));
         return this;
     }
 
     /// <summary>Clicks the button a user knows by <paramref name="name"/>, such as "Browse for a suite file".</summary>
     public NewGameDialog Click(string name)
     {
-        _ui.Click(_ui.Labelled<Button>(name));
+        _ui.Click(_ui.Showing<Button>(name));
         return this;
     }
 
@@ -87,7 +99,7 @@ sealed class NewGameDialog
     /// <summary>Types <paramref name="value"/> into a number field, such as "Time minutes" or "Black depth", and tabs out of it.</summary>
     public NewGameDialog Enter(string field, decimal value)
     {
-        _ui.Replace(FieldBox(field), value.ToString(CultureInfo.CurrentCulture));
+        _ui.Replace(ShownBox(field), value.ToString(CultureInfo.CurrentCulture));
         _ui.Press(Key.Tab);
         return this;
     }
@@ -95,7 +107,7 @@ sealed class NewGameDialog
     /// <summary>Empties a number field, such as "Book plies", and tabs out of it.</summary>
     public NewGameDialog Clear(string field)
     {
-        _ui.Replace(FieldBox(field), "");
+        _ui.Replace(ShownBox(field), "");
         _ui.Press(Key.Tab);
         return this;
     }
@@ -105,14 +117,14 @@ sealed class NewGameDialog
     /// <summary>Types <paramref name="text"/> into a text box, such as "FEN", in place of what it held.</summary>
     public NewGameDialog Type(string field, string text)
     {
-        _ui.Replace(FieldBox(field), text);
+        _ui.Replace(ShownBox(field), text);
         return this;
     }
 
     /// <summary>Types <paramref name="path"/> into a file box, such as "Suite file", and tabs out of it, so the dialog reads the file.</summary>
     public NewGameDialog TypePath(string field, string path)
     {
-        _ui.Replace(FieldBox(field), path);
+        _ui.Replace(ShownBox(field), path);
         _ui.Press(Key.Tab);
         return this;
     }
@@ -130,9 +142,13 @@ sealed class NewGameDialog
 
     ComboBox Picker(string side) => _ui.Labelled<ComboBox>($"{side} player");
 
-    CheckBox PonderBox(string side) => _ui.Labelled<CheckBox>($"{side} thinks on the opponent's time");
+    static string PonderName(string side) => $"{side} thinks on the opponent's time";
+
+    CheckBox PonderBox(string side) => _ui.Labelled<CheckBox>(PonderName(side));
 
     TextBox FieldBox(string field) => Ui.BoxOf(_ui.Labelled<Control>(field));
+
+    TextBox ShownBox(string field) => Ui.BoxOf(_ui.Showing<Control>(field));
 
     string? ShownText(string name) => _ui.Named<TextBlock>(name) is { IsEffectivelyVisible: true } text ? text.Text : null;
 

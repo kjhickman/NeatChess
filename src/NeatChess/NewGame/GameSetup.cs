@@ -22,7 +22,9 @@ sealed record GamePlan(Players Players, Opening Opening, Adjudication Adjudicati
 /// at it with <see cref="Rules"/>.
 /// </summary>
 /// <remarks>
-/// One shared time editor sets both sides until <see cref="SetOwnTimes"/> splits it into one for each side. An engine side never
+/// Each engine's pondering and limits and the adjudication editor sit under <see cref="EngineOptionsLabel"/>, which shows only
+/// while an engine plays and hides them until the user asks for them, so a side that becomes an engine adds one row. One shared
+/// time editor sets both sides until <see cref="SetOwnTimes"/> splits it into one for each side. An engine side never
 /// gets no limit: an editor that sets an engine side leaves the kind out, and a side that becomes an engine with no limit gets
 /// <see cref="EnginePace"/>. The sides then differ, so the editors split. While the setup changes its editors itself, it hears none
 /// of their changes, and it raises one <see cref="Changed"/> after.
@@ -30,6 +32,7 @@ sealed record GamePlan(Players Players, Opening Opening, Adjudication Adjudicati
 sealed class GameSetup : IEditor
 {
     public const string OwnTimesLabel = "Give each side its own time";
+    public const string EngineOptionsLabel = "Engine options";
 
     /// <summary>The clock a side gets when it becomes an engine with no limit: one second for each move.</summary>
     public static readonly TimeControl.Limited EnginePace = new TimeControl.PerMove(TimeSpan.FromSeconds(1));
@@ -42,12 +45,14 @@ sealed class GameSetup : IEditor
     readonly Random _random;
     Players _players;
     bool _ownTimes;
+    bool _engineOptionsOpen;
     bool _arranging;
 
     /// <summary>
     /// Starts on <paramref name="plan"/>, so starting at once is a rematch that opens and ends the same way, with each player's
-    /// clock, pondering, and limits. The editors start split when the two clocks differ. An engine shows as the list saves it now,
-    /// so edits made since the last game apply. An engine that left the list becomes a person on its clock.
+    /// clock, pondering, and limits. The editors start split when the two clocks differ, and the engine options start shown when
+    /// one of them differs from its default. An engine shows as the list saves it now, so edits made since the last game apply. An
+    /// engine that left the list becomes a person on its clock.
     /// </summary>
     /// <param name="random">Where a suite drawn at random takes its chance from.</param>
     public GameSetup(EngineList engines, GamePlan plan, Random random)
@@ -81,11 +86,12 @@ sealed class GameSetup : IEditor
 
         Opening.Changed += Relay;
         Adjudication.Changed += Relay;
+        _engineOptionsOpen = EngineOptionsChanged;
     }
 
     /// <summary>
     /// Raised when a side's player, pondering, limits, or clock changes, an editor's draft changes, the time editors split or join,
-    /// the opening editor reads its file, or the adjudication editor reads its folder.
+    /// the engine options show or hide, the opening editor reads its file, or the adjudication editor reads its folder.
     /// </summary>
     public event Action? Changed;
 
@@ -104,14 +110,24 @@ sealed class GameSetup : IEditor
     /// <summary>Why Start is off: a time editor shows a base time of zero. Null when the game can start.</summary>
     public string? TimeProblem => ShownClocks.Select(clock => clock.Problem).FirstOrDefault(problem => problem is not null);
 
-    /// <summary>Whether the adjudication editor shows: while an engine plays a side.</summary>
-    public bool ShowsAdjudication => _players.White is EnginePlayer || _players.Black is EnginePlayer;
+    /// <summary>
+    /// Whether an engine plays a side. Only then does <see cref="EngineOptionsLabel"/> show, and only then do the adjudication rules
+    /// apply, because a game of people has no adjudication.
+    /// </summary>
+    public bool EnginePlays => _players.White is EnginePlayer || _players.Black is EnginePlayer;
+
+    /// <summary>
+    /// Whether the engine options show: each engine's pondering and limits, then the adjudication editor. They show while an engine
+    /// plays and the user has shown them, or one of them differed from its default when the dialog opened, or the adjudication
+    /// editor names a problem, so a reason Start is off never hides.
+    /// </summary>
+    public bool ShowsEngineOptions => EnginePlays && (_engineOptionsOpen || Adjudication.Problem is not null);
 
     /// <summary>
     /// The rules the game is judged by: those the adjudication editor turns on, or <see cref="global::Adjudication.None"/> while
     /// no engine plays. Read it after <see cref="TryBegin"/>, which reads a tablebase folder that waits to be read.
     /// </summary>
-    public Adjudication Rules => ShowsAdjudication ? Adjudication.Rules : global::Adjudication.None;
+    public Adjudication Rules => EnginePlays ? Adjudication.Rules : global::Adjudication.None;
 
     public bool CanStart => TimeProblem is null && Opening.Problem is null && AdjudicationProblem is null;
 
@@ -124,6 +140,9 @@ sealed class GameSetup : IEditor
         EnginePlayer engine => engine.Entry.Name,
         _ => throw new ArgumentOutOfRangeException(nameof(choice), choice, null),
     };
+
+    /// <summary>The label beside an engine side's pondering and limits.</summary>
+    public static string TuningLabel(PlayerColor side) => side == PlayerColor.White ? "White engine" : "Black engine";
 
     /// <summary>The label over a time editor. <paramref name="editor"/> is the side it sets, or null for the shared editor.</summary>
     public static string EditorLabel(PlayerColor? editor) => editor switch
@@ -149,8 +168,15 @@ sealed class GameSetup : IEditor
     /// <summary>The editor of <paramref name="side"/>'s pondering and limits, which apply while an engine plays it.</summary>
     public TuningEditor Tuning(PlayerColor side) => side == PlayerColor.White ? _whiteTuning : _blackTuning;
 
-    /// <summary>Whether a side's pondering and limits show: while an engine plays it.</summary>
-    public bool ShowsTuning(PlayerColor side) => _players[side] is EnginePlayer;
+    /// <summary>Whether a side's pondering and limits show: while an engine plays it and the engine options show.</summary>
+    public bool ShowsTuning(PlayerColor side) => ShowsEngineOptions && _players[side] is EnginePlayer;
+
+    /// <summary>Shows the engine options, or hides them unless a problem keeps them shown.</summary>
+    public void ToggleEngineOptions()
+    {
+        _engineOptionsOpen = !ShowsEngineOptions;
+        Changed?.Invoke();
+    }
 
     /// <summary>
     /// A side keeps its clock when its player changes, except that a side with no limit that becomes an engine gets
@@ -224,7 +250,11 @@ sealed class GameSetup : IEditor
         return AdjudicationProblem is null && Opening.TryDraw(_random, out start);
     }
 
-    string? AdjudicationProblem => ShowsAdjudication ? Adjudication.Problem : null;
+    string? AdjudicationProblem => EnginePlays ? Adjudication.Problem : null;
+
+    bool EngineOptionsChanged =>
+        Sides(null).Any(side => _players[side] is EnginePlayer && Tuning(side).Draft != TuningDraft.Fresh)
+        || Adjudication.Draft is { Draws: true } or { Resigns: true } or { Limits: true } or { TablebasePath.Length: > 0 };
 
     IEnumerable<ClockEditor> ShownClocks => _ownTimes ? [_whiteClock, _blackClock] : [_sharedClock];
 

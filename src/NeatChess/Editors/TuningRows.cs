@@ -1,3 +1,5 @@
+using Avalonia.Controls;
+
 /// <summary>An engine's pondering check box, then the row of its depth, nodes, and margin.</summary>
 static class TuningRows
 {
@@ -8,13 +10,22 @@ static class TuningRows
     public const string MarginUnit = "ms";
 
     /// <param name="name">Starts each control's accessible name, such as "White" in "White depth".</param>
-    public static FormRows For(TuningEditor editor, string name)
+    /// <param name="label">
+    /// The label beside the pondering check box, which sets the box at the label's height, or null for a box a little below the part
+    /// over it.
+    /// </param>
+    public static FormRows For(TuningEditor editor, string name, TextBlock? label)
     {
         var bind = new DraftBinder<TuningDraft>(editor);
         var ponder = Form.Below(bind.Check(
             Form.Check(PonderLabel, $"{name} thinks on the opponent's time"),
             draft => draft.Ponders,
             (draft, ponders) => draft with { Ponders = ponders }));
+        if (label is not null)
+        {
+            ponder.Margin = label.Margin;
+        }
+
         var depth = bind.OptionalNumber(Form.Number($"{name} depth", 1, 999, 1, 64), draft => draft.Depth, (draft, value) => draft with { Depth = (int?)value });
         var nodes = bind.OptionalNumber(
             Form.Number($"{name} nodes", 1, 999_999_999_999, 1000, 128),
@@ -29,6 +40,6 @@ static class TuningRows
             Form.Group(Form.Unit(NodesLabel), nodes),
             Form.Group(Form.Unit(MarginLabel), margin, Form.Unit(MarginUnit))));
         bind.Follow();
-        return FormRows.Of(new(null, ponder), new(null, limits));
+        return FormRows.Of(new(label, ponder), new(null, limits));
     }
 }

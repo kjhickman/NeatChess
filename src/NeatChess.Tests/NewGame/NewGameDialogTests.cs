@@ -60,7 +60,7 @@ public class NewGameDialogTests
         var dialog = board.NewGame();
         var before = dialog.ShowsPonder("Black");
 
-        dialog.Choose("Black", "Stockfish");
+        dialog.Choose("Black", "Stockfish").EngineOptions();
 
         using (Assert.Multiple())
         {
@@ -72,11 +72,81 @@ public class NewGameDialogTests
     }
 
     [Test]
+    public async Task Choose_AnEngine_AddsOnlyTheEngineOptionsToggle()
+    {
+        using var folder = new TestFolder();
+        using var board = BoardWindow.Open(TestEngines.List(folder, ("Stockfish", FakeEngine.Launch())));
+        var dialog = board.NewGame();
+        var withPeople = dialog.Shows("Engine options");
+
+        dialog.Choose("Black", "Stockfish");
+
+        using (Assert.Multiple())
+        {
+            await Assert.That(withPeople).IsFalse();
+            await Assert.That(dialog.Shows("Engine options")).IsTrue();
+            await Assert.That(dialog.ShowsPonder("Black")).IsFalse();
+            await Assert.That(dialog.Shows("Black depth")).IsFalse();
+            await Assert.That(dialog.Shows("Draw adjudication")).IsFalse();
+        }
+    }
+
+    [Test]
+    public async Task EngineOptions_ClickedAgain_HideThem()
+    {
+        using var folder = new TestFolder();
+        using var board = BoardWindow.Open(TestEngines.List(folder, ("Stockfish", FakeEngine.Launch())));
+        var dialog = board.NewGame().Choose("Black", "Stockfish").EngineOptions();
+        var shown = (dialog.ShowsPonder("Black"), dialog.Shows("Draw adjudication"));
+
+        dialog.EngineOptions();
+
+        using (Assert.Multiple())
+        {
+            await Assert.That(shown).IsEqualTo((true, true));
+            await Assert.That((dialog.ShowsPonder("Black"), dialog.Shows("Draw adjudication"))).IsEqualTo((false, false));
+        }
+    }
+
+    [Test]
+    public async Task EngineOptions_Shown_GrowTheDialogAboutItsMiddle()
+    {
+        using var folder = new TestFolder();
+        using var board = BoardWindow.Open(TestEngines.List(folder, ("Stockfish", FakeEngine.Launch())));
+        var dialog = board.NewGame().Choose("Black", "Stockfish");
+        var (width, middle) = (dialog.Width, dialog.Middle);
+
+        dialog.EngineOptions();
+
+        using (Assert.Multiple())
+        {
+            await Assert.That(dialog.Width).IsGreaterThan(width);
+            await Assert.That(Math.Abs(dialog.Middle - middle)).IsLessThanOrEqualTo(1);
+        }
+    }
+
+    [Test]
+    public async Task Rematch_EveryEngineOptionAtItsDefault_StartsWithThemHidden()
+    {
+        using var folder = new TestFolder();
+        using var board = BoardWindow.Open(TestEngines.List(folder, ("Stockfish", FakeEngine.Launch())));
+        board.NewGame().Choose("Black", "Stockfish").EngineOptions().Start();
+
+        var rematch = board.NewGame();
+
+        using (Assert.Multiple())
+        {
+            await Assert.That(rematch.Shows("Engine options")).IsTrue();
+            await Assert.That(rematch.ShowsPonder("Black")).IsFalse();
+        }
+    }
+
+    [Test]
     public async Task Choose_PersonAfterPondering_HidesTheBoxAndAnEngineAgainStartsOff()
     {
         using var folder = new TestFolder();
         using var board = BoardWindow.Open(TestEngines.List(folder, ("Stockfish", FakeEngine.Launch())));
-        var dialog = board.NewGame().Choose("White", "Stockfish").TogglePonder("White");
+        var dialog = board.NewGame().Choose("White", "Stockfish").EngineOptions().TogglePonder("White");
         var checkedBox = dialog.Ponders("White");
 
         dialog.Choose("White", "Person");
@@ -91,11 +161,11 @@ public class NewGameDialogTests
     }
 
     [Test]
-    public async Task Rematch_AfterAPonderingEngine_KeepsTheBoxChecked()
+    public async Task Rematch_AfterAPonderingEngine_ShowsTheEngineOptionsWithTheBoxChecked()
     {
         using var folder = new TestFolder();
         using var board = BoardWindow.Open(TestEngines.List(folder, ("Stockfish", FakeEngine.Launch())));
-        board.NewGame().Choose("Black", "Stockfish").TogglePonder("Black").Start();
+        board.NewGame().Choose("Black", "Stockfish").EngineOptions().TogglePonder("Black").Start();
 
         var rematch = board.NewGame();
 

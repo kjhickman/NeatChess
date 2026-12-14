@@ -14,18 +14,20 @@ public class NewGameAdjudicationTests
         BoardWindow.Open(TestEngines.List(folder, ("White Fake", FakeEngine.Launch()), ("Black Fake", FakeEngine.Launch())));
 
     [Test]
-    public async Task Adjudication_ShowsOnlyWhileAnEnginePlays_WithEveryRuleOff()
+    public async Task Adjudication_ShowsInTheEngineOptions_WithEveryRuleOff()
     {
         using var folder = new TestFolder();
         using var board = WithAnEngine(folder);
         var dialog = board.NewGame();
         var withPeople = Rules.Any(dialog.Shows);
+        var untilAsked = Rules.Any(dialog.Choose("Black", "Fake").Shows);
 
-        dialog.Choose("Black", "Fake");
+        dialog.EngineOptions();
 
         using (Assert.Multiple())
         {
             await Assert.That(withPeople).IsFalse();
+            await Assert.That(untilAsked).IsFalse();
             await Assert.That(Rules.All(dialog.Shows)).IsTrue();
             await Assert.That(Rules.Any(dialog.IsChecked)).IsFalse();
             await Assert.That(dialog.IsEnabled("Draw moves")).IsFalse();
@@ -45,7 +47,7 @@ public class NewGameAdjudicationTests
         using var board = WithAnEngine(folder);
 
         board.NewGame()
-            .Choose("Black", "Fake")
+            .Choose("Black", "Fake").EngineOptions()
             .Toggle("Draw adjudication").Enter("Draw from move", 30)
             .Toggle("Resign adjudication").Toggle("Both engines must agree")
             .Toggle("Move limit").Enter("Move limit moves", 150)
@@ -61,7 +63,7 @@ public class NewGameAdjudicationTests
         using var folder = new TestFolder();
         using var board = WithAnEngine(folder);
         board.NewGame()
-            .Choose("Black", "Fake")
+            .Choose("Black", "Fake").EngineOptions()
             .Toggle("Resign adjudication").Enter("Resign centipawns", 800)
             .TypePath("Tablebase folder", TestTablebases.Folder)
             .Start();
@@ -85,7 +87,7 @@ public class NewGameAdjudicationTests
         using var folder = new TestFolder();
         using var board = WithAnEngine(folder);
         var dialog = board.NewGame()
-            .Choose("Black", "Fake")
+            .Choose("Black", "Fake").EngineOptions()
             .Toggle("Move limit")
             .TypePath("Tablebase folder", Path.Combine(folder.Path, "missing"))
             .Choose("Black", "Person");
@@ -109,12 +111,28 @@ public class NewGameAdjudicationTests
         using var board = WithAnEngine(folder);
         var path = kind == "missing" ? Path.Combine(folder.Path, "missing") : folder.Path;
 
-        var dialog = board.NewGame().Choose("Black", "Fake").TypePath("Tablebase folder", path);
+        var dialog = board.NewGame().Choose("Black", "Fake").EngineOptions().TypePath("Tablebase folder", path);
 
         using (Assert.Multiple())
         {
             await Assert.That(dialog.AdjudicationProblem).IsEqualTo(problem);
             await Assert.That(dialog.CanStart).IsFalse();
+        }
+    }
+
+    [Test]
+    public async Task EngineOptions_TablebaseFolderWithAProblem_StayShown()
+    {
+        using var folder = new TestFolder();
+        using var board = WithAnEngine(folder);
+        var dialog = board.NewGame().Choose("Black", "Fake").EngineOptions().TypePath("Tablebase folder", Path.Combine(folder.Path, "missing"));
+
+        dialog.EngineOptions();
+
+        using (Assert.Multiple())
+        {
+            await Assert.That(dialog.Shows("Tablebase folder")).IsTrue();
+            await Assert.That(dialog.AdjudicationProblem).IsEqualTo("There's no folder at this path.");
         }
     }
 
@@ -127,7 +145,7 @@ public class NewGameAdjudicationTests
             TestEngines.List(folder, ("Fake", FakeEngine.Launch())),
             files: new FilePicks().PickingFolder(missing));
 
-        var dialog = board.NewGame().Choose("Black", "Fake").Click("Browse for a tablebase folder");
+        var dialog = board.NewGame().Choose("Black", "Fake").EngineOptions().Click("Browse for a tablebase folder");
 
         using (Assert.Multiple())
         {
@@ -143,7 +161,7 @@ public class NewGameAdjudicationTests
     {
         using var folder = new TestFolder();
         using var board = WithAnEngine(folder);
-        var dialog = board.NewGame().Choose("Black", "Fake").Type("Tablebase folder", Path.Combine(folder.Path, "missing"));
+        var dialog = board.NewGame().Choose("Black", "Fake").EngineOptions().Type("Tablebase folder", Path.Combine(folder.Path, "missing"));
         var whileTyping = (dialog.AdjudicationProblem, dialog.CanStart);
 
         dialog.Press(commit);
@@ -163,7 +181,7 @@ public class NewGameAdjudicationTests
         using var board = WithTwoEngines(folder);
 
         board.NewGame()
-            .Choose("White", "White Fake").Choose("Black", "Black Fake")
+            .Choose("White", "White Fake").Choose("Black", "Black Fake").EngineOptions()
             .Toggle("Draw adjudication").Enter("Draw from move", 3).Enter("Draw moves", 2)
             .Start();
         await board.EnginesSettled(WholeGame);
@@ -182,7 +200,7 @@ public class NewGameAdjudicationTests
         using var board = WithTwoEngines(folder);
 
         board.NewGame()
-            .Choose("White", "White Fake").Choose("Black", "Black Fake")
+            .Choose("White", "White Fake").Choose("Black", "Black Fake").EngineOptions()
             .Toggle("Move limit").Enter("Move limit moves", 5)
             .Start();
         await board.EnginesSettled(WholeGame);

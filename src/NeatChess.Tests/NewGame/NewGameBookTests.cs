@@ -280,7 +280,7 @@ public class NewGameBookTests
         (ThinkingText? Thinking, Move? BestMove)? asTheBookMoveLands = null;
 
         var dialog = FromBook(board, book).Choose("White", "Searcher").Choose("Black", "Thinker");
-        (ponders ? dialog.TogglePonder("White") : dialog).Start();
+        (ponders ? dialog.EngineOptions().TogglePonder("White") : dialog).Start();
         var viewer = board.Viewer;
         viewer.Changed += () =>
         {

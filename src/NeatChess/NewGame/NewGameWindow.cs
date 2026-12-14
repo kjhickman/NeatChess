@@ -6,14 +6,17 @@ using Avalonia.Media;
 using ChessLite;
 
 /// <summary>
-/// The New Game dialog, opened modally by the New Game… command: a picker for each side, with a check box under an engine side
-/// that lets it think on its opponent's time and a row of its limits, then the opening editor, then the time editors, then the
-/// adjudication editor while an engine plays, then Cancel and Start. Each editor's rows class, such as <see cref="ClockRows"/>,
-/// builds its rows. Start closes with the <see cref="GameStart"/> from <see cref="GameSetup.TryBegin"/>. Cancel, Escape, and the
-/// close button close with null. Its controls act only on the setup.
+/// The New Game dialog, opened modally by the New Game… command: a picker for each side, then the opening editor, then the time
+/// editors, then, while an engine plays, the Engine options toggle. The engine options under it show each engine side's check box
+/// that lets it think on its opponent's time with its row of limits, then the adjudication editor. Each editor's rows class, such
+/// as <see cref="ClockRows"/>, builds its rows. The dialog sizes to what it shows and keeps its middle where it opened, so it grows
+/// evenly to both sides. Start closes with the <see cref="GameStart"/> from <see cref="GameSetup.TryBegin"/>. Cancel, Escape, and
+/// the close button close with null. Its controls act only on the setup.
 /// </summary>
 sealed class NewGameWindow : Window
 {
+    const double ChevronSize = 14;
+
     public NewGameWindow(GameSetup setup, IFileDialogs files)
     {
         Title = "New Game";
@@ -27,6 +30,10 @@ sealed class NewGameWindow : Window
 
         var problem = Form.Problem("TimeProblem");
 
+        var hidden = Icons.Create(global::Icon.ChevronRight, ChevronSize);
+        var shown = Icons.Create(global::Icon.ChevronDown, ChevronSize);
+        var engineOptions = EngineOptionsToggle(setup, hidden, shown);
+
         var form = FormRows.Join(
             Side(setup, PlayerColor.White, "White", above: 0),
             Side(setup, PlayerColor.Black, "Black", above: Form.SideGap),
@@ -35,7 +42,10 @@ sealed class NewGameWindow : Window
             Clock(setup, PlayerColor.White, above: Form.SectionGap),
             Clock(setup, PlayerColor.Black, above: Form.SideGap),
             FormRows.Of(new(null, ownTimes), new(null, problem)),
-            AdjudicationRows.For(setup.Adjudication, files, above: Form.SectionGap).ShownWhile(setup, () => setup.ShowsAdjudication)).Grid();
+            FormRows.Of(new FormRow(null, engineOptions)).ShownWhile(setup, () => setup.EnginePlays),
+            Tuning(setup, PlayerColor.White, "White"),
+            Tuning(setup, PlayerColor.Black, "Black"),
+            AdjudicationRows.For(setup.Adjudication, files, above: Form.SectionGap).ShownWhile(setup, () => setup.ShowsEngineOptions)).Grid();
 
         var hint = new TextBlock
         {
@@ -66,6 +76,8 @@ sealed class NewGameWindow : Window
             ownTimes.IsChecked = setup.OwnTimes;
             Form.ShowProblem(problem, setup.TimeProblem);
             start.IsEnabled = setup.CanStart;
+            hidden.IsVisible = !setup.ShowsEngineOptions;
+            shown.IsVisible = setup.ShowsEngineOptions;
         }
 
         Show();
@@ -74,7 +86,21 @@ sealed class NewGameWindow : Window
         var layout = new StackPanel { Spacing = 12, Margin = new Thickness(22, 20, 22, 18) };
         layout.Children.AddRange([form, hint, actions]);
         Content = new Border { Classes = { NeatTheme.Canvas }, Child = layout };
-        Opened += (_, _) => start.Focus();
+
+        var open = false;
+        Opened += (_, _) =>
+        {
+            open = true;
+            start.Focus();
+        };
+        SizeChanged += (_, change) =>
+        {
+            if (open && change.WidthChanged)
+            {
+                var grown = (change.NewSize.Width - change.PreviousSize.Width) * DesktopScaling;
+                Position = new PixelPoint(Position.X - (int)Math.Round(grown / 2), Position.Y);
+            }
+        };
     }
 
     static FormRows Side(GameSetup setup, PlayerColor side, string name, double above)
@@ -84,10 +110,24 @@ sealed class NewGameWindow : Window
         picker.ItemsSource = setup.Choices.Select(GameSetup.Label).ToArray();
         picker.SelectedIndex = setup.ChoiceIndex(side);
         picker.SelectionChanged += (_, _) => setup.Choose(side, setup.Choices[picker.SelectedIndex]);
-
-        return FormRows.Join(FormRows.Of(new FormRow(label, picker)), TuningRows.For(setup.Tuning(side), name).ShownWhile(setup, () => setup.ShowsTuning(side)));
+        return FormRows.Of(new FormRow(label, picker));
     }
+
+    static FormRows Tuning(GameSetup setup, PlayerColor side, string name) =>
+        TuningRows.For(setup.Tuning(side), name, Form.Label(GameSetup.TuningLabel(side), Form.SideGap)).ShownWhile(setup, () => setup.ShowsTuning(side));
 
     static FormRows Clock(GameSetup setup, PlayerColor? editor, double above) =>
         ClockRows.For(setup.Clock(editor), GameSetup.EditorLabel(editor), above).ShownWhile(setup, () => setup.Shows(editor));
+
+    static Button EngineOptionsToggle(GameSetup setup, Control hidden, Control shown)
+    {
+        var chevron = new Panel { VerticalAlignment = VerticalAlignment.Center };
+        chevron.Children.AddRange([hidden, shown]);
+        var content = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6 };
+        content.Children.AddRange([chevron, new TextBlock { Text = GameSetup.EngineOptionsLabel, VerticalAlignment = VerticalAlignment.Center }]);
+        var toggle = new Button { Content = content, Classes = { NeatTheme.Disclosure }, Margin = new Thickness(-6, Form.SectionGap - 4, 0, 0) };
+        AutomationProperties.SetName(toggle, GameSetup.EngineOptionsLabel);
+        toggle.Click += (_, _) => setup.ToggleEngineOptions();
+        return toggle;
+    }
 }
