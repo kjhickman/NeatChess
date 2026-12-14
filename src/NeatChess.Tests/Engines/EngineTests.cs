@@ -18,7 +18,6 @@ public class EngineTests
     {
         await using var engine = await Engine.StartAsync(FakeEngine.Launch(), timeouts: FakeEngine.Timeouts);
         var game = new ChessGame();
-        await engine.NewGameAsync();
 
         for (var ply = 0; ply < 6; ply++)
         {
@@ -293,18 +292,6 @@ public class EngineTests
                 "StringOption Book ",
             ]);
         }
-    }
-
-    [Test]
-    public async Task NewGame_TellsTheEngine()
-    {
-        using var journal = new FakeEngine.Journal();
-        await using var engine = await Engine.StartAsync(FakeEngine.Launch("--log", journal.Path), timeouts: FakeEngine.Timeouts);
-        var before = journal.Received.Length;
-
-        await engine.NewGameAsync();
-
-        await Assert.That(journal.Received[before]).IsEqualTo("ucinewgame");
     }
 
     [Test]
@@ -819,21 +806,6 @@ public class EngineTests
         await engine.PonderAsync(Quick);
 
         await Assert.That(journal.Received.Length).IsEqualTo(before);
-    }
-
-    [Test]
-    public async Task NewGame_WhilePondering_StopsPonderingFirst()
-    {
-        using var journal = new FakeEngine.Journal();
-        await using var engine = await Engine.StartAsync(FakeEngine.Launch("--log", journal.Path), timeouts: FakeEngine.Timeouts, ponder: true);
-        var game = new ChessGame();
-        Play(game, (await engine.SearchAsync(game.Plies, Quick)).Move.ToString());
-        var before = journal.Received.Length;
-        await engine.PonderAsync(Quick);
-
-        await engine.NewGameAsync();
-
-        await Assert.That(journal.Received[before..].TakeWhile(line => line != "ucinewgame")).Contains("stop");
     }
 
     [Test]

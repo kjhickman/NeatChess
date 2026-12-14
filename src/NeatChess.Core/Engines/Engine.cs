@@ -109,22 +109,6 @@ sealed partial class Engine : IAsyncDisposable
     }
 
     /// <summary>
-    /// Stops the engine pondering and tells it the next search belongs to a different game. <paramref name="cancel"/> only gives up
-    /// waiting for earlier calls to finish.
-    /// </summary>
-    /// <exception cref="EngineException">
-    /// <see cref="EngineFailure.NotReady"/>, <see cref="EngineFailure.DidNotStop"/>, or <see cref="EngineFailure.Exited"/>.
-    /// </exception>
-    public Task NewGameAsync(CancellationToken cancel = default) =>
-        RunAsync(
-            async () =>
-            {
-                await _conversation.StopPonderingAsync().ConfigureAwait(false);
-                await _conversation.NewGameAsync().ConfigureAwait(false);
-            },
-            cancel);
-
-    /// <summary>
     /// Asks for a move at the end of <paramref name="line"/>, which holds a start position and every ply since, as
     /// <c>game.Plies</c> does. When the engine is pondering on this line, it searches on from what it already knows. Otherwise it
     /// stops pondering and starts over. Cancelling <paramref name="cancel"/> stops the engine and discards its move. The task then

@@ -111,12 +111,6 @@ sealed partial class Engine
             || analyses && (string.Equals(option, Uci.MultiPvOption, StringComparison.OrdinalIgnoreCase)
                 || string.Equals(option, Uci.AnalyseModeOption, StringComparison.OrdinalIgnoreCase));
 
-        public Task NewGameAsync()
-        {
-            Process.Send(Uci.NewGame);
-            return BarrierAsync();
-        }
-
         public async Task<EngineMove> SearchAsync(SearchRequest request, CancellationToken stop)
         {
             if (_ponder is Pondering { Line: var pondered } && pondered.Matches(request.Line))
