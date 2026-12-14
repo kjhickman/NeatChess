@@ -33,7 +33,8 @@ using ChessLite.Parsing;
 /// as <c>setoption name MultiPV</c> says, at most MAX and at most one for each legal move, in place of <c>--multipv</c>,
 /// <c>--end-infinite</c> answers <c>go infinite</c> with <c>bestmove</c> right after its report, as an engine that finds a mate may,
 /// <c>--mate N</c> scores its best line <c>mate N</c> instead of in centipawns,
-/// <c>--worst-first</c> writes the lines of each depth from the last rank up to the best, as an engine that ranks out of order may.
+/// <c>--worst-first</c> writes the lines of each depth from the last rank up to the best, as an engine that ranks out of order may,
+/// <c>--nodes N</c> reports <c>nodes N</c> in place of <c>nodes 1</c> on each line of thinking, a speed of N thousand nodes a second.
 /// Before each move it reports its thinking on that move: for each DEPTH from 1 to N, <c>info depth DEPTH score cp SCORE nodes 1
 /// time 1 pv MOVE</c>, where SCORE is 10 for each depth past 1.
 /// <c>go infinite</c> reports that thinking as soon as it starts, under <c>--hold</c> as <c>--report-at-start</c> does, and then
@@ -96,6 +97,8 @@ public static class ScriptedEngine
 
         public bool WorstFirst { get; init; }
 
+        public long Nodes { get; init; } = 1;
+
         public static Script Parse(string[] args)
         {
             var script = new Script();
@@ -123,6 +126,7 @@ public static class ScriptedEngine
                     "--end-infinite" => script with { EndInfinite = true },
                     "--mate" => script with { Mate = int.Parse(args[++at]) },
                     "--worst-first" => script with { WorstFirst = true },
+                    "--nodes" => script with { Nodes = long.Parse(args[++at]) },
                     var flag => throw new ArgumentException($"Unknown flag {flag}."),
                 };
             }
@@ -388,10 +392,10 @@ public static class ScriptedEngine
         {
             var ranks = Ranks;
             var score = Script.Mate is { } mate ? $"mate {mate}" : $"cp {centipawns}";
-            var lines = new List<string> { $"info depth {depth}{(ranks is null ? "" : " multipv 1")} score {score} nodes 1 time 1 pv {Line(move)}" };
+            var lines = new List<string> { $"info depth {depth}{(ranks is null ? "" : " multipv 1")} score {score} nodes {Script.Nodes} time 1 pv {Line(move)}" };
             for (var rank = 2; rank <= ranks; rank++)
             {
-                lines.Add($"info depth {depth} multipv {rank} score cp -50 nodes 1 time 1 pv {Line(LegalMove(Game, rank - 1) ?? move)}");
+                lines.Add($"info depth {depth} multipv {rank} score cp -50 nodes {Script.Nodes} time 1 pv {Line(LegalMove(Game, rank - 1) ?? move)}");
             }
 
             if (Script.WorstFirst)

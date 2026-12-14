@@ -61,9 +61,12 @@ sealed record ThinkingText(string Score, string Depth, string Effort, string Lin
             : string.Create(CultureInfo.InvariantCulture, $"{bound}{score.Value / 100.0:+0.00;-0.00;0.00}");
     }
 
+    /// <summary>How deep the engine searched for <paramref name="report"/>, such as <c>Depth 24</c>, leaving out its selective depth.</summary>
+    public static string SearchDepth(Thinking report) => string.Create(CultureInfo.InvariantCulture, $"Depth {report.Depth}");
+
     static string DepthText(Thinking report) => report.SelectiveDepth is { } selective
-        ? string.Create(CultureInfo.InvariantCulture, $"Depth {report.Depth}/{selective}")
-        : string.Create(CultureInfo.InvariantCulture, $"Depth {report.Depth}");
+        ? string.Create(CultureInfo.InvariantCulture, $"{SearchDepth(report)}/{selective}")
+        : SearchDepth(report);
 
     static string EffortText(Thinking report)
     {

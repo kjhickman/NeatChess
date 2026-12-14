@@ -7,7 +7,7 @@ using ChessLite.Primitives;
 /// What an analysis says about the position the board shows. <see cref="Lines"/> holds one <see cref="ThinkingText"/> for each
 /// line the engine ranks, best first, scored from White's point of view and written out from that position, and
 /// <see cref="BestMoves"/> holds the first move of each. <see cref="Status"/> is the best line's depth and speed, such as
-/// "Depth 24/31 · 850k/s", <see cref="Thinking"/> until the engine reports on the position,
+/// "Depth 24 · 850k/s", with no selective depth, <see cref="Thinking"/> until the engine reports on the position,
 /// <see cref="Checkmate"/> or <see cref="Stalemate"/> on a position with no legal move, and empty beside a
 /// <see cref="Problem"/>, which says why the engine stopped, such as "Stockfish quit with exit code 3".
 /// </summary>
@@ -70,7 +70,7 @@ sealed record AnalysisText(
             }
         }
 
-        var depth = lines[0].Depth;
+        var depth = ThinkingText.SearchDepth(thinking.Ranked[0]);
         var speed = ThinkingText.Speed(thinking.Ranked[0]);
         return new(
             engine,

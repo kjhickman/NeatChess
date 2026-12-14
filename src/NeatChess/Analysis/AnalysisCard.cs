@@ -10,7 +10,7 @@ using Avalonia.Media;
 sealed class AnalysisCard : Border
 {
     const double ScoreWidth = 50;
-    const double BestScoreWidth = 58;
+    const double BestScoreWidth = 60;
 
     readonly AnalysisSwitch _analysis;
     readonly ToggleSwitch _switch;
@@ -37,9 +37,9 @@ sealed class AnalysisCard : Border
         var gear = commands.IconButton(Commands.AnalysisSettings);
         gear.Classes.Add(NeatTheme.Tool);
 
-        var engine = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
+        var engine = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 0, 0, 0) };
         engine.Children.AddRange([_engine, _status]);
-        var header = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,Auto,*,Auto"), ColumnSpacing = 8 };
+        var header = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,Auto,*,Auto") };
         Grid.SetColumn(_best, 1);
         Grid.SetColumn(engine, 2);
         Grid.SetColumn(gear, 3);

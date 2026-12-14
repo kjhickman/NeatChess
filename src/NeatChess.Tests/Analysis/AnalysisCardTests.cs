@@ -42,6 +42,25 @@ public class AnalysisCardTests
     }
 
     [Test]
+    [Arguments(19, 1030, "Depth 19 · 1.03M/s")]
+    [Arguments(32, 12500, "Depth 32 · 12.5M/s")]
+    public async Task Status_ShowsInFull_AtARealEnginesDepthAndSpeed(int depth, int nodes, string status)
+    {
+        using var folder = new TestFolder();
+        using var board = AfterFoolsMate(folder, "--reports", $"{depth}", "--nodes", $"{nodes}");
+        board.Moves.Click(2);
+
+        board.Analysis.Start("Fake");
+        await board.Analysis.Thought(depth);
+
+        using (Assert.Multiple())
+        {
+            await Assert.That(board.Analysis.Status).IsEqualTo(status);
+            await Assert.That(board.Analysis.ShowsWholeStatus).IsTrue();
+        }
+    }
+
+    [Test]
     public async Task ShowsOnlyOnceTheGameIsOver()
     {
         using var folder = new TestFolder();
