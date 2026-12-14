@@ -90,7 +90,7 @@ public class EngineSeatsTests
             await Assert.That(feed?.Thinking?.Report.Pv).IsEquivalentTo([game.Plies[2].Move.ToString()], CollectionOrdering.Matching);
             await Assert.That(feed?.Thinking?.Moves.Count).IsEqualTo(1);
             await Assert.That(reports).IsEqualTo(1);
-            await Assert.That(feed?.Log.TotalAppended > 0).IsTrue();
+            await Assert.That(feed?.Log.ReadFrom(0, [], out _) > 0).IsTrue();
         }
     }
 

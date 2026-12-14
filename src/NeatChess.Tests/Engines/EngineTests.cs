@@ -222,19 +222,22 @@ public class EngineTests
     {
         using var journal = new FakeEngine.Journal();
         var values = new Dictionary<string, string> { ["multipv"] = "2", ["UCI_AnalyseMode"] = "false" };
+        var feed = new EngineFeed();
 
         await using var engine = await Engine.StartAsync(
             FakeEngine.Launch("--analysis-options", "3", "--log", journal.Path),
             values,
             FakeEngine.Timeouts,
+            feed: feed,
             lines: 5);
+        await engine.SearchAsync(new ChessGame().Plies, Quick);
 
         using (Assert.Multiple())
         {
             await Assert.That(journal.Received.Where(IsSetOption)).IsEquivalentTo(
                 ["setoption name MultiPV value 3", "setoption name UCI_AnalyseMode value true"],
                 CollectionOrdering.Matching);
-            await Assert.That(engine.MultiPv).IsEqualTo(3);
+            await Assert.That(feed.Thinking!.Ranked.Length).IsEqualTo(3);
         }
     }
 
@@ -242,13 +245,19 @@ public class EngineTests
     public async Task Start_ForLines_EngineDeclaresNoMultiPv_SetsNothingAndReportsOneLine()
     {
         using var journal = new FakeEngine.Journal();
+        var feed = new EngineFeed();
 
-        await using var engine = await Engine.StartAsync(FakeEngine.Launch("--log", journal.Path), timeouts: FakeEngine.Timeouts, lines: 3);
+        await using var engine = await Engine.StartAsync(
+            FakeEngine.Launch("--multipv", "3", "--log", journal.Path),
+            timeouts: FakeEngine.Timeouts,
+            feed: feed,
+            lines: 3);
+        await engine.SearchAsync(new ChessGame().Plies, Quick);
 
         using (Assert.Multiple())
         {
             await Assert.That(journal.Received.Where(IsSetOption)).IsEmpty();
-            await Assert.That(engine.MultiPv).IsEqualTo(1);
+            await Assert.That(feed.Thinking!.Ranked.Length).IsEqualTo(1);
         }
     }
 
@@ -259,18 +268,21 @@ public class EngineTests
     {
         using var journal = new FakeEngine.Journal();
         var values = set is null ? null : new Dictionary<string, string> { ["MultiPV"] = set };
+        var feed = new EngineFeed();
 
         await using var engine = await Engine.StartAsync(
-            FakeEngine.Launch("--analysis-options", "5", "--log", journal.Path),
+            FakeEngine.Launch("--analysis-options", "5", "--multipv", "4", "--log", journal.Path),
             values,
-            FakeEngine.Timeouts);
+            FakeEngine.Timeouts,
+            feed: feed);
+        await engine.SearchAsync(new ChessGame().Plies, Quick);
 
         using (Assert.Multiple())
         {
             await Assert.That(journal.Received.Where(IsSetOption)).IsEquivalentTo(
                 set is null ? [] : (string[])[$"setoption name MultiPV value {set}"],
                 CollectionOrdering.Matching);
-            await Assert.That(engine.MultiPv).IsEqualTo(lines);
+            await Assert.That(feed.Thinking!.Ranked.Length).IsEqualTo(lines);
         }
     }
 

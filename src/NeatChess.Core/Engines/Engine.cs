@@ -31,13 +31,6 @@ sealed partial class Engine : IAsyncDisposable
     public EngineIdentity Identity { get; }
 
     /// <summary>
-    /// How many lines the engine reports side by side: the lines it was started for, within what its MultiPV option allows, or
-    /// else what that option was set to or defaults to. 1 for an engine that declares no such option. Its feed keeps no line
-    /// ranked past this.
-    /// </summary>
-    public int MultiPv => _conversation.MultiPv;
-
-    /// <summary>
     /// The engine process ended without NeatChess asking: it crashed, quit on its own, or something else killed it. Raised at most
     /// once, on the <see cref="SynchronizationContext"/> that called <see cref="StartAsync"/>, even when the engine ended before the
     /// first handler was added. Never raised for <see cref="DisposeAsync"/> or for a kill after a timeout, which the failing call
@@ -61,10 +54,11 @@ sealed partial class Engine : IAsyncDisposable
     /// <paramref name="values"/> is dropped. With <paramref name="lines"/>, the engine is started to analyse, and this type owns
     /// its MultiPV and UCI_AnalyseMode options too: it sets MultiPV to <paramref name="lines"/>, moved into the range the engine
     /// declared, turns UCI_AnalyseMode on, each only when the engine declares it, and drops a MultiPV value in
-    /// <paramref name="values"/>. <see cref="MultiPv"/> is the number of lines that leaves. With <paramref name="feed"/>, every
-    /// line exchanged with the engine goes to its log from the first one, and each report of the engine's thinking becomes its
-    /// <see cref="EngineFeed.Thinking"/>, while it searches and while it ponders. On any failure, and when
-    /// <paramref name="cancel"/> is cancelled, the process is killed before the task ends.
+    /// <paramref name="values"/>. With <paramref name="feed"/>, every line exchanged with the engine goes to its log from the
+    /// first one, and each report of the engine's thinking becomes its <see cref="EngineFeed.Thinking"/>, while it searches and
+    /// while it ponders. The feed keeps no line ranked past the engine's MultiPV: the value sent, else the option's default, and 1
+    /// for an engine that declares no such option. On any failure, and when <paramref name="cancel"/> is cancelled, the process is
+    /// killed before the task ends.
     /// </summary>
     /// <exception cref="EngineException">
     /// <see cref="EngineFailure.CouldNotStart"/>, <see cref="EngineFailure.NoHandshake"/>, <see cref="EngineFailure.NotReady"/>,

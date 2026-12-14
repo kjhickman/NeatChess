@@ -31,18 +31,6 @@ sealed class EngineLog(int capacity = EngineLog.DefaultCapacity)
 
     public int Capacity => _lines.Length;
 
-    /// <summary>How many lines were ever appended, held or not. Each line's number is the total before it, so the first is line 0.</summary>
-    public long TotalAppended
-    {
-        get
-        {
-            lock (_gate)
-            {
-                return _appended;
-            }
-        }
-    }
-
     public void Append(LineDirection direction, string text)
     {
         lock (_gate)
@@ -55,8 +43,9 @@ sealed class EngineLog(int capacity = EngineLog.DefaultCapacity)
 
     /// <summary>
     /// Adds every held line numbered <paramref name="next"/> or later to <paramref name="into"/>, oldest first, and returns the
-    /// number to pass next time. <paramref name="first"/> is the number of the first line added. It is above
-    /// <paramref name="next"/> when the log has dropped lines the caller never read.
+    /// number to pass next time, which is how many lines were ever appended. Lines are numbered from 0 in the order they were
+    /// appended. <paramref name="first"/> is the number of the first line added. It is above <paramref name="next"/> when the log
+    /// has dropped lines the caller never read.
     /// </summary>
     public long ReadFrom(long next, ICollection<EngineLine> into, out long first)
     {

@@ -176,7 +176,7 @@ public class PolyglotBookTests
     }
 
     [Test]
-    public async Task TryRead_Book_HasItsFullPathAndEntryCount()
+    public async Task TryRead_Book_HasItsFullPathAndMoves()
     {
         using var folder = new TestFolder();
         var path = BookFile.Write(folder, BookEntry.At(Start, "e2e4"), BookEntry.At(Start, "d2d4"), BookEntry.At(RookOnE1, "e1a1"));
@@ -188,7 +188,7 @@ public class PolyglotBookTests
         {
             await Assert.That(read).IsTrue();
             await Assert.That(book?.Path).IsEqualTo(path);
-            await Assert.That(book?.Count).IsEqualTo(3);
+            await Assert.That(book?.Moves(Fen.Parse(Start)).Length).IsEqualTo(2);
         }
     }
 

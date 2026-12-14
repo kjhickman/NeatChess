@@ -119,7 +119,7 @@ public class NewGameBookTests
         using (Assert.Multiple())
         {
             await Assert.That(afterEnter).IsEqualTo((true, (string?)null, true, Opening.Standard));
-            await Assert.That((board.Viewer.Game.Opening as Opening.FromBook)?.Book.Count).IsEqualTo(6);
+            await Assert.That((board.Viewer.Game.Opening as Opening.FromBook)?.Book.Path).IsEqualTo(path);
         }
     }
 
