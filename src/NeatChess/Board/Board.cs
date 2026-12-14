@@ -234,15 +234,8 @@ sealed class Board : Control
 
             var cell = map.CellOf(square);
             using var cellTransform = context.PushTransform(Matrix.CreateTranslation(cell.X, cell.Y));
-            if (square == lifted)
-            {
-                using var ghost = context.PushOpacity(GhostOpacity);
-                PieceShapes.Draw(context, piece);
-            }
-            else
-            {
-                PieceShapes.Draw(context, piece);
-            }
+            using var ghost = square == lifted ? context.PushOpacity(GhostOpacity) : default;
+            PieceShapes.Draw(context, piece);
         }
     }
 
