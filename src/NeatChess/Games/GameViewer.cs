@@ -23,15 +23,12 @@ sealed class GameViewer : IDisposable
     readonly FrameGate? _thinkingGate;
     int? _pinned;
     bool _resultDismissed;
-    bool _showsBestMoves = true;
-    PlayerColor _bottom;
     SideThinking _whiteThinking;
     SideThinking _blackThinking;
     Move? _whiteNext;
     Move? _blackNext;
     EvaluationPoint[] _evaluations;
     LiveThinking? _analysed;
-    AnalysisText? _analysis;
 
     /// <param name="nextFrame">
     /// Runs its argument on the window's next frame, as <c>TopLevel.RequestAnimationFrame</c> does. The engines report their
@@ -60,7 +57,7 @@ sealed class GameViewer : IDisposable
     {
         Game = game;
         Seats = seats;
-        _bottom = game.Players.LonePerson ?? PlayerColor.White;
+        Bottom = game.Players.LonePerson ?? PlayerColor.White;
         _evaluations = Evaluation.Of(game.Plies);
         game.Changed += OnGameChanged;
         game.ClockTicked += OnClockTicked;
@@ -100,7 +97,7 @@ sealed class GameViewer : IDisposable
 
     public Ply Shown => Game.Plies[Viewed];
 
-    public PlayerColor Bottom => _bottom;
+    public PlayerColor Bottom { get; private set; }
 
     public int Viewed => _pinned ?? Game.PlyCount;
 
@@ -145,7 +142,7 @@ sealed class GameViewer : IDisposable
     /// </summary>
     public ThinkingText? Thinking(PlayerColor side) => side == PlayerColor.White ? _whiteThinking.Text : _blackThinking.Text;
 
-    public bool ShowsBestMoves => _showsBestMoves;
+    public bool ShowsBestMoves { get; private set; } = true;
 
     /// <summary>
     /// The move the board draws an arrow for on behalf of the engine that plays <paramref name="engine"/>: the first move of the
@@ -156,7 +153,7 @@ sealed class GameViewer : IDisposable
     /// <see cref="WithoutThinking"/>.
     /// </summary>
     public Move? BestMove(PlayerColor engine) =>
-        !_showsBestMoves || IsReviewing ? null : engine == PlayerColor.White ? _whiteNext : _blackNext;
+        !ShowsBestMoves || IsReviewing ? null : engine == PlayerColor.White ? _whiteNext : _blackNext;
 
     /// <summary>The evaluation graph's points, in ply order: one for each engine move that came with a score.</summary>
     public ReadOnlySpan<EvaluationPoint> Evaluations => _evaluations;
@@ -165,14 +162,14 @@ sealed class GameViewer : IDisposable
     /// What the analysis says about the position the board shows, or null while no analysis runs. It stands while the engine
     /// thinks, while it starts, and after it failed, until the analysis stops. It follows the board to each move the user steps to.
     /// </summary>
-    public AnalysisText? Analysis => _analysis;
+    public AnalysisText? Analysis { get; private set; }
 
     /// <summary>
     /// The first move of each line the analysis ranks on the position the board shows, best first, which the board draws an
     /// arrow for. Empty while no analysis runs, while it has no line for that position, and when <see cref="ShowsBestMoves"/> is
     /// off.
     /// </summary>
-    public ReadOnlySpan<Move> AnalysisMoves => _showsBestMoves && _analysis is { } analysis ? analysis.BestMoves.AsSpan() : [];
+    public ReadOnlySpan<Move> AnalysisMoves => ShowsBestMoves && Analysis is { } analysis ? analysis.BestMoves.AsSpan() : [];
 
     /// <summary>
     /// The name a view shows for <paramref name="side"/>: its engine's name, or for a person the name the game's tags give, and
@@ -247,13 +244,13 @@ sealed class GameViewer : IDisposable
 
     public void ToggleBestMoves()
     {
-        _showsBestMoves = !_showsBestMoves;
+        ShowsBestMoves = !ShowsBestMoves;
         Publish();
     }
 
     public void Flip()
     {
-        _bottom = _bottom.Opponent();
+        Bottom = Bottom.Opponent();
         Publish();
     }
 
@@ -340,7 +337,7 @@ sealed class GameViewer : IDisposable
     {
         if (change == GameChange.Started && Game.Players.LonePerson is { } person)
         {
-            _bottom = person;
+            Bottom = person;
         }
 
         if (change != GameChange.Moved)
@@ -392,8 +389,8 @@ sealed class GameViewer : IDisposable
     void ReadAnalysis()
     {
         _analysed = Analyst?.Thinking;
-        _analysis = Analyst is { Entry: { } engine } analyst
-            ? AnalysisText.Of(engine.Name, analyst.Failure, _analysed, Shown, _analysis?.Bar ?? 0)
+        Analysis = Analyst is { Entry: { } engine } analyst
+            ? AnalysisText.Of(engine.Name, analyst.Failure, _analysed, Shown, Analysis?.Bar ?? 0)
             : null;
     }
 

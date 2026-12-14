@@ -8,14 +8,12 @@ using Avalonia.Controls;
 /// </summary>
 sealed class GameTab : Tab
 {
-    readonly ChessGame _game;
     readonly GamePane _pane;
 
     /// <summary>Shows <paramref name="game"/>, already set up, and seats its engines, so an engine to move starts at once.</summary>
     /// <param name="savedTo">The file the game was opened from, which Save writes to, or null when Save should ask for one.</param>
     public GameTab(TabFrame frame, ChessGame game, string? savedTo = null)
     {
-        _game = game;
         Focus = new GameViewer(game, new EngineSeats(game, random: frame.Random), frame.NextFrame, new Analyst());
         Desk = new GameDesk(game, Focus, frame.Settings, savedTo);
         Analysis = new AnalysisSwitch(Focus, frame.Engines, frame.Settings);
@@ -47,7 +45,7 @@ sealed class GameTab : Tab
     public override async ValueTask DisposeAsync()
     {
         Focus.Dispose();
-        _game.Dispose();
+        Desk.Game.Dispose();
         await Task.WhenAll(Focus.Seats.DisposeAsync().AsTask(), Analysis.DisposeAsync().AsTask()).ConfigureAwait(false);
     }
 }

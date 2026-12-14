@@ -10,12 +10,10 @@ sealed class PieceIcon : Control
 {
     static readonly ImmutablePen Halo = new(new ImmutableSolidColorBrush(Color.FromArgb(150, 255, 255, 255)), 4);
 
-    readonly double _size;
     PieceType _piece;
 
     public PieceIcon(double size)
     {
-        _size = size;
         Width = size;
         Height = size;
         ActualThemeVariantChanged += (_, _) => InvalidateVisual();
@@ -38,7 +36,7 @@ sealed class PieceIcon : Control
             return;
         }
 
-        using var scale = context.PushTransform(Matrix.CreateScale(_size / 64, _size / 64));
+        using var scale = context.PushTransform(Matrix.CreateScale(Width / 64, Width / 64));
         if (_piece >= PieceType.BlackPawn && ActualThemeVariant == ThemeVariant.Dark)
         {
             PieceShapes.DrawHalo(context, _piece, Halo);

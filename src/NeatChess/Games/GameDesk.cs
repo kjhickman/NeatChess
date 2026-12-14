@@ -14,8 +14,6 @@ sealed class GameDesk
 
     readonly GameViewer _viewer;
     readonly AppSettings _settings;
-    Notice? _notice;
-    string? _savedTo;
 
     /// <param name="viewer">
     /// The view of <paramref name="game"/>. The desk follows the game through it, so each change clears the notice before the
@@ -28,7 +26,7 @@ sealed class GameDesk
         Game = game;
         _viewer = viewer;
         _settings = settings;
-        _savedTo = savedTo;
+        SavedTo = savedTo;
         viewer.Changed += () => Publish(null);
         viewer.GameChanged += OnGameChanged;
     }
@@ -43,14 +41,14 @@ sealed class GameDesk
     /// What the window says about the latest change, such as a file it couldn't read, or null. The next change to the game or its
     /// view clears it, so the window shows each notice once.
     /// </summary>
-    public Notice? Notice => _notice;
+    public Notice? Notice { get; private set; }
 
     /// <summary>
     /// The file Save writes the game to: the file it was last saved to, or the file it was opened from when that file holds no
     /// other game. Null after New Game and a paste, and after opening a file of several games, so Save asks for a file instead
     /// of overwriting the others.
     /// </summary>
-    public string? SavedTo => _savedTo;
+    public string? SavedTo { get; private set; }
 
     /// <summary>
     /// The PGN file each game is appended to when a move or a declared result ends it, or null when finished games go nowhere.
@@ -61,7 +59,7 @@ sealed class GameDesk
     public string Title => $"{TagName(PlayerColor.White)} vs {TagName(PlayerColor.Black)}";
 
     /// <summary>The name the Save As picker suggests: the saved file's, or the game's <see cref="Title"/>.</summary>
-    public string SuggestedFileName => _savedTo is { } saved
+    public string SuggestedFileName => SavedTo is { } saved
         ? Path.GetFileName(saved)
         : string.Join('_', $"{Title}.pgn".Split(Path.GetInvalidFileNameChars()));
 
@@ -124,7 +122,7 @@ sealed class GameDesk
             return;
         }
 
-        _savedTo = path;
+        SavedTo = path;
         Publish($"Saved {name}.");
     }
 
@@ -157,7 +155,7 @@ sealed class GameDesk
     {
         if (change is GameChange.Started or GameChange.Loaded)
         {
-            _savedTo = null;
+            SavedTo = null;
         }
 
         Publish(change is GameChange.Moved or GameChange.Declared && Game.IsOver ? AppendFinishedGame() : null);
@@ -170,7 +168,7 @@ sealed class GameDesk
 
     void Publish(string? notice)
     {
-        _notice = notice is null ? null : new Notice(notice);
+        Notice = notice is null ? null : new Notice(notice);
         Changed?.Invoke();
     }
 }
