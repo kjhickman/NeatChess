@@ -77,7 +77,7 @@ sealed class TournamentTab : Tab
     {
         if (View.Opened != _pane?.Viewer)
         {
-            _pane = View.Opened is { } opened ? new GamePane(opened, desk: null, _frame, Commands.AllGames, "All games", BackToAllGames()) : null;
+            _pane = View.Opened is { } opened ? new GamePane(opened, desk: null, analysis: null, _frame, Commands.AllGames, "All games", BackToAllGames()) : null;
             _content.Child = _pane ?? (Control)_overview;
         }
 

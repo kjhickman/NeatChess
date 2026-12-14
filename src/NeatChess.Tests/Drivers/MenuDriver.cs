@@ -73,16 +73,6 @@ sealed class MenuDriver(Ui ui)
 
     public bool IsButtonEnabled(string name) => OutsideTheTitleBar(name).IsEffectivelyEnabled;
 
-    /// <summary>The buttons of <paramref name="names"/> whose label doesn't fit inside them, so the window cuts it off.</summary>
-    public string[] ClippedButtons(params string[] names) =>
-    [
-        .. names.Where(name =>
-        {
-            var button = OutsideTheTitleBar(name);
-            return ui.Within(button).All<TextBlock>().Any(label => !ui.Bounds(button).Contains(ui.Bounds(label)));
-        }),
-    ];
-
     /// <summary>Whether the window shows a button named <paramref name="name"/> anywhere.</summary>
     public bool ShowsButton(string name) => ui.Shows<Button>(name);
 

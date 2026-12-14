@@ -20,12 +20,12 @@ public class AnalysisSetupTests
             await Assert.That((setup.Draft.Engine?.Name, setup.Draft.Lines)).IsEqualTo(("First", 3));
             await Assert.That(setup.Engines.Select(engine => engine.Name)).IsEquivalentTo(["First", "Second"], CollectionOrdering.Matching);
             await Assert.That(AnalysisSetup.LineChoices).IsEquivalentTo([1, 2, 3, 4, 5], CollectionOrdering.Matching);
-            await Assert.That((setup.CanStart, setup.Hint)).IsEqualTo((true, null));
+            await Assert.That((setup.CanSave, setup.Hint)).IsEqualTo((true, null));
         }
     }
 
     [Test]
-    public async Task Begin_RemembersTheChoice_AndTheNextSetupOpensOnIt()
+    public async Task Save_RemembersTheChoice_AndTheNextSetupOpensOnIt()
     {
         using var folder = new TestFolder();
         var engines = Engines(folder, "First", "Second");
@@ -35,7 +35,7 @@ public class AnalysisSetupTests
 
         setup.Edit(setup.Draft with { Engine = engines.Entries[1], Lines = 5 });
         setup.Edit(setup.Draft);
-        var choice = setup.Begin();
+        var choice = setup.Save();
         var next = new AnalysisSetup(engines, AppSettings.Load(folder.SettingsFile));
 
         using (Assert.Multiple())
@@ -53,12 +53,12 @@ public class AnalysisSetupTests
         var settings = AppSettings.Load(folder.SettingsFile);
 
         var setup = new AnalysisSetup(Engines(folder), settings);
-        var choice = setup.Begin();
+        var choice = setup.Save();
 
         using (Assert.Multiple())
         {
-            await Assert.That((setup.Draft.Engine, setup.CanStart, choice)).IsEqualTo((null, false, null));
-            await Assert.That(setup.Hint).IsEqualTo("Add an engine with Engines… to analyze with it.");
+            await Assert.That((setup.Draft.Engine, setup.CanSave, choice)).IsEqualTo((null, false, null));
+            await Assert.That(setup.Hint).IsEqualTo("Add an engine in Settings to analyze with it.");
             await Assert.That(settings.AnalysisLines).IsNull();
         }
     }

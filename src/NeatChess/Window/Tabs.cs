@@ -1,14 +1,15 @@
 using System.Collections.Immutable;
 using Avalonia.Controls;
 
-/// <summary>What every tab is built with: the window's commands, its next frame, its time, its chance, and its settings.</summary>
+/// <summary>What every tab is built with.</summary>
 /// <param name="NextFrame">Runs its argument on the window's next frame. Every <see cref="GameViewer"/> a tab builds reads thinking through it.</param>
 sealed record TabFrame(
     CommandSet Commands,
     Action<Action<TimeSpan>> NextFrame,
     TimeProvider Time,
     Random Random,
-    AppSettings Settings);
+    AppSettings Settings,
+    EngineList Engines);
 
 /// <summary>
 /// One tab of a <see cref="ChessWindow"/>. Its kind decides what it owns and how it lays that out: <see cref="GameTab"/> owns one
@@ -51,6 +52,12 @@ abstract class Tab : IAsyncDisposable
 
     /// <summary>The game the user plays in this tab, which the commands that change a game or its file act on. Null in a tab without one.</summary>
     public virtual GameDesk? Desk => null;
+
+    /// <summary>
+    /// The switch of the analysis of <see cref="Focus"/>, which Engine Analysis and Analysis Settings… act on. Null while the tab
+    /// shows no single game.
+    /// </summary>
+    public virtual AnalysisSwitch? Analysis => null;
 
     /// <summary>Drops a selection, a drag, or an open promotion picker on the tab's board, before any command runs.</summary>
     public virtual void CancelInput()

@@ -40,6 +40,7 @@ static class NeatTheme
     public const string ToMove = "to-move";
     public const string Clock = "clock";
     public const string Evaluation = "evaluation";
+    public const string BigEvaluation = "big-evaluation";
     public const string Variation = "variation";
     public const string Rule = "rule";
     public const string Running = "running";
@@ -123,6 +124,7 @@ static class NeatTheme
         app.Resources["OverlayCornerRadius"] = new CornerRadius(12);
         app.Resources["TitleBarBackgroundBrush"] = Brushes.Transparent;
         app.Resources["ContentControlThemeFontFamily"] = FontFamily.Default;
+        app.Resources["ToggleSwitchThemeMinWidth"] = 0.0;
         app.Styles.Add(ClassStyles());
     }
 
@@ -679,6 +681,11 @@ static class NeatTheme
             x => x.OfType<TextBlock>().Class(Evaluation),
             (TextBlock.FontSizeProperty, 13.0),
             (TextBlock.FontWeightProperty, FontWeight.SemiBold),
+            (TextBlock.FontFeaturesProperty, FontFeatureCollection.Parse("tnum"))),
+        Style(
+            x => x.OfType<TextBlock>().Class(BigEvaluation),
+            (TextBlock.FontSizeProperty, 20.0),
+            (TextBlock.FontWeightProperty, FontWeight.Bold),
             (TextBlock.FontFeaturesProperty, FontFeatureCollection.Parse("tnum"))),
         Style(
             x => x.OfType<TextBlock>().Class(Variation),

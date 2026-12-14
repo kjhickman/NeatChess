@@ -4,15 +4,15 @@ using Avalonia.Layout;
 using Avalonia.Media;
 
 /// <summary>
-/// The Analyze Game dialog, opened modally by the Analyze Game… command: a picker for the engine, a picker for the number of lines,
-/// a hint while no engine is saved, then Cancel and Analyze. Analyze closes with the <see cref="AnalysisChoice"/> from
-/// <see cref="AnalysisSetup.Begin"/>. Cancel, Escape, and the close button close with null. Its controls act only on the setup.
+/// The Analysis Settings dialog, opened modally by the Analysis Settings… command: a picker for the engine, a picker for the
+/// number of lines, a hint while no engine is saved, then Cancel and Save. Save closes with the <see cref="AnalysisChoice"/> from
+/// <see cref="AnalysisSetup.Save"/>. Cancel, Escape, and the close button close with null. Its controls act only on the setup.
 /// </summary>
 sealed class AnalysisWindow : Window
 {
     public AnalysisWindow(AnalysisSetup setup)
     {
-        Title = "Analyze Game";
+        Title = "Analysis Settings";
         SizeToContent = SizeToContent.WidthAndHeight;
         CanResize = false;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
@@ -42,11 +42,11 @@ sealed class AnalysisWindow : Window
             TextWrapping = TextWrapping.Wrap,
         };
 
-        var analyze = Form.Action("Analyze", NeatTheme.Primary);
-        analyze.IsDefault = true;
-        analyze.Click += (_, _) =>
+        var save = Form.Action("Save", NeatTheme.Primary);
+        save.IsDefault = true;
+        save.Click += (_, _) =>
         {
-            if (setup.Begin() is { } choice)
+            if (setup.Save() is { } choice)
             {
                 Close(choice);
             }
@@ -55,15 +55,15 @@ sealed class AnalysisWindow : Window
         cancel.IsCancel = true;
         cancel.Click += (_, _) => Close(null);
         var actions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 6, 0, 0) };
-        actions.Children.AddRange([cancel, analyze]);
+        actions.Children.AddRange([cancel, save]);
 
-        bind.Show(_ => analyze.IsEnabled = setup.CanStart);
+        bind.Show(_ => save.IsEnabled = setup.CanSave);
         bind.Follow();
 
         var form = FormRows.Of(new(engineLabel, engine), new(linesLabel, lines)).Grid();
         var layout = new StackPanel { Spacing = 12, Margin = new Thickness(22, 20, 22, 18) };
         layout.Children.AddRange([form, hint, actions]);
         Content = new Border { Classes = { NeatTheme.Canvas }, Child = layout };
-        Opened += (_, _) => analyze.Focus();
+        Opened += (_, _) => save.Focus();
     }
 }

@@ -84,7 +84,7 @@ sealed class ChessWindow : Window
             files ?? new FileDialogs(),
             confirmations ?? new Confirmations(),
             tournaments ?? new TournamentFolder(TournamentFolder.Documents, clock));
-        _frame = new TabFrame(commands, RequestAnimationFrame, clock, chance, settings);
+        _frame = new TabFrame(commands, RequestAnimationFrame, clock, chance, settings, engines);
         Tabs.Home = new HomeTab(_frame);
         NativeMenu.SetMenu(this, commands.MenuBar());
         _shown = Tabs.Home;

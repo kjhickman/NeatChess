@@ -9,8 +9,8 @@ static class Commands
     public static readonly Command Palette;
     public static readonly Command Settings;
     public static readonly Command ClaimDraw;
-    public static readonly Command AnalyzeGame;
-    public static readonly Command StopAnalysis;
+    public static readonly Command EngineAnalysis;
+    public static readonly Command AnalysisSettings;
     public static readonly Command First;
     public static readonly Command Previous;
     public static readonly Command Next;
@@ -44,10 +44,10 @@ static class Commands
             Always, Sync<GameViewer>(viewer => viewer.ToggleBestMoves()), viewer => viewer.ShowsBestMoves),
         Palette = OnTab("Command Palette…", Shortcut.Chord(Key.K), null, MenuSection.Board,
             Always, TogglePalette, inPalette: false),
-        AnalyzeGame = OnTab("Analyze Game…", Shortcut.None, Icon.Search, MenuSection.Analysis,
-            tab => tab.Focus is { Analyst: not null, Game.IsOver: true }, Analyze),
-        StopAnalysis = OnFocus("Stop Analysis", Shortcut.None, null, MenuSection.Analysis,
-            viewer => viewer.Analysis is not null, Sync<GameViewer>(viewer => viewer.Analyst?.Stop())),
+        EngineAnalysis = OnAnalysis("Engine Analysis", Shortcut.None, null, MenuSection.Analysis,
+            analysis => analysis.CanToggle, Sync<AnalysisSwitch>(analysis => analysis.Toggle()), analysis => analysis.IsOn),
+        AnalysisSettings = OnAnalysis("Analysis Settings…", Shortcut.None, Icon.Settings, MenuSection.Analysis,
+            analysis => analysis.Offered, ChangeAnalysis),
         ClaimDraw = OnDesk("Claim Draw", Shortcut.None, null, MenuSection.Result,
             desk => desk.Game.CanClaimDraw, Sync<GameDesk>(desk => desk.Game.ClaimDraw())),
         OnDesk("Resign", Shortcut.None, null, MenuSection.Result,
@@ -104,6 +104,10 @@ static class Commands
     static Command OnDesk(string title, Shortcut shortcut, Icon? icon, MenuSection menu,
         Func<GameDesk, bool> canRun, Func<CommandContext, GameDesk, Task> run, Func<GameDesk, bool>? isOn = null) =>
         new Command<GameDesk>(title, shortcut, icon, menu, tab => tab.Desk, canRun, run, isOn);
+
+    static Command OnAnalysis(string title, Shortcut shortcut, Icon? icon, MenuSection menu,
+        Func<AnalysisSwitch, bool> canRun, Func<CommandContext, AnalysisSwitch, Task> run, Func<AnalysisSwitch, bool>? isOn = null) =>
+        new Command<AnalysisSwitch>(title, shortcut, icon, menu, tab => tab.Analysis, canRun, run, isOn);
 
     static Command OnTournament(string title, Shortcut shortcut, Icon? icon, MenuSection menu,
         Func<TournamentTab, bool> canRun, Func<CommandContext, TournamentTab, Task> run) =>
@@ -211,12 +215,12 @@ static class Commands
         }
     }
 
-    static async Task Analyze(CommandContext context, Tab tab)
+    static async Task ChangeAnalysis(CommandContext context, AnalysisSwitch analysis)
     {
         var setup = new AnalysisSetup(context.Engines, context.Settings);
         if (await new AnalysisWindow(setup).ShowDialog<AnalysisChoice?>(context.Window) is { } choice)
         {
-            tab.Focus?.Analyst?.Start(choice.Engine, choice.Lines);
+            analysis.Restart(choice);
         }
     }
 

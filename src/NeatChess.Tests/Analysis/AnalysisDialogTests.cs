@@ -17,8 +17,8 @@ public class AnalysisDialogTests
         using var folder = new TestFolder();
         using var board = AfterFoolsMate(folder, settings: null, "First", "Second");
 
-        var dialog = AnalysisDialog.Open(board);
-        var opened = (dialog.Engine, dialog.Lines, dialog.Hint, dialog.CanAnalyze);
+        var dialog = board.Analysis.Settings();
+        var opened = (dialog.Engine, dialog.Lines, dialog.Hint, dialog.CanSave);
         var (engines, lines) = (dialog.Engines, dialog.LineChoices);
         dialog.Cancel();
 
@@ -31,24 +31,29 @@ public class AnalysisDialogTests
     }
 
     [Test]
-    public async Task Analyze_StartsWithTheChoice_AndTheDialogOpensOnItNextTime()
+    public async Task Save_WhileOff_OnlyRemembersTheChoice_AndTheDialogOpensOnItNextTime()
     {
         using var folder = new TestFolder();
+        using var journal = new FakeEngine.Journal();
         var settings = AppSettings.Load(folder.SettingsFile);
-        using var board = AfterFoolsMate(folder, settings, "First", "Second");
+        using var board = BoardWindow.Open(
+            TestEngines.List(folder, ("First", FakeEngine.Launch()), ("Second", FakeEngine.Launch("--log", journal.Path))),
+            settings: settings);
+        board.Play(AnalysisCardTests.FoolsMate);
 
-        var dialog = AnalysisDialog.Open(board);
-        dialog.Choose("Second").ChooseLines(2).Analyze();
-        var started = (dialog.IsOpen, board.Analysis.Engine);
+        var dialog = board.Analysis.Settings();
+        dialog.Choose("Second").ChooseLines(2).Save();
+        var saved = (dialog.IsOpen, board.Analysis.IsOn, board.Analysis.Engine, board.ResultHeadline);
         var again = AnalysisDialog.Open(board);
         var reopened = (again.Engine, again.Lines);
         again.Cancel();
 
         using (Assert.Multiple())
         {
-            await Assert.That(started).IsEqualTo((false, "Second"));
+            await Assert.That(saved).IsEqualTo((false, false, "Second", "Checkmate"));
             await Assert.That(reopened).IsEqualTo(("Second", "2"));
             await Assert.That(AppSettings.Load(folder.SettingsFile).AnalysisLines).IsEqualTo(2);
+            await Assert.That(journal.HasStarted).IsFalse();
         }
     }
 
@@ -58,30 +63,30 @@ public class AnalysisDialogTests
         using var folder = new TestFolder();
         using var board = AfterFoolsMate(folder, settings: null, "First", "Second");
 
-        var dialog = AnalysisDialog.Open(board);
+        var dialog = board.Analysis.Settings();
         dialog.Choose("Second").ChooseLines(5).Cancel();
-        var cancelled = (dialog.IsOpen, board.Analysis.Visible, board.ResultHeadline);
+        var cancelled = (dialog.IsOpen, board.Analysis.IsOn, board.Analysis.Engine, board.ResultHeadline);
         var again = AnalysisDialog.Open(board);
         var reopened = (again.Engine, again.Lines);
         again.Cancel();
 
         using (Assert.Multiple())
         {
-            await Assert.That(cancelled).IsEqualTo((false, false, "Checkmate"));
+            await Assert.That(cancelled).IsEqualTo((false, false, "First", "Checkmate"));
             await Assert.That(reopened).IsEqualTo(("First", "3"));
         }
     }
 
     [Test]
-    public async Task NoEngineSaved_ShowsAHintAndAnalyzeIsOff()
+    public async Task NoEngineSaved_ShowsAHintAndSaveIsOff()
     {
         using var folder = new TestFolder();
         using var board = AfterFoolsMate(folder, settings: null);
 
-        var dialog = AnalysisDialog.Open(board);
-        var opened = (dialog.Engine, dialog.Hint, dialog.CanAnalyze);
+        var dialog = board.Analysis.Settings();
+        var opened = (dialog.Engine, dialog.Hint, dialog.CanSave);
         dialog.Cancel();
 
-        await Assert.That(opened).IsEqualTo((null, "Add an engine with Engines… to analyze with it.", false));
+        await Assert.That(opened).IsEqualTo((null, "Add an engine in Settings to analyze with it.", false));
     }
 }

@@ -106,7 +106,7 @@ sealed class AppSettings
 
     public void SetThemeMode(ThemeMode mode) => Commit(_file with { ThemeMode = Name(mode) });
 
-    /// <summary>Saves the engine and the number of lines an analysis started with, in one change.</summary>
+    /// <summary>Saves the engine and the number of lines every analysis starts with, in one change.</summary>
     public void SetAnalysis(Guid engine, int lines) => Commit(_file with { AnalysisEngine = engine.ToString("D"), AnalysisLines = lines });
 
     public void SetAnalysisOn(bool on) => Commit(_file with { AnalysisOn = on });
