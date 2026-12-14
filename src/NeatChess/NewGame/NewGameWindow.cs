@@ -9,8 +9,8 @@ using ChessLite;
 /// The New Game dialog, opened modally by the New Game… command: a picker for each side, then the opening editor, then the time
 /// editors, then, while an engine plays, the Engine options toggle. The engine options under it show each engine side's check box
 /// that lets it think on its opponent's time with its row of limits, then the adjudication editor. Each editor's rows class, such
-/// as <see cref="ClockRows"/>, builds its rows. The dialog sizes to what it shows and keeps its middle where it opened, so it grows
-/// evenly to both sides. Start closes with the <see cref="GameStart"/> from <see cref="GameSetup.TryBegin"/>. Cancel, Escape, and
+/// as <see cref="ClockRows"/>, builds its rows. The dialog opens over its owner and sizes to what it shows. When a change to the
+/// setup makes it wider or narrower, it keeps its middle where it was, so it grows evenly to both sides. Start closes with the <see cref="GameStart"/> from <see cref="GameSetup.TryBegin"/>. Cancel, Escape, and
 /// the close button close with null. Its controls act only on the setup.
 /// </summary>
 sealed class NewGameWindow : Window
@@ -88,18 +88,27 @@ sealed class NewGameWindow : Window
         Content = new Border { Classes = { NeatTheme.Canvas }, Child = layout };
 
         var open = false;
+        double? middle = null;
         Opened += (_, _) =>
         {
             open = true;
             start.Focus();
         };
+        setup.Changed += () =>
+        {
+            if (open)
+            {
+                middle = Position.X + Bounds.Width * DesktopScaling / 2;
+            }
+        };
         SizeChanged += (_, change) =>
         {
-            if (open && change.WidthChanged)
+            if (middle is { } kept && change.WidthChanged)
             {
-                var grown = (change.NewSize.Width - change.PreviousSize.Width) * DesktopScaling;
-                Position = new PixelPoint(Position.X - (int)Math.Round(grown / 2), Position.Y);
+                Position = new PixelPoint((int)Math.Round(kept - change.NewSize.Width * DesktopScaling / 2), Position.Y);
             }
+
+            middle = null;
         };
     }
 

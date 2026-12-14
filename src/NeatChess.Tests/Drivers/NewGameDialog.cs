@@ -32,7 +32,10 @@ sealed class NewGameDialog
     public double Width => _window.Bounds.Width;
 
     /// <summary>Where the middle of the dialog lies across the screen, in the screen's pixels.</summary>
-    public double Middle => _window.Position.X + _window.Bounds.Width * _window.DesktopScaling / 2;
+    public double Middle => MiddleOf(_window);
+
+    /// <summary>Where the middle of the window that opened the dialog lies across the screen, in the screen's pixels.</summary>
+    public double OwnerMiddle => MiddleOf((Window)_window.Owner!);
 
     public static NewGameDialog Of(BoardWindow board) => new(board.OwnedWindow<NewGameWindow>());
 
@@ -141,6 +144,8 @@ sealed class NewGameDialog
     public void Press(Key key, KeyModifiers modifiers = KeyModifiers.None) => _ui.Press(key, modifiers);
 
     ComboBox Picker(string side) => _ui.Labelled<ComboBox>($"{side} player");
+
+    static double MiddleOf(Window window) => window.Position.X + window.Bounds.Width * window.DesktopScaling / 2;
 
     static string PonderName(string side) => $"{side} thinks on the opponent's time";
 

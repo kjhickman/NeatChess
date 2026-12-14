@@ -109,6 +109,17 @@ public class NewGameDialogTests
     }
 
     [Test]
+    public async Task Open_CentersTheDialogOverTheWindow()
+    {
+        using var folder = new TestFolder();
+        using var board = BoardWindow.Open(TestEngines.List(folder, ("Stockfish", FakeEngine.Launch())));
+
+        var dialog = board.NewGame();
+
+        await Assert.That(Math.Abs(dialog.Middle - dialog.OwnerMiddle)).IsLessThanOrEqualTo(1);
+    }
+
+    [Test]
     public async Task EngineOptions_Shown_GrowTheDialogAboutItsMiddle()
     {
         using var folder = new TestFolder();
