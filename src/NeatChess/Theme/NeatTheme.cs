@@ -10,6 +10,7 @@ using Avalonia.Layout;
 using Avalonia.Markup.Xaml.MarkupExtensions;
 using Avalonia.Media;
 using Avalonia.Media.Immutable;
+using Avalonia.Platform;
 using Avalonia.Styling;
 using Avalonia.Themes.Fluent2;
 
@@ -127,6 +128,8 @@ static class NeatTheme
         app.Resources["ContentControlThemeFontFamily"] = FontFamily.Default;
         app.Resources["ToggleSwitchThemeMinWidth"] = 0.0;
         app.Styles.Add(ClassStyles());
+        using var icon = AssetLoader.Open(new Uri("avares://NeatChess/logo/NeatChess.ico"));
+        app.Styles.Add(Style(x => x.Is<Window>(), (Window.IconProperty, new WindowIcon(icon))));
     }
 
     /// <summary>

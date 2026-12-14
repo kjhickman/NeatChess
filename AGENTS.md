@@ -25,6 +25,7 @@ src/
 │   ├── Editors/            # The setup editors and their rows, bound by DraftBinder and built from the Form kit
 │   ├── Dialogs/            # The confirmation dialog, the file pickers, and the paged dialog layout
 │   ├── Theme/              # Themes (the catalog), Appearance (the look it shows), NeatTheme, and the icons
+│   ├── logo/               # knight.svg is the source. tools/GenerateIcons.cs generates the app icons.
 │   └── pieces/cburnett/    # The SVGs tools/GeneratePieces.cs turns into PieceArt.cs
 ├── NeatChess.Tests/        # TUnit tests, in folders named for the area they test
 │   ├── Drivers/            # Ui under every driver, BoardWindow, a driver per surface and dialog, and the fakes
@@ -53,7 +54,7 @@ src/
 - `dotnet build -c Release` and `dotnet publish` must both report 0 warnings. Some trim and AOT warnings appear only at publish, and each marks code that breaks in the published app.
 - `dotnet test` runs every test. Run one class with `dotnet test --project src/NeatChess.Tests --treenode-filter "/*/*/ClassName/*"`.
 - Rule tests run `ChessGame` and the other Core types alone. UI tests drive a real `ChessWindow` in a headless window through `Drivers/BoardWindow`, its surface drivers such as `board.Sidebar` and `board.Menu`, and the dialog drivers, all built on `Drivers/Ui`, with real pointer and key input. A new surface gets its own driver. Engines are real `NeatChess.FakeEngine` processes. Tests run on a `FakeTimeProvider` and wait on a driver, such as `EnginesSettled` or `Thought`, not a sleep. Only a few engine tests use the real clock. Each test runs on an `App` of its own, so a static type that keeps state about the app starts it over when `App.Initialize` installs it.
-- `dotnet run --project src/NeatChess -c Release` runs the app. `dotnet publish src/NeatChess -c Release -r <rid>` publishes it. `dotnet run --file tools/GeneratePieces.cs` regenerates the piece art.
+- `dotnet run --project src/NeatChess -c Release` runs the app. `dotnet publish src/NeatChess -c Release -r <rid>` publishes it. `dotnet run --file tools/GeneratePieces.cs` regenerates the piece art. `dotnet run --file tools/GenerateIcons.cs` regenerates the app icons.
 
 ## Working here
 

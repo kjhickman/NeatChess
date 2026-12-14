@@ -27,6 +27,8 @@ sealed class NewGameDialog
 
     public bool IsOpen => _window.IsVisible;
 
+    public WindowIcon? Icon => _window.Icon;
+
     public bool OwnsTimes => _ui.Labelled<CheckBox>("Give each side its own time").IsChecked == true;
 
     public static NewGameDialog Of(BoardWindow board) => new(board.OwnedWindow<NewGameWindow>());
