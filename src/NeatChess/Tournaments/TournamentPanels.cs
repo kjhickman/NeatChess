@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Layout;
 using Avalonia.Media;
 using static TableCells;
@@ -109,11 +110,12 @@ sealed class StandingsPanel : Border
 /// <summary>
 /// A <see cref="GameTile"/> for each game in <see cref="TournamentView.Tiles"/>, in lane order, laid out in rows that fill the
 /// width it is given: as many columns as fit tiles of at least <see cref="MinTileWidth"/>, but no more than it has tiles, and always
-/// from two to four, so a lone tile takes half the width. Each tile is as tall as its board needs, so the grid grows down, and its
+/// from two to four, so a lone tile takes half the width. The grid splits its width unrounded, and each tile rounds its own edges,
+/// so every board stays square. Each tile is as tall as its board needs, so the grid grows down, and its
 /// parent scrolls it. A lane's new game gets a
 /// new tile, and the old one is disposed. A click on a tile opens its game through <see cref="TournamentView.Open"/>.
 /// </summary>
-sealed class GameGrid : Panel, IDisposable
+sealed class GameGrid : UniformGrid, IDisposable
 {
     const double MinTileWidth = 200;
     const double Gap = 12;
@@ -126,6 +128,9 @@ sealed class GameGrid : Panel, IDisposable
     {
         _view = view;
         Name = "Games";
+        RowSpacing = Gap;
+        ColumnSpacing = Gap;
+        UseLayoutRounding = false;
         view.Changed += Refresh;
         Refresh();
     }
@@ -142,36 +147,9 @@ sealed class GameGrid : Panel, IDisposable
 
     protected override Size MeasureOverride(Size availableSize)
     {
-        var (columns, width) = Columns(availableSize.Width);
-        var height = 0.0;
-        foreach (var tile in Children)
-        {
-            tile.Measure(new Size(width, double.PositiveInfinity));
-            height = Math.Max(height, tile.DesiredSize.Height);
-        }
-
-        var rows = (Children.Count + columns - 1) / columns;
-        return new Size(availableSize.Width, Math.Max(0, rows * (height + Gap) - Gap));
-    }
-
-    protected override Size ArrangeOverride(Size finalSize)
-    {
-        var (columns, width) = Columns(finalSize.Width);
-        var height = Children.Count == 0 ? 0 : Children.Max(tile => tile.DesiredSize.Height);
-        for (var index = 0; index < Children.Count; index++)
-        {
-            var (row, column) = Math.DivRem(index, columns);
-            Children[index].Arrange(new Rect(column * (width + Gap), row * (height + Gap), width, height));
-        }
-
-        return finalSize;
-    }
-
-    (int Count, double Width) Columns(double available)
-    {
-        var fit = (int)Math.Min(MostColumns, (available + Gap) / (MinTileWidth + Gap));
-        var count = Math.Clamp(Math.Min(fit, Children.Count), FewestColumns, MostColumns);
-        return (count, Math.Max(0, (available - Gap * (count - 1)) / count));
+        var fit = (int)Math.Min(MostColumns, (availableSize.Width + Gap) / (MinTileWidth + Gap));
+        Columns = Math.Clamp(Math.Min(fit, Children.Count), FewestColumns, MostColumns);
+        return base.MeasureOverride(availableSize);
     }
 
     void Refresh()
@@ -193,7 +171,7 @@ sealed class GameGrid : Panel, IDisposable
 
     GameTile Tile(LiveGame live)
     {
-        var tile = new GameTile(live);
+        var tile = new GameTile(live) { UseLayoutRounding = true };
         tile.Click += (_, _) => _view.Open(live);
         return tile;
     }
