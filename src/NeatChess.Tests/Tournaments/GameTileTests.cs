@@ -150,7 +150,7 @@ public class GameTileTests
             concurrency: 1,
             recoverCrashes: true,
             saveUnfinished: false,
-            Path.Combine(folder.Path, "cup.pgn"));
+            folder.PgnFile);
         await using var run = new TournamentRun(plan, time, new Random(0), FakeEngine.Timeouts);
         var live = run.Lanes[0]!;
         using var tile = TileWindow.Open(live);

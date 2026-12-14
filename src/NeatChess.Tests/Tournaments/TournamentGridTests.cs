@@ -9,24 +9,20 @@ public class TournamentGridTests
     const string Drawn = "½-½";
     const string ThreePlies = "1. e4 e5 2. Nf3 *\n";
 
-    static readonly string[] Thinks = ["--think", "60000"];
-
-    static string PgnIn(TestFolder folder) => Path.Combine(folder.Path, "cup.pgn");
-
     static NewTournamentDialog Ready(NewTournamentDialog dialog, string pgn, params string[] engines) =>
         dialog.Toggle(engines).TypePath("PGN file", pgn);
 
     static async Task<TournamentTab> TwoGamesHeld(BoardWindow board, TestFolder folder, FakeEngine.JournalFolder journals)
     {
         var suite = folder.Write("open.pgn", ThreePlies);
-        Ready(board.NewTournament().Opening("Opening suite").TypePath("Suite file", suite), PgnIn(folder), "A", "B").Start();
+        Ready(board.NewTournament().Opening("Opening suite").TypePath("Suite file", suite), folder.PgnFile, "A", "B").Start();
         await journals.Heard("go", processes: 2);
         BoardWindow.RunFrame();
         return board.Strip.Tournaments.Single();
     }
 
     static (string Name, string[] Script)[] Thinkers(FakeEngine.JournalFolder journals) =>
-        [("A", [.. journals.Flags, .. Thinks]), ("B", [.. journals.Flags, .. Thinks])];
+        [("A", [.. journals.Flags, .. FakeEngine.Thinks]), ("B", [.. journals.Flags, .. FakeEngine.Thinks])];
 
     [Test]
     public async Task FourGamesAtOnce_RunFourAtOnce_AndTheGridShowsAllFour()
@@ -35,7 +31,7 @@ public class TournamentGridTests
         using var journals = new FakeEngine.JournalFolder();
         using var board = BoardWindow.Open(TestEngines.Scripted(folder, Thinkers(journals)));
 
-        Ready(board.NewTournament().Enter("Games per pairing", 6).Enter("Games at once", 4).Time("Whole game").Enter("Time minutes", 60), PgnIn(folder), "A", "B").Start();
+        Ready(board.NewTournament().Enter("Games per pairing", 6).Enter("Games at once", 4).Time("Whole game").Enter("Time minutes", 60), folder.PgnFile, "A", "B").Start();
         var tab = board.Strip.Tournaments.Single();
         await journals.Started(processes: 8);
         await journals.Heard("go", processes: 4);
@@ -56,7 +52,7 @@ public class TournamentGridTests
         using var folder = new TestFolder();
         using var board = BoardWindow.Open(TestEngines.Scripted(folder, ("A", []), ("B", [])));
 
-        Ready(board.NewTournament().Toggle("Move limit").Enter("Move limit moves", 1).Enter("Games at once", 1), PgnIn(folder), "A", "B").Start();
+        Ready(board.NewTournament().Toggle("Move limit").Enter("Move limit moves", 1).Enter("Games at once", 1), folder.PgnFile, "A", "B").Start();
         var tab = board.Strip.Tournaments.Single();
         var first = board.Tournament.Tiles;
         await BoardWindow.Ended(tab);
@@ -116,7 +112,7 @@ public class TournamentGridTests
         using var journals = new FakeEngine.JournalFolder();
         string[] reporting = [.. journals.Flags, .. FakeEngine.Reporting(1)];
         using var board = BoardWindow.Open(TestEngines.Scripted(folder, ("A", reporting), ("B", reporting)));
-        Ready(board.NewTournament().Toggle("Move limit").Enter("Move limit moves", 1).Enter("Games at once", 1), PgnIn(folder), "A", "B").Start();
+        Ready(board.NewTournament().Toggle("Move limit").Enter("Move limit moves", 1).Enter("Games at once", 1), folder.PgnFile, "A", "B").Start();
         var tab = board.Strip.Tournaments.Single();
         await BoardWindow.Ended(tab);
         var (tiles, opens, processes) = (board.Tournament.Tiles, board.Tournament.ResultOpens(1), journals.Journals.Length);
@@ -194,7 +190,7 @@ public class TournamentGridTests
         using var folder = new TestFolder();
         using var journals = new FakeEngine.JournalFolder();
         using var board = BoardWindow.Open(TestEngines.Scripted(folder, Thinkers(journals)));
-        Ready(board.NewTournament().Enter("Games at once", 1).Time("Whole game").Enter("Time minutes", 1), PgnIn(folder), "A", "B").Start();
+        Ready(board.NewTournament().Enter("Games at once", 1).Time("Whole game").Enter("Time minutes", 1), folder.PgnFile, "A", "B").Start();
         var tab = board.Strip.Tournaments.Single();
         await journals.Heard("go", processes: 1);
         board.Tournament.OpenTile("Game 1");

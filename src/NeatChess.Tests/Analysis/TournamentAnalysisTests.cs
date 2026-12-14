@@ -25,7 +25,7 @@ public class TournamentAnalysisTests
         board.NewTournament()
             .Opening("Opening suite").TypePath("Suite file", folder.Write("open.pgn", ThreePlies))
             .Enter("Games at once", 1).Time("Whole game").Enter("Time minutes", 1)
-            .Toggle("A", "B").TypePath("PGN file", Path.Combine(folder.Path, "cup.pgn")).Start();
+            .Toggle("A", "B").TypePath("PGN file", folder.PgnFile).Start();
         var tab = board.Strip.Tournaments.Single();
         await journals.Heard("go", processes: 1);
         BoardWindow.RunFrame();

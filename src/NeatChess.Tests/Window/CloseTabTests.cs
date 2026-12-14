@@ -7,11 +7,9 @@ public class CloseTabTests
     const string Game = "White vs Black";
     const string ThreePlies = "1. e4 e5 2. Nf3 *\n";
 
-    static readonly string[] Thinks = ["--think", "60000"];
-
     static async Task<TournamentTab> RunningTournament(BoardWindow board, TestFolder folder)
     {
-        board.NewTournament().Toggle("A", "B").TypePath("PGN file", Path.Combine(folder.Path, "cup.pgn")).Start();
+        board.NewTournament().Toggle("A", "B").TypePath("PGN file", folder.PgnFile).Start();
         var tab = board.Strip.Tournaments.Single();
         await BoardWindow.Until(tab, () => tab.Run.Games.Length == 2);
         return tab;
@@ -142,7 +140,7 @@ public class CloseTabTests
     {
         using var folder = new TestFolder();
         var answers = new Answers().Declining().Declining();
-        using var board = BoardWindow.Open(TestEngines.List(folder, ("A", FakeEngine.Launch(Thinks)), ("B", FakeEngine.Launch(Thinks))), answers: answers);
+        using var board = BoardWindow.Open(TestEngines.List(folder, ("A", FakeEngine.Launch(FakeEngine.Thinks)), ("B", FakeEngine.Launch(FakeEngine.Thinks))), answers: answers);
         var tab = await RunningTournament(board, folder);
 
         board.Strip.CloseActive();
@@ -161,7 +159,7 @@ public class CloseTabTests
     {
         using var folder = new TestFolder();
         var answers = new Answers().Agreeing();
-        using var board = BoardWindow.Open(TestEngines.List(folder, ("A", FakeEngine.Launch(Thinks)), ("B", FakeEngine.Launch(Thinks))), answers: answers);
+        using var board = BoardWindow.Open(TestEngines.List(folder, ("A", FakeEngine.Launch(FakeEngine.Thinks)), ("B", FakeEngine.Launch(FakeEngine.Thinks))), answers: answers);
         var tab = await RunningTournament(board, folder);
 
         board.Strip.CloseActive();
@@ -181,7 +179,7 @@ public class CloseTabTests
         using var folder = new TestFolder();
         var answers = new Answers().Declining();
         using var board = BoardWindow.Open(TestEngines.List(folder, ("A", FakeEngine.Launch()), ("B", FakeEngine.Launch())), answers: answers);
-        board.NewTournament().Toggle("A", "B").TypePath("PGN file", Path.Combine(folder.Path, "cup.pgn")).Toggle("Move limit").Enter("Move limit moves", 1).Start();
+        board.NewTournament().Toggle("A", "B").TypePath("PGN file", folder.PgnFile).Toggle("Move limit").Enter("Move limit moves", 1).Start();
         await BoardWindow.Ended(board.Strip.Tournaments.Single());
 
         board.Strip.ClickClose("Round robin");

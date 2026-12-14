@@ -30,6 +30,9 @@ static class FakeEngine
     /// </summary>
     public static string[] Reporting(int depths) => ["--reports", $"{depths}", "--report-at-start", "--variation", "3"];
 
+    /// <summary>The flags that make a fake think for a minute before each move unless told to stop.</summary>
+    public static readonly string[] Thinks = ["--think", "60000"];
+
     public static Task Thought(EngineFeed feed, int depth) => Thought(feed, thinking => thinking.Report.Depth == depth);
 
     public static Task Thought(EngineFeed feed, Func<LiveThinking, bool> isTheOne)
