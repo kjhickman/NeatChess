@@ -84,32 +84,22 @@ sealed record LiveThinking
             return null;
         }
 
-        var played = plies.Length - 1;
-        var ahead = new List<LineMove>(Report.Pv.Count);
-        var line = new Game(plies[Moves.Count].Position, historyCapacity: Report.Pv.Count);
-        var at = Moves.Count;
-        foreach (var text in Report.Pv)
+        var line = Line(1, plies[Moves.Count].Position);
+        var played = plies[(Moves.Count + 1)..];
+        if (line.Count < played.Length)
         {
-            if (!line.TryParseUciMove(text, out var move))
-            {
-                break;
-            }
+            return [];
+        }
 
-            if (at < played && plies[at + 1].Move != move)
+        for (var at = 0; at < played.Length; at++)
+        {
+            if (line[at].Move != played[at].Move)
             {
                 return [];
             }
-
-            if (at >= played)
-            {
-                ahead.Add(new LineMove(move, San.Format(line.Position, move)));
-            }
-
-            line.MakeMove(move);
-            at++;
         }
 
-        return at < played ? [] : ahead;
+        return played.IsEmpty ? line : [.. line.Skip(played.Length)];
     }
 
     bool LeadsInto(ReadOnlySpan<Ply> plies)
