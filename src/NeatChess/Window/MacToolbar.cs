@@ -1,6 +1,6 @@
-using System.Runtime.InteropServices;
 using Avalonia.Controls;
 using Avalonia.Platform;
+using static ObjectiveC;
 
 /// <summary>
 /// An empty unified toolbar on a macOS window, which makes macOS draw a title bar <see cref="TitleBarHeight"/> tall with the
@@ -11,11 +11,10 @@ using Avalonia.Platform;
 /// Avalonia 12 can't place the traffic lights itself. Its <c>MacOSTrafficLightsHost</c>, proposed in AvaloniaUI/Avalonia#22571,
 /// replaces this type once it ships.
 /// </remarks>
-static partial class MacToolbar
+static class MacToolbar
 {
     public const double TitleBarHeight = 52;
 
-    const string ObjectiveC = "/usr/lib/libobjc.A.dylib";
     const nint UnifiedStyle = 3;
 
     /// <summary>Gives <paramref name="window"/> the toolbar once it opens, and keeps it on everywhere but full screen.</summary>
@@ -43,16 +42,4 @@ static partial class MacToolbar
 
     static void Show(nint window, nint toolbar, WindowState state) =>
         Send(window, Selector("setToolbar:"), state == WindowState.FullScreen ? 0 : toolbar);
-
-    [LibraryImport(ObjectiveC, EntryPoint = "objc_getClass", StringMarshalling = StringMarshalling.Utf8)]
-    private static partial nint Class(string name);
-
-    [LibraryImport(ObjectiveC, EntryPoint = "sel_registerName", StringMarshalling = StringMarshalling.Utf8)]
-    private static partial nint Selector(string name);
-
-    [LibraryImport(ObjectiveC, EntryPoint = "objc_msgSend")]
-    private static partial nint Send(nint receiver, nint selector);
-
-    [LibraryImport(ObjectiveC, EntryPoint = "objc_msgSend")]
-    private static partial void Send(nint receiver, nint selector, nint argument);
 }
