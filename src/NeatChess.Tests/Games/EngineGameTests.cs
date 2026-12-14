@@ -14,7 +14,7 @@ public class EngineGameTests
     static BoardWindow AgainstPonderingBlack(TestFolder folder, EngineLaunch launch)
     {
         var board = BoardWindow.Open(TestEngines.List(folder, ("Fake", launch)));
-        board.NewGame().Choose("Black", "Fake").EngineOptions().TogglePonder("Black").Start();
+        board.NewGame().Choose("Black", "Fake").TogglePonder("Black").Start();
         return board;
     }
 

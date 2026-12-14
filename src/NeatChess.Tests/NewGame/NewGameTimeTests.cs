@@ -177,7 +177,7 @@ public class NewGameTimeTests
         var dialog = board.NewGame();
         var forAPerson = dialog.Shows("White depth") || dialog.Shows("White nodes") || dialog.Shows("White margin");
 
-        dialog.Choose("White", "Stockfish").EngineOptions();
+        dialog.Choose("White", "Stockfish");
 
         using (Assert.Multiple())
         {
@@ -193,7 +193,7 @@ public class NewGameTimeTests
         using var folder = new TestFolder();
         using var board = BoardWindow.Open(Engines(folder));
 
-        board.NewGame().Choose("Black", "Stockfish").EngineOptions().Enter("Black depth", 3).Enter("Black nodes", 777).Enter("Black margin", 250).Start();
+        board.NewGame().Choose("Black", "Stockfish").Enter("Black depth", 3).Enter("Black nodes", 777).Enter("Black margin", 250).Start();
         await board.EnginesSettled();
 
         await Assert.That(board.Viewer.Game.Players.Black is EnginePlayer { Depth: 3, Nodes: 777 } engine && engine.Margin == TimeSpan.FromMilliseconds(250))
@@ -205,7 +205,7 @@ public class NewGameTimeTests
     {
         using var folder = new TestFolder();
         using var board = BoardWindow.Open(Engines(folder));
-        var dialog = board.NewGame().Choose("White", "Stockfish").EngineOptions().TogglePonder("White")
+        var dialog = board.NewGame().Choose("White", "Stockfish").TogglePonder("White")
             .Enter("White depth", 3).Enter("White nodes", 777).Enter("White margin", 250);
 
         dialog.Choose("White", "Ethereal");
@@ -240,7 +240,7 @@ public class NewGameTimeTests
     {
         using var folder = new TestFolder();
         using var board = BoardWindow.Open(Engines(folder));
-        board.NewGame().Choose("Black", "Stockfish").EngineOptions().TogglePonder("Black")
+        board.NewGame().Choose("Black", "Stockfish").TogglePonder("Black")
             .Time("White's time", "Whole game").Enter("White's time minutes", 5)
             .Enter("Black's time per move", 2).Enter("Black depth", 3).Enter("Black margin", 250)
             .Start();

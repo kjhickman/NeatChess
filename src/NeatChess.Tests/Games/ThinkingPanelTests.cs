@@ -84,7 +84,7 @@ public class ThinkingPanelTests
     {
         using var folder = new TestFolder();
         using var board = BoardWindow.Open(TestEngines.List(folder, ("Fake", FakeEngine.Launch())));
-        board.NewGame().Choose("Black", "Fake").EngineOptions().TogglePonder("Black").Start();
+        board.NewGame().Choose("Black", "Fake").TogglePonder("Black").Start();
 
         board.Play("e2e4");
         await board.EnginesSettled();

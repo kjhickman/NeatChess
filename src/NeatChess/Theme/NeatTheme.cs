@@ -84,7 +84,6 @@ static class NeatTheme
     public const string PageTitle = "page-title";
     public const string DialogFooter = "dialog-footer";
     public const string ProblemLink = "problem-link";
-    public const string Disclosure = "disclosure";
 
     public const double TitleBarHeight = 44;
     public const double PanelGap = 8;
@@ -446,22 +445,6 @@ static class NeatTheme
             (ContentPresenter.BackgroundProperty, Dynamic(AccentBrush)),
             (ContentPresenter.ForegroundProperty, Dynamic(OnAccentBrush)),
             (Visual.OpacityProperty, 0.4)),
-        Style(
-            x => x.OfType<Button>().Class(Disclosure),
-            [
-                .. Quiet,
-                (TemplatedControl.PaddingProperty, new Thickness(6, 4, 10, 4)),
-                (TemplatedControl.CornerRadiusProperty, new CornerRadius(6)),
-                (TemplatedControl.FontSizeProperty, 13.0),
-                (TemplatedControl.FontWeightProperty, FontWeight.SemiBold),
-                (TemplatedControl.ForegroundProperty, Dynamic(SecondaryText)),
-            ]),
-        Style(
-            x => Selectors.Or(
-                x.OfType<Button>().Class(Disclosure).Class(":pointerover").Template().OfType<ContentPresenter>().Name("PART_ContentPresenter"),
-                x.OfType<Button>().Class(Disclosure).Class(":pressed").Template().OfType<ContentPresenter>().Name("PART_ContentPresenter")),
-            (ContentPresenter.BackgroundProperty, Dynamic(HairlineBrush)),
-            (ContentPresenter.ForegroundProperty, Dynamic(PrimaryText))),
         Style(x => x.OfType<TextBox>(), (TextBox.VerticalContentAlignmentProperty, VerticalAlignment.Center)),
         Style(x => x.OfType<CheckBox>(), (TemplatedControl.CornerRadiusProperty, new CornerRadius(4))),
         Style(
@@ -576,6 +559,10 @@ static class NeatTheme
             (ContentPresenter.BorderThicknessProperty, new Thickness(0.5)),
             (ContentPresenter.ForegroundProperty, Dynamic(PrimaryText))),
         Style(x => x.OfType<ToggleButton>().Class(PageLink).Class(":checked"), (TemplatedControl.FontWeightProperty, FontWeight.SemiBold)),
+        Style(
+            x => x.OfType<ToggleButton>().Class(PageLink).Class(":disabled").Template().OfType<ContentPresenter>().Name("PART_ContentPresenter"),
+            (ContentPresenter.BackgroundProperty, Brushes.Transparent),
+            (ContentPresenter.ForegroundProperty, Dynamic(TertiaryText))),
         Style(
             x => x.OfType<ToggleButton>().Class(Segment),
             [

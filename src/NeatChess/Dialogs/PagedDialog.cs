@@ -45,6 +45,15 @@ sealed class PagedDialog<TPage> : DockPanel
         Children.AddRange([navPane, footerBar, content]);
     }
 
+    /// <summary>Turns each page's link in the nav on or off, as <paramref name="offers"/> says the page applies.</summary>
+    public void Offer(Func<TPage, bool> offers)
+    {
+        foreach (var (key, link, _) in _pages)
+        {
+            link.IsEnabled = offers(key);
+        }
+    }
+
     public void Show(TPage selected)
     {
         foreach (var (key, link, holder) in _pages)
