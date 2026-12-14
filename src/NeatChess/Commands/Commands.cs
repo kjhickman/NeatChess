@@ -99,23 +99,23 @@ static class Commands
 
     static Command OnFocus(string title, Shortcut shortcut, Icon? icon, MenuSection menu,
         Func<GameViewer, bool> canRun, Func<CommandContext, GameViewer, Task> run, Func<GameViewer, bool>? isOn = null) =>
-        new Command<GameViewer>(title, shortcut, icon, menu, tab => tab.Focus, canRun, run, isOn);
+        Command.On(title, shortcut, icon, menu, tab => tab.Focus, canRun, run, isOn);
 
     static Command OnDesk(string title, Shortcut shortcut, Icon? icon, MenuSection menu,
         Func<GameDesk, bool> canRun, Func<CommandContext, GameDesk, Task> run, Func<GameDesk, bool>? isOn = null) =>
-        new Command<GameDesk>(title, shortcut, icon, menu, tab => tab.Desk, canRun, run, isOn);
+        Command.On(title, shortcut, icon, menu, tab => tab.Desk, canRun, run, isOn);
 
     static Command OnAnalysis(string title, Shortcut shortcut, Icon? icon, MenuSection menu,
         Func<AnalysisSwitch, bool> canRun, Func<CommandContext, AnalysisSwitch, Task> run, Func<AnalysisSwitch, bool>? isOn = null) =>
-        new Command<AnalysisSwitch>(title, shortcut, icon, menu, tab => tab.Analysis, canRun, run, isOn);
+        Command.On(title, shortcut, icon, menu, tab => tab.Analysis, canRun, run, isOn);
 
     static Command OnTournament(string title, Shortcut shortcut, Icon? icon, MenuSection menu,
         Func<TournamentTab, bool> canRun, Func<CommandContext, TournamentTab, Task> run) =>
-        new Command<TournamentTab>(title, shortcut, icon, menu, tab => tab as TournamentTab, canRun, run);
+        Command.On(title, shortcut, icon, menu, tab => tab as TournamentTab, canRun, run);
 
     static Command OnTab(string title, Shortcut shortcut, Icon? icon, MenuSection menu,
         Func<Tab, bool> canRun, Func<CommandContext, Tab, Task> run, bool inPalette = true) =>
-        new Command<Tab>(title, shortcut, icon, menu, tab => tab, canRun, run, InPalette: inPalette);
+        Command.On(title, shortcut, icon, menu, tab => tab, canRun, run, inPalette: inPalette);
 
     static bool Always<T>(T _) => true;
 

@@ -28,43 +28,28 @@ readonly record struct CommandContext(
 /// <see cref="TournamentTab"/>, or the tab itself. It <see cref="Reaches"/> a tab that has its receiver, and it <see cref="CanRun"/> when it reaches the tab and its
 /// own rule allows it now.
 /// </summary>
-abstract record Command(string Title, Shortcut Shortcut, Icon? Icon, MenuSection Menu, bool InPalette)
-{
-    /// <summary>Whether the command turns something on and off, so its menu items show a check mark.</summary>
-    public abstract bool Toggles { get; }
-
-    public abstract bool Reaches(Tab tab);
-
-    public abstract bool CanRun(Tab tab);
-
-    /// <summary>Whether a command that turns something on and off is on in <paramref name="tab"/>. False for every other command.</summary>
-    public abstract bool IsOn(Tab tab);
-
-    /// <summary>Runs the command on its receiver in <paramref name="tab"/>, when it can run there.</summary>
-    public abstract Task Run(Tab tab, CommandContext context);
-}
-
-/// <summary>A command whose receiver, a <typeparamref name="T"/>, it finds in a <see cref="Tab"/> through <see cref="Receiver"/>.</summary>
-sealed record Command<T>(
+/// <param name="Toggles">Whether the command turns something on and off, so its menu items show a check mark.</param>
+/// <param name="IsOn">Whether a command that turns something on and off is on in a tab. False for every other command.</param>
+/// <param name="Run">Runs the command on its receiver in a tab, when it can run there.</param>
+sealed record Command(
     string Title,
     Shortcut Shortcut,
     Icon? Icon,
     MenuSection Menu,
-    Func<Tab, T?> Receiver,
-    Func<T, bool> CanRunOn,
-    Func<CommandContext, T, Task> RunOn,
-    Func<T, bool>? IsOnFor = null,
-    bool InPalette = true) : Command(Title, Shortcut, Icon, Menu, InPalette)
-    where T : class
+    bool InPalette,
+    bool Toggles,
+    Func<Tab, bool> Reaches,
+    Func<Tab, bool> CanRun,
+    Func<Tab, bool> IsOn,
+    Func<Tab, CommandContext, Task> Run)
 {
-    public override bool Toggles => IsOnFor is not null;
-
-    public override bool Reaches(Tab tab) => Receiver(tab) is not null;
-
-    public override bool CanRun(Tab tab) => Receiver(tab) is { } receiver && CanRunOn(receiver);
-
-    public override bool IsOn(Tab tab) => IsOnFor is { } isOn && Receiver(tab) is { } receiver && isOn(receiver);
-
-    public override Task Run(Tab tab, CommandContext context) =>
-        Receiver(tab) is { } receiver && CanRunOn(receiver) ? RunOn(context, receiver) : Task.CompletedTask;
+    /// <summary>A command whose receiver, a <typeparamref name="T"/>, it finds in a <see cref="Tab"/> through <paramref name="receiver"/>.</summary>
+    public static Command On<T>(string title, Shortcut shortcut, Icon? icon, MenuSection menu, Func<Tab, T?> receiver,
+        Func<T, bool> canRun, Func<CommandContext, T, Task> run, Func<T, bool>? isOn = null, bool inPalette = true)
+        where T : class =>
+        new(title, shortcut, icon, menu, inPalette, isOn is not null,
+            tab => receiver(tab) is not null,
+            tab => receiver(tab) is { } found && canRun(found),
+            tab => isOn is not null && receiver(tab) is { } found && isOn(found),
+            (tab, context) => receiver(tab) is { } found && canRun(found) ? run(context, found) : Task.CompletedTask);
 }
