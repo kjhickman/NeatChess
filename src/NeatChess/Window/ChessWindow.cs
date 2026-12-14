@@ -67,10 +67,14 @@ sealed class ChessWindow : Window
 
         var chrome = Chrome.Current;
         ExtendClientAreaToDecorationsHint = chrome.Extends;
-        ExtendClientAreaTitleBarHeightHint = NeatTheme.TitleBarHeight;
+        ExtendClientAreaTitleBarHeightHint = chrome.TitleBarHeight;
         WindowDrawnDecorations.SetTitleBarDecorations(this, chrome.Drawn);
         TransparencyLevelHint = chrome.Backdrops;
         Background = Brushes.Transparent;
+        if (chrome.Toolbar)
+        {
+            MacToolbar.Attach(this);
+        }
 
         var chance = random ?? Random.Shared;
         var clock = time ?? TimeProvider.System;
@@ -104,7 +108,7 @@ sealed class ChessWindow : Window
             look.Dispose();
         };
 
-        var layout = new Grid { RowDefinitions = { new RowDefinition(NeatTheme.TitleBarHeight, GridUnitType.Pixel), new RowDefinition(GridLength.Star) } };
+        var layout = new Grid { RowDefinitions = { new RowDefinition(chrome.TitleBarHeight, GridUnitType.Pixel), new RowDefinition(GridLength.Star) } };
         Grid.SetRow(_content, 1);
         Grid.SetRowSpan(_toast, 2);
         Grid.SetRowSpan(commands.Palette, 2);
@@ -262,23 +266,33 @@ sealed class ChessWindow : Window
 
     readonly record struct Chrome(
         bool Extends,
+        double TitleBarHeight,
         Thickness TitleInset,
         TitleBarDecorations Drawn,
-        WindowTransparencyLevel[] Backdrops)
+        WindowTransparencyLevel[] Backdrops,
+        bool Toolbar = false)
     {
         static readonly Chrome Mac = new(
             true,
-            new Thickness(78, 0, 12, 0),
+            MacToolbar.TitleBarHeight,
+            new Thickness(90, 0, 12, 0),
             TitleBarDecorations.All,
-            [WindowTransparencyLevel.AcrylicBlur, WindowTransparencyLevel.None]);
+            [WindowTransparencyLevel.AcrylicBlur, WindowTransparencyLevel.None],
+            Toolbar: true);
 
         static readonly Chrome Windows = new(
             true,
+            NeatTheme.TitleBarHeight,
             new Thickness(NeatTheme.PanelGap, 0, 144, 0),
             TitleBarDecorations.MinimizeButton | TitleBarDecorations.MaximizeButton | TitleBarDecorations.CloseButton,
             [WindowTransparencyLevel.Mica, WindowTransparencyLevel.AcrylicBlur, WindowTransparencyLevel.None]);
 
-        static readonly Chrome Plain = new(false, new Thickness(NeatTheme.PanelGap, 0, NeatTheme.PanelGap, 0), TitleBarDecorations.All, [WindowTransparencyLevel.None]);
+        static readonly Chrome Plain = new(
+            false,
+            NeatTheme.TitleBarHeight,
+            new Thickness(NeatTheme.PanelGap, 0, NeatTheme.PanelGap, 0),
+            TitleBarDecorations.All,
+            [WindowTransparencyLevel.None]);
 
         public static Chrome Current =>
             RunsHeadless ? Plain

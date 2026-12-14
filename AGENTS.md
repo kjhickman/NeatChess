@@ -14,7 +14,7 @@ src/
 │   ├── Tournaments/        # Tournament plans, formats, schedule, standings, and the run that plays them
 │   └── Settings/           # The saved settings file
 ├── NeatChess/              # The Avalonia app
-│   ├── Window/             # The window, its tabs, the tab strip, and the home tab
+│   ├── Window/             # The window, its tabs, the tab strip, the home tab, and MacToolbar, which centers macOS's traffic lights
 │   ├── Commands/           # Every user action, and the menus, keys, and palette that run them
 │   ├── Games/              # A game tab: GameViewer (what its views read and say) and GameDesk (the user's control)
 │   ├── Analysis/           # A finished game's analysis: AnalysisSwitch (the user's control), AnalysisText (what it says), its card, EvalBar, and the Analysis Settings dialog

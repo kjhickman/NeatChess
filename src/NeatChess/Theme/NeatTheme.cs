@@ -84,7 +84,7 @@ static class NeatTheme
     public const string DialogFooter = "dialog-footer";
     public const string ProblemLink = "problem-link";
 
-    public const double TitleBarHeight = 44;
+    public const double TitleBarHeight = 52;
     public const double PanelGap = 8;
     public const double SidebarWidth = 300;
     public const double MinTabWidth = 96;
@@ -506,7 +506,7 @@ static class NeatTheme
             x => x.OfType<ToggleButton>().Class(TabHeader),
             [
                 .. Quiet,
-                (Layoutable.HeightProperty, 30.0),
+                (Layoutable.HeightProperty, 34.0),
                 (Layoutable.HorizontalAlignmentProperty, HorizontalAlignment.Stretch),
                 (ContentControl.HorizontalContentAlignmentProperty, HorizontalAlignment.Left),
                 (TemplatedControl.CornerRadiusProperty, new CornerRadius(8)),
