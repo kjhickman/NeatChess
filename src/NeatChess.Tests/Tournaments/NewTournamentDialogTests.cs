@@ -12,9 +12,6 @@ public class NewTournamentDialogTests
 
     static readonly string[] Switches = ["Swap colors within a pairing", "Restart crashed engines", "Save unfinished games"];
 
-    static EngineList Engines(TestFolder folder, params string[] names) =>
-        TestEngines.List(folder, [.. names.Select(name => (name, FakeEngine.Launch()))]);
-
     static NewTournamentDialog Open(BoardWindow board, EngineList engines, TournamentPlan? previous = null, FilePicks? files = null) =>
         NewTournamentDialog.Open(board, new TournamentSetup(engines, board.Tournaments, previous), files);
 
@@ -30,7 +27,7 @@ public class NewTournamentDialogTests
     public async Task Open_Fresh_ListsEveryEngineUntickedOnTheDefaults_WithStartOff()
     {
         using var folder = new TestFolder();
-        var engines = Engines(folder, "Stockfish", "Komodo", "Ethereal");
+        var engines = TestEngines.Named(folder, "Stockfish", "Komodo", "Ethereal");
         using var board = BoardWindow.Open(engines);
 
         var dialog = Open(board, engines);
@@ -56,7 +53,7 @@ public class NewTournamentDialogTests
     public async Task Open_ListsItsSixPages_OnEngines_AndEachFitsAtSevenSixtyByFiveTwenty()
     {
         using var folder = new TestFolder();
-        var engines = Engines(folder, "Stockfish", "Komodo", "Ethereal");
+        var engines = TestEngines.Named(folder, "Stockfish", "Komodo", "Ethereal");
         using var board = BoardWindow.Open(engines);
         var dialog = Open(board, engines);
         var first = dialog.Page;
@@ -76,7 +73,7 @@ public class NewTournamentDialogTests
     public async Task Blocker_NamesTheFirstProblemAfterItsPage_AndAClickGoesThere()
     {
         using var folder = new TestFolder();
-        var engines = Engines(folder, "A", "B");
+        var engines = TestEngines.Named(folder, "A", "B");
         using var board = BoardWindow.Open(engines);
         var dialog = Open(board, engines);
         var fresh = dialog.Blocker;
@@ -104,7 +101,7 @@ public class NewTournamentDialogTests
     public async Task Blocker_None_LetsStartRun()
     {
         using var folder = new TestFolder();
-        var engines = Engines(folder, "A", "B");
+        var engines = TestEngines.Named(folder, "A", "B");
         using var board = BoardWindow.Open(engines);
 
         var dialog = Open(board, engines).Toggle("A", "B");
@@ -120,7 +117,7 @@ public class NewTournamentDialogTests
     public async Task Start_PgnFileBlank_SavesToANewFileInTheTournamentsFolder_AndARerunNamesAnotherAfresh()
     {
         using var folder = new TestFolder();
-        var engines = Engines(folder, "A", "B");
+        var engines = TestEngines.Named(folder, "A", "B");
         using var board = BoardWindow.Open(engines);
 
         var plan = await Started(Open(board, engines).Toggle("A", "B").Type("Name", "Spring/cup"));
@@ -142,7 +139,7 @@ public class NewTournamentDialogTests
     public async Task Start_TwoEnginesAndAPgnFile_ClosesWithTheirPlan()
     {
         using var folder = new TestFolder();
-        var engines = Engines(folder, "Stockfish", "Komodo", "Ethereal");
+        var engines = TestEngines.Named(folder, "Stockfish", "Komodo", "Ethereal");
         using var board = BoardWindow.Open(engines);
         var pgn = Path.Combine(folder.Path, "games.pgn");
         var dialog = Open(board, engines).Toggle("Stockfish", "Ethereal").TypePath("PGN file", pgn);
@@ -166,7 +163,7 @@ public class NewTournamentDialogTests
     public async Task MoveUpAndDown_ReorderTheList_AndTheSeedsFollow()
     {
         using var folder = new TestFolder();
-        var engines = Engines(folder, "A", "B", "C");
+        var engines = TestEngines.Named(folder, "A", "B", "C");
         using var board = BoardWindow.Open(engines);
         var dialog = Open(board, engines).Toggle("A", "B", "C").TypePath("PGN file", Path.Combine(folder.Path, "games.pgn"));
 
@@ -192,7 +189,7 @@ public class NewTournamentDialogTests
     public async Task Format_ShowsRoundsAndSeedsOnlyWhereItUsesThem(string format, bool rounds, bool seeds)
     {
         using var folder = new TestFolder();
-        var engines = Engines(folder, "A", "B", "C");
+        var engines = TestEngines.Named(folder, "A", "B", "C");
         using var board = BoardWindow.Open(engines);
 
         var dialog = Open(board, engines).PickFormat(format);
@@ -209,7 +206,7 @@ public class NewTournamentDialogTests
     public async Task Gauntlet_SeedsLeaveNoOneToMeet_KeepsStartOffAndSaysWhy()
     {
         using var folder = new TestFolder();
-        var engines = Engines(folder, "A", "B", "C");
+        var engines = TestEngines.Named(folder, "A", "B", "C");
         using var board = BoardWindow.Open(engines);
         var dialog = Open(board, engines).Toggle("A", "B").TypePath("PGN file", Path.Combine(folder.Path, "games.pgn"));
 
@@ -230,7 +227,7 @@ public class NewTournamentDialogTests
     public async Task EveryField_SetsItsPartOfThePlan()
     {
         using var folder = new TestFolder();
-        var engines = Engines(folder, "A", "B", "C");
+        var engines = TestEngines.Named(folder, "A", "B", "C");
         using var board = BoardWindow.Open(engines);
         var dialog = Open(board, engines)
             .Toggle("A", "B", "C")
@@ -268,7 +265,7 @@ public class NewTournamentDialogTests
     public async Task Time_OffersNoNoLimit_AndStartsAtOneSecondAMove()
     {
         using var folder = new TestFolder();
-        var engines = Engines(folder, "A", "B");
+        var engines = TestEngines.Named(folder, "A", "B");
         using var board = BoardWindow.Open(engines);
 
         var dialog = Open(board, engines);
@@ -285,7 +282,7 @@ public class NewTournamentDialogTests
     public async Task Time_Zero_KeepsStartOffAndSaysWhy()
     {
         using var folder = new TestFolder();
-        var engines = Engines(folder, "A", "B");
+        var engines = TestEngines.Named(folder, "A", "B");
         using var board = BoardWindow.Open(engines);
         var dialog = Open(board, engines).Toggle("A", "B").TypePath("PGN file", Path.Combine(folder.Path, "games.pgn"));
 
@@ -302,7 +299,7 @@ public class NewTournamentDialogTests
     public async Task Adjudication_TablebaseFolderMissing_KeepsStartOffAndSaysWhy()
     {
         using var folder = new TestFolder();
-        var engines = Engines(folder, "A", "B");
+        var engines = TestEngines.Named(folder, "A", "B");
         using var board = BoardWindow.Open(engines);
         var dialog = Open(board, engines).Toggle("A", "B").TypePath("PGN file", Path.Combine(folder.Path, "games.pgn"));
 
@@ -319,7 +316,7 @@ public class NewTournamentDialogTests
     public async Task Browse_PicksAFileToAppendTo_SuggestingTheTournamentsName()
     {
         using var folder = new TestFolder();
-        var engines = Engines(folder, "A", "B");
+        var engines = TestEngines.Named(folder, "A", "B");
         using var board = BoardWindow.Open(engines);
         var files = new FilePicks();
         var pgn = Path.Combine(folder.Path, "cup.pgn");
@@ -342,7 +339,7 @@ public class NewTournamentDialogTests
     public async Task Rerun_FromAPreviousPlan_OpensOnEveryChoice_AndStartsTheSamePlan()
     {
         using var folder = new TestFolder();
-        var engines = Engines(folder, "A", "B", "C", "D");
+        var engines = TestEngines.Named(folder, "A", "B", "C", "D");
         using var board = BoardWindow.Open(engines);
         var previous = await Started(Open(board, engines)
             .Toggle("A", "B", "C").MoveUp("C")
@@ -379,7 +376,7 @@ public class NewTournamentDialogTests
     public async Task CancelOrEscape_ClosesWithNoPlan(string how)
     {
         using var folder = new TestFolder();
-        var engines = Engines(folder, "A", "B");
+        var engines = TestEngines.Named(folder, "A", "B");
         using var board = BoardWindow.Open(engines);
         var dialog = Open(board, engines).Toggle("A", "B").TypePath("PGN file", Path.Combine(folder.Path, "games.pgn"));
 
@@ -404,7 +401,7 @@ public class NewTournamentDialogTests
     {
         using var folder = new TestFolder();
         string[] names = [.. Enumerable.Range(1, 30).Select(number => $"Engine {number}")];
-        var engines = Engines(folder, names);
+        var engines = TestEngines.Named(folder, names);
         using var board = BoardWindow.Open(engines);
         var dialog = Open(board, engines);
         var moveLimitAtFirst = dialog.InView("Move limit");

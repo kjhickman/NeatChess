@@ -11,9 +11,6 @@ public class TournamentGridTests
 
     static readonly string[] Thinks = ["--think", "60000"];
 
-    static EngineList Engines(TestFolder folder, params (string Name, string[] Script)[] engines) =>
-        TestEngines.List(folder, [.. engines.Select(engine => (engine.Name, FakeEngine.Launch(engine.Script)))]);
-
     static string PgnIn(TestFolder folder) => Path.Combine(folder.Path, "cup.pgn");
 
     static NewTournamentDialog Ready(NewTournamentDialog dialog, string pgn, params string[] engines) =>
@@ -36,7 +33,7 @@ public class TournamentGridTests
     {
         using var folder = new TestFolder();
         using var journals = new FakeEngine.JournalFolder();
-        using var board = BoardWindow.Open(Engines(folder, Thinkers(journals)));
+        using var board = BoardWindow.Open(TestEngines.Scripted(folder, Thinkers(journals)));
 
         Ready(board.NewTournament().Enter("Games per pairing", 6).Enter("Games at once", 4).Time("Whole game").Enter("Time minutes", 60), PgnIn(folder), "A", "B").Start();
         var tab = board.Strip.Tournaments.Single();
@@ -57,7 +54,7 @@ public class TournamentGridTests
     public async Task LanesNextGame_ReplacesItsTile()
     {
         using var folder = new TestFolder();
-        using var board = BoardWindow.Open(Engines(folder, ("A", []), ("B", [])));
+        using var board = BoardWindow.Open(TestEngines.Scripted(folder, ("A", []), ("B", [])));
 
         Ready(board.NewTournament().Toggle("Move limit").Enter("Move limit moves", 1).Enter("Games at once", 1), PgnIn(folder), "A", "B").Start();
         var tab = board.Strip.Tournaments.Single();
@@ -77,7 +74,7 @@ public class TournamentGridTests
     {
         using var folder = new TestFolder();
         using var journals = new FakeEngine.JournalFolder();
-        using var board = BoardWindow.Open(Engines(folder, Thinkers(journals)));
+        using var board = BoardWindow.Open(TestEngines.Scripted(folder, Thinkers(journals)));
         var tab = await TwoGamesHeld(board, folder, journals);
         await board.SetClipboard("8/8/8/8/8/8/1k6/3QK3 w - - 0 1");
 
@@ -118,7 +115,7 @@ public class TournamentGridTests
         using var folder = new TestFolder();
         using var journals = new FakeEngine.JournalFolder();
         string[] reporting = [.. journals.Flags, .. FakeEngine.Reporting(1)];
-        using var board = BoardWindow.Open(Engines(folder, ("A", reporting), ("B", reporting)));
+        using var board = BoardWindow.Open(TestEngines.Scripted(folder, ("A", reporting), ("B", reporting)));
         Ready(board.NewTournament().Toggle("Move limit").Enter("Move limit moves", 1).Enter("Games at once", 1), PgnIn(folder), "A", "B").Start();
         var tab = board.Strip.Tournaments.Single();
         await BoardWindow.Ended(tab);
@@ -148,7 +145,7 @@ public class TournamentGridTests
     {
         using var folder = new TestFolder();
         using var journals = new FakeEngine.JournalFolder();
-        using var board = BoardWindow.Open(Engines(folder, Thinkers(journals)));
+        using var board = BoardWindow.Open(TestEngines.Scripted(folder, Thinkers(journals)));
         var tab = await TwoGamesHeld(board, folder, journals);
 
         board.Tournament.OpenResult(2);
@@ -167,7 +164,7 @@ public class TournamentGridTests
     {
         using var folder = new TestFolder();
         using var journals = new FakeEngine.JournalFolder();
-        using var board = BoardWindow.Open(Engines(folder, Thinkers(journals)));
+        using var board = BoardWindow.Open(TestEngines.Scripted(folder, Thinkers(journals)));
         var tab = await TwoGamesHeld(board, folder, journals);
         var allGamesInTheGrid = (board.Menu.CanChoose("All Games"), board.Menu.ShowsButton("Back to all games"));
 
@@ -196,7 +193,7 @@ public class TournamentGridTests
     {
         using var folder = new TestFolder();
         using var journals = new FakeEngine.JournalFolder();
-        using var board = BoardWindow.Open(Engines(folder, Thinkers(journals)));
+        using var board = BoardWindow.Open(TestEngines.Scripted(folder, Thinkers(journals)));
         Ready(board.NewTournament().Enter("Games at once", 1).Time("Whole game").Enter("Time minutes", 1), PgnIn(folder), "A", "B").Start();
         var tab = board.Strip.Tournaments.Single();
         await journals.Heard("go", processes: 1);
@@ -224,7 +221,7 @@ public class TournamentGridTests
     {
         using var folder = new TestFolder();
         using var journals = new FakeEngine.JournalFolder();
-        using var board = BoardWindow.Open(Engines(folder, Thinkers(journals)));
+        using var board = BoardWindow.Open(TestEngines.Scripted(folder, Thinkers(journals)));
         var tab = await TwoGamesHeld(board, folder, journals);
         board.Tournament.OpenTile("Game 1");
 
@@ -245,7 +242,7 @@ public class TournamentGridTests
     {
         using var folder = new TestFolder();
         using var journals = new FakeEngine.JournalFolder();
-        using var board = BoardWindow.Open(Engines(folder, Thinkers(journals)));
+        using var board = BoardWindow.Open(TestEngines.Scripted(folder, Thinkers(journals)));
         await TwoGamesHeld(board, folder, journals);
         board.Tournament.OpenTile("Game 2");
 
