@@ -320,38 +320,18 @@ sealed class TournamentRun : IAsyncDisposable
         return ending;
     }
 
-    void Clear(int lane, Task ending)
+    async void Clear(int lane, Task ending)
     {
         _lanes[lane] = new LaneState.Clearing();
-        ending.ContinueWith(
-            _ => _thread.Post(_ => Cleared(lane), null),
-            CancellationToken.None,
-            TaskContinuationOptions.None,
-            TaskScheduler.Default);
-    }
-
-    void Cleared(int lane)
-    {
-        if (_lanes[lane] is not LaneState.Clearing)
+        await Task.Yield();
+        await ending.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing | ConfigureAwaitOptions.ContinueOnCapturedContext);
+        if (Plan.Wait > TimeSpan.Zero && _lanes[lane] is LaneState.Clearing)
         {
-            return;
+            await Task.Delay(Plan.Wait, _time);
         }
 
-        if (Plan.Wait == TimeSpan.Zero)
+        if (_lanes[lane] is LaneState.Clearing)
         {
-            Open(lane);
-            return;
-        }
-
-        var rest = _time.CreateTimer(_ => _thread.Post(_ => Rested(lane), null), null, Plan.Wait, Timeout.InfiniteTimeSpan);
-        _lanes[lane] = new LaneState.Resting(rest);
-    }
-
-    void Rested(int lane)
-    {
-        if (_lanes[lane] is LaneState.Resting { Rest: var rest })
-        {
-            rest.Dispose();
             Open(lane);
         }
     }
@@ -372,15 +352,10 @@ sealed class TournamentRun : IAsyncDisposable
         End = end;
         for (var lane = 0; lane < _lanes.Length; lane++)
         {
-            switch (_lanes[lane])
+            if (_lanes[lane] is LaneState.Playing { Table: var table })
             {
-                case LaneState.Playing { Table: var table }:
-                    RecordAndAppend(table.Live.Slot, table.Game);
-                    Retire(table);
-                    break;
-                case LaneState.Resting { Rest: var rest }:
-                    rest.Dispose();
-                    break;
+                RecordAndAppend(table.Live.Slot, table.Game);
+                Retire(table);
             }
 
             _lanes[lane] = new LaneState.Closed();
@@ -403,8 +378,6 @@ sealed class TournamentRun : IAsyncDisposable
         public sealed record Playing(Table Table) : LaneState;
 
         public sealed record Clearing : LaneState;
-
-        public sealed record Resting(ITimer Rest) : LaneState;
 
         public sealed record Closed : LaneState;
     }
