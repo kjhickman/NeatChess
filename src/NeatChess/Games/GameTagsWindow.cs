@@ -26,7 +26,7 @@ sealed class GameTagsWindow : Window
             var box = new TextBox { Text = draft.Text(name), Width = TextWidth };
             AutomationProperties.SetName(box, label);
             box.TextChanged += (_, _) => draft.Edit(name, box.Text ?? "");
-            AddRow(fields, Label(label), box);
+            AddRow(fields, Form.Unit(label), box);
         }
 
         var layout = new StackPanel { Spacing = 12, Margin = new Thickness(22, 20, 22, 18) };
@@ -37,16 +37,16 @@ sealed class GameTagsWindow : Window
             others.Name = "OtherTags";
             foreach (var tag in draft.Others)
             {
-                AddRow(others, Label(tag.Name), new TextBlock { Text = tag.Value, TextWrapping = TextWrapping.Wrap, MaxWidth = TextWidth });
+                AddRow(others, Form.Unit(tag.Name), new TextBlock { Text = tag.Value, TextWrapping = TextWrapping.Wrap, MaxWidth = TextWidth });
             }
 
             layout.Children.AddRange([new TextBlock { Text = "Other tags", Classes = { NeatTheme.Section } }, others]);
         }
 
-        var ok = Action("OK", NeatTheme.Primary);
+        var ok = Form.Action("OK", NeatTheme.Primary);
         ok.IsDefault = true;
         ok.Click += (_, _) => Close(true);
-        var cancel = Action("Cancel", NeatTheme.Secondary);
+        var cancel = Form.Action("Cancel", NeatTheme.Secondary);
         cancel.IsCancel = true;
         cancel.Click += (_, _) => Close(false);
         var actions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 6, 0, 0) };
@@ -66,15 +66,5 @@ sealed class GameTagsWindow : Window
         Grid.SetRow(field, row);
         Grid.SetColumn(field, 1);
         table.Children.AddRange([label, field]);
-    }
-
-    static TextBlock Label(string text) =>
-        new() { Text = text, Classes = { NeatTheme.Caption }, VerticalAlignment = VerticalAlignment.Center };
-
-    static Button Action(string name, string kind)
-    {
-        var button = new Button { Content = name, Classes = { kind } };
-        AutomationProperties.SetName(button, name);
-        return button;
     }
 }
