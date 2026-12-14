@@ -14,8 +14,6 @@ abstract record UciMessage
 
     public sealed record IdName(string Name) : UciMessage;
 
-    public sealed record IdAuthor(string Author) : UciMessage;
-
     public sealed record Option(EngineOption Declared) : UciMessage;
 
     public sealed record UciOk : UciMessage;
@@ -124,7 +122,6 @@ static class Uci
         return line.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries) switch
         {
             ["id", "name", _, ..] tokens => new UciMessage.IdName(string.Join(' ', tokens.AsSpan(2))),
-            ["id", "author", _, ..] tokens => new UciMessage.IdAuthor(string.Join(' ', tokens.AsSpan(2))),
             ["option", ..] tokens when TryParseOption(tokens.AsSpan(1), out var declared) => new UciMessage.Option(declared),
             ["uciok"] => new UciMessage.UciOk(),
             ["readyok"] => new UciMessage.ReadyOk(),

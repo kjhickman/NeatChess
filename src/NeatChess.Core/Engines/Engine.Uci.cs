@@ -39,7 +39,6 @@ sealed partial class Engine
             using var wait = Process.Wait(Process.Timeouts.Handshake, EngineFailure.NoHandshake, cancel);
             Process.Send(Uci.Hello);
             string? name = null;
-            string? author = null;
             var options = new List<EngineOption>();
             while (true)
             {
@@ -48,14 +47,11 @@ sealed partial class Engine
                     case UciMessage.IdName id:
                         name = id.Name;
                         break;
-                    case UciMessage.IdAuthor id:
-                        author = id.Author;
-                        break;
                     case UciMessage.Option option:
                         options.Add(option.Declared);
                         break;
                     case UciMessage.UciOk:
-                        return new EngineIdentity(name ?? "", author, options);
+                        return new EngineIdentity(name ?? "", options);
                 }
             }
         }
