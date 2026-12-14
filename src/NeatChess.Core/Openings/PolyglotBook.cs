@@ -57,25 +57,12 @@ sealed partial class PolyglotBook
             key ^= keys[64 * KindOf(piece) + (int)square];
         }
 
-        var castling = position.CastlingRights;
-        if (castling.HasFlag(CastlingRights.WhiteKingside))
+        for (var right = 0; right < 4; right++)
         {
-            key ^= keys[CastlingKeys];
-        }
-
-        if (castling.HasFlag(CastlingRights.WhiteQueenside))
-        {
-            key ^= keys[CastlingKeys + 1];
-        }
-
-        if (castling.HasFlag(CastlingRights.BlackKingside))
-        {
-            key ^= keys[CastlingKeys + 2];
-        }
-
-        if (castling.HasFlag(CastlingRights.BlackQueenside))
-        {
-            key ^= keys[CastlingKeys + 3];
+            if (position.CastlingRights.HasFlag((CastlingRights)(1 << right)))
+            {
+                key ^= keys[CastlingKeys + right];
+            }
         }
 
         if (EnPassantFile(position) is { } file)
@@ -221,18 +208,8 @@ sealed partial class PolyglotBook
 
     static int KindOf(PieceType piece) => piece switch
     {
-        PieceType.BlackPawn => 0,
-        PieceType.WhitePawn => 1,
-        PieceType.BlackKnight => 2,
-        PieceType.WhiteKnight => 3,
-        PieceType.BlackBishop => 4,
-        PieceType.WhiteBishop => 5,
-        PieceType.BlackRook => 6,
-        PieceType.WhiteRook => 7,
-        PieceType.BlackQueen => 8,
-        PieceType.WhiteQueen => 9,
-        PieceType.BlackKing => 10,
-        PieceType.WhiteKing => 11,
+        >= PieceType.WhitePawn and <= PieceType.WhiteKing => 2 * (piece - PieceType.WhitePawn) + 1,
+        >= PieceType.BlackPawn and <= PieceType.BlackKing => 2 * (piece - PieceType.BlackPawn),
         _ => throw new ArgumentOutOfRangeException(nameof(piece), piece, null),
     };
 
@@ -244,8 +221,8 @@ sealed partial class PolyglotBook
             return null;
         }
 
-        var file = (int)target % 8;
-        var pushedRank = (int)target / 8 + (position.WhiteToMove ? -1 : 1);
+        var file = target.GetFile();
+        var pushedRank = target.GetRank() + (position.WhiteToMove ? -1 : 1);
         var capturer = position.WhiteToMove ? PieceType.WhitePawn : PieceType.BlackPawn;
         return Beside(file - 1) || Beside(file + 1) ? file : null;
 
