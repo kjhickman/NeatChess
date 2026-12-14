@@ -25,6 +25,7 @@ sealed class ChessWindow : Window
     const double DragRoom = 48;
 
     static readonly TimeSpan ToastLifetime = TimeSpan.FromSeconds(4);
+    static readonly Thickness StripMargin = new(6, 0, 4, 0);
 
     readonly TextBlock _notice = new() { Name = "Notice" };
     readonly Border _toast = new() { Name = "Toast", Classes = { NeatTheme.Toast }, IsHitTestVisible = false, IsVisible = false };
@@ -213,9 +214,11 @@ sealed class ChessWindow : Window
         menu.Bind(IsVisibleProperty, this.GetObservable(NativeMenu.IsNativeMenuExportedProperty, exported => !exported));
         var settings = InTitleBar(commands.IconButton(Commands.Settings));
         var create = InTitleBar(commands.NewButton);
-        var tabs = new DockPanel { HorizontalAlignment = HorizontalAlignment.Left, HorizontalSpacing = 4, Margin = new Thickness(6, 0, DragRoom, 0) };
+        var strip = new TabStrip(Tabs, commands.Close);
+        Tabs.Changed += () => strip.Margin = Tabs.All.IsEmpty ? default : StripMargin;
+        var tabs = new DockPanel { HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 0, DragRoom, 0) };
         DockPanel.SetDock(create, Dock.Right);
-        tabs.Children.AddRange([create, new TabStrip(Tabs, commands.Close)]);
+        tabs.Children.AddRange([create, strip]);
 
         var row = new DockPanel { HorizontalSpacing = 2, VerticalAlignment = VerticalAlignment.Center };
         DockPanel.SetDock(menu, Dock.Left);

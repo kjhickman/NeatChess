@@ -78,10 +78,18 @@ public class NewButtonTests
     public async Task NewButton_OnHome_SitsRightAfterTheGear()
     {
         using var board = BoardWindow.OpenHome();
+        var betweenTools = board.Menu.TitleBarBounds("Settings…").Left - board.Menu.TitleBarBounds("Menu").Right;
+        var onStart = board.Menu.TitleBarBounds("New").Left - board.Menu.TitleBarBounds("Settings…").Right;
 
-        var gap = board.Menu.TitleBarBounds("New").Left - board.Menu.TitleBarBounds("Settings…").Right;
+        board.Strip.Open(new TestTab("Round robin"));
+        board.Strip.CloseActive();
+        var afterClosing = board.Menu.TitleBarBounds("New").Left - board.Menu.TitleBarBounds("Settings…").Right;
 
-        await Assert.That(gap).IsGreaterThanOrEqualTo(0).And.IsLessThan(ButtonsApart);
+        using (Assert.Multiple())
+        {
+            await Assert.That(onStart).IsEqualTo(betweenTools);
+            await Assert.That(afterClosing).IsEqualTo(betweenTools);
+        }
     }
 
     [Test]
