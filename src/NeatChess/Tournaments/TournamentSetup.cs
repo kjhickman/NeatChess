@@ -191,8 +191,7 @@ sealed class TournamentSetup : IDraftEditor<TournamentDraft>
     /// </summary>
     public event Action? Changed;
 
-    public static ImmutableArray<FormatKind> Formats { get; } =
-        [FormatKind.RoundRobin, FormatKind.Gauntlet, FormatKind.Knockout, FormatKind.Pyramid];
+    public static ImmutableArray<FormatKind> Formats { get; } = [.. Enum.GetValues<FormatKind>()];
 
     /// <summary>The page the dialog shows, the engines at first.</summary>
     public TournamentPage Page { get; private set; }
