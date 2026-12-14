@@ -59,7 +59,7 @@ sealed class AppSettings
 
     /// <summary>
     /// How many lines the user last asked an analysis for, as saved, or null before the first, and when the saved value isn't a
-    /// whole number. The dialog that asks reads it and keeps it within what it offers.
+    /// whole number. The app reads it and keeps it within the numbers of lines it offers.
     /// </summary>
     public int? AnalysisLines => _file.AnalysisLines;
 

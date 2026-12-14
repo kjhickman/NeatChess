@@ -4,16 +4,27 @@ using System.Collections.Immutable;
 sealed record AnalysisDraft(EngineEntry? Engine, int Lines);
 
 /// <summary>The engine and the number of lines an analysis starts with.</summary>
-sealed record AnalysisChoice(EngineEntry Engine, int Lines);
+sealed record AnalysisChoice(EngineEntry Engine, int Lines)
+{
+    public const int DefaultLines = 3;
+
+    /// <summary>
+    /// The choice an analysis starts with: the engine the settings remember while <paramref name="engines"/> still holds it, or
+    /// else the first engine, and the lines they remember, kept within 1 to <see cref="AnalysisText.MostLines"/>, or else
+    /// <see cref="DefaultLines"/>. Null while no engine is saved.
+    /// </summary>
+    public static AnalysisChoice? Remembered(EngineList engines, AppSettings settings) =>
+        (engines.Entries.FirstOrDefault(engine => engine.Id == settings.AnalysisEngine) ?? engines.Entries.FirstOrDefault()) is { } engine
+            ? new(engine, Math.Clamp(settings.AnalysisLines ?? DefaultLines, 1, AnalysisText.MostLines))
+            : null;
+}
 
 /// <summary>
-/// The Analyze Game dialog's model: the engines it offers, and the draft its pickers edit. It opens on the engine and the lines
-/// the user last analysed with, as the settings remember them, or else on the first engine and <see cref="DefaultLines"/> lines,
-/// and <see cref="Begin"/> remembers the choice it starts with. It never touches a game.
+/// The Analyze Game dialog's model: the engines it offers, and the draft its pickers edit. It opens on
+/// <see cref="AnalysisChoice.Remembered"/>, and <see cref="Begin"/> remembers the choice it starts with. It never touches a game.
 /// </summary>
 sealed class AnalysisSetup : IDraftEditor<AnalysisDraft>
 {
-    public const int DefaultLines = 3;
     public const string EngineLabel = "Engine";
     public const string LinesLabel = "Lines";
 
@@ -26,9 +37,8 @@ sealed class AnalysisSetup : IDraftEditor<AnalysisDraft>
     {
         _settings = settings;
         Engines = engines.Entries;
-        Draft = new(
-            Engines.FirstOrDefault(engine => engine.Id == settings.AnalysisEngine) ?? Engines.FirstOrDefault(),
-            Math.Clamp(settings.AnalysisLines ?? DefaultLines, LineChoices[0], LineChoices[^1]));
+        var remembered = AnalysisChoice.Remembered(engines, settings);
+        Draft = new(remembered?.Engine, remembered?.Lines ?? AnalysisChoice.DefaultLines);
     }
 
     public event Action? Changed;
