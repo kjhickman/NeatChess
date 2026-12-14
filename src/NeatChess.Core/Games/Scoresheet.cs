@@ -17,14 +17,12 @@ using ChessLite.State;
 sealed class Scoresheet
 {
     readonly Game _game;
-    readonly Position _initial;
     Ply[] _plies;
     int _length;
 
     Scoresheet(Position initial, IEnumerable<Move> moves, IEnumerable<MoveOrigin> origins)
     {
         _game = new Game(initial);
-        _initial = initial;
         _plies = [Ply.After(_game, null, "", origin: null, spent: null)];
         _length = 1;
         foreach (var (move, origin) in moves.Zip(origins))
@@ -41,10 +39,6 @@ sealed class Scoresheet
     public int PlyCount => _length - 1;
 
     public PlayerColor SideToMove => SideToMoveAt(PlyCount);
-
-    public bool StartsWithBlack => !_initial.WhiteToMove;
-
-    public int FirstMoveNumber => _initial.FullmoveNumber;
 
     /// <summary>How the rules of chess ended the game, or null while they haven't.</summary>
     public GameOutcome? Outcome => _game.GetOutcome();

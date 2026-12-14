@@ -146,7 +146,7 @@ sealed class Sidebar : Border
         _claim.IsVisible = reason is not null;
         _claimReason.Text = reason;
         _review.IsVisible = _viewer.IsReviewing;
-        _reviewing.Text = _viewer.Viewed == 0 ? "Viewing the start" : $"Viewing move {_viewer.Game.MoveNumberAt(_viewer.Viewed)}";
+        _reviewing.Text = _viewer.Viewed == 0 ? "Viewing the start" : $"Viewing move {_viewer.Game.Plies[_viewer.Viewed - 1].Position.FullmoveNumber}";
         _moves.Show();
     }
 

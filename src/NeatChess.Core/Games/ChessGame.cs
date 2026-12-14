@@ -72,10 +72,6 @@ sealed class ChessGame : IDisposable
 
     public int PlyCount => _sheet.PlyCount;
 
-    public bool StartsWithBlack => _sheet.StartsWithBlack;
-
-    public int FirstMoveNumber => _sheet.FirstMoveNumber;
-
     public GameResult? Result => _result;
 
     public bool IsOver => _result is not null;
@@ -112,8 +108,6 @@ sealed class ChessGame : IDisposable
     /// <see cref="MoveComment.Write"/> gives it, and the result.
     /// </summary>
     public string Pgn => _sheet.ToPgn(_result, _tags);
-
-    public int MoveNumberAt(int ply) => FirstMoveNumber + (ply - 1 + (StartsWithBlack ? 1 : 0)) / 2;
 
     /// <summary>Takes a person's turn. Fails when the game is over or an engine is to move, so board input can't move for an engine.</summary>
     public bool TryTakeTurn(out Turn turn) => Turn.TryTake(this, out turn);

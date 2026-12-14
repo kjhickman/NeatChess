@@ -26,7 +26,8 @@ sealed class MoveList
     {
         var game = _viewer.Game;
         var plies = game.PlyCount;
-        var skipped = game.StartsWithBlack ? 1 : 0;
+        var initial = game.Plies[0].Position;
+        var skipped = initial.WhiteToMove ? 0 : 1;
         var rows = plies == 0 ? 0 : (plies + skipped + 1) / 2;
         var keptCells = KeptCells(game.Plies);
         var keptRows = keptCells == 0 ? 0 : Math.Min(_numbers.Count, rows);
@@ -45,7 +46,7 @@ sealed class MoveList
         for (var row = keptRows; row < rows; row++)
         {
             var number = _numbers[row];
-            number.Text = row == 0 && skipped == 1 ? $"{game.FirstMoveNumber}..." : $"{game.FirstMoveNumber + row}.";
+            number.Text = row == 0 && skipped == 1 ? $"{initial.FullmoveNumber}..." : $"{initial.FullmoveNumber + row}.";
             Grid.SetRow(number, row);
         }
 
