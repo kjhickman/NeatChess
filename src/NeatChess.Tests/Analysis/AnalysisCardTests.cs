@@ -2,20 +2,11 @@ namespace NeatChess.Tests;
 
 public class AnalysisCardTests
 {
-    internal static readonly string[] FoolsMate = ["f2f3", "e7e5", "g2g4", "d8h4"];
-
-    internal static BoardWindow AfterFoolsMate(TestFolder folder, params string[] script)
-    {
-        var board = BoardWindow.Open(TestEngines.List(folder, ("Fake", FakeEngine.Launch(script))));
-        board.Play(FoolsMate);
-        return board;
-    }
-
     [Test]
     public async Task ShowsTheEngineItsStatusAndEachLineScoredForWhite()
     {
         using var folder = new TestFolder();
-        using var board = AfterFoolsMate(folder, "--analysis-options", "5", "--reports", "2", "--variation", "3");
+        using var board = BoardWindow.AfterFoolsMate(folder, "--analysis-options", "5", "--reports", "2", "--variation", "3");
         var beforeAnalysis = (board.Analysis.IsOn, board.Analysis.Score, board.Analysis.Lines.Length);
 
         board.Analysis.Start("Fake", lines: 3);
@@ -47,7 +38,7 @@ public class AnalysisCardTests
     public async Task Status_ShowsInFull_AtARealEnginesDepthAndSpeed(int depth, int nodes, string status)
     {
         using var folder = new TestFolder();
-        using var board = AfterFoolsMate(folder, "--reports", $"{depth}", "--nodes", $"{nodes}");
+        using var board = BoardWindow.AfterFoolsMate(folder, "--reports", $"{depth}", "--nodes", $"{nodes}");
         board.Moves.Click(2);
 
         board.Analysis.Start("Fake");
@@ -83,8 +74,7 @@ public class AnalysisCardTests
     {
         using var folder = new TestFolder();
         var engines = TestEngines.List(folder);
-        using var board = BoardWindow.Open(engines);
-        board.Play(FoolsMate);
+        using var board = BoardWindow.AfterFoolsMate(engines);
         var none = (board.Analysis.CanSwitch, board.Analysis.Engine, board.Analysis.Hint, board.Menu.CanChoose("Engine Analysis"));
 
         engines.Put(TestEngines.Entry("Fake", FakeEngine.Launch()));
@@ -101,7 +91,7 @@ public class AnalysisCardTests
     public async Task OnACheckmate_SaysSoAndShowsNoLine()
     {
         using var folder = new TestFolder();
-        using var board = AfterFoolsMate(folder);
+        using var board = BoardWindow.AfterFoolsMate(folder);
         var result = board.ResultHeadline;
 
         board.Analysis.Start("Fake");
@@ -144,7 +134,7 @@ public class AnalysisCardTests
     public async Task EngineFails_SaysWhyInTheCard_AndNotAsTrouble()
     {
         using var folder = new TestFolder();
-        using var board = AfterFoolsMate(folder, "--exit-on-go", "3");
+        using var board = BoardWindow.AfterFoolsMate(folder, "--exit-on-go", "3");
         board.Moves.Click(3);
 
         board.Analysis.Toggle();
@@ -166,7 +156,7 @@ public class AnalysisCardTests
     {
         using var folder = new TestFolder();
         using var journal = new FakeEngine.Journal();
-        using var board = AfterFoolsMate(folder, "--log", journal.Path);
+        using var board = BoardWindow.AfterFoolsMate(folder, "--log", journal.Path);
         board.Moves.Click(3);
         board.Analysis.Toggle();
         await board.Analysis.Thought();
@@ -188,7 +178,7 @@ public class AnalysisCardTests
     public async Task EngineAnalysisInTheMenu_TurnsItOnAndOff_WithACheckMark()
     {
         using var folder = new TestFolder();
-        using var board = AfterFoolsMate(folder);
+        using var board = BoardWindow.AfterFoolsMate(folder);
         var offAtFirst = (board.Menu.IsChecked("Engine Analysis"), board.Analysis.IsOn);
 
         board.Menu.Choose("Engine Analysis");
@@ -207,7 +197,7 @@ public class AnalysisCardTests
     public async Task LongLine_ShowsInFullInItsTip()
     {
         using var folder = new TestFolder();
-        using var board = AfterFoolsMate(folder, "--variation", "40");
+        using var board = BoardWindow.AfterFoolsMate(folder, "--variation", "40");
         board.Moves.Click(1);
         var whileOff = board.Analysis.Lines;
 

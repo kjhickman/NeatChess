@@ -5,8 +5,6 @@ namespace NeatChess.Tests;
 
 public class ShortcutTests
 {
-    static readonly string[] FoolsMate = ["f2f3", "e7e5", "g2g4", "d8h4"];
-
     static Rgb Corner(Frame frame, string square) => frame.At(square, -30, -30);
 
     [Test]
@@ -47,8 +45,7 @@ public class ShortcutTests
     [Test]
     public async Task Undo_AfterCheckmate_ReenablesInput()
     {
-        using var board = BoardWindow.Open();
-        board.Play(FoolsMate);
+        using var board = BoardWindow.AfterFoolsMate();
 
         board.Undo();
         var toMove = board.Sidebar.ToMove;

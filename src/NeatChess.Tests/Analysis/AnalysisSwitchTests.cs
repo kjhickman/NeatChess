@@ -7,13 +7,6 @@ public class AnalysisSwitchTests
     static string[] Heard(FakeEngine.Journal journal, string command) =>
         [.. journal.Received.Where(line => line.StartsWith(command, StringComparison.Ordinal))];
 
-    static BoardWindow AfterFoolsMate(EngineList engines, AppSettings settings)
-    {
-        var board = BoardWindow.Open(engines, settings: settings);
-        board.Play(AnalysisCardTests.FoolsMate);
-        return board;
-    }
-
     [Test]
     public async Task NothingRemembered_SwitchOn_AnalysesWithTheFirstEngineInThreeLines_AndAsksNothing()
     {
@@ -23,7 +16,7 @@ public class AnalysisSwitchTests
             folder,
             ("First", FakeEngine.Launch("--analysis-options", "5", "--log", first.Path)),
             ("Second", FakeEngine.Launch()));
-        using var board = AfterFoolsMate(engines, AppSettings.Load(folder.SettingsFile));
+        using var board = BoardWindow.AfterFoolsMate(engines, AppSettings.Load(folder.SettingsFile));
         board.Moves.Click(2);
         var off = (board.Analysis.Engine, board.Analysis.IsOn);
 
@@ -52,7 +45,7 @@ public class AnalysisSwitchTests
             ("Second", FakeEngine.Launch()));
         var settings = AppSettings.Load(folder.SettingsFile);
         settings.SetAnalysis(engines.Entries[1].Id, 2);
-        using var board = AfterFoolsMate(engines, settings);
+        using var board = BoardWindow.AfterFoolsMate(engines, settings);
         var remembered = board.Analysis.Engine;
 
         engines.Remove(engines.Entries[1].Id);
@@ -76,7 +69,7 @@ public class AnalysisSwitchTests
         using var journal = new FakeEngine.Journal();
         var settings = AppSettings.Load(folder.SettingsFile);
         settings.SetAnalysisOn(true);
-        using var board = AfterFoolsMate(TestEngines.List(folder, ("Fake", FakeEngine.Launch("--log", journal.Path))), settings);
+        using var board = BoardWindow.AfterFoolsMate(TestEngines.List(folder, ("Fake", FakeEngine.Launch("--log", journal.Path))), settings);
         var underTheResult = (board.ResultHeadline, board.Analysis.IsOn, journal.HasStarted);
 
         board.Menu.ClickButton("Review");
@@ -98,7 +91,7 @@ public class AnalysisSwitchTests
         using var journal = new FakeEngine.Journal();
         var settings = AppSettings.Load(folder.SettingsFile);
         settings.SetAnalysisOn(true);
-        using var board = AfterFoolsMate(TestEngines.List(folder, ("Fake", FakeEngine.Launch("--log", journal.Path))), settings);
+        using var board = BoardWindow.AfterFoolsMate(TestEngines.List(folder, ("Fake", FakeEngine.Launch("--log", journal.Path))), settings);
 
         board.Moves.Click(2);
         await board.Analysis.Thought();
@@ -119,12 +112,12 @@ public class AnalysisSwitchTests
         using var second = new FakeEngine.Journal();
         using var third = new FakeEngine.Journal();
 
-        using (var board = AfterFoolsMate(TestEngines.List(folder, ("Fake", FakeEngine.Launch())), AppSettings.Load(folder.SettingsFile)))
+        using (var board = BoardWindow.AfterFoolsMate(TestEngines.List(folder, ("Fake", FakeEngine.Launch())), AppSettings.Load(folder.SettingsFile)))
         {
             board.Analysis.Toggle();
         }
 
-        using (var board = AfterFoolsMate(TestEngines.List(secondEngines, ("Fake", FakeEngine.Launch("--log", second.Path))), AppSettings.Load(folder.SettingsFile)))
+        using (var board = BoardWindow.AfterFoolsMate(TestEngines.List(secondEngines, ("Fake", FakeEngine.Launch("--log", second.Path))), AppSettings.Load(folder.SettingsFile)))
         {
             board.Menu.ClickButton("Review");
             await second.Heard("isready");
@@ -133,7 +126,7 @@ public class AnalysisSwitchTests
             board.Analysis.Toggle();
         }
 
-        using var last = AfterFoolsMate(TestEngines.List(lastEngines, ("Fake", FakeEngine.Launch("--log", third.Path))), AppSettings.Load(folder.SettingsFile));
+        using var last = BoardWindow.AfterFoolsMate(TestEngines.List(lastEngines, ("Fake", FakeEngine.Launch("--log", third.Path))), AppSettings.Load(folder.SettingsFile));
         last.Menu.ClickButton("Review");
 
         using (Assert.Multiple())

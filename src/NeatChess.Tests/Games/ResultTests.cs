@@ -4,14 +4,10 @@ namespace NeatChess.Tests;
 
 public class ResultTests
 {
-    static readonly string[] FoolsMate = ["f2f3", "e7e5", "g2g4", "d8h4"];
-
     [Test]
     public async Task Checkmate_ShowsResultCard()
     {
-        using var board = BoardWindow.Open();
-
-        board.Play(FoolsMate);
+        using var board = BoardWindow.AfterFoolsMate();
 
         await Assert.That(board.ResultCard).IsEqualTo(("0-1", "Checkmate", "Black wins"));
     }
@@ -19,8 +15,7 @@ public class ResultTests
     [Test]
     public async Task Review_HidesCardWhileBrowsingTheGame()
     {
-        using var board = BoardWindow.Open();
-        board.Play(FoolsMate);
+        using var board = BoardWindow.AfterFoolsMate();
 
         board.Menu.ClickButton("Review");
         var dismissed = board.ResultHeadline;
@@ -38,8 +33,7 @@ public class ResultTests
     [Test]
     public async Task Review_ThenUndoAndMateAgain_ShowsCardAgain()
     {
-        using var board = BoardWindow.Open();
-        board.Play(FoolsMate);
+        using var board = BoardWindow.AfterFoolsMate();
         board.Menu.ClickButton("Review");
 
         board.Undo();
@@ -51,8 +45,7 @@ public class ResultTests
     [Test]
     public async Task ReviewingEarlierMove_HidesCardUntilBack()
     {
-        using var board = BoardWindow.Open();
-        board.Play(FoolsMate);
+        using var board = BoardWindow.AfterFoolsMate();
 
         board.Moves.Click(2);
         var reviewing = board.ResultHeadline;
@@ -85,8 +78,7 @@ public class ResultTests
     [Test]
     public async Task Adjudicate_GameOver_IsUnavailable()
     {
-        using var board = BoardWindow.Open();
-        board.Play(FoolsMate);
+        using var board = BoardWindow.AfterFoolsMate();
 
         string[] commands = ["Adjudicate Draw", "Adjudicate Win for White", "Adjudicate Win for Black"];
 

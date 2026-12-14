@@ -32,7 +32,7 @@ public class AnalysisTests
     {
         using var folder = new TestFolder();
         using var journal = new FakeEngine.Journal();
-        using var board = AnalysisCardTests.AfterFoolsMate(folder, "--log", journal.Path);
+        using var board = BoardWindow.AfterFoolsMate(folder, "--log", journal.Path);
         board.Analysis.Start("Fake");
 
         board.Type(Key.Left);
@@ -68,11 +68,10 @@ public class AnalysisTests
         using var folder = new TestFolder();
         using var first = new FakeEngine.Journal();
         using var second = new FakeEngine.Journal();
-        using var board = BoardWindow.Open(TestEngines.List(
+        using var board = BoardWindow.AfterFoolsMate(TestEngines.List(
             folder,
             ("First", FakeEngine.Launch("--log", first.Path)),
             ("Second", FakeEngine.Launch("--log", second.Path))));
-        board.Play(AnalysisCardTests.FoolsMate);
         board.Moves.Click(3);
         board.Analysis.Start("First");
         await board.Analysis.Thought();
@@ -93,7 +92,7 @@ public class AnalysisTests
     {
         using var folder = new TestFolder();
         using var journal = new FakeEngine.Journal();
-        var board = AnalysisCardTests.AfterFoolsMate(folder, "--log", journal.Path);
+        var board = BoardWindow.AfterFoolsMate(folder, "--log", journal.Path);
         board.Moves.Click(3);
         board.Analysis.Start("Fake");
         await board.Analysis.Thought();
@@ -109,7 +108,7 @@ public class AnalysisTests
     {
         using var folder = new TestFolder();
         using var journal = new FakeEngine.Journal();
-        using var board = AnalysisCardTests.AfterFoolsMate(folder, "--log", journal.Path);
+        using var board = BoardWindow.AfterFoolsMate(folder, "--log", journal.Path);
         board.Moves.Click(3);
         board.Analysis.Start("Fake");
         await board.Analysis.Thought();

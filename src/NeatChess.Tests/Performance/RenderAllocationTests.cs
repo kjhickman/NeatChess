@@ -166,7 +166,7 @@ public class RenderAllocationTests
     public async Task Render_AnalysisArrows_AllocatesNothing(bool flipped)
     {
         using var folder = new TestFolder();
-        using var board = AnalysisCardTests.AfterFoolsMate(folder, "--analysis-options", "5");
+        using var board = BoardWindow.AfterFoolsMate(folder, "--analysis-options", "5");
         board.Moves.Click(2);
         board.Analysis.Start("Fake", lines: 5);
         await board.Analysis.Thought();
@@ -191,7 +191,7 @@ public class RenderAllocationTests
     public async Task Render_EvalBar_AllocatesNothing(bool flipped)
     {
         using var folder = new TestFolder();
-        using var board = AnalysisCardTests.AfterFoolsMate(folder, "--reports", "2");
+        using var board = BoardWindow.AfterFoolsMate(folder, "--reports", "2");
         board.Moves.Click(2);
         board.Analysis.Start("Fake");
         await board.Analysis.Thought(depth: 2);

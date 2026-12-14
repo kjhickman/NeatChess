@@ -25,7 +25,7 @@ public class EvalBarTests
     public async Task FollowsTheBestLinesScore_WithWhitesShareOnWhitesSide()
     {
         using var folder = new TestFolder();
-        using var board = AnalysisCardTests.AfterFoolsMate(folder, "--reports", "2");
+        using var board = BoardWindow.AfterFoolsMate(folder, "--reports", "2");
         board.Moves.Click(2);
         var (off, squares) = (board.Analysis.Bar, board.Board.Map.Squares);
 
@@ -53,7 +53,7 @@ public class EvalBarTests
     public async Task Mate_FillsTheBarWithTheWinnersInk()
     {
         using var folder = new TestFolder();
-        using var board = AnalysisCardTests.AfterFoolsMate(folder, "--mate", "2");
+        using var board = BoardWindow.AfterFoolsMate(folder, "--mate", "2");
         board.Analysis.Start("Fake");
         var whiteIsMated = (board.Analysis.Status, board.Analysis.Bar, Ends: BarEnds(board));
 
@@ -77,11 +77,10 @@ public class EvalBarTests
     public async Task EngineFails_HidesTheBar_AndSoDoesStopping()
     {
         using var folder = new TestFolder();
-        using var board = BoardWindow.Open(TestEngines.List(
+        using var board = BoardWindow.AfterFoolsMate(TestEngines.List(
             folder,
             ("Fake", FakeEngine.Launch()),
             ("Quitter", FakeEngine.Launch("--exit-on-go", "3"))));
-        board.Play(AnalysisCardTests.FoolsMate);
         board.Moves.Click(2);
         board.Analysis.Start("Fake");
         await board.Analysis.Thought();

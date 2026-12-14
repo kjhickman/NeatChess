@@ -4,15 +4,12 @@ namespace NeatChess.Tests;
 
 public class GameTests
 {
-    static readonly string[] FoolsMate = ["f2f3", "e7e5", "g2g4", "d8h4"];
-
     static Rgb AboveKing(Frame frame, string square) => frame.At(square, 0, -29);
 
     [Test]
     public async Task Click_AfterCheckmate_IsIgnored()
     {
-        using var board = BoardWindow.Open();
-        board.Play(FoolsMate);
+        using var board = BoardWindow.AfterFoolsMate();
         board.Menu.ClickButton("Review");
 
         board.Play("a2a3");
