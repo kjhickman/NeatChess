@@ -9,21 +9,8 @@ public class GameTileTests
     static readonly TimeControl OneMinute = new TimeControl.Periods(TimeSpan.FromMinutes(1));
     static readonly TimeSpan TenSeconds = TimeSpan.FromSeconds(10);
 
-    static Task ClockRuns(ChessGame game, PlayerColor side)
-    {
-        var running = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        game.ClockTicked += Look;
-        Look();
-        return running.Task.WaitAsync(FakeEngine.Patience);
-
-        void Look()
-        {
-            if (game.Clocks.Runs(side))
-            {
-                running.TrySetResult();
-            }
-        }
-    }
+    static Task ClockRuns(ChessGame game, PlayerColor side) =>
+        FakeEngine.When(look => game.ClockTicked += look, look => game.ClockTicked -= look, () => game.Clocks.Runs(side));
 
     static Point InsideTheArrowHead(string move)
     {

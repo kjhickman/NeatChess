@@ -191,22 +191,7 @@ public class ViewerAnalysisTests
             RunFrame();
         }
 
-        public async Task Until(Func<bool> seen)
-        {
-            var reached = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-            Viewer.Changed += Look;
-            Look();
-            await reached.Task.WaitAsync(FakeEngine.Patience);
-            Viewer.Changed -= Look;
-
-            void Look()
-            {
-                if (seen())
-                {
-                    reached.TrySetResult();
-                }
-            }
-        }
+        public Task Until(Func<bool> seen) => FakeEngine.When(look => Viewer.Changed += look, look => Viewer.Changed -= look, seen);
 
         public async ValueTask DisposeAsync()
         {

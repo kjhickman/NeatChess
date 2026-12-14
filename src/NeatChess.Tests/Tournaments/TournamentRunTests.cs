@@ -76,21 +76,8 @@ public class TournamentRunTests
 
     static Task Finished(TournamentRun run) => run.Ended.WaitAsync(WholeRun);
 
-    static Task Until(TournamentRun run, Func<bool> seen)
-    {
-        var reached = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        run.Changed += Look;
-        Look();
-        return reached.Task.WaitAsync(WholeRun);
-
-        void Look()
-        {
-            if (seen())
-            {
-                reached.TrySetResult();
-            }
-        }
-    }
+    static Task Until(TournamentRun run, Func<bool> seen) =>
+        FakeEngine.When(look => run.Changed += look, look => run.Changed -= look, seen, WholeRun);
 
     [Test]
     public async Task RoundRobin_ThreeEnginesTwoGamesPerPairing_PlaysSixGamesAndWritesSix()

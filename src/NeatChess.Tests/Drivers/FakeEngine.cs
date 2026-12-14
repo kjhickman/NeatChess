@@ -43,18 +43,29 @@ static class FakeEngine
 
     public static Task Thought(EngineFeed feed, int depth) => Thought(feed, thinking => thinking.Report.Depth == depth);
 
-    public static Task Thought(EngineFeed feed, Func<LiveThinking, bool> isTheOne)
+    public static Task Thought(EngineFeed feed, Func<LiveThinking, bool> isTheOne) =>
+        When(
+            look => feed.ThinkingChangedOnReadingThread += look,
+            look => feed.ThinkingChangedOnReadingThread -= look,
+            () => feed.Thinking is { } thinking && isTheOne(thinking));
+
+    /// <summary>
+    /// Completes once <paramref name="seen"/> holds, checked now and each time the event <paramref name="on"/> subscribes to is
+    /// raised, then unsubscribes through <paramref name="off"/>. It times out after <paramref name="patience"/>, or <see cref="Patience"/>.
+    /// </summary>
+    public static async Task When(Action<Action> on, Action<Action> off, Func<bool> seen, TimeSpan? patience = null)
     {
-        var seen = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        feed.ThinkingChangedOnReadingThread += Look;
+        var reached = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        on(Look);
         Look();
-        return seen.Task.WaitAsync(Patience);
+        await reached.Task.WaitAsync(patience ?? Patience);
+        off(Look);
 
         void Look()
         {
-            if (feed.Thinking is { } thinking && isTheOne(thinking))
+            if (seen())
             {
-                seen.TrySetResult();
+                reached.TrySetResult();
             }
         }
     }

@@ -285,20 +285,8 @@ sealed class BoardWindow : IDisposable
     /// <summary>Waits until <paramref name="seen"/> holds after a change of <paramref name="tab"/>'s run, then lets the window show it.</summary>
     public static async Task Until(TournamentTab tab, Func<bool> seen)
     {
-        var reached = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        tab.Run.Changed += Look;
-        Look();
-        await reached.Task.WaitAsync(WholeTournament);
-        tab.Run.Changed -= Look;
+        await FakeEngine.When(look => tab.Run.Changed += look, look => tab.Run.Changed -= look, seen, WholeTournament);
         RunFrame();
-
-        void Look()
-        {
-            if (seen())
-            {
-                reached.TrySetResult();
-            }
-        }
     }
 
     public void Dispose() => _window.Close();

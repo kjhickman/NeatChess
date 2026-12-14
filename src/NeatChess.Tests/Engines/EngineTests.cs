@@ -899,24 +899,13 @@ public class EngineTests
 
     static bool IsSetOption(string line) => line.StartsWith("setoption ", StringComparison.Ordinal);
 
-    static async Task Wrote(EngineLog log, string command)
-    {
-        var seen = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        log.AppendedOnAnyThread += Look;
-        Look();
-        await seen.Task.WaitAsync(FakeEngine.Patience);
-        log.AppendedOnAnyThread -= Look;
-
-        void Look()
+    static Task Wrote(EngineLog log, string command) =>
+        FakeEngine.When(look => log.AppendedOnAnyThread += look, look => log.AppendedOnAnyThread -= look, () =>
         {
             var lines = new List<EngineLine>();
             log.ReadFrom(0, lines, out _);
-            if (lines.Any(line => line.Direction == LineDirection.FromEngine && line.Text.StartsWith(command, StringComparison.Ordinal)))
-            {
-                seen.TrySetResult();
-            }
-        }
-    }
+            return lines.Any(line => line.Direction == LineDirection.FromEngine && line.Text.StartsWith(command, StringComparison.Ordinal));
+        });
 
     static string[] LegalMoves(ChessGame game)
     {

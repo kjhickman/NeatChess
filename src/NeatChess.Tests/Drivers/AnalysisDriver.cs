@@ -92,20 +92,8 @@ sealed class AnalysisDriver(Ui ui, Func<AnalysisSwitch> analysis, Func<AnalysisD
     public async Task Failed()
     {
         var analyst = analysis().Analyst;
-        var failed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        analyst.Changed += Look;
-        Look();
-        await failed.Task.WaitAsync(FakeEngine.Patience);
-        analyst.Changed -= Look;
+        await FakeEngine.When(look => analyst.Changed += look, look => analyst.Changed -= look, () => analyst.Failure is not null);
         Ui.RunFrame();
-
-        void Look()
-        {
-            if (analyst.Failure is not null)
-            {
-                failed.TrySetResult();
-            }
-        }
     }
 
     /// <summary>Waits until every analysis engine the tab ended has quit, then lets the window show it.</summary>
