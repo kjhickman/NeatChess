@@ -43,7 +43,7 @@ static class Commands
         OnFocus("Best-Move Arrows", Shortcut.Plain(Key.A), null, MenuSection.Board,
             Always, Sync<GameViewer>(viewer => viewer.ToggleBestMoves()), viewer => viewer.ShowsBestMoves),
         Palette = OnTab("Command Palette…", Shortcut.Chord(Key.K), null, MenuSection.Board,
-            Always, TogglePalette, inPalette: false),
+            Always, Sync<Tab>((context, _) => context.Palette.Toggle()), inPalette: false),
         EngineAnalysis = OnAnalysis("Engine Analysis", Shortcut.None, null, MenuSection.Analysis,
             analysis => analysis.CanToggle, Sync<AnalysisSwitch>(analysis => analysis.Toggle()), analysis => analysis.IsOn),
         AnalysisSettings = OnAnalysis("Analysis Settings…", Shortcut.None, Icon.Settings, MenuSection.Analysis,
@@ -69,7 +69,7 @@ static class Commands
         OnTab("Engines…", Shortcut.None, null, MenuSection.Engines,
             Always, ShowSettings(SettingsPage.Engines)),
         OnFocus("Engine Log…", Shortcut.Chord(Key.L), null, MenuSection.Engines,
-            Always, ShowEngineLog),
+            Always, Sync<GameViewer>(ShowEngineLog)),
         NewTournament = OnTab("New Tournament…", Shortcut.Chord(Key.T), Icon.Trophy, MenuSection.Tournament,
             Always, SetUpTournament),
         AllGames = OnTournament("All Games", Shortcut.Plain(Key.Escape), Icon.ChevronLeft, MenuSection.Tournament,
@@ -123,9 +123,11 @@ static class Commands
 
     static Func<CommandContext, GameDesk, Task> Adjudicate(PlayerColor? winner) => Sync<GameDesk>(desk => desk.Game.Adjudicate(winner));
 
-    static Func<CommandContext, T, Task> Sync<T>(Action<T> run) => (_, receiver) =>
+    static Func<CommandContext, T, Task> Sync<T>(Action<T> run) => Sync<T>((_, receiver) => run(receiver));
+
+    static Func<CommandContext, T, Task> Sync<T>(Action<CommandContext, T> run) => (context, receiver) =>
     {
-        run(receiver);
+        run(context, receiver);
         return Task.CompletedTask;
     };
 
@@ -227,7 +229,7 @@ static class Commands
     static Func<CommandContext, Tab, Task> ShowSettings(SettingsPage page) => (context, _) =>
         new SettingsWindow(new SettingsEditor(context.Settings, context.Engines, page), context.Files).ShowDialog(context.Window);
 
-    static Task ShowEngineLog(CommandContext context, GameViewer _)
+    static void ShowEngineLog(CommandContext context, GameViewer _)
     {
         if (context.Window.OwnedWindows.OfType<EngineLogWindow>().FirstOrDefault() is { } open)
         {
@@ -237,8 +239,6 @@ static class Commands
         {
             new EngineLogWindow(context.Tabs).Show(context.Window);
         }
-
-        return Task.CompletedTask;
     }
 
     static async Task SetUpTournament(CommandContext context, Tab _)
@@ -250,15 +250,5 @@ static class Commands
         }
     }
 
-    static Task TogglePalette(CommandContext context, Tab _)
-    {
-        context.Palette.Toggle();
-        return Task.CompletedTask;
-    }
-
-    static Func<CommandContext, Tab, Task> StepTabs(int steps) => (context, _) =>
-    {
-        context.Tabs.Step(steps);
-        return Task.CompletedTask;
-    };
+    static Func<CommandContext, Tab, Task> StepTabs(int steps) => Sync<Tab>((context, _) => context.Tabs.Step(steps));
 }
