@@ -260,18 +260,10 @@ public class UciTests
             await Assert.That(Accepted(Ponder, "1")).IsNull();
             await Assert.That(Accepted(Style, "Wild")).IsNull();
             await Assert.That(Accepted(ClearHash, "true")).IsNull();
-        }
-    }
-
-    [Test]
-    [Arguments("64\nquit")]
-    [Arguments("64\r")]
-    public async Task Option_ValueWithLineBreak_IsRejected(string text)
-    {
-        using (Assert.Multiple())
-        {
-            await Assert.That(Accepted(Book, text)).IsNull();
-            await Assert.That(Accepted(Hash, text)).IsNull();
+            await Assert.That(Accepted(Book, "64\nquit")).IsNull();
+            await Assert.That(Accepted(Hash, "64\nquit")).IsNull();
+            await Assert.That(Accepted(Book, "64\r")).IsNull();
+            await Assert.That(Accepted(Hash, "64\r")).IsNull();
         }
     }
 
