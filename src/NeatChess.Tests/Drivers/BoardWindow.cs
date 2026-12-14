@@ -23,8 +23,6 @@ sealed class BoardWindow : IDisposable
     internal const double Size = BoardMap.Side;
     const double Cell = Size / 8;
 
-    static readonly TimeSpan WholeTournament = TimeSpan.FromSeconds(60);
-
     readonly ChessWindow _window;
     readonly FakeTimeProvider _time;
     readonly Ui _ui;
@@ -227,11 +225,7 @@ sealed class BoardWindow : IDisposable
     public Frame Capture()
     {
         AvaloniaHeadlessPlatform.ForceRenderTimerTick();
-        using var bitmap = _window.CaptureRenderedFrame()
-            ?? throw new InvalidOperationException("The headless window rendered no frame.");
-        var pixelsPerUnit = bitmap.PixelSize.Width / _window.ClientSize.Width;
-        var board = new Rect(ToWindow(default), ToWindow(new Point(Size, Size)));
-        return Frame.From(bitmap, new Rect(board.Position * pixelsPerUnit, board.Size * pixelsPerUnit), Flipped);
+        return Frame.Capture(_window, Board, Board.Map.Squares, Flipped);
     }
 
     public T OwnedWindow<T>() where T : Window => _window.OwnedWindows.OfType<T>().Single();
@@ -278,14 +272,14 @@ sealed class BoardWindow : IDisposable
     /// </summary>
     public static async Task Ended(TournamentTab tab)
     {
-        await tab.Run.Ended.WaitAsync(WholeTournament);
+        await tab.Run.Ended.WaitAsync(FakeEngine.WholeGame);
         RunFrame();
     }
 
     /// <summary>Waits until <paramref name="seen"/> holds after a change of <paramref name="tab"/>'s run, then lets the window show it.</summary>
     public static async Task Until(TournamentTab tab, Func<bool> seen)
     {
-        await FakeEngine.When(look => tab.Run.Changed += look, look => tab.Run.Changed -= look, seen, WholeTournament);
+        await FakeEngine.When(look => tab.Run.Changed += look, look => tab.Run.Changed -= look, seen, FakeEngine.WholeGame);
         RunFrame();
     }
 

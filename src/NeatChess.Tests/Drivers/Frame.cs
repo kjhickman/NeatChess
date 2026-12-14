@@ -1,5 +1,7 @@
 using System.Runtime.InteropServices;
 using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Headless;
 using Avalonia.Media.Imaging;
 using Avalonia.Platform;
 
@@ -39,7 +41,22 @@ sealed class Frame
         _flipped = flipped;
     }
 
-    public static Frame From(WriteableBitmap bitmap, Rect boardPixels, bool flipped)
+    /// <summary>
+    /// Reads the frame <paramref name="window"/> renders next, with the board where <paramref name="area"/> lies in
+    /// <paramref name="control"/>, Black's side at the bottom when <paramref name="flipped"/>.
+    /// </summary>
+    public static Frame Capture(TopLevel window, Control control, Rect area, bool flipped)
+    {
+        using var bitmap = window.CaptureRenderedFrame() ?? throw new InvalidOperationException("The headless window rendered no frame.");
+        var pixelsPerUnit = bitmap.PixelSize.Width / window.ClientSize.Width;
+        var origin = control.TranslatePoint(area.Position, window) ?? throw new InvalidOperationException($"{control} is not in the window.");
+        return From(bitmap, new Rect(origin * pixelsPerUnit, area.Size * pixelsPerUnit), flipped);
+    }
+
+    /// <summary>The pixel at the corner of the area the frame was captured around.</summary>
+    public Rgb Origin => _pixels[(int)_origin.Y * _width + (int)_origin.X];
+
+    static Frame From(WriteableBitmap bitmap, Rect boardPixels, bool flipped)
     {
         using var buffer = bitmap.Lock();
         var width = buffer.Size.Width;
@@ -57,15 +74,6 @@ sealed class Frame
         }
 
         return new Frame(pixels, width, boardPixels, flipped);
-    }
-
-    /// <summary>The color of one pixel of <paramref name="bitmap"/>.</summary>
-    public static Rgb Pixel(WriteableBitmap bitmap, PixelPoint pixel)
-    {
-        using var buffer = bitmap.Lock();
-        var bytes = new byte[4];
-        Marshal.Copy(buffer.Address + pixel.Y * buffer.RowBytes + pixel.X * 4, bytes, 0, bytes.Length);
-        return Decode(bytes, buffer.Format == PixelFormat.Rgba8888);
     }
 
     static Rgb Decode(ReadOnlySpan<byte> p, bool rgba) => rgba ? new Rgb(p[0], p[1], p[2]) : new Rgb(p[2], p[1], p[0]);

@@ -13,7 +13,6 @@ public class TournamentRunTests
     const string AfterD4 = "rnbqkbnr/pppppppp/8/8/3P4/8/PPP1PPPP/RNBQKBNR b KQkq - 0 1";
     const string Drawn = "1/2-1/2";
 
-    static readonly TimeSpan WholeRun = TimeSpan.FromSeconds(60);
     static readonly TimeSpan Rest = TimeSpan.FromSeconds(5);
     static readonly Adjudication DrawnAfterOneMove = Adjudication.None with { MoveLimit = 1 };
     static readonly TimeControl.Limited AnHour = new TimeControl.Periods(TimeSpan.FromHours(1));
@@ -74,10 +73,10 @@ public class TournamentRunTests
 
     static GameResult?[] Results(TournamentRun run) => [.. run.Games.Select(game => game.Result)];
 
-    static Task Finished(TournamentRun run) => run.Ended.WaitAsync(WholeRun);
+    static Task Finished(TournamentRun run) => run.Ended.WaitAsync(FakeEngine.WholeGame);
 
     static Task Until(TournamentRun run, Func<bool> seen) =>
-        FakeEngine.When(look => run.Changed += look, look => run.Changed -= look, seen, WholeRun);
+        FakeEngine.When(look => run.Changed += look, look => run.Changed -= look, seen, FakeEngine.WholeGame);
 
     [Test]
     public async Task RoundRobin_ThreeEnginesTwoGamesPerPairing_PlaysSixGamesAndWritesSix()
@@ -376,7 +375,7 @@ public class TournamentRunTests
         var plan = Plan(folder.PgnFile, [Fake("A"), Fake("B")], gamesPerPairing: 2, wait: Rest);
 
         await using var run = Run(plan, time);
-        await time.LaneRests.WaitAsync(WholeRun);
+        await time.LaneRests.WaitAsync(FakeEngine.WholeGame);
         time.Pass(Rest - TimeSpan.FromMilliseconds(1));
         var (startedBefore, finishedBefore) = (run.Games.Length, run.Games.Count(game => game.Result is not null));
         time.Pass(TimeSpan.FromMilliseconds(1));

@@ -4,8 +4,6 @@ namespace NeatChess.Tests;
 
 public class NewGameAdjudicationTests
 {
-    static readonly TimeSpan WholeGame = TimeSpan.FromSeconds(60);
-
     static readonly string[] Rules = ["Draw adjudication", "Resign adjudication", "Move limit"];
 
     static BoardWindow WithAnEngine(TestFolder folder) => BoardWindow.Open(TestEngines.List(folder, ("Fake", FakeEngine.Launch())));
@@ -167,7 +165,7 @@ public class NewGameAdjudicationTests
             .Choose("White", "White Fake").Choose("Black", "Black Fake")
             .Toggle("Draw adjudication").Enter("Draw from move", 3).Enter("Draw moves", 2)
             .Start();
-        await board.EnginesSettled(WholeGame);
+        await board.EnginesSettled(FakeEngine.WholeGame);
 
         using (Assert.Multiple())
         {

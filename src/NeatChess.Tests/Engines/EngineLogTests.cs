@@ -4,8 +4,6 @@ namespace NeatChess.Tests;
 
 public class EngineLogTests
 {
-    static readonly SearchLimit Quick = SearchLimit.Time(TimeSpan.FromMilliseconds(50));
-
     static EngineLine To(string text) => new(LineDirection.ToEngine, text);
 
     static EngineLine From(string text) => new(LineDirection.FromEngine, text);
@@ -83,7 +81,7 @@ public class EngineLogTests
         EngineMove reply;
         await using (var engine = await Engine.StartAsync(FakeEngine.Launch("--log", journal.Path), timeouts: FakeEngine.Timeouts, feed: feed))
         {
-            reply = await engine.SearchAsync(new ChessGame().Plies, Quick);
+            reply = await engine.SearchAsync(new ChessGame().Plies, FakeEngine.Quick);
         }
 
         var lines = Lines(feed.Log);

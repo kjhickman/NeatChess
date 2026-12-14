@@ -7,6 +7,12 @@ static class FakeEngine
 {
     public static readonly TimeSpan Patience = TimeSpan.FromSeconds(10);
 
+    /// <summary>How long a test waits for fakes to play a whole game or a whole tournament out.</summary>
+    public static readonly TimeSpan WholeGame = TimeSpan.FromSeconds(60);
+
+    /// <summary>A search limited to a move time of 50 milliseconds.</summary>
+    public static readonly SearchLimit Quick = SearchLimit.Time(TimeSpan.FromMilliseconds(50));
+
     public static readonly EngineTimeouts Timeouts = EngineTimeouts.Default with { Quit = TimeSpan.FromMilliseconds(500) };
 
     static readonly string Host = Path.GetFullPath(Path.Combine(

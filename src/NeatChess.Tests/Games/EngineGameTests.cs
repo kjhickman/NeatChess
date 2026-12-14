@@ -5,8 +5,6 @@ namespace NeatChess.Tests;
 
 public class EngineGameTests
 {
-    static readonly TimeSpan WholeGame = TimeSpan.FromSeconds(60);
-
     static EngineLaunch Thinking(FakeEngine.Journal journal) => FakeEngine.Launch("--think", "60000", "--log", journal.Path);
 
     static bool HasBothMoves(string row) => row.Split(' ').Length == 3;
@@ -28,7 +26,7 @@ public class EngineGameTests
         using var board = BoardWindow.Open(TestEngines.List(folder, ("White Fake", FakeEngine.Launch()), ("Black Fake", FakeEngine.Launch())));
 
         board.NewGame().Choose("White", "White Fake").Choose("Black", "Black Fake").Start();
-        await board.EnginesSettled(WholeGame);
+        await board.EnginesSettled(FakeEngine.WholeGame);
 
         using (Assert.Multiple())
         {

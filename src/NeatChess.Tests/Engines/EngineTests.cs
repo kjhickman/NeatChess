@@ -7,7 +7,6 @@ namespace NeatChess.Tests;
 
 public class EngineTests
 {
-    static readonly SearchLimit Quick = SearchLimit.Time(TimeSpan.FromMilliseconds(50));
     static readonly EngineTimeouts ShortGrace = FakeEngine.Timeouts with { SearchGrace = TimeSpan.FromMilliseconds(100) };
     static readonly TimeSpan Increment = TimeSpan.FromSeconds(3);
     static readonly TimeControl.Periods FiveMinutesPlusThree = new(TimeSpan.FromMinutes(5), Increment);
@@ -20,7 +19,7 @@ public class EngineTests
 
         for (var ply = 0; ply < 6; ply++)
         {
-            var reply = await engine.SearchAsync(game.Plies, Quick);
+            var reply = await engine.SearchAsync(game.Plies, FakeEngine.Quick);
             game.Play(reply.Move.ToString());
         }
 
@@ -35,7 +34,7 @@ public class EngineTests
         game.TryLoad("4k3/8/8/8/8/8/4P3/4K3 b - - 0 12");
         game.Play("e8d7");
 
-        var reply = await engine.SearchAsync(game.Plies, Quick);
+        var reply = await engine.SearchAsync(game.Plies, FakeEngine.Quick);
 
         await Assert.That(IsLegal(game, reply.Move)).IsTrue();
     }
@@ -47,7 +46,7 @@ public class EngineTests
         var game = new ChessGame();
         game.Play("e2e4");
 
-        var reply = await engine.SearchAsync(game.Plies, Quick);
+        var reply = await engine.SearchAsync(game.Plies, FakeEngine.Quick);
 
         using (Assert.Multiple())
         {
@@ -64,10 +63,10 @@ public class EngineTests
     {
         await using var engine = await Engine.StartAsync(FakeEngine.Launch("--quiet-after", "1"), timeouts: FakeEngine.Timeouts);
         var game = new ChessGame();
-        var first = await engine.SearchAsync(game.Plies, Quick);
+        var first = await engine.SearchAsync(game.Plies, FakeEngine.Quick);
         game.Play(first.Move.ToString());
 
-        var next = await engine.SearchAsync(game.Plies, Quick);
+        var next = await engine.SearchAsync(game.Plies, FakeEngine.Quick);
 
         using (Assert.Multiple())
         {
@@ -81,7 +80,7 @@ public class EngineTests
     {
         await using var engine = await Engine.StartAsync(FakeEngine.Launch("--multipv", "2"), timeouts: FakeEngine.Timeouts);
 
-        var reply = await engine.SearchAsync(new ChessGame().Plies, Quick);
+        var reply = await engine.SearchAsync(new ChessGame().Plies, FakeEngine.Quick);
 
         await Assert.That(reply.Thinking?.Score).IsEqualTo(Score.Centipawns(0));
     }
@@ -97,7 +96,7 @@ public class EngineTests
             lines: 3);
         var game = new ChessGame();
 
-        await engine.SearchAsync(game.Plies, Quick);
+        await engine.SearchAsync(game.Plies, FakeEngine.Quick);
         var thinking = feed.Thinking!;
 
         using (Assert.Multiple())
@@ -121,7 +120,7 @@ public class EngineTests
             feed: feed,
             lines: 3);
 
-        await engine.SearchAsync(new ChessGame().Plies, Quick);
+        await engine.SearchAsync(new ChessGame().Plies, FakeEngine.Quick);
 
         await Assert.That(reported).IsEquivalentTo([3], CollectionOrdering.Matching);
     }
@@ -132,7 +131,7 @@ public class EngineTests
         var feed = new EngineFeed();
         await using var engine = await Engine.StartAsync(FakeEngine.Launch("--multipv", "3"), timeouts: FakeEngine.Timeouts, feed: feed);
 
-        await engine.SearchAsync(new ChessGame().Plies, Quick);
+        await engine.SearchAsync(new ChessGame().Plies, FakeEngine.Quick);
 
         await Assert.That(feed.Thinking!.Ranked.Length).IsEqualTo(1);
     }
@@ -146,7 +145,7 @@ public class EngineTests
             FakeEngine.Launch(["--think", "60000", .. flags.Split(' '), "--reports", "2"]),
             timeouts: ShortGrace);
 
-        var reply = await engine.SearchAsync(new ChessGame().Plies, Quick).WaitAsync(FakeEngine.Patience);
+        var reply = await engine.SearchAsync(new ChessGame().Plies, FakeEngine.Quick).WaitAsync(FakeEngine.Patience);
 
         await Assert.That((reply.Thinking?.Depth, reply.Thinking?.Score)).IsEqualTo((2, Score.Centipawns(10)));
     }
@@ -219,7 +218,7 @@ public class EngineTests
             FakeEngine.Timeouts,
             feed: feed,
             lines: 5);
-        await engine.SearchAsync(new ChessGame().Plies, Quick);
+        await engine.SearchAsync(new ChessGame().Plies, FakeEngine.Quick);
 
         using (Assert.Multiple())
         {
@@ -241,7 +240,7 @@ public class EngineTests
             timeouts: FakeEngine.Timeouts,
             feed: feed,
             lines: 3);
-        await engine.SearchAsync(new ChessGame().Plies, Quick);
+        await engine.SearchAsync(new ChessGame().Plies, FakeEngine.Quick);
 
         using (Assert.Multiple())
         {
@@ -264,7 +263,7 @@ public class EngineTests
             values,
             FakeEngine.Timeouts,
             feed: feed);
-        await engine.SearchAsync(new ChessGame().Plies, Quick);
+        await engine.SearchAsync(new ChessGame().Plies, FakeEngine.Quick);
 
         using (Assert.Multiple())
         {
@@ -301,9 +300,9 @@ public class EngineTests
         var exited = new TaskCompletionSource<int?>();
         engine.Exited += exit => exited.TrySetResult(exit);
 
-        var failure = await Assert.ThrowsAsync<EngineException>(() => engine.SearchAsync(new ChessGame().Plies, Quick));
+        var failure = await Assert.ThrowsAsync<EngineException>(() => engine.SearchAsync(new ChessGame().Plies, FakeEngine.Quick));
         var exit = await exited.Task.WaitAsync(FakeEngine.Patience);
-        var later = await Assert.ThrowsAsync<EngineException>(() => engine.SearchAsync(new ChessGame().Plies, Quick));
+        var later = await Assert.ThrowsAsync<EngineException>(() => engine.SearchAsync(new ChessGame().Plies, FakeEngine.Quick));
 
         using (Assert.Multiple())
         {
@@ -320,7 +319,7 @@ public class EngineTests
         using var journal = new FakeEngine.Journal();
         await using var engine = await Engine.StartAsync(FakeEngine.Launch("--log", journal.Path), timeouts: FakeEngine.Timeouts);
         journal.KillEngine();
-        await Assert.ThrowsAsync<EngineException>(() => engine.SearchAsync(new ChessGame().Plies, Quick));
+        await Assert.ThrowsAsync<EngineException>(() => engine.SearchAsync(new ChessGame().Plies, FakeEngine.Quick));
         await Task.Delay(200);
         var exited = new TaskCompletionSource<int?>();
 
@@ -339,7 +338,7 @@ public class EngineTests
 
         journal.KillEngine();
         await exited.Task.WaitAsync(FakeEngine.Patience);
-        var later = await Assert.ThrowsAsync<EngineException>(() => engine.SearchAsync(new ChessGame().Plies, Quick));
+        var later = await Assert.ThrowsAsync<EngineException>(() => engine.SearchAsync(new ChessGame().Plies, FakeEngine.Quick));
 
         await Assert.That(later!.Failure).IsEqualTo(EngineFailure.Exited);
     }
@@ -374,7 +373,7 @@ public class EngineTests
         await engine.DisposeAsync().AsTask().WaitAsync(FakeEngine.Patience);
 
         await Assert.ThrowsAsync<ObjectDisposedException>(() => search);
-        await Assert.ThrowsAsync<ObjectDisposedException>(() => engine.SearchAsync(new ChessGame().Plies, Quick));
+        await Assert.ThrowsAsync<ObjectDisposedException>(() => engine.SearchAsync(new ChessGame().Plies, FakeEngine.Quick));
         await Assert.That(journal.EngineIsRunning).IsFalse();
     }
 
@@ -392,7 +391,7 @@ public class EngineTests
         await Assert.ThrowsAsync<OperationCanceledException>(() => cancelled.WaitAsync(FakeEngine.Patience));
         var heardSinceGo = journal.Received.SkipWhile(line => !line.StartsWith("go", StringComparison.Ordinal)).ToArray();
         game.Play("e2e4");
-        var next = await engine.SearchAsync(game.Plies, Quick);
+        var next = await engine.SearchAsync(game.Plies, FakeEngine.Quick);
 
         using (Assert.Multiple())
         {
@@ -409,7 +408,7 @@ public class EngineTests
             FakeEngine.Launch("--think", "60000", "--ignore-stop", "--log", journal.Path),
             timeouts: ShortGrace with { Stop = TimeSpan.FromMilliseconds(300) });
 
-        var failure = await Assert.ThrowsAsync<EngineException>(() => engine.SearchAsync(new ChessGame().Plies, Quick).WaitAsync(FakeEngine.Patience));
+        var failure = await Assert.ThrowsAsync<EngineException>(() => engine.SearchAsync(new ChessGame().Plies, FakeEngine.Quick).WaitAsync(FakeEngine.Patience));
 
         using (Assert.Multiple())
         {
@@ -423,7 +422,7 @@ public class EngineTests
     {
         await using var engine = await Engine.StartAsync(FakeEngine.Launch("--move", "e2e5"), timeouts: FakeEngine.Timeouts);
 
-        var failure = await Assert.ThrowsAsync<EngineException>(() => engine.SearchAsync(new ChessGame().Plies, Quick));
+        var failure = await Assert.ThrowsAsync<EngineException>(() => engine.SearchAsync(new ChessGame().Plies, FakeEngine.Quick));
 
         using (Assert.Multiple())
         {
@@ -439,7 +438,7 @@ public class EngineTests
         var game = new ChessGame();
         game.Play("f2f3", "e7e5", "g2g4", "d8h4");
 
-        await Assert.That(() => engine.SearchAsync(game.Plies, Quick)).Throws<ArgumentException>();
+        await Assert.That(() => engine.SearchAsync(game.Plies, FakeEngine.Quick)).Throws<ArgumentException>();
     }
 
     [Test]
@@ -462,7 +461,7 @@ public class EngineTests
         stop.Cancel();
         await analysing.WaitAsync(FakeEngine.Patience);
         var heard = journal.Received[before..];
-        var next = await engine.SearchAsync(game.Plies, Quick);
+        var next = await engine.SearchAsync(game.Plies, FakeEngine.Quick);
 
         using (Assert.Multiple())
         {
@@ -581,7 +580,7 @@ public class EngineTests
         var waitsForTheStop = !analysing.IsCompleted;
         stop.Cancel();
         await analysing.WaitAsync(FakeEngine.Patience);
-        var next = await engine.SearchAsync(game.Plies, Quick);
+        var next = await engine.SearchAsync(game.Plies, FakeEngine.Quick);
 
         using (Assert.Multiple())
         {
@@ -664,14 +663,14 @@ public class EngineTests
         using var journal = new FakeEngine.Journal();
         await using var engine = await Engine.StartAsync(FakeEngine.Launch("--log", journal.Path), timeouts: FakeEngine.Timeouts, ponder: true);
         var game = new ChessGame();
-        var first = await engine.SearchAsync(game.Plies, Quick);
+        var first = await engine.SearchAsync(game.Plies, FakeEngine.Quick);
         game.Play(first.Move.ToString());
         var guess = game.FirstLegalMove();
         var before = journal.Received.Length;
 
-        await engine.PonderAsync(Quick);
+        await engine.PonderAsync(FakeEngine.Quick);
         game.Play(guess);
-        var reply = await engine.SearchAsync(game.Plies, Quick);
+        var reply = await engine.SearchAsync(game.Plies, FakeEngine.Quick);
 
         using (Assert.Multiple())
         {
@@ -688,15 +687,15 @@ public class EngineTests
         using var journal = new FakeEngine.Journal();
         await using var engine = await Engine.StartAsync(FakeEngine.Launch("--log", journal.Path), timeouts: FakeEngine.Timeouts, ponder: true);
         var game = new ChessGame();
-        var first = await engine.SearchAsync(game.Plies, Quick);
+        var first = await engine.SearchAsync(game.Plies, FakeEngine.Quick);
         game.Play(first.Move.ToString());
         var guess = game.FirstLegalMove();
         var played = guess == "e7e5" ? "d7d5" : "e7e5";
         var before = journal.Received.Length;
-        await engine.PonderAsync(Quick);
+        await engine.PonderAsync(FakeEngine.Quick);
         game.Play(played);
 
-        var reply = await engine.SearchAsync(game.Plies, Quick);
+        var reply = await engine.SearchAsync(game.Plies, FakeEngine.Quick);
 
         using (Assert.Multiple())
         {
@@ -720,11 +719,11 @@ public class EngineTests
     {
         await using var engine = await Engine.StartAsync(FakeEngine.Launch("--quiet-after", "1"), timeouts: FakeEngine.Timeouts, ponder: true);
         var game = new ChessGame();
-        game.Play((await engine.SearchAsync(game.Plies, Quick)).Move.ToString());
-        await engine.PonderAsync(Quick);
+        game.Play((await engine.SearchAsync(game.Plies, FakeEngine.Quick)).Move.ToString());
+        await engine.PonderAsync(FakeEngine.Quick);
         game.Play(game.FirstLegalMove());
 
-        var reply = await engine.SearchAsync(game.Plies, Quick);
+        var reply = await engine.SearchAsync(game.Plies, FakeEngine.Quick);
 
         await Assert.That((reply.Thinking?.Depth, reply.Thinking?.Score)).IsEqualTo((2, Score.Centipawns(7)));
     }
@@ -734,11 +733,11 @@ public class EngineTests
     {
         await using var engine = await Engine.StartAsync(FakeEngine.Launch(), timeouts: FakeEngine.Timeouts, ponder: true);
         var game = new ChessGame();
-        game.Play((await engine.SearchAsync(game.Plies, Quick)).Move.ToString());
-        await engine.PonderAsync(Quick);
+        game.Play((await engine.SearchAsync(game.Plies, FakeEngine.Quick)).Move.ToString());
+        await engine.PonderAsync(FakeEngine.Quick);
         game.Play(game.FirstLegalMove());
 
-        var reply = await engine.SearchAsync(game.Plies, Quick);
+        var reply = await engine.SearchAsync(game.Plies, FakeEngine.Quick);
 
         await Assert.That((reply.Thinking?.Depth, reply.Thinking?.Score)).IsEqualTo((1, Score.Centipawns(0)));
     }
@@ -748,12 +747,12 @@ public class EngineTests
     {
         await using var engine = await Engine.StartAsync(FakeEngine.Launch("--quiet-after", "1"), timeouts: FakeEngine.Timeouts, ponder: true);
         var game = new ChessGame();
-        game.Play((await engine.SearchAsync(game.Plies, Quick)).Move.ToString());
+        game.Play((await engine.SearchAsync(game.Plies, FakeEngine.Quick)).Move.ToString());
         var guess = game.FirstLegalMove();
-        await engine.PonderAsync(Quick);
+        await engine.PonderAsync(FakeEngine.Quick);
         game.Play(guess == "e7e5" ? "d7d5" : "e7e5");
 
-        var reply = await engine.SearchAsync(game.Plies, Quick);
+        var reply = await engine.SearchAsync(game.Plies, FakeEngine.Quick);
 
         await Assert.That(reply.Thinking).IsNull();
     }
@@ -764,15 +763,15 @@ public class EngineTests
         using var journal = new FakeEngine.Journal();
         await using var engine = await Engine.StartAsync(FakeEngine.Launch("--log", journal.Path), timeouts: FakeEngine.Timeouts, ponder: true);
         var game = new ChessGame();
-        game.Play((await engine.SearchAsync(game.Plies, Quick)).Move.ToString());
+        game.Play((await engine.SearchAsync(game.Plies, FakeEngine.Quick)).Move.ToString());
         var before = journal.Received.Length;
-        await engine.PonderAsync(Quick);
+        await engine.PonderAsync(FakeEngine.Quick);
 
         await engine.StopPonderingAsync();
         var stopping = journal.Received[before..];
         game.Play(game.FirstLegalMove());
         before = journal.Received.Length;
-        await engine.SearchAsync(game.Plies, Quick);
+        await engine.SearchAsync(game.Plies, FakeEngine.Quick);
 
         using (Assert.Multiple())
         {
@@ -799,11 +798,11 @@ public class EngineTests
         using var journal = new FakeEngine.Journal();
         await using var engine = await Engine.StartAsync(FakeEngine.Launch("--log", journal.Path), timeouts: FakeEngine.Timeouts, ponder: true);
         var game = new ChessGame();
-        game.Play((await engine.SearchAsync(game.Plies, Quick)).Move.ToString());
+        game.Play((await engine.SearchAsync(game.Plies, FakeEngine.Quick)).Move.ToString());
         var before = journal.Received.Length;
 
         await engine.StopPonderingAsync();
-        await engine.PonderAsync(Quick);
+        await engine.PonderAsync(FakeEngine.Quick);
 
         await Assert.That(journal.Received.Length).IsEqualTo(before);
     }
@@ -818,8 +817,8 @@ public class EngineTests
             ponder: true);
         using var cancel = new CancellationTokenSource();
         var game = new ChessGame();
-        game.Play((await engine.SearchAsync(game.Plies, Quick)).Move.ToString());
-        await engine.PonderAsync(Quick);
+        game.Play((await engine.SearchAsync(game.Plies, FakeEngine.Quick)).Move.ToString());
+        await engine.PonderAsync(FakeEngine.Quick);
         game.Play(game.FirstLegalMove());
 
         var cancelled = engine.SearchAsync(game.Plies, SearchLimit.Time(TimeSpan.FromSeconds(60)), cancel.Token);
@@ -827,7 +826,7 @@ public class EngineTests
         cancel.Cancel();
         await Assert.ThrowsAsync<OperationCanceledException>(() => cancelled.WaitAsync(FakeEngine.Patience));
         var heardSincePonderhit = journal.Received.SkipWhile(line => line != "ponderhit").ToArray();
-        var next = await engine.SearchAsync(game.Plies, Quick);
+        var next = await engine.SearchAsync(game.Plies, FakeEngine.Quick);
 
         using (Assert.Multiple())
         {
@@ -842,11 +841,11 @@ public class EngineTests
         using var journal = new FakeEngine.Journal();
         await using var engine = await Engine.StartAsync(FakeEngine.Launch("--move", "e2e4", "--log", journal.Path), timeouts: FakeEngine.Timeouts, ponder: true);
         var game = new ChessGame();
-        await engine.SearchAsync(game.Plies, Quick);
+        await engine.SearchAsync(game.Plies, FakeEngine.Quick);
         game.Play("e2e4");
         var before = journal.Received.Length;
 
-        await engine.PonderAsync(Quick);
+        await engine.PonderAsync(FakeEngine.Quick);
 
         await Assert.That(journal.Received.Length).IsEqualTo(before);
     }
@@ -858,10 +857,10 @@ public class EngineTests
         await using var engine = await Engine.StartAsync(FakeEngine.Launch("--log", journal.Path), timeouts: FakeEngine.Timeouts, ponder: true);
         var game = new ChessGame();
         game.TryLoad("8/8/8/4k3/8/8/8/R3K3 w - - 148 100");
-        game.Play((await engine.SearchAsync(game.Plies, Quick)).Move.ToString());
+        game.Play((await engine.SearchAsync(game.Plies, FakeEngine.Quick)).Move.ToString());
         var before = journal.Received.Length;
 
-        await engine.PonderAsync(Quick);
+        await engine.PonderAsync(FakeEngine.Quick);
 
         await Assert.That(journal.Received.Length).IsEqualTo(before);
     }

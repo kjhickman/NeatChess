@@ -1,7 +1,6 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
-using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.Media;
 
@@ -101,12 +100,7 @@ sealed class SettingsDialog : IDisposable
     Rgb Painted(ToggleButton segment)
     {
         Ui.RunFrame();
-        using var bitmap = _window.CaptureRenderedFrame()
-            ?? throw new InvalidOperationException("The headless dialog rendered no frame.");
-        var pixelsPerUnit = bitmap.PixelSize.Width / _window.ClientSize.Width;
-        var beside = segment.TranslatePoint(new Point(SegmentInset, segment.Bounds.Height / 2), _window)
-            ?? throw new InvalidOperationException("The segment is not in the dialog.");
-        return Frame.Pixel(bitmap, PixelPoint.FromPoint(beside, pixelsPerUnit));
+        return Frame.Capture(_window, segment, new Rect(SegmentInset, segment.Bounds.Height / 2, 0, 0), flipped: false).Origin;
     }
 
     IEnumerable<ToggleButton> Choices(string kind) => _ui.All<ToggleButton>().Where(choice => choice.Classes.Contains(kind));

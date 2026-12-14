@@ -7,7 +7,6 @@ namespace NeatChess.Tests;
 
 public class EngineSeatsTests
 {
-    static readonly TimeSpan WholeGame = TimeSpan.FromSeconds(60);
     static readonly EngineTimeouts ShortHandshake = FakeEngine.Timeouts with { Handshake = TimeSpan.FromSeconds(1) };
     static readonly EngineTimeouts ShortStop = FakeEngine.Timeouts with
     {
@@ -158,7 +157,7 @@ public class EngineSeatsTests
         await using var seats = new EngineSeats(game, FakeEngine.Timeouts);
 
         game.NewGame(new Players(Fake(), Fake()));
-        await seats.Settled.WaitAsync(WholeGame);
+        await seats.Settled.WaitAsync(FakeEngine.WholeGame);
 
         using (Assert.Multiple())
         {

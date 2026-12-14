@@ -24,8 +24,6 @@ public class PgnFileTests
         1. c4 {A quiet start} e6 2. Nf3 d5 1-0
         """;
 
-    static readonly TimeSpan WholeGame = TimeSpan.FromSeconds(60);
-
     [Test]
     public async Task Save_ThenOpen_RestoresTheMovesTagsAndResult()
     {
@@ -63,7 +61,7 @@ public class PgnFileTests
             TestEngines.List(folder, ("White Fake", FakeEngine.Launch()), ("Black Fake", FakeEngine.Launch())),
             files: new FilePicks().SavingTo(path));
         board.NewGame().Choose("White", "White Fake").Choose("Black", "Black Fake").Start();
-        await board.EnginesSettled(WholeGame);
+        await board.EnginesSettled(FakeEngine.WholeGame);
 
         board.Menu.Choose("Save");
         var saved = Pgn.Parse(File.ReadAllText(path));

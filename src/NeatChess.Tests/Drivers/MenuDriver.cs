@@ -35,19 +35,9 @@ sealed class MenuDriver(Ui ui)
     /// </summary>
     public void Choose(string item) => ui.Click(OpenMenu(item));
 
-    public bool CanChoose(string item)
-    {
-        var enabled = OpenMenu(item).IsEffectivelyEnabled;
-        ui.Press(Key.Escape);
-        return enabled;
-    }
+    public bool CanChoose(string item) => Peek(item, menuItem => menuItem.IsEffectivelyEnabled);
 
-    public bool IsChecked(string item)
-    {
-        var shown = OpenMenu(item).IsChecked;
-        ui.Press(Key.Escape);
-        return shown;
-    }
+    public bool IsChecked(string item) => Peek(item, menuItem => menuItem.IsChecked);
 
     public KeyGesture? Shortcut(string item) => Item(item).InputGesture;
 
@@ -108,5 +98,13 @@ sealed class MenuDriver(Ui ui)
         while (!submenu.IsSubMenuOpen);
 
         return Item(item);
+    }
+
+    /// <summary>Opens the menu that holds <paramref name="item"/>, reads it with <paramref name="read"/>, and closes the menu with Escape.</summary>
+    T Peek<T>(string item, Func<MenuItem, T> read)
+    {
+        var value = read(OpenMenu(item));
+        ui.Press(Key.Escape);
+        return value;
     }
 }

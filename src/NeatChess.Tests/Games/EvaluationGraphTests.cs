@@ -7,7 +7,6 @@ namespace NeatChess.Tests;
 
 public class EvaluationGraphTests
 {
-    static readonly TimeSpan WholeGame = TimeSpan.FromSeconds(60);
     static readonly EnginePlayer Fake = TestEngines.Fake();
 
     static Thinking Scored(Score score) => new(1, score, [], Time: null, Nodes: null, SelectiveDepth: null);
@@ -37,7 +36,7 @@ public class EvaluationGraphTests
             ("Black Fake", FakeEngine.Launch(FakeEngine.Reporting(2)))));
 
         board.NewGame().Choose("White", "White Fake").Choose("Black", "Black Fake").Start();
-        await board.EnginesSettled(WholeGame);
+        await board.EnginesSettled(FakeEngine.WholeGame);
 
         using (Assert.Multiple())
         {

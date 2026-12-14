@@ -11,7 +11,6 @@ public class LiveThinkingTests
 {
     const string KingsAndAPawn = "4k3/8/8/8/8/8/4P3/4K3 w - - 0 1";
 
-    static readonly SearchLimit Quick = SearchLimit.Time(TimeSpan.FromMilliseconds(50));
     static readonly SearchLimit Long = SearchLimit.Time(TimeSpan.FromMinutes(1));
 
     static LiveThinking ThinkingAt(ChessGame game, int ply, params string[] pv) =>
@@ -188,11 +187,11 @@ public class LiveThinkingTests
         var feed = new EngineFeed();
         await using var engine = await Engine.StartAsync(FakeEngine.Launch(), timeouts: FakeEngine.Timeouts, ponder: true, feed: feed);
         var game = new ChessGame();
-        game.Play((await engine.SearchAsync(game.Plies, Quick)).Move.ToString());
+        game.Play((await engine.SearchAsync(game.Plies, FakeEngine.Quick)).Move.ToString());
         var expected = game.FirstLegalLine(2);
         var pondering = FakeEngine.Thought(feed, depth: 2);
 
-        await engine.PonderAsync(Quick);
+        await engine.PonderAsync(FakeEngine.Quick);
         await pondering;
         var whilePondering = Sans(feed.Thinking!.ContinuationOf(game.Plies));
         game.Play(game.FirstLegalMove());
