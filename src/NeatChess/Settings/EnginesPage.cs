@@ -117,8 +117,7 @@ sealed class EnginesPage : DockPanel
         _cancel.IsVisible = Editor.IsProbing;
         _progress.Text = Editor.Progress;
         _progress.IsVisible = Editor.Progress is not null;
-        _problem.Text = Editor.Problem;
-        _problem.IsVisible = Editor.Problem is not null;
+        Form.ShowProblem(_problem, Editor.Problem);
         foreach (var control in _editable)
         {
             control.IsEnabled = !Editor.IsProbing;

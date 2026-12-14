@@ -50,8 +50,6 @@ sealed class GameSetup : ISetup<GamePage>
     readonly TuningEditor _whiteTuning = new();
     readonly TuningEditor _blackTuning = new();
     readonly Random _random;
-    Players _players;
-    bool _ownTimes;
     bool _arranging;
 
     /// <summary>
@@ -64,10 +62,10 @@ sealed class GameSetup : ISetup<GamePage>
     {
         _random = random;
         Choices = [new Person(), .. engines.Entries.Select(entry => new EnginePlayer(entry, Ponders: false, EnginePace))];
-        _players = new Players(Offered(plan.Players.White), Offered(plan.Players.Black));
-        var white = ClockDraft.Fresh.Showing(_players.Clock(PlayerColor.White));
-        var black = ClockDraft.Fresh.Showing(_players.Clock(PlayerColor.Black));
-        _ownTimes = _players.Clock(PlayerColor.White) != _players.Clock(PlayerColor.Black);
+        Players = new Players(Offered(plan.Players.White), Offered(plan.Players.Black));
+        var white = ClockDraft.Fresh.Showing(Players.Clock(PlayerColor.White));
+        var black = ClockDraft.Fresh.Showing(Players.Clock(PlayerColor.Black));
+        OwnTimes = Players.Clock(PlayerColor.White) != Players.Clock(PlayerColor.Black);
         _sharedClock = new ClockEditor(white, KindsFor(null));
         _whiteClock = new ClockEditor(white, KindsFor(PlayerColor.White));
         _blackClock = new ClockEditor(black, KindsFor(PlayerColor.Black));
@@ -81,7 +79,7 @@ sealed class GameSetup : ISetup<GamePage>
 
         foreach (var side in (PlayerColor[])[PlayerColor.White, PlayerColor.Black])
         {
-            if (_players[side] is EnginePlayer engine)
+            if (Players[side] is EnginePlayer engine)
             {
                 Tuning(side).Show(engine);
             }
@@ -105,7 +103,7 @@ sealed class GameSetup : ISetup<GamePage>
     /// <summary>A person, then every saved engine in list order. Both sides pick from the same choices.</summary>
     public ImmutableArray<Player> Choices { get; }
 
-    public Players Players => _players;
+    public Players Players { get; private set; }
 
     public OpeningEditor Opening { get; }
 
@@ -121,7 +119,7 @@ sealed class GameSetup : ISetup<GamePage>
     /// Whether an engine plays a side. Only then does the dialog offer its Adjudication page, and only then do the adjudication rules
     /// apply, because a game of people has no adjudication.
     /// </summary>
-    public bool EnginePlays => _players.White is EnginePlayer || _players.Black is EnginePlayer;
+    public bool EnginePlays => Players.White is EnginePlayer || Players.Black is EnginePlayer;
 
     /// <summary>
     /// The rules the game is judged by: those the adjudication editor turns on, or <see cref="global::Adjudication.None"/> while
@@ -137,7 +135,7 @@ sealed class GameSetup : ISetup<GamePage>
         : null;
 
     /// <summary>Whether each side has its own time editor, instead of one shared editor for both.</summary>
-    public bool OwnTimes => _ownTimes;
+    public bool OwnTimes { get; private set; }
 
     public static string Label(Player choice) => choice switch
     {
@@ -163,7 +161,7 @@ sealed class GameSetup : ISetup<GamePage>
         _ => "Black's time",
     };
 
-    public int ChoiceIndex(PlayerColor side) => Choices.IndexOf(Choice(_players[side]));
+    public int ChoiceIndex(PlayerColor side) => Choices.IndexOf(Choice(Players[side]));
 
     /// <summary>The time editor that sets <paramref name="editor"/>'s clock, or both sides' for null.</summary>
     public ClockEditor Clock(PlayerColor? editor) => editor switch
@@ -174,13 +172,13 @@ sealed class GameSetup : ISetup<GamePage>
     };
 
     /// <summary>Whether a time editor shows: the shared one while the sides share it, each side's own while they don't.</summary>
-    public bool Shows(PlayerColor? editor) => (editor is null) != _ownTimes;
+    public bool Shows(PlayerColor? editor) => (editor is null) != OwnTimes;
 
     /// <summary>The editor of <paramref name="side"/>'s pondering and limits, which apply while an engine plays it.</summary>
     public TuningEditor Tuning(PlayerColor side) => side == PlayerColor.White ? _whiteTuning : _blackTuning;
 
     /// <summary>Whether a side's pondering and limits show: while an engine plays it.</summary>
-    public bool ShowsTuning(PlayerColor side) => _players[side] is EnginePlayer;
+    public bool ShowsTuning(PlayerColor side) => Players[side] is EnginePlayer;
 
     /// <summary>Whether the dialog offers <paramref name="page"/>: every page, but Adjudication only while an engine plays.</summary>
     public bool Offers(GamePage page) => page != GamePage.Adjudication || EnginePlays;
@@ -202,20 +200,20 @@ sealed class GameSetup : ISetup<GamePage>
     /// </summary>
     public void Choose(PlayerColor side, Player choice) => Arrange(() =>
     {
-        var clock = _players.Clock(side);
-        Seat(side, (choice, _players[side]) switch
+        var clock = Players.Clock(side);
+        Seat(side, (choice, Players[side]) switch
         {
             (EnginePlayer offered, EnginePlayer playing) => playing with { Entry = offered.Entry },
             (EnginePlayer offered, _) => offered with { Clock = clock as TimeControl.Limited ?? EnginePace },
             _ => new Person(clock),
         });
-        if (_players.Clock(side) != clock)
+        if (Players.Clock(side) != clock)
         {
             Split();
-            Clock(side).Show(Clock(side).Draft.Showing(_players.Clock(side)));
+            Clock(side).Show(Clock(side).Draft.Showing(Players.Clock(side)));
         }
 
-        if (_players[side] is EnginePlayer engine)
+        if (Players[side] is EnginePlayer engine)
         {
             Tuning(side).Show(engine);
         }
@@ -232,7 +230,7 @@ sealed class GameSetup : ISetup<GamePage>
     /// </summary>
     public void SetOwnTimes(bool own)
     {
-        if (own == _ownTimes)
+        if (own == OwnTimes)
         {
             return;
         }
@@ -245,12 +243,12 @@ sealed class GameSetup : ISetup<GamePage>
                 return;
             }
 
-            var from = _players.Black is EnginePlayer && _players.Clock(PlayerColor.White) == TimeControl.Unlimited
+            var from = Players.Black is EnginePlayer && Players.Clock(PlayerColor.White) == TimeControl.Unlimited
                 ? PlayerColor.Black
                 : PlayerColor.White;
-            _ownTimes = false;
+            OwnTimes = false;
             _sharedClock.Show(Clock(from).Draft);
-            SeatClock(_players.Clock(from), PlayerColor.White, PlayerColor.Black);
+            SeatClock(Players.Clock(from), PlayerColor.White, PlayerColor.Black);
         });
     }
 
@@ -269,10 +267,10 @@ sealed class GameSetup : ISetup<GamePage>
 
     string? AdjudicationProblem => EnginePlays ? Adjudication.Problem : null;
 
-    IEnumerable<ClockEditor> ShownClocks => _ownTimes ? [_whiteClock, _blackClock] : [_sharedClock];
+    IEnumerable<ClockEditor> ShownClocks => OwnTimes ? [_whiteClock, _blackClock] : [_sharedClock];
 
     ImmutableArray<ClockKind> KindsFor(PlayerColor? editor) =>
-        Sides(editor).Any(side => _players[side] is EnginePlayer) ? ClockEditor.LimitedKinds : ClockEditor.AllKinds;
+        Sides(editor).Any(side => Players[side] is EnginePlayer) ? ClockEditor.LimitedKinds : ClockEditor.AllKinds;
 
     static PlayerColor[] Sides(PlayerColor? editor) => editor is { } side ? [side] : [PlayerColor.White, PlayerColor.Black];
 
@@ -298,7 +296,7 @@ sealed class GameSetup : ISetup<GamePage>
             return;
         }
 
-        if (_players[side] is EnginePlayer engine)
+        if (Players[side] is EnginePlayer engine)
         {
             Seat(side, Tuning(side).On(engine));
         }
@@ -318,9 +316,9 @@ sealed class GameSetup : ISetup<GamePage>
 
     void Split()
     {
-        if (!_ownTimes)
+        if (!OwnTimes)
         {
-            _ownTimes = true;
+            OwnTimes = true;
             _whiteClock.Show(_sharedClock.Draft);
             _blackClock.Show(_sharedClock.Draft);
         }
@@ -330,7 +328,7 @@ sealed class GameSetup : ISetup<GamePage>
     {
         foreach (var side in sides)
         {
-            Seat(side, _players[side] switch
+            Seat(side, Players[side] switch
             {
                 Person person => person with { Clock = control },
                 EnginePlayer engine => engine with { Clock = (TimeControl.Limited)control },
@@ -340,7 +338,7 @@ sealed class GameSetup : ISetup<GamePage>
     }
 
     void Seat(PlayerColor side, Player player) =>
-        _players = side == PlayerColor.White ? _players with { White = player } : _players with { Black = player };
+        Players = side == PlayerColor.White ? Players with { White = player } : Players with { Black = player };
 
     Player Offered(Player current) => (Choice(current), current) switch
     {

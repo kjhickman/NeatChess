@@ -53,13 +53,10 @@ sealed class SettingsEditor : IDisposable
     /// <summary>The modes the Appearance page offers, in its order.</summary>
     public static ImmutableArray<ThemeMode> Modes => [ThemeMode.Light, ThemeMode.Dark, ThemeMode.System];
 
-    /// <summary>The themes the Appearance page offers, in its order.</summary>
-    public static ImmutableArray<Theme> Themes => global::Themes.All;
-
     public ThemeMode Mode => _settings.ThemeMode;
 
     /// <summary>The theme the app shows: the saved one, or NeatChess when none or an unknown one is saved.</summary>
-    public Theme Theme => global::Themes.Find(_settings.Theme);
+    public Theme Theme => Themes.Find(_settings.Theme);
 
     public string? Problem => _settings.Problem switch
     {

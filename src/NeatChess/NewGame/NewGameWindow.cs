@@ -1,5 +1,4 @@
 using Avalonia;
-using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Media;
 using ChessLite;
@@ -25,8 +24,8 @@ sealed class NewGameWindow : Window
         MinHeight = 420;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
 
-        var ownTimes = new CheckBox { Content = GameSetup.OwnTimesLabel, Margin = new Thickness(0, 8, 0, 0) };
-        AutomationProperties.SetName(ownTimes, GameSetup.OwnTimesLabel);
+        var ownTimes = Form.Check(GameSetup.OwnTimesLabel, GameSetup.OwnTimesLabel);
+        ownTimes.Margin = new Thickness(0, 8, 0, 0);
         ownTimes.IsCheckedChanged += (_, _) => setup.SetOwnTimes(ownTimes.IsChecked == true);
 
         var timeProblem = Form.Problem("TimeProblem");

@@ -21,7 +21,7 @@ sealed class AppearancePage : StackPanel
         _settings = settings;
         Spacing = 4;
         _modes = [.. SettingsEditor.Modes.Select(mode => (mode, Segment(mode)))];
-        _themes = [.. SettingsEditor.Themes.Select(theme => (theme, Tile(theme)))];
+        _themes = [.. Themes.All.Select(theme => (theme, Tile(theme)))];
 
         var segments = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 2 };
         segments.Children.AddRange(_modes.Select(mode => mode.Button));
