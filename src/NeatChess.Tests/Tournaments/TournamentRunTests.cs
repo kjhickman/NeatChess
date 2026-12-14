@@ -56,8 +56,6 @@ public class TournamentRunTests
     static TournamentRun Run(TournamentPlan plan, TimeProvider? time = null, EngineTimeouts? timeouts = null) =>
         new(plan, time ?? new FakeTimeProvider(), new Random(0), timeouts ?? FakeEngine.Timeouts);
 
-    static string PgnIn(TestFolder folder) => Path.Combine(folder.Path, "cup.pgn");
-
     static Opening Suite(TestFolder folder, params string[] positions)
     {
         var path = folder.Write("suite.epd", string.Join('\n', positions));
@@ -111,7 +109,7 @@ public class TournamentRunTests
         using var folder = new TestFolder();
         using var journals = new FakeEngine.JournalFolder();
         var plan = Plan(
-            PgnIn(folder),
+            folder.PgnFile,
             [Fake("A", journals.Flags), Fake("B", journals.Flags), Fake("C", journals.Flags)],
             gamesPerPairing: 2,
             concurrency: 2);
@@ -140,7 +138,7 @@ public class TournamentRunTests
         using var folder = new TestFolder();
         using var journals = new FakeEngine.JournalFolder();
         var time = new FakeTimeProvider();
-        var plan = Plan(PgnIn(folder), [Slow("A", journals), Slow("B", journals)], gamesPerPairing: 6, concurrency: 4);
+        var plan = Plan(folder.PgnFile, [Slow("A", journals), Slow("B", journals)], gamesPerPairing: 6, concurrency: 4);
 
         await using var run = Run(plan, time);
         await journals.Started(processes: 8);
@@ -172,7 +170,7 @@ public class TournamentRunTests
     {
         using var folder = new TestFolder();
         using var journals = new FakeEngine.JournalFolder();
-        var plan = Plan(PgnIn(folder), [Crashing("Crashing", journals), Fake("Steady", journals.Flags)], gamesPerPairing: 2);
+        var plan = Plan(folder.PgnFile, [Crashing("Crashing", journals), Fake("Steady", journals.Flags)], gamesPerPairing: 2);
 
         await using var run = Run(plan);
         await Finished(run);
@@ -198,7 +196,7 @@ public class TournamentRunTests
         using var folder = new TestFolder();
         using var journals = new FakeEngine.JournalFolder();
         var plan = Plan(
-            PgnIn(folder),
+            folder.PgnFile,
             [Crashing("Crashing", journals), Fake("Steady", journals.Flags)],
             gamesPerPairing: 2,
             recoverCrashes: false);
@@ -223,7 +221,7 @@ public class TournamentRunTests
     {
         using var folder = new TestFolder();
         using var journals = new FakeEngine.JournalFolder();
-        var plan = Plan(PgnIn(folder), [Slow("A", journals), Slow("B", journals)]);
+        var plan = Plan(folder.PgnFile, [Slow("A", journals), Slow("B", journals)]);
 
         await using var run = Run(plan);
         await journals.Heard("isready", processes: 2);
@@ -247,7 +245,7 @@ public class TournamentRunTests
     {
         using var folder = new TestFolder();
         var missing = TestEngines.Player("Missing", new EngineLaunch(Path.Combine(folder.Path, "no-such-engine"), "", ""));
-        var plan = Plan(PgnIn(folder), [missing, Fake("Steady")]);
+        var plan = Plan(folder.PgnFile, [missing, Fake("Steady")]);
 
         await using var run = Run(plan);
         await Finished(run);
@@ -271,7 +269,7 @@ public class TournamentRunTests
         using var folder = new TestFolder();
         using var journals = new FakeEngine.JournalFolder();
         var plan = Plan(
-            PgnIn(folder),
+            folder.PgnFile,
             [Fake("Quick", journals.Flags), Fake("Brisk", journals.Flags), Slow("Slow", journals)],
             new TournamentFormat.Pyramid(),
             saveUnfinished: saveUnfinished);
@@ -304,7 +302,7 @@ public class TournamentRunTests
     public async Task Stop_BetweenAGamesEndAndItsWrapUp_CountsTheGameAsFinished()
     {
         using var folder = new TestFolder();
-        var plan = Plan(PgnIn(folder), [Fake("A"), Fake("B")], gamesPerPairing: 2);
+        var plan = Plan(folder.PgnFile, [Fake("A"), Fake("B")], gamesPerPairing: 2);
 
         var (ended, end, results) = await QueuedContext.RunOn(context =>
         {
@@ -331,7 +329,7 @@ public class TournamentRunTests
     public async Task Stop_BetweenAnEnginesFailureAndItsForfeit_LeavesTheGameUnfinished()
     {
         using var folder = new TestFolder();
-        var plan = Plan(PgnIn(folder), [Fake("Crashing", "--exit-on-go", "3"), Fake("Steady")], saveUnfinished: true);
+        var plan = Plan(folder.PgnFile, [Fake("Crashing", "--exit-on-go", "3"), Fake("Steady")], saveUnfinished: true);
 
         var (isOver, results) = await QueuedContext.RunOn(context =>
         {
@@ -358,7 +356,7 @@ public class TournamentRunTests
     {
         using var folder = new TestFolder();
         using var journals = new FakeEngine.JournalFolder();
-        var run = Run(Plan(PgnIn(folder), [Slow("A", journals), Slow("B", journals)]));
+        var run = Run(Plan(folder.PgnFile, [Slow("A", journals), Slow("B", journals)]));
         await journals.Heard("go", processes: 1);
 
         var finished = run.DisposeAsync().AsTask().Wait(FakeEngine.Patience);
@@ -374,7 +372,7 @@ public class TournamentRunTests
     public async Task GameEnds_TheRunWrapsItUpOnALaterTurn_AfterEveryHandlerOfTheGamesLastChange()
     {
         using var folder = new TestFolder();
-        await using var run = Run(Plan(PgnIn(folder), [Fake("A"), Fake("B")]));
+        await using var run = Run(Plan(folder.PgnFile, [Fake("A"), Fake("B")]));
         var live = run.Lanes[0]!;
         bool? ranOnAtItsLastChange = null;
         live.Game.Changed += _ =>
@@ -399,7 +397,7 @@ public class TournamentRunTests
     {
         using var folder = new TestFolder();
         var time = new RestWatch(Rest);
-        var plan = Plan(PgnIn(folder), [Fake("A"), Fake("B")], gamesPerPairing: 2, wait: Rest);
+        var plan = Plan(folder.PgnFile, [Fake("A"), Fake("B")], gamesPerPairing: 2, wait: Rest);
 
         await using var run = Run(plan, time);
         await time.LaneRests.WaitAsync(WholeRun);
@@ -424,7 +422,7 @@ public class TournamentRunTests
         using var folder = new TestFolder();
         using var journals = new FakeEngine.JournalFolder();
         var plan = Plan(
-            PgnIn(folder),
+            folder.PgnFile,
             [Fake("A", [.. journals.Flags, "--ignore-quit"]), Fake("B", [.. journals.Flags, "--ignore-quit"])],
             gamesPerPairing: 2);
         bool? lastEnginesStillRan = null;
@@ -450,7 +448,7 @@ public class TournamentRunTests
     public async Task OpeningRepeats_Two_EachOpeningOfAnInOrderSuiteIsPlayedFromBothSides()
     {
         using var folder = new TestFolder();
-        var plan = Plan(PgnIn(folder), [Fake("A"), Fake("B")], gamesPerPairing: 4, opening: Suite(folder, AfterE4, AfterD4), openingRepeats: 2);
+        var plan = Plan(folder.PgnFile, [Fake("A"), Fake("B")], gamesPerPairing: 4, opening: Suite(folder, AfterE4, AfterD4), openingRepeats: 2);
 
         await using var run = Run(plan);
         await Finished(run);
@@ -468,7 +466,7 @@ public class TournamentRunTests
         var book = PolyglotBook.TryRead(listed, out var read, out var problem)
             ? read
             : throw new InvalidOperationException($"The test's book could not be read: {problem}.");
-        var plan = Plan(PgnIn(folder), [Fake("A"), Fake("B")], gamesPerPairing: 6, opening: new Opening.FromBook(book, plies: 1), openingRepeats: 2);
+        var plan = Plan(folder.PgnFile, [Fake("A"), Fake("B")], gamesPerPairing: 6, opening: new Opening.FromBook(book, plies: 1), openingRepeats: 2);
 
         await using var run = Run(plan);
         await Finished(run);
@@ -487,7 +485,7 @@ public class TournamentRunTests
         using var folder = new TestFolder();
         using var journals = new FakeEngine.JournalFolder();
         var plan = Plan(
-            PgnIn(folder),
+            folder.PgnFile,
             [Fake("A", journals.Flags), Fake("B", journals.Flags)],
             gamesPerPairing: 2,
             opening: Suite(folder, WhiteQueenWins),
@@ -513,7 +511,7 @@ public class TournamentRunTests
     public async Task Replay_OfAFinishedGame_IsItBetweenTwoPeople_WithItsTagsAndExactResult()
     {
         using var folder = new TestFolder();
-        var plan = Plan(PgnIn(folder), [Fake("A"), Fake("B")]);
+        var plan = Plan(folder.PgnFile, [Fake("A"), Fake("B")]);
         await using var run = Run(plan);
         await Finished(run);
         var played = run.Lanes[0]!.Game;
@@ -538,7 +536,7 @@ public class TournamentRunTests
     {
         using var folder = new TestFolder();
         using var journals = new FakeEngine.JournalFolder();
-        await using var run = Run(Plan(PgnIn(folder), [Crashing("Crashing", journals), Fake("Steady")]));
+        await using var run = Run(Plan(folder.PgnFile, [Crashing("Crashing", journals), Fake("Steady")]));
         await Finished(run);
 
         using var replay = run.Replay(1);
@@ -555,7 +553,7 @@ public class TournamentRunTests
     {
         using var folder = new TestFolder();
         using var journals = new FakeEngine.JournalFolder();
-        await using var run = Run(Plan(PgnIn(folder), [Slow("A", journals), Slow("B", journals)], saveUnfinished: true));
+        await using var run = Run(Plan(folder.PgnFile, [Slow("A", journals), Slow("B", journals)], saveUnfinished: true));
         await journals.Heard("go", processes: 1);
 
         var playing = Assert.Throws<InvalidOperationException>(() => run.Replay(1));
@@ -568,7 +566,7 @@ public class TournamentRunTests
             await Assert.That(playing).IsNotNull();
             await Assert.That(stopped).IsNotNull();
             await Assert.That(run.Games.Single().Pgn).IsNull();
-            await Assert.That(ReadBack(PgnIn(folder)).Select(Ending)).IsEquivalentTo([("*", "unterminated")], CollectionOrdering.Matching);
+            await Assert.That(ReadBack(folder.PgnFile).Select(Ending)).IsEquivalentTo([("*", "unterminated")], CollectionOrdering.Matching);
         }
     }
 
@@ -576,7 +574,7 @@ public class TournamentRunTests
     public async Task Replay_OfAGameOverAsItStarted_HoldsItsPositionAndResult()
     {
         using var folder = new TestFolder();
-        var plan = Plan(PgnIn(folder), [Fake("A"), Fake("B")], opening: Suite(folder, WhiteQueenWins), adjudication: ByTablebase());
+        var plan = Plan(folder.PgnFile, [Fake("A"), Fake("B")], opening: Suite(folder, WhiteQueenWins), adjudication: ByTablebase());
         await using var run = Run(plan);
         await Finished(run);
 
@@ -596,7 +594,7 @@ public class TournamentRunTests
         using var folder = new TestFolder();
         using var journals = new FakeEngine.JournalFolder();
         var plan = Plan(
-            PgnIn(folder),
+            folder.PgnFile,
             [Fake("Steady", journals.Flags), .. "BCDE".Select(name => Crashing($"{name}", journals))],
             new TournamentFormat.Knockout(),
             concurrency: 2);
@@ -647,7 +645,7 @@ public class TournamentRunTests
     {
         using var folder = new TestFolder();
         var opening = Suite(folder, AfterE4, AfterD4);
-        var plan = Plan(PgnIn(folder), [Fake("A"), Fake("B")], opening: opening);
+        var plan = Plan(folder.PgnFile, [Fake("A"), Fake("B")], opening: opening);
         File.Delete(Path.Combine(folder.Path, "suite.epd"));
 
         await using var run = Run(plan);

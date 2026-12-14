@@ -235,7 +235,7 @@ public class NewTournamentDialogTests
             .PickFormat("Gauntlet").Enter("Rounds", 3).Enter("Seeds", 1)
             .Enter("Games per pairing", 4).Enter("Games per opening", 1).Enter("Games at once", 3).Enter("Wait between games", 5)
             .Toggle(Switches)
-            .TypePath("PGN file", Path.Combine(folder.Path, "cup.pgn"))
+            .TypePath("PGN file", folder.PgnFile)
             .Time("Whole game").Enter("Time minutes", 3).Enter("Time increment", 2)
             .Toggle("Each engine thinks on the opponent's time")
             .Enter("Each engine depth", 12).Enter("Each engine nodes", 50_000).Enter("Each engine margin", 250)
@@ -251,7 +251,7 @@ public class NewTournamentDialogTests
             await Assert.That(plan.Format).IsEqualTo(new TournamentFormat.Gauntlet { Rounds = 3, Seeds = 1 });
             await Assert.That((plan.GamesPerPairing, plan.OpeningRepeats, plan.Concurrency, plan.Wait)).IsEqualTo((4, 1, 3, TimeSpan.FromSeconds(5)));
             await Assert.That((plan.SwapColors, plan.RecoverCrashes, plan.SaveUnfinished)).IsEqualTo((false, false, false));
-            await Assert.That(plan.PgnPath).IsEqualTo(Path.Combine(folder.Path, "cup.pgn"));
+            await Assert.That(plan.PgnPath).IsEqualTo(folder.PgnFile);
             await Assert.That(plan.Entrants.All(player =>
                 player.Clock == new TimeControl.Periods(TimeSpan.FromMinutes(3), TimeSpan.FromSeconds(2))
                 && player is { Ponders: true, Depth: 12, Nodes: 50_000 }
@@ -319,7 +319,7 @@ public class NewTournamentDialogTests
         var engines = TestEngines.Named(folder, "A", "B");
         using var board = BoardWindow.Open(engines);
         var files = new FilePicks();
-        var pgn = Path.Combine(folder.Path, "cup.pgn");
+        var pgn = folder.PgnFile;
         var dialog = Open(board, engines, files: files).Type("Name", "Spring cup");
 
         dialog.Click("Browse for a PGN file");
