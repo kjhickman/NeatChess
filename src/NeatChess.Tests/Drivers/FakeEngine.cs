@@ -116,7 +116,10 @@ static class FakeEngine
         }
 
         /// <summary>Whether the process has received a line that starts with <paramref name="command"/>.</summary>
-        public bool HasHeard(string command) => Received.Any(line => line.StartsWith(command, StringComparison.Ordinal));
+        public bool HasHeard(string command) => Commands(command).Length > 0;
+
+        /// <summary>Every line the process has received that starts with <paramref name="command"/>, in order.</summary>
+        public string[] Commands(string command) => [.. Received.Where(line => line.StartsWith(command, StringComparison.Ordinal))];
 
         public Task Heard(string command) => Until(() => HasHeard(command));
 

@@ -42,9 +42,6 @@ public class EngineBookTests
         return game.WriteLegalMoves(moves) > at ? moves[at].ToString() : throw new ArgumentOutOfRangeException(nameof(at), at, null);
     }
 
-    static string[] Heard(FakeEngine.Journal journal, string command) =>
-        [.. journal.Received.Where(line => line.StartsWith(command, StringComparison.Ordinal))];
-
     ChessGame Game() => new(_time);
 
     [Test]
@@ -73,7 +70,7 @@ public class EngineBookTests
             }
 
             await Assert.That(played[fromBook + 1].Origin).IsTypeOf<MoveOrigin.ByEngine>();
-            await Assert.That(Heard(white, "position")[0]).IsEqualTo($"position startpos moves {line}");
+            await Assert.That(white.Commands("position")[0]).IsEqualTo($"position startpos moves {line}");
         }
     }
 
@@ -109,7 +106,7 @@ public class EngineBookTests
         await using var seats = new EngineSeats(game, FakeEngine.Timeouts, new Random(0));
         game.NewGame(new Players(Fake("--log", journal.Path) with { Clock = MinutePlusOne }, new Person(MinutePlusOne)), Start(Book(BookFile.WriteLines(folder, "e2e4")), plies: null));
         await seats.Settle();
-        var afterTheBook = (game.Plies[1].Origin, WhiteLeft: game.Clocks.Remaining(PlayerColor.White), Searches: Heard(journal, "go"));
+        var afterTheBook = (game.Plies[1].Origin, WhiteLeft: game.Clocks.Remaining(PlayerColor.White), Searches: journal.Commands("go"));
 
         _time.Pass(TimeSpan.FromSeconds(2));
         game.Play("e7e5");
@@ -120,7 +117,7 @@ public class EngineBookTests
             await Assert.That(afterTheBook.Origin).IsTypeOf<MoveOrigin.FromBook>();
             await Assert.That(afterTheBook.WhiteLeft).IsEqualTo(Minute);
             await Assert.That(afterTheBook.Searches).IsEmpty();
-            await Assert.That(Heard(journal, "go")).IsEquivalentTo(["go wtime 60000 btime 59000 winc 1000 binc 1000"], CollectionOrdering.Matching);
+            await Assert.That(journal.Commands("go")).IsEquivalentTo(["go wtime 60000 btime 59000 winc 1000 binc 1000"], CollectionOrdering.Matching);
         }
     }
 
