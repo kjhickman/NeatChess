@@ -172,20 +172,7 @@ sealed class EngineSeats : IAsyncDisposable
     void End(Task<Engine> starting)
     {
         _ending.RemoveAll(static ending => ending.IsCompleted);
-        var ending = Task.Run(async () =>
-        {
-            Engine engine;
-            try
-            {
-                engine = await starting.ConfigureAwait(false);
-            }
-            catch (Exception failure) when (failure is EngineException or OperationCanceledException)
-            {
-                return;
-            }
-
-            await engine.DisposeAsync().ConfigureAwait(false);
-        });
+        var ending = Task.Run(() => Engine.DisposeOnceStartedAsync(starting));
         _ending.Add(ending);
         Track(ending);
     }
