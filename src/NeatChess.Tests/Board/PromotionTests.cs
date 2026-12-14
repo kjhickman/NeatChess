@@ -8,8 +8,6 @@ public class PromotionTests
 
     static readonly string[] BlackPawnOnH2 = ["a2a3", "h7h5", "g2g4", "h5g4", "h2h3", "g4h3", "b1c3", "h3h2", "c3b1"];
 
-    static Rgb Corner(Frame frame, string square) => frame.At(square, -30, -30);
-
     [Test]
     public async Task Promote_PawnReachesLastRank_OpensPickerWithoutMoving()
     {
@@ -24,7 +22,7 @@ public class PromotionTests
         using (Assert.Multiple())
         {
             await Assert.That(board.Sidebar.ToMove).IsEqualTo("White");
-            await Assert.That(Corner(picker, "a1").Brightness).IsLessThan(Corner(before, "a1").Brightness - 60);
+            await Assert.That(picker.Corner("a1").Brightness).IsLessThan(before.Corner("a1").Brightness - 60);
             await Assert.That(picker.Piece("g8")).IsEquivalentTo(start.Piece("d1"), CollectionOrdering.Matching);
             await Assert.That(picker.Piece("g7")).IsEquivalentTo(start.Piece("b1"), CollectionOrdering.Matching);
             await Assert.That(picker.Piece("h7")).IsNotEquivalentTo(start.Piece("h2"), CollectionOrdering.Matching);
@@ -69,7 +67,7 @@ public class PromotionTests
         {
             await Assert.That(board.Sidebar.ToMove).IsEqualTo("White");
             await Assert.That(frame.Piece("h7")).IsEquivalentTo(start.Piece("h2"), CollectionOrdering.Matching);
-            await Assert.That(Corner(frame, "a1")).IsEqualTo(Corner(before, "a1"));
+            await Assert.That(frame.Corner("a1")).IsEqualTo(before.Corner("a1"));
         }
     }
 
@@ -91,7 +89,7 @@ public class PromotionTests
         {
             await Assert.That(board.Sidebar.ToMove).IsEqualTo("White");
             await Assert.That(frame.Piece("h7")).IsEquivalentTo(start.Piece("h2"), CollectionOrdering.Matching);
-            await Assert.That(Corner(frame, "a1")).IsEqualTo(Corner(before, "a1"));
+            await Assert.That(frame.Corner("a1")).IsEqualTo(before.Corner("a1"));
         }
     }
 
@@ -111,7 +109,7 @@ public class PromotionTests
         {
             await Assert.That(board.Sidebar.ToMove).IsEqualTo("White");
             await Assert.That(frame.Piece("h7")).IsEquivalentTo(start.Piece("h2"), CollectionOrdering.Matching);
-            await Assert.That(Corner(frame, "a1")).IsEqualTo(Corner(before, "a1"));
+            await Assert.That(frame.Corner("a1")).IsEqualTo(before.Corner("a1"));
         }
     }
 
@@ -181,6 +179,6 @@ public class PromotionTests
         board.Escape();
         var frame = board.Capture();
 
-        await Assert.That(Corner(frame, "g1")).IsEqualTo(Corner(start, "g1"));
+        await Assert.That(frame.Corner("g1")).IsEqualTo(start.Corner("g1"));
     }
 }

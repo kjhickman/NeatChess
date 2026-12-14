@@ -78,6 +78,12 @@ sealed class Frame
         return _pixels[y * _width + x];
     }
 
+    public Rgb Corner(string square) => At(square, -30, -30);
+
+    public Rgb SelectionCorner(string square) => At(square, 28, -28);
+
+    public Rgb AboveKing(string square) => At(square, 0, -29);
+
     public Ink[] Piece(string square)
     {
         var samples = new List<Ink>();

@@ -4,8 +4,6 @@ namespace NeatChess.Tests;
 
 public class GameTests
 {
-    static Rgb AboveKing(Frame frame, string square) => frame.At(square, 0, -29);
-
     [Test]
     public async Task Click_AfterCheckmate_IsIgnored()
     {
@@ -26,12 +24,12 @@ public class GameTests
 
         board.Play("e2e4", "f7f6", "d1h5");
         var frame = board.Capture();
-        var glow = AboveKing(frame, "e8");
+        var glow = frame.AboveKing("e8");
 
         using (Assert.Multiple())
         {
             await Assert.That(glow.R - glow.G).IsGreaterThan(60);
-            await Assert.That(AboveKing(frame, "e1")).IsEqualTo(AboveKing(start, "e1"));
+            await Assert.That(frame.AboveKing("e1")).IsEqualTo(start.AboveKing("e1"));
         }
     }
 

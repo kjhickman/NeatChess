@@ -11,8 +11,6 @@ public class AppearanceTests
 
     const int VisibleGap = 150;
 
-    static Rgb A1(Frame frame) => frame.At("a1", -30, -30);
-
     static int Gap(Rgb a, Rgb b) => Math.Abs(a.Brightness - b.Brightness);
 
     static Rgb Opaque(Color color) => new(color.R, color.G, color.B);
@@ -62,11 +60,11 @@ public class AppearanceTests
     {
         using var folder = new TestFolder();
         using var board = BoardWindow.Open(settings: AppSettings.Load(folder.SettingsFile));
-        var before = A1(board.Capture());
+        var before = board.Capture().Corner("a1");
         var settings = SettingsDialog.Open(board);
 
         settings.ChooseTheme("Gruvbox");
-        var after = (A1: A1(board.Capture()), board.Look.Chrome, Text: Opaque(board.Look.Text), settings.Theme);
+        var after = (A1: board.Capture().Corner("a1"), board.Look.Chrome, Text: Opaque(board.Look.Text), settings.Theme);
         settings.ClickButton("Done");
 
         using (Assert.Multiple())
@@ -88,7 +86,7 @@ public class AppearanceTests
         using var board = BoardWindow.Open(settings: AppSettings.Load(folder.SettingsFile));
         using var settings = SettingsDialog.Open(board);
         settings.ChooseTheme("Catppuccin");
-        var light = A1(board.Capture());
+        var light = board.Capture().Corner("a1");
 
         settings.ChooseMode("Dark");
 
@@ -96,7 +94,7 @@ public class AppearanceTests
         {
             await Assert.That(light).IsEqualTo(Hex(0x9CA0B0));
             await Assert.That(board.Board.ActualThemeVariant).IsEqualTo(ThemeVariant.Dark);
-            await Assert.That(A1(board.Capture())).IsEqualTo(Hex(0x7F849C));
+            await Assert.That(board.Capture().Corner("a1")).IsEqualTo(Hex(0x7F849C));
             await Assert.That(board.Look.Chrome).IsEqualTo(Color.Parse("#11111b"));
             await Assert.That(settings.Mode).IsEqualTo("Dark");
             await Assert.That(AppSettings.Load(folder.SettingsFile).ThemeMode).IsEqualTo(ThemeMode.Dark);
@@ -110,10 +108,10 @@ public class AppearanceTests
         using var settings = SettingsDialog.Open(board);
         settings.ChooseMode("Dark");
         settings.ChooseTheme("Dracula");
-        var dracula = (A1: A1(board.Capture()), board.Look.Canvas, Text: Opaque(board.Look.Text), board.Board.ActualThemeVariant);
+        var dracula = (A1: board.Capture().Corner("a1"), board.Look.Canvas, Text: Opaque(board.Look.Text), board.Board.ActualThemeVariant);
 
         settings.ChooseTheme("Gruvbox");
-        var gruvbox = (A1: A1(board.Capture()), board.Look.Canvas, Text: Opaque(board.Look.Text), board.Board.ActualThemeVariant);
+        var gruvbox = (A1: board.Capture().Corner("a1"), board.Look.Canvas, Text: Opaque(board.Look.Text), board.Board.ActualThemeVariant);
 
         using (Assert.Multiple())
         {
@@ -152,7 +150,7 @@ public class AppearanceTests
 
         using (Assert.Multiple())
         {
-            await Assert.That(A1(board.Capture())).IsEqualTo(Hex(0x93A1A1));
+            await Assert.That(board.Capture().Corner("a1")).IsEqualTo(Hex(0x93A1A1));
             await Assert.That(board.Look.Chrome).IsEqualTo(Color.Parse("#002b36"));
             await Assert.That(board.Board.ActualThemeVariant).IsEqualTo(ThemeVariant.Dark);
             await Assert.That(settings.Theme).IsEqualTo("Solarized");
@@ -168,7 +166,7 @@ public class AppearanceTests
 
         using var board = BoardWindow.Open(settings: AppSettings.Load(folder.SettingsFile));
         var settings = SettingsDialog.Open(board);
-        var shown = (A1: A1(board.Capture()), settings.Theme, settings.FinishedGames);
+        var shown = (A1: board.Capture().Corner("a1"), settings.Theme, settings.FinishedGames);
         settings.ClickButton("Done");
         var saved = AppSettings.Load(folder.SettingsFile);
 

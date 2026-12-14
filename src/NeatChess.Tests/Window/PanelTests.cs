@@ -5,8 +5,6 @@ namespace NeatChess.Tests;
 
 public class PanelTests
 {
-    static Rgb Corner(Frame frame, string square) => frame.At(square, -30, -30);
-
     [Test]
     public async Task Open_TitleIsNeatChess()
     {
@@ -52,8 +50,8 @@ public class PanelTests
         {
             await Assert.That(board.Sidebar.ToMove).IsEqualTo("Black");
             await Assert.That(frame.Piece("e7")).IsEquivalentTo(start.Piece("e7"), CollectionOrdering.Matching);
-            await Assert.That(Corner(frame, "e7")).IsEqualTo(Corner(start, "e7"));
-            await Assert.That(Corner(frame, "e2")).IsNotEqualTo(Corner(start, "e2"));
+            await Assert.That(frame.Corner("e7")).IsEqualTo(start.Corner("e7"));
+            await Assert.That(frame.Corner("e2")).IsNotEqualTo(start.Corner("e2"));
         }
     }
 

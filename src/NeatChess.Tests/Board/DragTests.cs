@@ -6,8 +6,6 @@ namespace NeatChess.Tests;
 
 public class DragTests
 {
-    static Rgb SelectionCorner(Frame frame, string square) => frame.At(square, 28, -28);
-
     [Test]
     public async Task Drag_MidDrag_DrawsPieceUnderPointerAndGhostAtOrigin()
     {
@@ -23,7 +21,7 @@ public class DragTests
         using (Assert.Multiple())
         {
             await Assert.That(frame.At("e4", pointerOffset.X, pointerOffset.Y + 4).Brightness).IsGreaterThan(700);
-            await Assert.That(ghost).IsNotEqualTo(SelectionCorner(frame, "e2"));
+            await Assert.That(ghost).IsNotEqualTo(frame.SelectionCorner("e2"));
             await Assert.That(ghost.Ink).IsEqualTo(Ink.None);
         }
     }
@@ -80,7 +78,7 @@ public class DragTests
         using (Assert.Multiple())
         {
             await Assert.That(board.Sidebar.ToMove).IsEqualTo("White");
-            await Assert.That(SelectionCorner(frame, "g1")).IsEqualTo(SelectionCorner(start, "g1"));
+            await Assert.That(frame.SelectionCorner("g1")).IsEqualTo(start.SelectionCorner("g1"));
             await Assert.That(frame.Piece("g1")).IsEquivalentTo(start.Piece("g1"), CollectionOrdering.Matching);
             await Assert.That(frame.Piece("g3")).IsEquivalentTo(start.Piece("g3"), CollectionOrdering.Matching);
         }
@@ -102,7 +100,7 @@ public class DragTests
         using (Assert.Multiple())
         {
             await Assert.That(board.Sidebar.ToMove).IsEqualTo("White");
-            await Assert.That(SelectionCorner(frame, "e2")).IsEqualTo(SelectionCorner(start, "e2"));
+            await Assert.That(frame.SelectionCorner("e2")).IsEqualTo(start.SelectionCorner("e2"));
         }
     }
 
@@ -118,7 +116,7 @@ public class DragTests
         board.Release(Center("e2"));
         var frame = board.Capture();
 
-        await Assert.That(SelectionCorner(frame, "e2")).IsEqualTo(SelectionCorner(start, "e2"));
+        await Assert.That(frame.SelectionCorner("e2")).IsEqualTo(start.SelectionCorner("e2"));
     }
 
     [Test]
@@ -134,7 +132,7 @@ public class DragTests
         board.Release(e2BottomEdge);
         var frame = board.Capture();
 
-        await Assert.That(SelectionCorner(frame, "e2")).IsNotEqualTo(SelectionCorner(start, "e2"));
+        await Assert.That(frame.SelectionCorner("e2")).IsNotEqualTo(start.SelectionCorner("e2"));
     }
 
     [Test]
@@ -152,7 +150,7 @@ public class DragTests
 
         using (Assert.Multiple())
         {
-            await Assert.That(SelectionCorner(frame, "e2")).IsNotEqualTo(SelectionCorner(start, "e2"));
+            await Assert.That(frame.SelectionCorner("e2")).IsNotEqualTo(start.SelectionCorner("e2"));
             await Assert.That(board.Sidebar.ToMove).IsEqualTo("Black");
         }
     }

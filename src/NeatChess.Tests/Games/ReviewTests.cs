@@ -16,12 +16,6 @@ public class ReviewTests
             .SelectMany(pawns => new[] { pawns.Item1, pawns.Item2, "g1f3", "g8f6", "f3g1", "f6g8" }),
     ];
 
-    static Rgb Corner(Frame frame, string square) => frame.At(square, -30, -30);
-
-    static Rgb SelectionCorner(Frame frame, string square) => frame.At(square, 28, -28);
-
-    static Rgb AboveKing(Frame frame, string square) => frame.At(square, 0, -29);
-
     [Test]
     public async Task LastMove_StaysInView_AsTheAnalysisCardAppearsAndGrows()
     {
@@ -96,8 +90,8 @@ public class ReviewTests
             await Assert.That(board.Sidebar.ToMove).IsNull();
             await Assert.That(frame.Piece("g1")).IsEquivalentTo(start.Piece("g1"), CollectionOrdering.Matching);
             await Assert.That(frame.Piece("f3")).IsEquivalentTo(start.Piece("f3"), CollectionOrdering.Matching);
-            await Assert.That(Corner(frame, "e7")).IsNotEqualTo(Corner(start, "e7"));
-            await Assert.That(Corner(frame, "g1")).IsEqualTo(Corner(start, "g1"));
+            await Assert.That(frame.Corner("e7")).IsNotEqualTo(start.Corner("e7"));
+            await Assert.That(frame.Corner("g1")).IsEqualTo(start.Corner("g1"));
         }
     }
 
@@ -240,7 +234,7 @@ public class ReviewTests
             await Assert.That(board.Moves.IsVisible(1)).IsTrue();
             await Assert.That(board.Moves.IsVisible(LongGame.Length)).IsFalse();
             await Assert.That(home.Piece("d2")).IsEquivalentTo(start.Piece("d2"), CollectionOrdering.Matching);
-            await Assert.That(Corner(home, "g8")).IsEqualTo(Corner(start, "g8"));
+            await Assert.That(home.Corner("g8")).IsEqualTo(start.Corner("g8"));
         }
 
         board.Type(Key.End);
@@ -267,7 +261,7 @@ public class ReviewTests
 
         using (Assert.Multiple())
         {
-            await Assert.That(SelectionCorner(afterSelect, "g1")).IsEqualTo(SelectionCorner(before, "g1"));
+            await Assert.That(afterSelect.SelectionCorner("g1")).IsEqualTo(before.SelectionCorner("g1"));
             await Assert.That(board.Moves.Rows).IsEquivalentTo(["1. e4 e5"], CollectionOrdering.Matching);
             await Assert.That(board.Moves.Highlighted).IsEqualTo(1);
         }
@@ -285,11 +279,11 @@ public class ReviewTests
         board.Moves.Click(2);
         var quiet = board.Capture();
 
-        var glow = AboveKing(check, "e8");
+        var glow = check.AboveKing("e8");
         using (Assert.Multiple())
         {
             await Assert.That(glow.R - glow.G).IsGreaterThan(60);
-            await Assert.That(AboveKing(quiet, "e8")).IsEqualTo(AboveKing(start, "e8"));
+            await Assert.That(quiet.AboveKing("e8")).IsEqualTo(start.AboveKing("e8"));
         }
     }
 

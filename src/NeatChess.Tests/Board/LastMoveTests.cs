@@ -2,8 +2,6 @@ namespace NeatChess.Tests;
 
 public class LastMoveTests
 {
-    static Rgb Corner(Frame frame, string square) => frame.At(square, -30, -30);
-
     [Test]
     public async Task Play_Move_TintsFromAndToOnly()
     {
@@ -15,9 +13,9 @@ public class LastMoveTests
 
         using (Assert.Multiple())
         {
-            await Assert.That(Corner(frame, "e2")).IsNotEqualTo(Corner(start, "e2"));
-            await Assert.That(Corner(frame, "e4")).IsNotEqualTo(Corner(start, "e4"));
-            await Assert.That(Corner(frame, "d2")).IsEqualTo(Corner(start, "d2"));
+            await Assert.That(frame.Corner("e2")).IsNotEqualTo(start.Corner("e2"));
+            await Assert.That(frame.Corner("e4")).IsNotEqualTo(start.Corner("e4"));
+            await Assert.That(frame.Corner("d2")).IsEqualTo(start.Corner("d2"));
         }
     }
 
@@ -32,8 +30,8 @@ public class LastMoveTests
 
         using (Assert.Multiple())
         {
-            await Assert.That(Corner(frame, "e2")).IsEqualTo(Corner(start, "e2"));
-            await Assert.That(Corner(frame, "e7")).IsNotEqualTo(Corner(start, "e7"));
+            await Assert.That(frame.Corner("e2")).IsEqualTo(start.Corner("e2"));
+            await Assert.That(frame.Corner("e7")).IsNotEqualTo(start.Corner("e7"));
         }
     }
 
@@ -48,8 +46,8 @@ public class LastMoveTests
 
         using (Assert.Multiple())
         {
-            await Assert.That(Corner(frame, "e2")).IsEqualTo(Corner(start, "e2"));
-            await Assert.That(Corner(frame, "e5")).IsEqualTo(Corner(start, "e5"));
+            await Assert.That(frame.Corner("e2")).IsEqualTo(start.Corner("e2"));
+            await Assert.That(frame.Corner("e5")).IsEqualTo(start.Corner("e5"));
         }
     }
 }

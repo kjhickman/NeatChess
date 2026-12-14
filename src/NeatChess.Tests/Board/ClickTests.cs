@@ -4,10 +4,6 @@ public class ClickTests
 {
     const int DotDarkening = 15;
 
-    static Rgb SelectionCorner(Frame frame, string square) => frame.At(square, 28, -28);
-
-    static Rgb CaptureCorner(Frame frame, string square) => frame.At(square, -30, -30);
-
     static Rgb OnCaptureRing(Frame frame, string square) => frame.At(square, -27, 0);
 
     [Test]
@@ -22,7 +18,7 @@ public class ClickTests
         using (Assert.Multiple())
         {
             await Assert.That(board.Sidebar.ToMove).IsEqualTo("White");
-            await Assert.That(SelectionCorner(after, "e7")).IsEqualTo(SelectionCorner(before, "e7"));
+            await Assert.That(after.SelectionCorner("e7")).IsEqualTo(before.SelectionCorner("e7"));
         }
     }
 
@@ -73,7 +69,7 @@ public class ClickTests
 
         using (Assert.Multiple())
         {
-            await Assert.That(SelectionCorner(after, "g1")).IsNotEqualTo(SelectionCorner(before, "g1"));
+            await Assert.That(after.SelectionCorner("g1")).IsNotEqualTo(before.SelectionCorner("g1"));
             await Assert.That(after.At("f3").Brightness).IsLessThan(before.At("f3").Brightness - DotDarkening);
         }
     }
@@ -88,7 +84,7 @@ public class ClickTests
         board.Click("g1");
         var after = board.Capture();
 
-        await Assert.That(SelectionCorner(after, "g1")).IsEqualTo(SelectionCorner(before, "g1"));
+        await Assert.That(after.SelectionCorner("g1")).IsEqualTo(before.SelectionCorner("g1"));
     }
 
     [Test]
@@ -104,7 +100,7 @@ public class ClickTests
         using (Assert.Multiple())
         {
             await Assert.That(OnCaptureRing(after, "d5").Brightness).IsLessThan(OnCaptureRing(before, "d5").Brightness - DotDarkening);
-            await Assert.That(CaptureCorner(after, "d5")).IsEqualTo(CaptureCorner(before, "d5"));
+            await Assert.That(after.Corner("d5")).IsEqualTo(before.Corner("d5"));
         }
     }
 

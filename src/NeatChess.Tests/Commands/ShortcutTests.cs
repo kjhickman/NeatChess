@@ -5,8 +5,6 @@ namespace NeatChess.Tests;
 
 public class ShortcutTests
 {
-    static Rgb Corner(Frame frame, string square) => frame.At(square, -30, -30);
-
     [Test]
     public async Task Undo_AtStart_ChangesNothing()
     {
@@ -20,7 +18,7 @@ public class ShortcutTests
         {
             await Assert.That(board.Sidebar.ToMove).IsEqualTo("White");
             await Assert.That(frame.Piece("e2")).IsEquivalentTo(start.Piece("e2"), CollectionOrdering.Matching);
-            await Assert.That(Corner(frame, "e2")).IsEqualTo(Corner(start, "e2"));
+            await Assert.That(frame.Corner("e2")).IsEqualTo(start.Corner("e2"));
         }
     }
 
@@ -38,7 +36,7 @@ public class ShortcutTests
         using (Assert.Multiple())
         {
             await Assert.That(board.Sidebar.ToMove).IsEqualTo("Black");
-            await Assert.That(Corner(frame, "a1")).IsEqualTo(Corner(start, "a1"));
+            await Assert.That(frame.Corner("a1")).IsEqualTo(start.Corner("a1"));
         }
     }
 
