@@ -20,12 +20,33 @@ sealed record Theme(string Id, string Name, ThemePalette Light, ThemePalette Dar
 
 /// <summary>
 /// Every color one variant of a <see cref="Theme"/> paints with. Roles marked translucent may carry an alpha below 255. Every
-/// other role is opaque. Tints, rings, the ink on accent and problem fills, and the brushes of the controls that draw themselves
-/// are derived from these where they are used, never stored.
+/// other role is opaque. <see cref="Light"/> and <see cref="Dark"/> derive the roles that follow a variant's rule. Tints, rings,
+/// the ink on accent and problem fills, and the brushes of the controls that draw themselves are derived from these where they
+/// are used, never stored.
 /// </summary>
 sealed record ThemePalette
 {
     const double LegibleInk = 3;
+
+    /// <summary>
+    /// A light variant's palette from <paramref name="colors"/>: <see cref="Control"/> is its <see cref="Card"/>,
+    /// <see cref="Hairline"/> its <see cref="Text"/> at alpha 41, and <see cref="GraphBand"/> its <see cref="DarkSquare"/>.
+    /// </summary>
+    public static ThemePalette Light(ThemePalette colors) =>
+        colors with { Control = colors.Card, Hairline = Faded(colors.Text, 41), GraphBand = colors.DarkSquare };
+
+    /// <summary>
+    /// A dark variant's palette from <paramref name="colors"/>: <see cref="Card"/>, <see cref="Control"/>, and
+    /// <see cref="Hairline"/> are its <see cref="Text"/> at alpha 18, 26, and 28, and <see cref="GraphBand"/> its
+    /// <see cref="DarkSquare"/>.
+    /// </summary>
+    public static ThemePalette Dark(ThemePalette colors) => colors with
+    {
+        Card = Faded(colors.Text, 18),
+        Control = Faded(colors.Text, 26),
+        Hairline = Faded(colors.Text, 28),
+        GraphBand = colors.DarkSquare,
+    };
 
     /// <summary>The window's chrome and title bar: the outermost background, a step darker than <see cref="Canvas"/>.</summary>
     public required Color Chrome { get; init; }
@@ -37,16 +58,16 @@ sealed record ThemePalette
     public required Color Sidebar { get; init; }
 
     /// <summary>Cards, tiles, and the segmented control. Translucent. Its color, made opaque, is Fluent2's control fill.</summary>
-    public required Color Card { get; init; }
+    public Color Card { get; init; }
 
     /// <summary>Secondary buttons and the checked tab. Translucent.</summary>
-    public required Color Control { get; init; }
+    public Color Control { get; init; }
 
     /// <summary>Popovers, menus, and the promotion picker's card.</summary>
     public required Color Popover { get; init; }
 
     /// <summary>Borders, dividers, and hover. Translucent.</summary>
-    public required Color Hairline { get; init; }
+    public Color Hairline { get; init; }
 
     /// <summary>Primary text: Fluent2's text in a painted theme, and the dark ink <see cref="InkOn"/> may choose.</summary>
     public required Color Text { get; init; }
@@ -72,7 +93,7 @@ sealed record ThemePalette
     public required Color LastMove { get; init; }
 
     /// <summary>The evaluation graph's band, behind the white and black areas.</summary>
-    public required Color GraphBand { get; init; }
+    public Color GraphBand { get; init; }
 
     /// <summary>The evaluation graph's line.</summary>
     public required Color GraphCurve { get; init; }
@@ -107,6 +128,8 @@ sealed record ThemePalette
         var (first, second) = (Luminance(one), Luminance(other));
         return (Math.Max(first, second) + 0.05) / (Math.Min(first, second) + 0.05);
     }
+
+    static Color Faded(Color color, byte alpha) => Color.FromArgb(alpha, color.R, color.G, color.B);
 
     /// <summary>The WCAG relative luminance of an opaque color, from 0 to 1.</summary>
     public static double Luminance(Color color)

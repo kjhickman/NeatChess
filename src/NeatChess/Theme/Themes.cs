@@ -10,15 +10,13 @@ static class Themes
     public static readonly ImmutableArray<Theme> All =
     [
         new("neatchess", "NeatChess",
-            Light: new()
+            Light: ThemePalette.Light(new()
             {
                 Chrome = Rgb(0xE3E3E7),
                 Canvas = Rgb(0xF3F3F5),
                 Sidebar = Rgb(0xEBEBED),
                 Card = Rgb(0xFFFFFF, 184),
-                Control = Rgb(0xFFFFFF, 184),
                 Popover = Rgb(0xFAFAFC),
-                Hairline = Rgb(0x3C3C43, 41),
                 Text = Rgb(0x000000),
                 Secondary = Rgb(0x3C3C43, 158),
                 Tertiary = Rgb(0x3C3C43, 92),
@@ -27,18 +25,18 @@ static class Themes
                 LightSquare = Rgb(0xE4EAF1),
                 DarkSquare = Rgb(0x8DA2BA),
                 LastMove = Rgb(0xFFC81E),
-                GraphBand = Rgb(0x93A3B6),
                 GraphCurve = Rgb(0x4B5769),
+            }) with
+            {
+                Hairline = Rgb(0x3C3C43, 41),
+                GraphBand = Rgb(0x93A3B6),
             },
-            Dark: new()
+            Dark: ThemePalette.Dark(new()
             {
                 Chrome = Rgb(0x141416),
                 Canvas = Rgb(0x1E1E20),
                 Sidebar = Rgb(0x2E2E32),
-                Card = Rgb(0xFFFFFF, 18),
-                Control = Rgb(0xFFFFFF, 26),
                 Popover = Rgb(0x2E2E32),
-                Hairline = Rgb(0xFFFFFF, 28),
                 Text = Rgb(0xFFFFFF),
                 Secondary = Rgb(0xEBEBF5, 153),
                 Tertiary = Rgb(0xEBEBF5, 77),
@@ -47,22 +45,22 @@ static class Themes
                 LightSquare = Rgb(0xE4EAF1),
                 DarkSquare = Rgb(0x8DA2BA),
                 LastMove = Rgb(0xFFC81E),
-                GraphBand = Rgb(0x93A3B6),
                 GraphCurve = Rgb(0x4B5769),
+            }) with
+            {
+                GraphBand = Rgb(0x93A3B6),
             })
         {
             Native = true,
         },
         new("catppuccin", "Catppuccin",
-            Light: new()
+            Light: ThemePalette.Light(new()
             {
                 Chrome = Rgb(0xDCE0E8),
                 Canvas = Rgb(0xEFF1F5),
                 Sidebar = Rgb(0xE6E9EF),
                 Card = Rgb(0xFFFFFF, 184),
-                Control = Rgb(0xFFFFFF, 184),
                 Popover = Rgb(0xEFF1F5),
-                Hairline = Rgb(0x4C4F69, 41),
                 Text = Rgb(0x4C4F69),
                 Secondary = Rgb(0x6C6F85),
                 Tertiary = Rgb(0x8C8FA1),
@@ -71,18 +69,14 @@ static class Themes
                 LightSquare = Rgb(0xDCE0E8),
                 DarkSquare = Rgb(0x9CA0B0),
                 LastMove = Rgb(0xDF8E1D),
-                GraphBand = Rgb(0x9CA0B0),
                 GraphCurve = Rgb(0x5C5F77),
-            },
-            Dark: new()
+            }),
+            Dark: ThemePalette.Dark(new()
             {
                 Chrome = Rgb(0x11111B),
                 Canvas = Rgb(0x1E1E2E),
                 Sidebar = Rgb(0x313244),
-                Card = Rgb(0xCDD6F4, 18),
-                Control = Rgb(0xCDD6F4, 26),
                 Popover = Rgb(0x313244),
-                Hairline = Rgb(0xCDD6F4, 28),
                 Text = Rgb(0xCDD6F4),
                 Secondary = Rgb(0xA6ADC8),
                 Tertiary = Rgb(0x7F849C),
@@ -91,19 +85,16 @@ static class Themes
                 LightSquare = Rgb(0xBAC2DE),
                 DarkSquare = Rgb(0x7F849C),
                 LastMove = Rgb(0xFAB387),
-                GraphBand = Rgb(0x7F849C),
                 GraphCurve = Rgb(0x45475A),
-            }),
+            })),
         new("gruvbox", "Gruvbox",
-            Light: new()
+            Light: ThemePalette.Light(new()
             {
                 Chrome = Rgb(0xEBDBB2),
                 Canvas = Rgb(0xFBF1C7),
                 Sidebar = Rgb(0xF2E5BC),
                 Card = Rgb(0xF9F5D7, 184),
-                Control = Rgb(0xF9F5D7, 184),
                 Popover = Rgb(0xF9F5D7),
-                Hairline = Rgb(0x3C3836, 41),
                 Text = Rgb(0x3C3836),
                 Secondary = Rgb(0x665C54),
                 Tertiary = Rgb(0x928374),
@@ -112,18 +103,14 @@ static class Themes
                 LightSquare = Rgb(0xEBDBB2),
                 DarkSquare = Rgb(0xA89984),
                 LastMove = Rgb(0xB57614),
-                GraphBand = Rgb(0xA89984),
                 GraphCurve = Rgb(0x665C54),
-            },
-            Dark: new()
+            }),
+            Dark: ThemePalette.Dark(new()
             {
                 Chrome = Rgb(0x1D2021),
                 Canvas = Rgb(0x282828),
                 Sidebar = Rgb(0x3C3836),
-                Card = Rgb(0xEBDBB2, 18),
-                Control = Rgb(0xEBDBB2, 26),
                 Popover = Rgb(0x3C3836),
-                Hairline = Rgb(0xEBDBB2, 28),
                 Text = Rgb(0xEBDBB2),
                 Secondary = Rgb(0xBDAE93),
                 Tertiary = Rgb(0x928374),
@@ -132,19 +119,16 @@ static class Themes
                 LightSquare = Rgb(0xD5C4A1),
                 DarkSquare = Rgb(0xA89984),
                 LastMove = Rgb(0xFABD2F),
-                GraphBand = Rgb(0xA89984),
                 GraphCurve = Rgb(0x504945),
-            }),
+            })),
         new("solarized", "Solarized",
-            Light: new()
+            Light: ThemePalette.Light(new()
             {
                 Chrome = Rgb(0xEEE8D5),
                 Canvas = Rgb(0xFDF6E3),
                 Sidebar = Rgb(0xEEE8D5),
                 Card = Rgb(0xFFFFFF, 184),
-                Control = Rgb(0xFFFFFF, 184),
                 Popover = Rgb(0xFDF6E3),
-                Hairline = Rgb(0x586E75, 41),
                 Text = Rgb(0x586E75),
                 Secondary = Rgb(0x657B83),
                 Tertiary = Rgb(0x93A1A1),
@@ -153,18 +137,14 @@ static class Themes
                 LightSquare = Rgb(0xEEE8D5),
                 DarkSquare = Rgb(0x93A1A1),
                 LastMove = Rgb(0xB58900),
-                GraphBand = Rgb(0x93A1A1),
                 GraphCurve = Rgb(0x586E75),
-            },
-            Dark: new()
+            }),
+            Dark: ThemePalette.Dark(new()
             {
                 Chrome = Rgb(0x002B36),
                 Canvas = Rgb(0x002B36),
                 Sidebar = Rgb(0x073642),
-                Card = Rgb(0x93A1A1, 18),
-                Control = Rgb(0x93A1A1, 26),
                 Popover = Rgb(0x073642),
-                Hairline = Rgb(0x93A1A1, 28),
                 Text = Rgb(0x93A1A1),
                 Secondary = Rgb(0x839496),
                 Tertiary = Rgb(0x586E75),
@@ -173,19 +153,16 @@ static class Themes
                 LightSquare = Rgb(0xEEE8D5),
                 DarkSquare = Rgb(0x93A1A1),
                 LastMove = Rgb(0xB58900),
-                GraphBand = Rgb(0x93A1A1),
                 GraphCurve = Rgb(0x073642),
-            }),
+            })),
         new("tokyo-night", "Tokyo Night",
-            Light: new()
+            Light: ThemePalette.Light(new()
             {
                 Chrome = Rgb(0xC1C9DF),
                 Canvas = Rgb(0xE1E2E7),
                 Sidebar = Rgb(0xD0D5E3),
                 Card = Rgb(0xFFFFFF, 184),
-                Control = Rgb(0xFFFFFF, 184),
                 Popover = Rgb(0xE1E2E7),
-                Hairline = Rgb(0x3760BF, 41),
                 Text = Rgb(0x3760BF),
                 Secondary = Rgb(0x6172B0),
                 Tertiary = Rgb(0x848CB5),
@@ -194,18 +171,14 @@ static class Themes
                 LightSquare = Rgb(0xD0D5E3),
                 DarkSquare = Rgb(0x8990B3),
                 LastMove = Rgb(0x8C6C3E),
-                GraphBand = Rgb(0x8990B3),
                 GraphCurve = Rgb(0x3760BF),
-            },
-            Dark: new()
+            }),
+            Dark: ThemePalette.Dark(new()
             {
                 Chrome = Rgb(0x16161E),
                 Canvas = Rgb(0x1A1B26),
                 Sidebar = Rgb(0x292E42),
-                Card = Rgb(0xC0CAF5, 18),
-                Control = Rgb(0xC0CAF5, 26),
                 Popover = Rgb(0x292E42),
-                Hairline = Rgb(0xC0CAF5, 28),
                 Text = Rgb(0xC0CAF5),
                 Secondary = Rgb(0xA9B1D6),
                 Tertiary = Rgb(0x565F89),
@@ -214,19 +187,16 @@ static class Themes
                 LightSquare = Rgb(0xA9B1D6),
                 DarkSquare = Rgb(0x737AA2),
                 LastMove = Rgb(0xE0AF68),
-                GraphBand = Rgb(0x737AA2),
                 GraphCurve = Rgb(0x3B4261),
-            }),
+            })),
         new("rose-pine", "Rosé Pine",
-            Light: new()
+            Light: ThemePalette.Light(new()
             {
                 Chrome = Rgb(0xF2E9E1),
                 Canvas = Rgb(0xFAF4ED),
                 Sidebar = Rgb(0xF4EDE8),
                 Card = Rgb(0xFFFAF3, 184),
-                Control = Rgb(0xFFFAF3, 184),
                 Popover = Rgb(0xFFFAF3),
-                Hairline = Rgb(0x464261, 41),
                 Text = Rgb(0x464261),
                 Secondary = Rgb(0x797593),
                 Tertiary = Rgb(0x9893A5),
@@ -235,18 +205,14 @@ static class Themes
                 LightSquare = Rgb(0xF2E9E1),
                 DarkSquare = Rgb(0x9893A5),
                 LastMove = Rgb(0xEA9D34),
-                GraphBand = Rgb(0x9893A5),
                 GraphCurve = Rgb(0x464261),
-            },
-            Dark: new()
+            }),
+            Dark: ThemePalette.Dark(new()
             {
                 Chrome = Rgb(0x191724),
                 Canvas = Rgb(0x191724),
                 Sidebar = Rgb(0x1F1D2E),
-                Card = Rgb(0xE0DEF4, 18),
-                Control = Rgb(0xE0DEF4, 26),
                 Popover = Rgb(0x26233A),
-                Hairline = Rgb(0xE0DEF4, 28),
                 Text = Rgb(0xE0DEF4),
                 Secondary = Rgb(0x908CAA),
                 Tertiary = Rgb(0x6E6A86),
@@ -255,19 +221,16 @@ static class Themes
                 LightSquare = Rgb(0xE0DEF4),
                 DarkSquare = Rgb(0x908CAA),
                 LastMove = Rgb(0xF6C177),
-                GraphBand = Rgb(0x908CAA),
                 GraphCurve = Rgb(0x524F67),
-            }),
+            })),
         new("kanagawa", "Kanagawa",
-            Light: new()
+            Light: ThemePalette.Light(new()
             {
                 Chrome = Rgb(0xDCD5AC),
                 Canvas = Rgb(0xF2ECBC),
                 Sidebar = Rgb(0xE5DDB0),
                 Card = Rgb(0xFFFFFF, 184),
-                Control = Rgb(0xFFFFFF, 184),
                 Popover = Rgb(0xF2ECBC),
-                Hairline = Rgb(0x545464, 41),
                 Text = Rgb(0x545464),
                 Secondary = Rgb(0x766B90),
                 Tertiary = Rgb(0x8A8980),
@@ -276,18 +239,14 @@ static class Themes
                 LightSquare = Rgb(0xDCD5AC),
                 DarkSquare = Rgb(0xA09CAC),
                 LastMove = Rgb(0x77713F),
-                GraphBand = Rgb(0xA09CAC),
                 GraphCurve = Rgb(0x545464),
-            },
-            Dark: new()
+            }),
+            Dark: ThemePalette.Dark(new()
             {
                 Chrome = Rgb(0x16161D),
                 Canvas = Rgb(0x1F1F28),
                 Sidebar = Rgb(0x2A2A37),
-                Card = Rgb(0xDCD7BA, 18),
-                Control = Rgb(0xDCD7BA, 26),
                 Popover = Rgb(0x2A2A37),
-                Hairline = Rgb(0xDCD7BA, 28),
                 Text = Rgb(0xDCD7BA),
                 Secondary = Rgb(0xC8C093),
                 Tertiary = Rgb(0x727169),
@@ -296,19 +255,16 @@ static class Themes
                 LightSquare = Rgb(0xC8C093),
                 DarkSquare = Rgb(0x938AA9),
                 LastMove = Rgb(0xFF9E3B),
-                GraphBand = Rgb(0x938AA9),
                 GraphCurve = Rgb(0x54546D),
-            }),
+            })),
         new("github", "GitHub",
-            Light: new()
+            Light: ThemePalette.Light(new()
             {
                 Chrome = Rgb(0xEFF2F5),
                 Canvas = Rgb(0xFFFFFF),
                 Sidebar = Rgb(0xF6F8FA),
                 Card = Rgb(0xFFFFFF, 184),
-                Control = Rgb(0xFFFFFF, 184),
                 Popover = Rgb(0xFFFFFF),
-                Hairline = Rgb(0x1F2328, 41),
                 Text = Rgb(0x1F2328),
                 Secondary = Rgb(0x59636E),
                 Tertiary = Rgb(0x818B98),
@@ -317,18 +273,14 @@ static class Themes
                 LightSquare = Rgb(0xE6EAEF),
                 DarkSquare = Rgb(0x818B98),
                 LastMove = Rgb(0x9A6700),
-                GraphBand = Rgb(0x818B98),
                 GraphCurve = Rgb(0x1F2328),
-            },
-            Dark: new()
+            }),
+            Dark: ThemePalette.Dark(new()
             {
                 Chrome = Rgb(0x010409),
                 Canvas = Rgb(0x0D1117),
                 Sidebar = Rgb(0x151B23),
-                Card = Rgb(0xF0F6FC, 18),
-                Control = Rgb(0xF0F6FC, 26),
                 Popover = Rgb(0x151B23),
-                Hairline = Rgb(0xF0F6FC, 28),
                 Text = Rgb(0xF0F6FC),
                 Secondary = Rgb(0x9198A1),
                 Tertiary = Rgb(0x656C76),
@@ -337,19 +289,16 @@ static class Themes
                 LightSquare = Rgb(0xC9D1D9),
                 DarkSquare = Rgb(0x9198A1),
                 LastMove = Rgb(0xD29922),
-                GraphBand = Rgb(0x9198A1),
                 GraphCurve = Rgb(0x3D444D),
-            }),
+            })),
         new("one", "One Dark / One Light",
-            Light: new()
+            Light: ThemePalette.Light(new()
             {
                 Chrome = Rgb(0xE5E5E6),
                 Canvas = Rgb(0xFAFAFA),
                 Sidebar = Rgb(0xEAEAEB),
                 Card = Rgb(0xFFFFFF, 184),
-                Control = Rgb(0xFFFFFF, 184),
                 Popover = Rgb(0xFFFFFF),
-                Hairline = Rgb(0x383A42, 41),
                 Text = Rgb(0x383A42),
                 Secondary = Rgb(0x696C77),
                 Tertiary = Rgb(0xA0A1A7),
@@ -358,18 +307,14 @@ static class Themes
                 LightSquare = Rgb(0xE5E5E6),
                 DarkSquare = Rgb(0x9D9D9F),
                 LastMove = Rgb(0xCB7701),
-                GraphBand = Rgb(0x9D9D9F),
                 GraphCurve = Rgb(0x383A42),
-            },
-            Dark: new()
+            }),
+            Dark: ThemePalette.Dark(new()
             {
                 Chrome = Rgb(0x21252B),
                 Canvas = Rgb(0x282C34),
                 Sidebar = Rgb(0x31363F),
-                Card = Rgb(0xABB2BF, 18),
-                Control = Rgb(0xABB2BF, 26),
                 Popover = Rgb(0x353B45),
-                Hairline = Rgb(0xABB2BF, 28),
                 Text = Rgb(0xABB2BF),
                 Secondary = Rgb(0x828997),
                 Tertiary = Rgb(0x5C6370),
@@ -378,19 +323,16 @@ static class Themes
                 LightSquare = Rgb(0xD7DAE0),
                 DarkSquare = Rgb(0x828997),
                 LastMove = Rgb(0xCB7701),
-                GraphBand = Rgb(0x828997),
                 GraphCurve = Rgb(0x3E4451),
-            }),
+            })),
         new("everforest", "Everforest",
-            Light: new()
+            Light: ThemePalette.Light(new()
             {
                 Chrome = Rgb(0xEFEBD4),
                 Canvas = Rgb(0xFDF6E3),
                 Sidebar = Rgb(0xF4F0D9),
                 Card = Rgb(0xFFFFFF, 184),
-                Control = Rgb(0xFFFFFF, 184),
                 Popover = Rgb(0xFDF6E3),
-                Hairline = Rgb(0x5C6A72, 41),
                 Text = Rgb(0x5C6A72),
                 Secondary = Rgb(0x829181),
                 Tertiary = Rgb(0x939F91),
@@ -399,18 +341,14 @@ static class Themes
                 LightSquare = Rgb(0xEFEBD4),
                 DarkSquare = Rgb(0x939F91),
                 LastMove = Rgb(0xDFA000),
-                GraphBand = Rgb(0x939F91),
                 GraphCurve = Rgb(0x5C6A72),
-            },
-            Dark: new()
+            }),
+            Dark: ThemePalette.Dark(new()
             {
                 Chrome = Rgb(0x232A2E),
                 Canvas = Rgb(0x2D353B),
                 Sidebar = Rgb(0x343F44),
-                Card = Rgb(0xD3C6AA, 18),
-                Control = Rgb(0xD3C6AA, 26),
                 Popover = Rgb(0x3D484D),
-                Hairline = Rgb(0xD3C6AA, 28),
                 Text = Rgb(0xD3C6AA),
                 Secondary = Rgb(0x9DA9A0),
                 Tertiary = Rgb(0x859289),
@@ -419,19 +357,16 @@ static class Themes
                 LightSquare = Rgb(0xD3C6AA),
                 DarkSquare = Rgb(0x859289),
                 LastMove = Rgb(0xDFA000),
-                GraphBand = Rgb(0x859289),
                 GraphCurve = Rgb(0x475258),
-            }),
+            })),
         new("ayu", "Ayu",
-            Light: new()
+            Light: ThemePalette.Light(new()
             {
                 Chrome = Rgb(0xEBEEF0),
                 Canvas = Rgb(0xFCFCFC),
                 Sidebar = Rgb(0xF8F9FA),
                 Card = Rgb(0xFFFFFF, 184),
-                Control = Rgb(0xFFFFFF, 184),
                 Popover = Rgb(0xFFFFFF),
-                Hairline = Rgb(0x5C6166, 41),
                 Text = Rgb(0x5C6166),
                 Secondary = Rgb(0x828E9F),
                 Tertiary = Rgb(0xADAEB1),
@@ -440,18 +375,14 @@ static class Themes
                 LightSquare = Rgb(0xEBEEF0),
                 DarkSquare = Rgb(0x939498),
                 LastMove = Rgb(0x22A4E6),
-                GraphBand = Rgb(0x939498),
                 GraphCurve = Rgb(0x5C6166),
-            },
-            Dark: new()
+            }),
+            Dark: ThemePalette.Dark(new()
             {
                 Chrome = Rgb(0x0D1017),
                 Canvas = Rgb(0x10141C),
                 Sidebar = Rgb(0x141821),
-                Card = Rgb(0xBFBDB6, 18),
-                Control = Rgb(0xBFBDB6, 26),
                 Popover = Rgb(0x141821),
-                Hairline = Rgb(0xBFBDB6, 28),
                 Text = Rgb(0xBFBDB6),
                 Secondary = Rgb(0x5A6378),
                 Tertiary = Rgb(0x5A6673),
@@ -460,19 +391,16 @@ static class Themes
                 LightSquare = Rgb(0xBFBDB6),
                 DarkSquare = Rgb(0x86878C),
                 LastMove = Rgb(0x59C2FF),
-                GraphBand = Rgb(0x86878C),
                 GraphCurve = Rgb(0x333B44),
-            }),
+            })),
         new("dracula", "Dracula",
-            Light: new()
+            Light: ThemePalette.Light(new()
             {
                 Chrome = Rgb(0xDEDCCF),
                 Canvas = Rgb(0xFFFBEB),
                 Sidebar = Rgb(0xECE9DF),
                 Card = Rgb(0xFFFFFF, 184),
-                Control = Rgb(0xFFFFFF, 184),
                 Popover = Rgb(0xFFFBEB),
-                Hairline = Rgb(0x1F1F1F, 41),
                 Text = Rgb(0x1F1F1F),
                 Secondary = Rgb(0x6C664B),
                 Tertiary = Rgb(0x6C664B),
@@ -481,18 +409,14 @@ static class Themes
                 LightSquare = Rgb(0xECE9DF),
                 DarkSquare = Rgb(0xBCBAB3),
                 LastMove = Rgb(0x846E15),
-                GraphBand = Rgb(0xBCBAB3),
                 GraphCurve = Rgb(0x6C664B),
-            },
-            Dark: new()
+            }),
+            Dark: ThemePalette.Dark(new()
             {
                 Chrome = Rgb(0x21222C),
                 Canvas = Rgb(0x282A36),
                 Sidebar = Rgb(0x343746),
-                Card = Rgb(0xF8F8F2, 18),
-                Control = Rgb(0xF8F8F2, 26),
                 Popover = Rgb(0x343746),
-                Hairline = Rgb(0xF8F8F2, 28),
                 Text = Rgb(0xF8F8F2),
                 Secondary = Rgb(0x6272A4),
                 Tertiary = Rgb(0x6272A4),
@@ -501,19 +425,16 @@ static class Themes
                 LightSquare = Rgb(0xF8F8F2),
                 DarkSquare = Rgb(0xBCBAB3),
                 LastMove = Rgb(0x846E15),
-                GraphBand = Rgb(0xBCBAB3),
                 GraphCurve = Rgb(0x44475A),
-            }),
+            })),
         new("monokai", "Monokai",
-            Light: new()
+            Light: ThemePalette.Light(new()
             {
                 Chrome = Rgb(0xE0DAD9),
                 Canvas = Rgb(0xFAF4F2),
                 Sidebar = Rgb(0xEDE7E5),
                 Card = Rgb(0xFFFFFF, 184),
-                Control = Rgb(0xFFFFFF, 184),
                 Popover = Rgb(0xFFFFFF),
-                Hairline = Rgb(0x29242A, 41),
                 Text = Rgb(0x29242A),
                 Secondary = Rgb(0x706B6E),
                 Tertiary = Rgb(0x918C8E),
@@ -522,18 +443,14 @@ static class Themes
                 LightSquare = Rgb(0xE0DAD9),
                 DarkSquare = Rgb(0x918C8E),
                 LastMove = Rgb(0xCC7A0A),
-                GraphBand = Rgb(0x918C8E),
                 GraphCurve = Rgb(0x29242A),
-            },
-            Dark: new()
+            }),
+            Dark: ThemePalette.Dark(new()
             {
                 Chrome = Rgb(0x1D1E19),
                 Canvas = Rgb(0x272822),
                 Sidebar = Rgb(0x3B3C35),
-                Card = Rgb(0xF8F8F2, 18),
-                Control = Rgb(0xF8F8F2, 26),
                 Popover = Rgb(0x3B3C35),
-                Hairline = Rgb(0xF8F8F2, 28),
                 Text = Rgb(0xF8F8F2),
                 Secondary = Rgb(0x919288),
                 Tertiary = Rgb(0x75715E),
@@ -542,9 +459,8 @@ static class Themes
                 LightSquare = Rgb(0xC0C1B5),
                 DarkSquare = Rgb(0x919288),
                 LastMove = Rgb(0xFD971F),
-                GraphBand = Rgb(0x919288),
                 GraphCurve = Rgb(0x49483E),
-            }),
+            })),
     ];
 
     /// <summary>The default theme, which a missing or unknown saved id shows.</summary>
