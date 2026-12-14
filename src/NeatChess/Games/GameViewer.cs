@@ -38,9 +38,8 @@ sealed class GameViewer : IDisposable
     /// thinking on their own threads, and the viewer reads it on the UI thread at most once a frame.
     /// </param>
     /// <param name="analyst">
-    /// The analyst of the tab that shows the game, which the viewer keeps on the line that leads to the position it shows, stops
-    /// when the game changes, and reads through the same frame as the players' engines. Null for a view that offers no analysis,
-    /// such as a tournament's.
+    /// The analyst of the game shown at full size, which the viewer keeps on the line that leads to the position it shows, stops
+    /// when the game changes, and reads through the same frame as the players' engines. Null for a view that offers no analysis.
     /// </param>
     public GameViewer(IReadOnlyChessGame game, EngineSeats seats, Action<Action<TimeSpan>> nextFrame, Analyst? analyst = null)
         : this(game, seats)

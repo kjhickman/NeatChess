@@ -19,7 +19,7 @@ sealed class GameTab : Tab
         Focus = new GameViewer(game, new EngineSeats(game, random: frame.Random), frame.NextFrame, new Analyst());
         Desk = new GameDesk(game, Focus, frame.Settings, savedTo);
         Analysis = new AnalysisSwitch(Focus, frame.Engines, frame.Settings);
-        _pane = new GamePane(Focus, Desk, Analysis, frame, Commands.NewGame, "New game");
+        _pane = new GamePane(Analysis, Desk, frame, Commands.NewGame, "New game");
         Desk.Changed += Publish;
         Analysis.ChoiceChanged += Publish;
     }
@@ -60,17 +60,17 @@ sealed class GameTab : Tab
 /// </summary>
 sealed class GamePane : Grid
 {
-    /// <param name="analysis">The switch of the game's analysis, whose card the sidebar shows once the game is over, or null for none.</param>
     /// <param name="next">The command the result card offers beside Review once the game is over, shown as <paramref name="nextLabel"/>.</param>
     /// <param name="heading">What the sidebar shows above the players, such as the way back to a tournament's games, or null for nothing.</param>
-    public GamePane(GameViewer viewer, GameDesk? desk, AnalysisSwitch? analysis, TabFrame frame, Command next, string nextLabel, Control? heading = null)
+    public GamePane(AnalysisSwitch analysis, GameDesk? desk, TabFrame frame, Command next, string nextLabel, Control? heading = null)
     {
+        var viewer = analysis.Viewer;
         Viewer = viewer;
         Board = new Board(viewer, desk);
         var stage = new Grid();
         stage.Children.AddRange([Board, new EvalBar(viewer, Board), new ResultCard(viewer, frame.Commands.Button(next, nextLabel), Board)]);
         var main = new Border { Classes = { NeatTheme.Panel }, Child = stage };
-        var sidebar = new Sidebar(viewer, analysis, frame.Commands, heading);
+        var sidebar = new Sidebar(analysis, frame.Commands, heading);
 
         ColumnDefinitions = [new ColumnDefinition(GridLength.Star), new ColumnDefinition(NeatTheme.SidebarWidth, GridUnitType.Pixel)];
         ColumnSpacing = NeatTheme.PanelGap;
