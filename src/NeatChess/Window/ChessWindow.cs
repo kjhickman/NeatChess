@@ -18,7 +18,7 @@ using Avalonia.Threading;
 /// which is as wide as its tabs while they fit, so the button follows the last tab, and stays at the strip's end once it scrolls.
 /// The toast shows each notice the active tab gives once, when that tab raises the change that first gives it, so a tab that
 /// changes often never brings an old notice back. A null notice hides it, and so does a switch to another tab, so one tab's notice
-/// never shows over another. <see cref="Say"/> shows a notice no tab gives, such as why a file opened no game.
+/// never shows over another. The toast also shows a notice no tab gives, such as why a file opened no game.
 /// </remarks>
 sealed class ChessWindow : Window
 {
@@ -152,7 +152,7 @@ sealed class ChessWindow : Window
     {
         if (!PgnFile.TryRead(path, out var file, out var problem))
         {
-            Say(GameDesk.CantOpen(path, problem));
+            ShowToast(GameDesk.CantOpen(path, problem));
             return;
         }
 
@@ -161,7 +161,7 @@ sealed class ChessWindow : Window
         Tabs.Open(new GameTab(_frame, game, file.Count == 1 ? path : null));
         if (GameDesk.Opened(path, file) is { } notice)
         {
-            Say(notice);
+            ShowToast(notice);
         }
     }
 
@@ -179,7 +179,7 @@ sealed class ChessWindow : Window
         }
 
         game.Dispose();
-        Say(GameDesk.NoGameOnClipboard);
+        ShowToast(GameDesk.NoGameOnClipboard);
     }
 
     /// <summary>Starts <paramref name="plan"/> in a new <see cref="TournamentTab"/> at the end of the strip and makes it active.</summary>
@@ -188,9 +188,6 @@ sealed class ChessWindow : Window
         LastTournament = plan;
         Tabs.Open(new TournamentTab(plan, _frame));
     }
-
-    /// <summary>Shows <paramref name="notice"/> as a toast over whatever tab is active, as a tab's own notice shows.</summary>
-    public void Say(string notice) => ShowToast(notice);
 
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
