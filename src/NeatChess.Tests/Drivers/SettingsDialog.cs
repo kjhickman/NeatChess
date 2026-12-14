@@ -108,8 +108,7 @@ sealed class SettingsDialog : IDisposable
     void Choose(string kind, string name)
     {
         var choice = Choices(kind).Single(button => Ui.LabelOf(button) == name);
-        _pages.Reveal(choice);
-        Ui.Settle(() => choice.BringIntoView());
+        _pages.ScrollTo(choice);
         Ui.RunFrame();
         _ui.Click(choice);
     }

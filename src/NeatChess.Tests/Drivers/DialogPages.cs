@@ -28,6 +28,13 @@ sealed class DialogPages(Ui ui)
         }
     }
 
+    /// <summary>Goes to the page that holds <paramref name="control"/> and scrolls it into view, as a user does before acting on it.</summary>
+    public void ScrollTo(Control control)
+    {
+        Reveal(control);
+        Ui.Settle(() => control.BringIntoView());
+    }
+
     IEnumerable<ToggleButton> Links => ui.Within(ui.Named<Control>("Pages")).All<ToggleButton>();
 
     Panel PageContent => ui.Named<Panel>("PageContent");
