@@ -20,8 +20,6 @@ public class EngineClockTests
     static EnginePlayer Fake(TimeControl.Limited clock, params string[] script) =>
         TestEngines.Player("Fake", FakeEngine.Launch(script)) with { Clock = clock };
 
-    static Task Settle(EngineSeats seats) => seats.Settled.WaitAsync(FakeEngine.Patience);
-
     static string[] Heard(FakeEngine.Journal journal, string command) =>
         [.. journal.Received.Where(line => line.StartsWith(command, StringComparison.Ordinal))];
 
@@ -41,10 +39,10 @@ public class EngineClockTests
 
         _time.Pass(Seconds(2));
         game.Play("e2e4");
-        await Settle(seats);
+        await seats.Settle();
         _time.Pass(Seconds(3));
         game.Play("d2d4");
-        await Settle(seats);
+        await seats.Settle();
 
         await Assert.That(Heard(journal, "go ")).IsEquivalentTo(
             ["go wtime 59000 btime 60000 winc 1000 binc 1000", "go wtime 57000 btime 61000 winc 1000 binc 1000"],
@@ -60,10 +58,10 @@ public class EngineClockTests
 
         _time.Pass(Seconds(2));
         game.Play("e2e4");
-        await Settle(seats);
+        await seats.Settle();
         _time.Pass(Seconds(3));
         game.Play(journal.GuessedReply);
-        await Settle(seats);
+        await seats.Settle();
 
         using (Assert.Multiple())
         {
@@ -83,7 +81,7 @@ public class EngineClockTests
         await using var seats = new EngineSeats(game, FakeEngine.Timeouts);
 
         game.Play("e2e4");
-        await Settle(seats);
+        await seats.Settle();
 
         await Assert.That(Heard(journal, "go ")).IsEquivalentTo(["go movetime 1000"]);
     }
@@ -98,7 +96,7 @@ public class EngineClockTests
         foreach (var move in (string[])["e2e4", "d2d4", "g1f3"])
         {
             game.Play(move);
-            await Settle(seats);
+            await seats.Settle();
         }
 
         await Assert.That(Heard(journal, "go ")).IsEquivalentTo(
@@ -115,7 +113,7 @@ public class EngineClockTests
         await using var seats = new EngineSeats(game, FakeEngine.Timeouts);
 
         game.Play("e2e4");
-        await Settle(seats);
+        await seats.Settle();
 
         await Assert.That(Heard(journal, "go ")).IsEquivalentTo(["go wtime 61000 btime 60000 winc 1000 binc 1000 depth 4 nodes 5000"]);
     }
@@ -134,7 +132,7 @@ public class EngineClockTests
         var withinTheMargin = game.Result;
         _time.Pass(Milliseconds(60));
         await journal.Heard("stop");
-        await Settle(seats);
+        await seats.Settle();
 
         using (Assert.Multiple())
         {
@@ -175,7 +173,7 @@ public class EngineClockTests
         game.NewGame(new Players(new Person(), Fake(new TimeControl.PerMove(Milliseconds(200)), "--budget", "1")));
 
         game.Play("e2e4");
-        await Settle(seats);
+        await seats.Settle();
 
         using (Assert.Multiple())
         {

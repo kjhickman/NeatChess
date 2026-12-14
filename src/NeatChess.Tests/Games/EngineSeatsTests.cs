@@ -25,8 +25,6 @@ public class EngineSeatsTests
         return game;
     }
 
-    static Task Settle(EngineSeats seats) => seats.Settled.WaitAsync(FakeEngine.Patience);
-
     static Task NextTroubleChange(EngineSeats seats)
     {
         var changed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -41,9 +39,9 @@ public class EngineSeatsTests
         await using var seats = new EngineSeats(game, FakeEngine.Timeouts);
 
         game.Play("e2e4");
-        await Settle(seats);
+        await seats.Settle();
         game.Play("d2d4");
-        await Settle(seats);
+        await seats.Settle();
 
         using (Assert.Multiple())
         {
@@ -60,7 +58,7 @@ public class EngineSeatsTests
         await using var seats = new EngineSeats(game, FakeEngine.Timeouts);
 
         game.Play("e2e4");
-        await Settle(seats);
+        await seats.Settle();
 
         var reply = game.Plies[2];
         var thinking = (reply.Origin as MoveOrigin.ByEngine)?.Thinking;
@@ -81,7 +79,7 @@ public class EngineSeatsTests
         seats.ThinkingChangedOnReadingThread += () => Interlocked.Increment(ref reports);
 
         game.Play("e2e4");
-        await Settle(seats);
+        await seats.Settle();
         var feed = seats.Feed(PlayerColor.Black);
 
         using (Assert.Multiple())
@@ -100,12 +98,12 @@ public class EngineSeatsTests
         var game = Seated(new Person(), Fake());
         await using var seats = new EngineSeats(game, FakeEngine.Timeouts);
         game.Play("e2e4");
-        await Settle(seats);
+        await seats.Settle();
         var last = seats.Feed(PlayerColor.Black);
 
         game.NewGame(new Players(Fake(), new Person()));
         var next = seats.Feed(PlayerColor.White);
-        await Settle(seats);
+        await seats.Settle();
 
         using (Assert.Multiple())
         {
@@ -122,13 +120,13 @@ public class EngineSeatsTests
         var game = Seated(new Person(), Fake());
         await using var seats = new EngineSeats(game, FakeEngine.Timeouts);
         game.Play("e2e4");
-        await Settle(seats);
+        await seats.Settle();
         var last = seats.Feed(PlayerColor.Black)!;
         var reports = 0;
         seats.ThinkingChangedOnReadingThread += () => Interlocked.Increment(ref reports);
 
         game.NewGame(Players.TwoPeople);
-        await Settle(seats);
+        await seats.Settle();
         last.Report(last.Thinking!);
 
         await Assert.That(reports).IsEqualTo(0);
@@ -142,7 +140,7 @@ public class EngineSeatsTests
         await using var seats = new EngineSeats(game, FakeEngine.Timeouts);
 
         game.NewGame(new Players(Fake("--log", journal.Path), new Person()), GameMoves.Start(Opening.Standard, "e2e4", "e7e5", "g1f3", "b8c6"));
-        await Settle(seats);
+        await seats.Settle();
 
         var beforeTheFirstSearch = journal.Received.TakeWhile(line => !line.StartsWith("go", StringComparison.Ordinal));
         using (Assert.Multiple())
@@ -181,7 +179,7 @@ public class EngineSeatsTests
         await journal.Heard("go");
 
         game.TakeBack();
-        await Settle(seats);
+        await seats.Settle();
 
         using (Assert.Multiple())
         {
@@ -202,7 +200,7 @@ public class EngineSeatsTests
         await journal.Heard("go");
 
         game.NewGame(Players.TwoPeople);
-        await Settle(seats);
+        await seats.Settle();
 
         using (Assert.Multiple())
         {
@@ -218,7 +216,7 @@ public class EngineSeatsTests
         await using var seats = new EngineSeats(game, FakeEngine.Timeouts);
 
         game.Play("e2e4");
-        await Settle(seats);
+        await seats.Settle();
 
         using (Assert.Multiple())
         {
@@ -235,7 +233,7 @@ public class EngineSeatsTests
         await using var seats = new EngineSeats(game, FakeEngine.Timeouts);
 
         game.Play("e2e4");
-        await Settle(seats);
+        await seats.Settle();
 
         using (Assert.Multiple())
         {
@@ -253,7 +251,7 @@ public class EngineSeatsTests
         var game = Seated(new Person(), TestEngines.Player("Missing", missing));
         await using var seats = new EngineSeats(game, FakeEngine.Timeouts);
 
-        await Settle(seats);
+        await seats.Settle();
 
         using (Assert.Multiple())
         {
@@ -273,7 +271,7 @@ public class EngineSeatsTests
         await journal.EngineStarted();
         var started = journal.ProcessId;
 
-        await Settle(seats);
+        await seats.Settle();
 
         using (Assert.Multiple())
         {
@@ -291,7 +289,7 @@ public class EngineSeatsTests
         await using var seats = new EngineSeats(game, ShortStop);
 
         game.Play("e2e4");
-        await Settle(seats);
+        await seats.Settle();
 
         await Assert.That(seats.Trouble).IsEqualTo(new EngineTrouble(PlayerColor.Black, EngineFailure.DidNotStop, null, null));
     }
@@ -302,7 +300,7 @@ public class EngineSeatsTests
         using var journal = new FakeEngine.Journal();
         var game = Seated(new Person(), Fake("--log", journal.Path));
         await using var seats = new EngineSeats(game, FakeEngine.Timeouts);
-        await Settle(seats);
+        await seats.Settle();
         var first = journal.ProcessId;
         var troubled = NextTroubleChange(seats);
 
@@ -310,7 +308,7 @@ public class EngineSeatsTests
         await troubled;
         var trouble = seats.Trouble;
         game.Play("e2e4");
-        await Settle(seats);
+        await seats.Settle();
 
         using (Assert.Multiple())
         {
@@ -328,7 +326,7 @@ public class EngineSeatsTests
         var game = Seated(new Person(), Fake("--exit-on-go", "3", "--log", journal.Path));
         await using var seats = new EngineSeats(game, FakeEngine.Timeouts);
         game.Play("e2e4");
-        await Settle(seats);
+        await seats.Settle();
         var first = journal.ProcessId;
         var cleared = NextTroubleChange(seats);
 
@@ -336,7 +334,7 @@ public class EngineSeatsTests
         var afterTakeBack = seats.Trouble;
         await cleared;
         game.Play("e2e4");
-        await Settle(seats);
+        await seats.Settle();
 
         using (Assert.Multiple())
         {
@@ -357,7 +355,7 @@ public class EngineSeatsTests
         var first = journal.ProcessId;
 
         game.TakeBack();
-        await Settle(seats);
+        await seats.Settle();
         var (trouble, running) = (seats.Trouble, journal.EngineIsRunning);
         game.Play("d2d4");
         await journal.Heard("position startpos moves d2d4");
@@ -381,7 +379,7 @@ public class EngineSeatsTests
 
         game.TakeBack();
         game.Play("d2d4");
-        await Settle(seats);
+        await seats.Settle();
 
         using (Assert.Multiple())
         {
@@ -407,7 +405,7 @@ public class EngineSeatsTests
         await seats.DisposeAsync();
         var running = white.EngineIsRunning || black.EngineIsRunning;
         game.NewGame(players);
-        await Settle(seats);
+        await seats.Settle();
 
         using (Assert.Multiple())
         {
