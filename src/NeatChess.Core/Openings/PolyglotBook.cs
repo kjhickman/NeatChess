@@ -164,22 +164,13 @@ sealed partial class PolyglotBook
 
     int FirstIndexOf(ulong key)
     {
-        var low = 0;
-        var high = _keys.Length;
-        while (low < high)
+        var index = Array.BinarySearch(_keys, key);
+        while (index > 0 && _keys[index - 1] == key)
         {
-            var middle = (low + high) >>> 1;
-            if (_keys[middle] < key)
-            {
-                low = middle + 1;
-            }
-            else
-            {
-                high = middle;
-            }
+            index--;
         }
 
-        return low;
+        return index < 0 ? ~index : index;
     }
 
     static bool TryDecode(Game game, ushort entry, out Move move)
