@@ -47,7 +47,7 @@ public class EngineListTests
         using (Assert.Multiple())
         {
             await Assert.That(list.Entries).IsEmpty();
-            await Assert.That(list.Problem).IsEqualTo(EngineListProblem.None);
+            await Assert.That(list.Problem).IsEqualTo(SavedFileProblem.None);
             await Assert.That(File.Exists(folder.EnginesFile)).IsFalse();
         }
     }
@@ -63,9 +63,9 @@ public class EngineListTests
         using (Assert.Multiple())
         {
             await Assert.That(list.Entries).IsEmpty();
-            await Assert.That(list.Problem).IsEqualTo(EngineListProblem.Unreadable);
+            await Assert.That(list.Problem).IsEqualTo(SavedFileProblem.Unreadable);
             await Assert.That(File.Exists(folder.EnginesFile)).IsFalse();
-            await Assert.That(File.ReadAllText(EngineList.UnreadableCopy(folder.EnginesFile))).IsEqualTo("{ not json");
+            await Assert.That(File.ReadAllText(SavedFile.UnreadableCopy(folder.EnginesFile))).IsEqualTo("{ not json");
         }
     }
 
@@ -83,7 +83,7 @@ public class EngineListTests
         using (Assert.Multiple())
         {
             await Assert.That(list.Entries).IsEquivalentTo([entry]);
-            await Assert.That(list.Problem).IsEqualTo(EngineListProblem.NotSaved);
+            await Assert.That(list.Problem).IsEqualTo(SavedFileProblem.NotSaved);
         }
     }
 

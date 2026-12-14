@@ -12,7 +12,7 @@ public class AppSettingsTests
         using (Assert.Multiple())
         {
             await Assert.That(settings.AppendFinishedGamesTo).IsNull();
-            await Assert.That(settings.Problem).IsEqualTo(AppSettingsProblem.None);
+            await Assert.That(settings.Problem).IsEqualTo(SavedFileProblem.None);
             await Assert.That(File.Exists(folder.SettingsFile)).IsFalse();
         }
     }
@@ -32,7 +32,7 @@ public class AppSettingsTests
         {
             await Assert.That(turnedOn).IsEqualTo(archive);
             await Assert.That(AppSettings.Load(folder.SettingsFile).AppendFinishedGamesTo).IsNull();
-            await Assert.That(settings.Problem).IsEqualTo(AppSettingsProblem.None);
+            await Assert.That(settings.Problem).IsEqualTo(SavedFileProblem.None);
         }
     }
 
@@ -46,9 +46,9 @@ public class AppSettingsTests
 
         using (Assert.Multiple())
         {
-            await Assert.That(settings.Problem).IsEqualTo(AppSettingsProblem.Unreadable);
+            await Assert.That(settings.Problem).IsEqualTo(SavedFileProblem.Unreadable);
             await Assert.That(settings.AppendFinishedGamesTo).IsNull();
-            await Assert.That(File.ReadAllText(AppSettings.UnreadableCopy(folder.SettingsFile))).IsEqualTo("{ not json");
+            await Assert.That(File.ReadAllText(SavedFile.UnreadableCopy(folder.SettingsFile))).IsEqualTo("{ not json");
             await Assert.That(File.Exists(folder.SettingsFile)).IsFalse();
         }
     }
@@ -85,7 +85,7 @@ public class AppSettingsTests
             await Assert.That(saved.Theme).IsEqualTo("gruvbox");
             await Assert.That(saved.ThemeMode).IsEqualTo(ThemeMode.Dark);
             await Assert.That(File.ReadAllText(folder.SettingsFile)).Contains("\"themeMode\": \"dark\"");
-            await Assert.That(settings.Problem).IsEqualTo(AppSettingsProblem.None);
+            await Assert.That(settings.Problem).IsEqualTo(SavedFileProblem.None);
         }
     }
 
@@ -101,8 +101,8 @@ public class AppSettingsTests
 
         using (Assert.Multiple())
         {
-            await Assert.That(read).IsEqualTo(("x.pgn", "vaporwave", ThemeMode.System, AppSettingsProblem.None));
-            await Assert.That(File.Exists(AppSettings.UnreadableCopy(folder.SettingsFile))).IsFalse();
+            await Assert.That(read).IsEqualTo(("x.pgn", "vaporwave", ThemeMode.System, SavedFileProblem.None));
+            await Assert.That(File.Exists(SavedFile.UnreadableCopy(folder.SettingsFile))).IsFalse();
             await Assert.That(AppSettings.Load(folder.SettingsFile).Theme).IsEqualTo("vaporwave");
         }
     }
@@ -125,8 +125,8 @@ public class AppSettingsTests
             await Assert.That(settings.Theme).IsNull();
             await Assert.That(settings.ThemeMode).IsEqualTo(ThemeMode.System);
             await Assert.That(settings.AppendFinishedGamesTo).IsEqualTo("x.pgn");
-            await Assert.That(settings.Problem).IsEqualTo(AppSettingsProblem.None);
-            await Assert.That(File.Exists(AppSettings.UnreadableCopy(folder.SettingsFile))).IsFalse();
+            await Assert.That(settings.Problem).IsEqualTo(SavedFileProblem.None);
+            await Assert.That(File.Exists(SavedFile.UnreadableCopy(folder.SettingsFile))).IsFalse();
         }
     }
 
@@ -139,7 +139,7 @@ public class AppSettingsTests
         var settings = AppSettings.Load(folder.SettingsFile);
 
         await Assert.That((settings.AppendFinishedGamesTo, settings.Theme, settings.ThemeMode, settings.Problem))
-            .IsEqualTo(("x.pgn", (string?)null, ThemeMode.System, AppSettingsProblem.None));
+            .IsEqualTo(("x.pgn", (string?)null, ThemeMode.System, SavedFileProblem.None));
     }
 
     [Test]
@@ -174,7 +174,7 @@ public class AppSettingsTests
             await Assert.That(unset).IsEqualTo((null, null));
             await Assert.That(changes).IsEqualTo(1);
             await Assert.That((saved.AnalysisEngine, saved.AnalysisLines)).IsEqualTo((engine, 4));
-            await Assert.That(settings.Problem).IsEqualTo(AppSettingsProblem.None);
+            await Assert.That(settings.Problem).IsEqualTo(SavedFileProblem.None);
         }
     }
 
@@ -194,8 +194,8 @@ public class AppSettingsTests
         using (Assert.Multiple())
         {
             await Assert.That((settings.AnalysisEngine, settings.AnalysisLines)).IsEqualTo((null, null));
-            await Assert.That((settings.Theme, settings.Problem)).IsEqualTo(("gruvbox", AppSettingsProblem.None));
-            await Assert.That(File.Exists(AppSettings.UnreadableCopy(folder.SettingsFile))).IsFalse();
+            await Assert.That((settings.Theme, settings.Problem)).IsEqualTo(("gruvbox", SavedFileProblem.None));
+            await Assert.That(File.Exists(SavedFile.UnreadableCopy(folder.SettingsFile))).IsFalse();
         }
     }
 
@@ -214,7 +214,7 @@ public class AppSettingsTests
         {
             await Assert.That((unset, on)).IsEqualTo((false, true));
             await Assert.That(AppSettings.Load(folder.SettingsFile).AnalysisOn).IsFalse();
-            await Assert.That(settings.Problem).IsEqualTo(AppSettingsProblem.None);
+            await Assert.That(settings.Problem).IsEqualTo(SavedFileProblem.None);
         }
     }
 
@@ -233,8 +233,8 @@ public class AppSettingsTests
         using (Assert.Multiple())
         {
             await Assert.That((settings.AnalysisOn, settings.AnalysisLines)).IsEqualTo((false, 4));
-            await Assert.That((settings.Theme, settings.Problem)).IsEqualTo(("gruvbox", AppSettingsProblem.None));
-            await Assert.That(File.Exists(AppSettings.UnreadableCopy(folder.SettingsFile))).IsFalse();
+            await Assert.That((settings.Theme, settings.Problem)).IsEqualTo(("gruvbox", SavedFileProblem.None));
+            await Assert.That(File.Exists(SavedFile.UnreadableCopy(folder.SettingsFile))).IsFalse();
         }
     }
 
@@ -249,7 +249,7 @@ public class AppSettingsTests
 
         using (Assert.Multiple())
         {
-            await Assert.That(settings.Problem).IsEqualTo(AppSettingsProblem.NotSaved);
+            await Assert.That(settings.Problem).IsEqualTo(SavedFileProblem.NotSaved);
             await Assert.That(settings.AppendFinishedGamesTo).IsEqualTo("finished.pgn");
         }
     }
