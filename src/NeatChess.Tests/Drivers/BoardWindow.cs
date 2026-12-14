@@ -290,5 +290,5 @@ sealed class BoardWindow : IDisposable
     public void Dispose() => _window.Close();
 
     Point ToWindow(Point onBoard) =>
-        Board.TranslatePoint(Board.Map.ToControl(onBoard), _window) ?? throw new InvalidOperationException("The board is not in the window.");
+        Board.TranslatePoint(onBoard.Transform(Board.Map.Transform), _window) ?? throw new InvalidOperationException("The board is not in the window.");
 }
