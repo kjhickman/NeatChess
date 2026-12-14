@@ -1,3 +1,4 @@
+using Avalonia.Input;
 using TUnit.Assertions.Enums;
 
 namespace NeatChess.Tests;
@@ -107,6 +108,46 @@ public class NewGameOpeningTests
             await Assert.That(dialog.OpeningKind).IsEqualTo("FEN");
             await Assert.That(dialog.Text("FEN")).IsEqualTo(ItalianSetUp);
             await Assert.That(board.Viewer.ShownFen).IsEqualTo(ItalianSetUp);
+        }
+    }
+
+    [Test]
+    [Arguments("Polyglot book", "Book file", "missing.bin", Key.Tab)]
+    [Arguments("Polyglot book", "Book file", "missing.bin", Key.Enter)]
+    [Arguments("Opening suite", "Suite file", "missing.pgn", Key.Tab)]
+    [Arguments("Opening suite", "Suite file", "missing.pgn", Key.Enter)]
+    public async Task OpeningPath_IsReadOnceTheUserLeavesItOrPressesEnter(string opening, string field, string missing, Key commit)
+    {
+        using var folder = new TestFolder();
+        using var board = BoardWindow.Open();
+        var dialog = board.NewGame().Opening(opening).Type(field, Path.Combine(folder.Path, missing));
+        var whileTyping = (dialog.OpeningProblem, dialog.CanStart);
+
+        dialog.Press(commit);
+
+        using (Assert.Multiple())
+        {
+            await Assert.That(whileTyping).IsEqualTo(((string?)null, true));
+            await Assert.That(dialog.OpeningProblem).IsEqualTo("There's no file at this path.");
+        }
+    }
+
+    [Test]
+    [Arguments("Polyglot book", "Book file", "missing.bin")]
+    [Arguments("Opening suite", "Suite file", "missing.epd")]
+    public async Task OpeningPathTyped_StartOnAMissingFile_KeepsTheDialogOpenAndSaysWhy(string opening, string field, string missing)
+    {
+        using var folder = new TestFolder();
+        using var board = BoardWindow.Open();
+        var dialog = board.NewGame().Opening(opening).Type(field, Path.Combine(folder.Path, missing));
+
+        dialog.Start();
+
+        using (Assert.Multiple())
+        {
+            await Assert.That(dialog.IsOpen).IsTrue();
+            await Assert.That(dialog.OpeningProblem).IsEqualTo("There's no file at this path.");
+            await Assert.That(dialog.CanStart).IsFalse();
         }
     }
 }

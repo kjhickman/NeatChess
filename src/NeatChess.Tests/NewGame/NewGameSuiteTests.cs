@@ -65,25 +65,6 @@ public class NewGameSuiteTests
     }
 
     [Test]
-    [Arguments(Key.Tab)]
-    [Arguments(Key.Enter)]
-    public async Task SuitePath_IsReadOnceTheUserLeavesItOrPressesEnter(Key commit)
-    {
-        using var folder = new TestFolder();
-        using var board = BoardWindow.Open();
-        var dialog = board.NewGame().Opening("Opening suite").Type("Suite file", Path.Combine(folder.Path, "missing.pgn"));
-        var whileTyping = (dialog.OpeningProblem, dialog.CanStart);
-
-        dialog.Press(commit);
-
-        using (Assert.Multiple())
-        {
-            await Assert.That(whileTyping).IsEqualTo(((string?)null, true));
-            await Assert.That(dialog.OpeningProblem).IsEqualTo("There's no file at this path.");
-        }
-    }
-
-    [Test]
     public async Task SuiteBrowse_PickedFile_FillsThePathAndReadsIt()
     {
         using var folder = new TestFolder();
@@ -146,23 +127,6 @@ public class NewGameSuiteTests
         {
             await Assert.That(dialog.IsOpen).IsFalse();
             await Assert.That(board.Viewer.ShownFen).IsEqualTo(After("d2d4"));
-        }
-    }
-
-    [Test]
-    public async Task SuitePathTyped_StartOnAMissingFile_KeepsTheDialogOpenAndSaysWhy()
-    {
-        using var folder = new TestFolder();
-        using var board = BoardWindow.Open();
-        var dialog = board.NewGame().Opening("Opening suite").Type("Suite file", Path.Combine(folder.Path, "missing.epd"));
-
-        dialog.Start();
-
-        using (Assert.Multiple())
-        {
-            await Assert.That(dialog.IsOpen).IsTrue();
-            await Assert.That(dialog.OpeningProblem).IsEqualTo("There's no file at this path.");
-            await Assert.That(dialog.CanStart).IsFalse();
         }
     }
 

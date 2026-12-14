@@ -85,25 +85,6 @@ public class NewGameBookTests
     }
 
     [Test]
-    [Arguments(Key.Tab)]
-    [Arguments(Key.Enter)]
-    public async Task BookPath_IsReadOnceTheUserLeavesItOrPressesEnter(Key commit)
-    {
-        using var folder = new TestFolder();
-        using var board = BoardWindow.Open();
-        var dialog = board.NewGame().Opening("Polyglot book").Type("Book file", Path.Combine(folder.Path, "missing.bin"));
-        var whileTyping = (dialog.OpeningProblem, dialog.CanStart);
-
-        dialog.Press(commit);
-
-        using (Assert.Multiple())
-        {
-            await Assert.That(whileTyping).IsEqualTo(((string?)null, true));
-            await Assert.That(dialog.OpeningProblem).IsEqualTo("There's no file at this path.");
-        }
-    }
-
-    [Test]
     public async Task BookPath_Enter_ReadsTheFileWithoutStarting()
     {
         using var folder = new TestFolder();
@@ -137,23 +118,6 @@ public class NewGameBookTests
         {
             await Assert.That(dialog.IsOpen).IsFalse();
             await Assert.That((board.Viewer.Game.Opening as Opening.FromBook)?.Book.Path).IsEqualTo(path);
-        }
-    }
-
-    [Test]
-    public async Task BookPathTyped_StartOnAMissingFile_KeepsTheDialogOpenAndSaysWhy()
-    {
-        using var folder = new TestFolder();
-        using var board = BoardWindow.Open();
-        var dialog = board.NewGame().Opening("Polyglot book").Type("Book file", Path.Combine(folder.Path, "missing.bin"));
-
-        dialog.Start();
-
-        using (Assert.Multiple())
-        {
-            await Assert.That(dialog.IsOpen).IsTrue();
-            await Assert.That(dialog.OpeningProblem).IsEqualTo("There's no file at this path.");
-            await Assert.That(dialog.CanStart).IsFalse();
         }
     }
 
