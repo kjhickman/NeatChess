@@ -7,18 +7,18 @@ public class ThinkingPanelTests
     static EngineLaunch Thinker(int depths, params string[] more) =>
         FakeEngine.Launch(["--think", "60000", .. FakeEngine.Reporting(depths), .. more]);
 
-    static BoardWindow AgainstBlack(TestFolder folder, EngineLaunch launch)
+    internal static BoardWindow AgainstBlack(TestFolder folder, EngineLaunch launch)
     {
         var board = BoardWindow.Open(TestEngines.List(folder, ("Fake", launch)));
         board.NewGame().Choose("Black", "Fake").Start();
         return board;
     }
 
-    static void BlockTheUiThreadUntil(Func<bool> seen)
+    internal static void BlockTheUiThreadUntil(Func<bool> seen, string what = "reported")
     {
         if (!SpinWait.SpinUntil(seen, FakeEngine.Patience))
         {
-            throw new TimeoutException("The engine never reported what the test waits for.");
+            throw new TimeoutException($"The engine never {what} what the test waits for.");
         }
     }
 
