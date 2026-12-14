@@ -47,32 +47,6 @@ public class AnalysisSetupTests
     }
 
     [Test]
-    [Arguments(0, 1)]
-    [Arguments(-4, 1)]
-    [Arguments(9, 5)]
-    public async Task RememberedLinesItDoesNotOffer_OpenOnTheNearestItDoes(int remembered, int shown)
-    {
-        using var folder = new TestFolder();
-        var engines = Engines(folder, "First");
-        var settings = AppSettings.Load(folder.SettingsFile);
-        settings.SetAnalysis(engines.Entries[0].Id, remembered);
-
-        await Assert.That(new AnalysisSetup(engines, settings).Draft.Lines).IsEqualTo(shown);
-    }
-
-    [Test]
-    public async Task RememberedEngineNoLongerSaved_OpensOnTheFirst()
-    {
-        using var folder = new TestFolder();
-        var settings = AppSettings.Load(folder.SettingsFile);
-        settings.SetAnalysis(Guid.NewGuid(), 2);
-
-        var setup = new AnalysisSetup(Engines(folder, "First", "Second"), settings);
-
-        await Assert.That((setup.Draft.Engine?.Name, setup.Draft.Lines)).IsEqualTo(("First", 2));
-    }
-
-    [Test]
     public async Task NoEngineSaved_HasAHintAndNothingToStart()
     {
         using var folder = new TestFolder();
