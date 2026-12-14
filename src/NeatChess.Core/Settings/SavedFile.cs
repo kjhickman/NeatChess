@@ -115,6 +115,26 @@ sealed class SavedFile<T>
     }
 }
 
+/// <summary>A value kept in a <see cref="SavedFile{T}"/> that saves every change at once.</summary>
+abstract class SavedValue<T>(SavedFile<T> file)
+    where T : class
+{
+    /// <summary>Raised after every change, once it is saved or failed to save.</summary>
+    public event Action? Changed
+    {
+        add => file.Changed += value;
+        remove => file.Changed -= value;
+    }
+
+    public string Path => file.Path;
+
+    public SavedFileProblem Problem => file.Problem;
+
+    protected T Value => file.Value;
+
+    protected void Commit(T value) => file.Commit(value);
+}
+
 [JsonSourceGenerationOptions(
     WriteIndented = true,
     PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase,
