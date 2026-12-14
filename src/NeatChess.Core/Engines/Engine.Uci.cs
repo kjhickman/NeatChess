@@ -67,7 +67,7 @@ sealed partial class Engine
             var reported = multiPv?.Default ?? 1;
             foreach (var option in declared)
             {
-                var text = owned.FirstOrDefault(pair => option.Matches(pair.Key)).Value;
+                var text = owned.GetValueOrDefault(option.Name);
                 if (text is not null && option.TryAccept(text, out var value))
                 {
                     Process.Send(Uci.SetOption(option, value));
@@ -84,7 +84,13 @@ sealed partial class Engine
 
         Dictionary<string, string> OwnOptions(IReadOnlyDictionary<string, string>? values, int? lines, SpinOption? multiPv)
         {
-            var owned = values?.Where(pair => !Owns(pair.Key, analyses: lines is not null)).ToDictionary() ?? new Dictionary<string, string>();
+            var owned = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var (name, value) in values ?? ImmutableDictionary<string, string>.Empty)
+            {
+                owned.TryAdd(name, value);
+            }
+
+            owned.Remove(Uci.PonderOption);
             if (_ponders)
             {
                 owned[Uci.PonderOption] = "true";
@@ -92,6 +98,7 @@ sealed partial class Engine
 
             if (lines is { } wanted)
             {
+                owned.Remove(Uci.MultiPvOption);
                 owned[Uci.AnalyseModeOption] = "true";
                 if (multiPv is not null)
                 {
@@ -101,11 +108,6 @@ sealed partial class Engine
 
             return owned;
         }
-
-        static bool Owns(string option, bool analyses) =>
-            string.Equals(option, Uci.PonderOption, StringComparison.OrdinalIgnoreCase)
-            || analyses && (string.Equals(option, Uci.MultiPvOption, StringComparison.OrdinalIgnoreCase)
-                || string.Equals(option, Uci.AnalyseModeOption, StringComparison.OrdinalIgnoreCase));
 
         public async Task<EngineMove> SearchAsync(SearchRequest request, CancellationToken stop)
         {
