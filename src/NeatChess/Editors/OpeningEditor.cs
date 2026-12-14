@@ -164,24 +164,24 @@ sealed class OpeningEditor : IDraftEditor<OpeningDraft>
         OpeningKind.Position => (null, "This FEN isn't a position NeatChess can set up."),
         OpeningKind.Suite when SuitePath.Length == 0 => (null, "Choose a suite file."),
         OpeningKind.Suite when _suite?.DraftPath != SuitePath => (null, null),
-        OpeningKind.Suite when _suite.Problem is { } problem => (null, FileProblem(problem, empty: "This file has no games or positions NeatChess can read.")),
+        OpeningKind.Suite when _suite.Problem is { } problem => (null, Explain(problem, empty: "This file has no games or positions NeatChess can read.")),
         OpeningKind.Suite when _suite.Suite is { } suite =>
             (new Opening.FromSuite(suite, Draft.Order, Draft.SuitePlies, KeptNext(suite)), null),
         OpeningKind.Book when BookPath.Length == 0 => (null, "Choose a book file."),
         OpeningKind.Book when _book?.DraftPath != BookPath => (null, null),
-        OpeningKind.Book when _book.Problem is { } problem => (null, FileProblem(problem, empty: "This book has no moves.")),
+        OpeningKind.Book when _book.Problem is { } problem => (null, Explain(problem, empty: "This book has no moves.")),
         OpeningKind.Book when _book.Book is { } book => (new Opening.FromBook(book, Draft.BookPlies), null),
         var kind => throw new ArgumentOutOfRangeException(nameof(OpeningDraft.Kind), kind, null),
     };
 
     int KeptNext(OpeningSuite suite) => _kept is Opening.FromSuite kept && kept.Suite == suite ? kept.Next : 0;
 
-    static string FileProblem(OpeningFileProblem problem, string empty) => problem switch
+    static string Explain(FileProblem problem, string empty) => problem switch
     {
-        OpeningFileProblem.Missing => "There's no file at this path.",
-        OpeningFileProblem.Unreadable => "NeatChess couldn't read this file.",
-        OpeningFileProblem.Empty => empty,
-        OpeningFileProblem.NotABook => "This file isn't a Polyglot book.",
+        FileProblem.Missing => "There's no file at this path.",
+        FileProblem.Unreadable => "NeatChess couldn't read this file.",
+        FileProblem.Empty => empty,
+        FileProblem.NotABook => "This file isn't a Polyglot book.",
         _ => throw new ArgumentOutOfRangeException(nameof(problem), problem, null),
     };
 
@@ -213,10 +213,10 @@ sealed class OpeningEditor : IDraftEditor<OpeningDraft>
             : new BookRead(path, Book: null, problem);
     }
 
-    sealed record SuiteRead(string DraftPath, OpeningSuite? Suite, OpeningFileProblem? Problem)
+    sealed record SuiteRead(string DraftPath, OpeningSuite? Suite, FileProblem? Problem)
     {
         public bool FileChanged => Suite is { IsCurrent: false };
     }
 
-    sealed record BookRead(string DraftPath, PolyglotBook? Book, OpeningFileProblem? Problem);
+    sealed record BookRead(string DraftPath, PolyglotBook? Book, FileProblem? Problem);
 }

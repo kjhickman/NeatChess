@@ -102,7 +102,7 @@ public class PgnAppendTests
         using (Assert.Multiple())
         {
             await Assert.That(read).IsFalse();
-            await Assert.That(problem).IsEqualTo(PgnFileProblem.NoGame);
+            await Assert.That(problem).IsEqualTo(FileProblem.Empty);
         }
     }
 }

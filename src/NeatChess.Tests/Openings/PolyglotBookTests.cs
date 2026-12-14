@@ -197,7 +197,7 @@ public class PolyglotBookTests
     {
         using var folder = new TestFolder();
 
-        await AssertProblem(Path.Combine(folder.Path, "none.bin"), OpeningFileProblem.Missing);
+        await AssertProblem(Path.Combine(folder.Path, "none.bin"), FileProblem.Missing);
     }
 
     [Test]
@@ -205,18 +205,18 @@ public class PolyglotBookTests
     {
         using var folder = new TestFolder();
 
-        await AssertProblem(Path.Combine(folder.Path, "none", "book.bin"), OpeningFileProblem.Missing);
+        await AssertProblem(Path.Combine(folder.Path, "none", "book.bin"), FileProblem.Missing);
     }
 
     [Test]
-    public async Task TryRead_NoPath_IsMissing() => await AssertProblem("", OpeningFileProblem.Missing);
+    public async Task TryRead_NoPath_IsMissing() => await AssertProblem("", FileProblem.Missing);
 
     [Test]
     public async Task TryRead_Folder_IsUnreadable()
     {
         using var folder = new TestFolder();
 
-        await AssertProblem(folder.Path, OpeningFileProblem.Unreadable);
+        await AssertProblem(folder.Path, FileProblem.Unreadable);
     }
 
     [Test]
@@ -235,7 +235,7 @@ public class PolyglotBookTests
         {
             await Assert.That(read).IsFalse();
             await Assert.That(book).IsNull();
-            await Assert.That(found).IsEqualTo(OpeningFileProblem.Empty);
+            await Assert.That(found).IsEqualTo(FileProblem.Empty);
         }
     }
 
@@ -245,7 +245,7 @@ public class PolyglotBookTests
         using var folder = new TestFolder();
         var path = BookFile.Write(folder);
 
-        await AssertProblem(path, OpeningFileProblem.Empty);
+        await AssertProblem(path, FileProblem.Empty);
     }
 
     [Test]
@@ -255,7 +255,7 @@ public class PolyglotBookTests
         var path = Path.Combine(folder.Path, "book.bin");
         File.WriteAllBytes(path, [.. BookFile.Bytes(BookEntry.At(Start, "e2e4")), 0]);
 
-        await AssertProblem(path, OpeningFileProblem.NotABook);
+        await AssertProblem(path, FileProblem.NotABook);
     }
 
     [Test]
@@ -265,10 +265,10 @@ public class PolyglotBookTests
         var path = Path.Combine(folder.Path, "book.bin");
         File.WriteAllBytes(path, BookFile.Bytes(new BookEntry(2, "e2e4", 1), new BookEntry(1, "e2e4", 1)));
 
-        await AssertProblem(path, OpeningFileProblem.NotABook);
+        await AssertProblem(path, FileProblem.NotABook);
     }
 
-    static async Task AssertProblem(string path, OpeningFileProblem expected)
+    static async Task AssertProblem(string path, FileProblem expected)
     {
         var read = PolyglotBook.TryRead(path, out var book, out var problem);
 

@@ -123,7 +123,7 @@ public class OpeningSuiteTests
         {
             await Assert.That(read).IsFalse();
             await Assert.That(suite).IsNull();
-            await Assert.That(found).IsEqualTo(Enum.Parse<OpeningFileProblem>(problem));
+            await Assert.That(found).IsEqualTo(Enum.Parse<FileProblem>(problem));
         }
     }
 
@@ -143,7 +143,7 @@ public class OpeningSuiteTests
         {
             await Assert.That(read).IsFalse();
             await Assert.That(suite).IsNull();
-            await Assert.That(found).IsEqualTo(OpeningFileProblem.Empty);
+            await Assert.That(found).IsEqualTo(FileProblem.Empty);
         }
     }
 
@@ -196,7 +196,7 @@ public class OpeningSuiteTests
         {
             await Assert.That(drawn).IsFalse();
             await Assert.That(line).IsNull();
-            await Assert.That(problem).IsEqualTo(OpeningFileProblem.Unreadable);
+            await Assert.That(problem).IsEqualTo(FileProblem.Unreadable);
         }
     }
 
@@ -210,7 +210,7 @@ public class OpeningSuiteTests
         folder.Write("positions.epd", $"{new string('x', AfterE4.Length)}\n{new string('x', AfterD4.Length)}");
         var drawn = suite.TryDraw(SuiteOrder.InOrder, 0, Chance, out _, out var problem);
 
-        await Assert.That((drawn, problem)).IsEqualTo((false, OpeningFileProblem.Empty));
+        await Assert.That((drawn, problem)).IsEqualTo((false, FileProblem.Empty));
     }
 
     [Test]

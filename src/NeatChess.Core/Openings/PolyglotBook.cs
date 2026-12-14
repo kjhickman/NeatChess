@@ -32,43 +32,17 @@ sealed partial class PolyglotBook
 
     /// <summary>
     /// Reads the book at <paramref name="path"/>. Never throws for I/O. A file whose length isn't a whole number of entries, or
-    /// whose keys go down, is <see cref="OpeningFileProblem.NotABook"/>. A path whose length is zero is
-    /// <see cref="OpeningFileProblem.Empty"/> and never opened, because opening a pipe with no writer waits for one.
+    /// whose keys go down, is <see cref="FileProblem.NotABook"/>. A path whose length is zero is
+    /// <see cref="FileProblem.Empty"/> and never opened, because opening a pipe with no writer waits for one.
     /// </summary>
-    public static bool TryRead(string path, [NotNullWhen(true)] out PolyglotBook? book, out OpeningFileProblem problem)
-    {
-        book = null;
-        try
+    public static bool TryRead(string path, [NotNullWhen(true)] out PolyglotBook? book, out FileProblem problem) =>
+        FileReader.TryRead(path, full =>
         {
-            path = System.IO.Path.GetFullPath(path);
-            if (new FileInfo(path) is { Exists: true, Length: 0 })
-            {
-                problem = OpeningFileProblem.Empty;
-                return false;
-            }
-
-            using var stream = File.OpenRead(path);
-            if (ReadEntries(stream, out var keys, out var movesAndWeights) is { } found)
-            {
-                problem = found;
-                return false;
-            }
-
-            book = new(path, keys, movesAndWeights);
-            problem = default;
-            return true;
-        }
-        catch (Exception missing) when (missing is ArgumentException or FileNotFoundException or DirectoryNotFoundException)
-        {
-            problem = OpeningFileProblem.Missing;
-            return false;
-        }
-        catch (Exception unreadable) when (unreadable is IOException or UnauthorizedAccessException or NotSupportedException)
-        {
-            problem = OpeningFileProblem.Unreadable;
-            return false;
-        }
-    }
+            using var stream = File.OpenRead(full);
+            return ReadEntries(stream, out var keys, out var movesAndWeights) is { } found
+                ? (null, found)
+                : (new PolyglotBook(full, keys, movesAndWeights), default);
+        }, out book, out problem);
 
     /// <summary>
     /// The Polyglot key of <paramref name="position"/>. The en passant file counts only when a pawn of the side to move stands
@@ -166,18 +140,18 @@ sealed partial class PolyglotBook
         return moves.DrainToImmutable();
     }
 
-    static OpeningFileProblem? ReadEntries(FileStream stream, out ulong[] keys, out uint[] movesAndWeights)
+    static FileProblem? ReadEntries(FileStream stream, out ulong[] keys, out uint[] movesAndWeights)
     {
         keys = [];
         movesAndWeights = [];
         if (stream.Length == 0)
         {
-            return OpeningFileProblem.Empty;
+            return FileProblem.Empty;
         }
 
         if (stream.Length % EntrySize != 0)
         {
-            return OpeningFileProblem.NotABook;
+            return FileProblem.NotABook;
         }
 
         keys = new ulong[stream.Length / EntrySize];
@@ -193,7 +167,7 @@ sealed partial class PolyglotBook
                 movesAndWeights[index] = BinaryPrimitives.ReadUInt32BigEndian(chunk[8..]);
                 if (index > 0 && keys[index] < keys[index - 1])
                 {
-                    return OpeningFileProblem.NotABook;
+                    return FileProblem.NotABook;
                 }
             }
         }

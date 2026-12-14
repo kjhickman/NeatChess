@@ -653,7 +653,7 @@ public class TournamentRunTests
 
         using (Assert.Multiple())
         {
-            await Assert.That(run.End).IsEqualTo(new TournamentEnd.OpeningNotDrawn(OpeningFileProblem.Unreadable));
+            await Assert.That(run.End).IsEqualTo(new TournamentEnd.OpeningNotDrawn(FileProblem.Unreadable));
             await Assert.That(run.Games.Length).IsEqualTo(0);
             await Assert.That(File.Exists(plan.PgnPath)).IsFalse();
         }

@@ -28,7 +28,7 @@ abstract record TournamentEnd
     public sealed record PgnNotWritten(int Game) : TournamentEnd;
 
     /// <summary>The next game's opening couldn't be drawn, as when the suite's file changed or went away.</summary>
-    public sealed record OpeningNotDrawn(OpeningFileProblem Problem) : TournamentEnd;
+    public sealed record OpeningNotDrawn(FileProblem Problem) : TournamentEnd;
 }
 
 /// <summary>
@@ -219,7 +219,7 @@ sealed class TournamentRun : IAsyncDisposable
         }
     }
 
-    bool TryDrawOpening(GameSlot slot, [NotNullWhen(true)] out OpeningDraw? opening, out OpeningFileProblem problem)
+    bool TryDrawOpening(GameSlot slot, [NotNullWhen(true)] out OpeningDraw? opening, out FileProblem problem)
     {
         problem = default;
         if (_repeated is null || (slot.Number - 1) % Plan.OpeningRepeats == 0)

@@ -14,7 +14,7 @@ sealed record SuiteLine(int Index, Position Initial, ImmutableArray<Move> Moves)
 
 /// <summary>
 /// An opening suite read from a PGN or an EPD file. Reading never throws for I/O: a missing, unreadable, or empty file comes back
-/// as an <see cref="OpeningFileProblem"/>. An instance exists only once its file was read, and it holds at least one entry.
+/// as a <see cref="FileProblem"/>. An instance exists only once its file was read, and it holds at least one entry.
 /// </summary>
 /// <remarks>
 /// <para>
@@ -67,42 +67,14 @@ sealed class OpeningSuite
     /// Reads the suite at <paramref name="path"/>. Missing, Unreadable, or Empty when nothing usable is there. A path whose length is
     /// zero is Empty and never opened, because opening a pipe with no writer waits for one.
     /// </summary>
-    public static bool TryRead(string path, [NotNullWhen(true)] out OpeningSuite? suite, out OpeningFileProblem problem)
-    {
-        suite = null;
-        try
+    public static bool TryRead(string path, [NotNullWhen(true)] out OpeningSuite? suite, out FileProblem problem) =>
+        FileReader.TryRead(path, full =>
         {
-            var full = System.IO.Path.GetFullPath(path);
-            if (new FileInfo(full) is { Exists: true, Length: 0 })
-            {
-                problem = OpeningFileProblem.Empty;
-                return false;
-            }
-
             using var file = new FileStream(full, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
             var (length, written) = (file.Length, File.GetLastWriteTimeUtc(full));
             Entries entries = StartsWithEpd(file) ? Lines.Index(full, file) : Games.Read(file);
-            if (entries.Count == 0)
-            {
-                problem = OpeningFileProblem.Empty;
-                return false;
-            }
-
-            suite = new OpeningSuite(full, entries, length, written);
-            problem = default;
-            return true;
-        }
-        catch (Exception missing) when (missing is ArgumentException or FileNotFoundException or DirectoryNotFoundException)
-        {
-            problem = OpeningFileProblem.Missing;
-            return false;
-        }
-        catch (Exception unreadable) when (unreadable is IOException or UnauthorizedAccessException or NotSupportedException)
-        {
-            problem = OpeningFileProblem.Unreadable;
-            return false;
-        }
-    }
+            return entries.Count == 0 ? (null, FileProblem.Empty) : (new OpeningSuite(full, entries, length, written), default);
+        }, out suite, out problem);
 
     /// <summary>
     /// The entry a new game takes: the first that parses at or after <paramref name="next"/> in order, or after an index
@@ -110,19 +82,19 @@ sealed class OpeningSuite
     /// An EPD suite reads one line from its file. Unreadable when that read fails, and Empty when a whole lap finds no line that
     /// parses.
     /// </summary>
-    public bool TryDraw(SuiteOrder order, int next, Random random, [NotNullWhen(true)] out SuiteLine? line, out OpeningFileProblem problem)
+    public bool TryDraw(SuiteOrder order, int next, Random random, [NotNullWhen(true)] out SuiteLine? line, out FileProblem problem)
     {
         var first = order == SuiteOrder.InOrder ? next % Count : random.Next(Count);
         try
         {
             line = _entries.FirstThatParsesFrom(first);
-            problem = OpeningFileProblem.Empty;
+            problem = FileProblem.Empty;
             return line is not null;
         }
         catch (Exception unreadable) when (unreadable is IOException or UnauthorizedAccessException)
         {
             line = null;
-            problem = OpeningFileProblem.Unreadable;
+            problem = FileProblem.Unreadable;
             return false;
         }
     }

@@ -84,11 +84,11 @@ sealed class GameDesk
     }
 
     /// <summary>Why the PGN file at <paramref name="path"/> opened no game.</summary>
-    public static string CantOpen(string path, PgnFileProblem problem) => problem switch
+    public static string CantOpen(string path, FileProblem problem) => problem switch
     {
-        PgnFileProblem.Missing => $"There's no file at {path}.",
-        PgnFileProblem.Unreadable => $"NeatChess couldn't read {Path.GetFileName(path)}.",
-        PgnFileProblem.NoGame => $"{Path.GetFileName(path)} holds no game NeatChess can read.",
+        FileProblem.Missing => $"There's no file at {path}.",
+        FileProblem.Unreadable => $"NeatChess couldn't read {Path.GetFileName(path)}.",
+        FileProblem.Empty => $"{Path.GetFileName(path)} holds no game NeatChess can read.",
         _ => throw new InvalidOperationException($"No sentence for {problem}."),
     };
 
