@@ -7,27 +7,12 @@ public class ThinkingPanelTests
     static EngineLaunch Thinker(int depths, params string[] more) =>
         FakeEngine.Launch(["--think", "60000", .. FakeEngine.Reporting(depths), .. more]);
 
-    internal static BoardWindow AgainstBlack(TestFolder folder, EngineLaunch launch)
-    {
-        var board = BoardWindow.Open(TestEngines.List(folder, ("Fake", launch)));
-        board.NewGame().Choose("Black", "Fake").Start();
-        return board;
-    }
-
-    internal static void BlockTheUiThreadUntil(Func<bool> seen, string what = "reported")
-    {
-        if (!SpinWait.SpinUntil(seen, FakeEngine.Patience))
-        {
-            throw new TimeoutException($"The engine never {what} what the test waits for.");
-        }
-    }
-
     [Test]
     public async Task WhileTheEngineThinks_DepthAndScoreUpdate()
     {
         using var folder = new TestFolder();
         var hold = Path.Combine(folder.Path, "hold");
-        using var board = AgainstBlack(folder, Thinker(3, "--hold", hold));
+        using var board = BoardWindow.AgainstBlack(folder, Thinker(3, "--hold", hold));
         var beforeItsTurn = board.Sidebar.Thinking("Black");
         board.Play("e2e4");
 
@@ -51,7 +36,7 @@ public class ThinkingPanelTests
     public async Task PrincipalVariation_IsSanFromTheCurrentPosition()
     {
         using var folder = new TestFolder();
-        using var board = AgainstBlack(folder, Thinker(2));
+        using var board = BoardWindow.AgainstBlack(folder, Thinker(2));
         board.Play("e2e4");
 
         await board.Thought("Black", depth: 2);
@@ -64,7 +49,7 @@ public class ThinkingPanelTests
     public async Task AfterTheEngineMoves_ItsLineGoesOnFromTheNewPosition()
     {
         using var folder = new TestFolder();
-        using var board = AgainstBlack(folder, FakeEngine.Launch(FakeEngine.Reporting(2)));
+        using var board = BoardWindow.AgainstBlack(folder, FakeEngine.Launch(FakeEngine.Reporting(2)));
 
         board.Play("e2e4");
         await board.EnginesSettled();
@@ -102,7 +87,7 @@ public class ThinkingPanelTests
     public async Task Reviewing_KeepsTheLineFromTheLivePosition()
     {
         using var folder = new TestFolder();
-        using var board = AgainstBlack(folder, FakeEngine.Launch(FakeEngine.Reporting(2)));
+        using var board = BoardWindow.AgainstBlack(folder, FakeEngine.Launch(FakeEngine.Reporting(2)));
         board.Play("e2e4");
         await board.EnginesSettled();
         var live = board.Sidebar.Thinking("Black");
@@ -121,7 +106,7 @@ public class ThinkingPanelTests
     public async Task TakeBack_ClearsThinkingAboutMovesNoLongerInTheGame()
     {
         using var folder = new TestFolder();
-        using var board = AgainstBlack(folder, FakeEngine.Launch(FakeEngine.Reporting(2)));
+        using var board = BoardWindow.AgainstBlack(folder, FakeEngine.Launch(FakeEngine.Reporting(2)));
         board.Play("e2e4");
         await board.EnginesSettled();
         var afterItsMove = board.Sidebar.Thinking("Black");
@@ -163,14 +148,14 @@ public class ThinkingPanelTests
         const int Depths = 400;
         using var folder = new TestFolder();
         var hold = Path.Combine(folder.Path, "hold");
-        using var board = AgainstBlack(folder, Thinker(Depths, "--hold", hold));
+        using var board = BoardWindow.AgainstBlack(folder, Thinker(Depths, "--hold", hold));
         board.Play("e2e4");
         await board.Thought("Black", depth: 1);
         var feed = board.Feed("Black");
         var (updates, lines) = (board.Sidebar.ThinkingUpdates, feed.Log.ReadFrom(0, [], out _));
 
         File.WriteAllText(hold, "");
-        BlockTheUiThreadUntil(() => feed.Thinking?.Report.Depth == Depths);
+        FakeEngine.BlockTheUiThreadUntil(() => feed.Thinking?.Report.Depth == Depths);
         var (reports, shownWhileBlocked) = (feed.Log.ReadFrom(0, [], out _) - lines, board.Sidebar.Thinking("Black")?.Depth);
         BoardWindow.RunFrame();
 
@@ -187,7 +172,7 @@ public class ThinkingPanelTests
     public async Task ReportsWhileTheWindowIsFree_ReachItOnlyOnAFrame()
     {
         using var folder = new TestFolder();
-        using var board = AgainstBlack(folder, Thinker(50));
+        using var board = BoardWindow.AgainstBlack(folder, Thinker(50));
         var updates = board.Sidebar.ThinkingUpdates;
 
         board.Play("e2e4");
@@ -205,13 +190,13 @@ public class ThinkingPanelTests
     {
         using var folder = new TestFolder();
         var hold = Path.Combine(folder.Path, "hold");
-        var board = AgainstBlack(folder, Thinker(3, "--hold", hold));
+        var board = BoardWindow.AgainstBlack(folder, Thinker(3, "--hold", hold));
         board.Play("e2e4");
         await board.Thought("Black", depth: 1);
         var feed = board.Feed("Black");
         var updates = board.Sidebar.ThinkingUpdates;
         File.WriteAllText(hold, "");
-        BlockTheUiThreadUntil(() => feed.Thinking?.Report.Depth == 3);
+        FakeEngine.BlockTheUiThreadUntil(() => feed.Thinking?.Report.Depth == 3);
 
         board.Dispose();
         BoardWindow.RunFrame();
@@ -223,7 +208,7 @@ public class ThinkingPanelTests
     public async Task LongDepthAndLongEffort_ShareARowWithoutOverlapping()
     {
         using var folder = new TestFolder();
-        using var board = AgainstBlack(folder, Thinker(1));
+        using var board = BoardWindow.AgainstBlack(folder, Thinker(1));
         board.Play("e2e4");
         await board.Thought("Black", depth: 1);
         var feed = board.Feed("Black");
@@ -247,7 +232,7 @@ public class ThinkingPanelTests
     public async Task PrincipalVariation_ShowsInFullInItsTooltip()
     {
         using var folder = new TestFolder();
-        using var board = AgainstBlack(folder, Thinker(1));
+        using var board = BoardWindow.AgainstBlack(folder, Thinker(1));
         var beforeItsTurn = board.Sidebar.ThinkingLineTip("Black");
         board.Play("e2e4");
 

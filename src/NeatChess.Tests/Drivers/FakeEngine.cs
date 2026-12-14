@@ -33,6 +33,14 @@ static class FakeEngine
     /// <summary>The flags that make a fake think for a minute before each move unless told to stop.</summary>
     public static readonly string[] Thinks = ["--think", "60000"];
 
+    public static void BlockTheUiThreadUntil(Func<bool> seen, string what = "reported")
+    {
+        if (!SpinWait.SpinUntil(seen, Patience))
+        {
+            throw new TimeoutException($"The engine never {what} what the test waits for.");
+        }
+    }
+
     public static Task Thought(EngineFeed feed, int depth) => Thought(feed, thinking => thinking.Report.Depth == depth);
 
     public static Task Thought(EngineFeed feed, Func<LiveThinking, bool> isTheOne)
