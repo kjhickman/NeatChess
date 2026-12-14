@@ -86,8 +86,7 @@ sealed record ClockDraft(ClockKind Kind, int Minutes, int Seconds, int Moves, de
 /// </summary>
 sealed class ClockEditor(ClockDraft draft, ImmutableArray<ClockKind> kinds) : IDraftEditor<ClockDraft>
 {
-    public static ImmutableArray<ClockKind> AllKinds { get; } =
-        [ClockKind.NoLimit, ClockKind.WholeGame, ClockKind.MovesPerPeriod, ClockKind.PerMove, ClockKind.Hourglass];
+    public static ImmutableArray<ClockKind> AllKinds { get; } = [.. Enum.GetValues<ClockKind>()];
 
     /// <summary>Every kind but No limit, for an editor that sets an engine's clock.</summary>
     public static ImmutableArray<ClockKind> LimitedKinds { get; } = AllKinds.Remove(ClockKind.NoLimit);

@@ -80,8 +80,7 @@ sealed class OpeningEditor : IDraftEditor<OpeningDraft>
     public event Action? Changed;
 
     /// <summary>The opening kinds the editor offers, in the order its picker lists them.</summary>
-    public static ImmutableArray<OpeningKind> Kinds { get; } =
-        [OpeningKind.Standard, OpeningKind.Position, OpeningKind.Suite, OpeningKind.Book];
+    public static ImmutableArray<OpeningKind> Kinds { get; } = [.. Enum.GetValues<OpeningKind>()];
 
     /// <summary>The orders the suite's order picker offers, in the order it lists them.</summary>
     public static ImmutableArray<SuiteOrder> Orders { get; } = [SuiteOrder.InOrder, SuiteOrder.AtRandom];
