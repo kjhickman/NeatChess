@@ -17,7 +17,7 @@ src/
 │   ├── Window/             # The window, its tabs, the tab strip, and the home tab
 │   ├── Commands/           # Every user action, and the menus, keys, and palette that run them
 │   ├── Games/              # A game tab: GameViewer (what its views read and say) and GameDesk (the user's control)
-│   ├── Analysis/           # A finished game's analysis: AnalysisText (what it says), its card, EvalBar, and the Analyze Game dialog
+│   ├── Analysis/           # A finished game's analysis: AnalysisSwitch (the user's control), AnalysisText (what it says), its card, EvalBar, and the Analysis Settings dialog
 │   ├── Board/              # Board with BoardMap, BoardHand, BoardArrows, PromotionPicker, BoardPalette; PieceArt.cs is generated
 │   ├── NewGame/            # The New Game dialog and its model
 │   ├── Tournaments/        # A tournament tab and the New Tournament dialog
@@ -41,7 +41,7 @@ src/
 - `Themes.All` is the one list of themes. The Settings page, the saved id, and the catalog tests all read it, so adding a theme is one entry there.
 - A setup editor binds each field to its draft with `DraftBinder`. Every Browse button asks `IFileDialogs`, which a test answers through `FilePicks`.
 - Engines write on their own threads, hundreds of lines a second. Core keeps the latest values and raises a plain event. The app reads them through a `FrameGate` at most once a frame, and never posts to the UI thread for each line.
-- A game tab's `Analyst` analyses its finished game beside it, never through it: analysis raises no `ChessGame.Changed` and writes no ply. `GameViewer` keeps the analyst on `ViewedLine`, the line of moves to the position it shows, never a ply number, stops it on every game change, and reads it through the same `FrameGate` as the players' engines. A report shows only while `LiveThinking.IsAbout` that line, so nothing clears an engine's feed. `AnalysisText` is the one place that turns a report into what the card, the eval bar, and the arrows show.
+- A game tab's `Analyst` analyses its finished game beside it, never through it: analysis raises no `ChessGame.Changed` and writes no ply. `GameViewer` keeps the analyst on `ViewedLine`, the line of moves to the position it shows, never a ply number, stops it on every game change, and reads it through the same `FrameGate` as the players' engines. A report shows only while `LiveThinking.IsAbout` that line, so nothing clears an engine's feed. `AnalysisText` is the one place that turns a report into what the card, the eval bar, and the arrows show. `AnalysisSwitch` is the one place that turns an analyst on and off. It starts `AnalysisChoice.Remembered`, the one rule for which engine and how many lines, and saves whether the user left it on, so the next review starts by itself.
 - Every user action is one entry in `Commands.All`, on the receiver it acts on. Never wire a key, a menu item, or a button to a game, viewer, or desk method by hand. A dialog's buttons act on the dialog's model.
 - Text the user reads lives in the app's models, such as `GameViewer`, `GameDesk`, and the dialog models, or in the view that shows it.
 - Views add `NeatTheme` class constants and never name a theme color, type size, or resource key. A control that draws itself takes the theme's colors through its `Look` property, which a `NeatTheme` style binds, and keeps every other color, and every brush it derives, next to its drawing code.
