@@ -58,10 +58,9 @@ static class Uci
 
     static readonly string StandardFen = Fen.Format(new Game());
 
-    /// <summary><paramref name="value"/> has passed <see cref="EngineOption.TryAccept"/>, or is null to press a button.</summary>
-    public static string SetOption(EngineOption option, string? value) => value switch
+    /// <summary><paramref name="value"/> has passed <see cref="EngineOption.TryAccept"/>.</summary>
+    public static string SetOption(EngineOption option, string value) => value switch
     {
-        null => $"setoption name {option.Name}",
         "" => $"setoption name {option.Name} value {EmptyText}",
         _ => $"setoption name {option.Name} value {value}",
     };

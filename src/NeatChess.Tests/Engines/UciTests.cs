@@ -116,12 +116,11 @@ public class UciTests
     }
 
     [Test]
-    public async Task SetOption_FormatsValueButtonAndEmptyText()
+    public async Task SetOption_FormatsValueAndEmptyText()
     {
         using (Assert.Multiple())
         {
             await Assert.That(Uci.SetOption(Hash, "64")).IsEqualTo("setoption name Hash value 64");
-            await Assert.That(Uci.SetOption(ClearHash, null)).IsEqualTo("setoption name Clear Hash");
             await Assert.That(Uci.SetOption(Book, "")).IsEqualTo("setoption name Book value <empty>");
         }
     }
