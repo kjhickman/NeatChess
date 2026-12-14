@@ -17,7 +17,6 @@ using ChessLite.Primitives;
 /// this position. Null when the engine stopped, so there is no score to show.
 /// </param>
 sealed record AnalysisText(
-    string Engine,
     string Status,
     string? Problem,
     ImmutableArray<ThinkingText> Lines,
@@ -31,7 +30,7 @@ sealed record AnalysisText(
     public const string Checkmate = "Checkmate";
     public const string Stalemate = "Stalemate";
 
-    /// <param name="engine">The analysing engine's name.</param>
+    /// <param name="engine">The analysing engine's name, which a <see cref="Problem"/> names.</param>
     /// <param name="failure">Why that engine stopped, or null while it hasn't.</param>
     /// <param name="thinking">The engine's latest report about <paramref name="shown"/>'s position, or null before the first.</param>
     /// <param name="shown">The ply the board shows.</param>
@@ -40,20 +39,20 @@ sealed record AnalysisText(
     {
         if (failure is not null)
         {
-            return new(engine, "", GameViewer.Describe(engine, failure.Failure, failure.ExitCode, failure.EngineText), [], [], null);
+            return new("", GameViewer.Describe(engine, failure.Failure, failure.ExitCode, failure.EngineText), [], [], null);
         }
 
         var position = shown.Position;
         if (!position.HasAnyLegalMove())
         {
             return shown.CheckedKing == Square.None
-                ? new(engine, Stalemate, null, [], [], 0)
-                : new(engine, Checkmate, null, [], [], position.WhiteToMove ? -1 : 1);
+                ? new(Stalemate, null, [], [], 0)
+                : new(Checkmate, null, [], [], position.WhiteToMove ? -1 : 1);
         }
 
         if (thinking is null)
         {
-            return new(engine, Thinking, null, [], [], lastBar);
+            return new(Thinking, null, [], [], lastBar);
         }
 
         var mover = position.WhiteToMove ? PlayerColor.White : PlayerColor.Black;
@@ -73,7 +72,6 @@ sealed record AnalysisText(
         var depth = ThinkingText.SearchDepth(thinking.Ranked[0]);
         var speed = ThinkingText.Speed(thinking.Ranked[0]);
         return new(
-            engine,
             speed is "" ? depth : $"{depth} · {speed}",
             null,
             lines.DrainToImmutable(),

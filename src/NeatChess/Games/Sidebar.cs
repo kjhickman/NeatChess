@@ -177,7 +177,7 @@ sealed class Sidebar : Border
         readonly TextBlock _name = new() { Name = "PlayerName", Classes = { NeatTheme.PlayerName }, TextTrimming = TextTrimming.CharacterEllipsis };
         readonly StackPanel _captured = new() { Orientation = Orientation.Horizontal };
         readonly List<PieceIcon> _icons = [];
-        readonly TextBlock _lead = new() { Name = "Lead", Classes = { NeatTheme.Lead }, Margin = new Thickness(6, 0, 0, 0) };
+        readonly TextBlock _lead = new() { Name = "Lead", Classes = { NeatTheme.Section }, Margin = new Thickness(6, 0, 0, 0) };
         readonly TextBlock _clock = new() { Name = "Clock", Classes = { NeatTheme.Clock }, HorizontalAlignment = HorizontalAlignment.Right };
         readonly Ellipse _toMoveDot = new() { Classes = { NeatTheme.Accent } };
         readonly TextBlock _toMoveText = new() { Name = "ToMove", Classes = { NeatTheme.ToMove } };

@@ -49,9 +49,7 @@ sealed class TournamentTab : Tab
 
     public TournamentView View { get; }
 
-    public TournamentPlan Plan => Run.Plan;
-
-    public override string Header => Plan.Name;
+    public override string Header => Run.Plan.Name;
 
     public override Confirmation? CloseConfirmation => View.EndConfirmation;
 

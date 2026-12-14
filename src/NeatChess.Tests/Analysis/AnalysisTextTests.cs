@@ -42,7 +42,7 @@ public class AnalysisTextTests
                 CollectionOrdering.Matching);
             await Assert.That(text.BestMoves.Select(move => move.ToString())).IsEquivalentTo(["e8d7", "e8f7", "e8e7"], CollectionOrdering.Matching);
             await Assert.That(text.Bar).IsEqualTo(Evaluation.Height(Score.Centipawns(-31)));
-            await Assert.That((text.Engine, text.Problem)).IsEqualTo(("Fake", null));
+            await Assert.That(text.Problem).IsNull();
         }
     }
 

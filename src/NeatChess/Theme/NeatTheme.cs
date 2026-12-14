@@ -35,7 +35,6 @@ static class NeatTheme
     public const string WhiteAvatar = "white-avatar";
     public const string BlackAvatar = "black-avatar";
     public const string PlayerName = "player";
-    public const string Lead = "lead";
     public const string ToMove = "to-move";
     public const string Clock = "clock";
     public const string Evaluation = "evaluation";
@@ -517,7 +516,7 @@ static class NeatTheme
             (Layoutable.VerticalAlignmentProperty, VerticalAlignment.Center)),
         Style(x => x.OfType<TextBlock>().Class(Title), (TextBlock.FontSizeProperty, 13.0), (TextBlock.FontWeightProperty, FontWeight.Bold)),
         Style(
-            x => Selectors.Or(x.OfType<TextBlock>().Class(Section), x.OfType<TextBlock>().Class(Lead)),
+            x => x.OfType<TextBlock>().Class(Section),
             (TextBlock.FontSizeProperty, 11.0),
             (TextBlock.FontWeightProperty, FontWeight.Bold),
             (TextBlock.ForegroundProperty, Dynamic(SecondaryText))),
