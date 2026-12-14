@@ -109,7 +109,7 @@ sealed record RosterEntry(EngineEntry Engine, bool Plays);
 /// about them. Each problem that keeps Start off belongs to the page that shows it. It never starts anything. Start hands back the
 /// plan from <see cref="TryBegin"/>.
 /// </summary>
-sealed class TournamentSetup : DraftEditor<TournamentDraft>
+sealed class TournamentSetup : DraftEditor<TournamentDraft>, ISetup<TournamentPage>
 {
     public const string FormatLabel = "Format";
 
@@ -223,9 +223,6 @@ sealed class TournamentSetup : DraftEditor<TournamentDraft>
             return null;
         }
     }
-
-    /// <summary>The <see cref="Blocker"/> after the title of its page, such as "Opening: There's no file at this path."</summary>
-    public string? BlockerText => Blocker is { } blocker ? $"{PageTitle(blocker.Page)}: {blocker.Problem}" : null;
 
     /// <summary>
     /// Whether nothing keeps Start off. A suite, book, or tablebase path waiting to be read doesn't, until

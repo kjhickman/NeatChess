@@ -113,7 +113,7 @@ public class TournamentSetupTests
     {
         using var folder = new TestFolder();
         var setup = new TournamentSetup(TestEngines.Named(folder, "A", "B"), Tournaments);
-        var fresh = (setup.Blocker, setup.BlockerText);
+        var fresh = (setup.Blocker, SetupDialog.BlockerText(setup.Blocker, TournamentSetup.PageTitle));
         setup.Clock.Edit(setup.Clock.Draft with { Kind = ClockKind.WholeGame, Minutes = 0, Seconds = 0 });
         var enginesFirst = setup.Blocker;
         setup.Include(Id(setup, "A"), plays: true);
@@ -127,7 +127,7 @@ public class TournamentSetupTests
             await Assert.That(enginesFirst).IsEqualTo((TournamentPage.Engines, "Choose at least two engines."));
             await Assert.That(time).IsEqualTo((TournamentPage.Time, "Set a time above zero to start."));
             await Assert.That(setup.Blocker).IsNull();
-            await Assert.That(setup.BlockerText).IsNull();
+            await Assert.That(SetupDialog.BlockerText(setup.Blocker, TournamentSetup.PageTitle)).IsNull();
             await Assert.That(setup.CanStart).IsTrue();
         }
     }

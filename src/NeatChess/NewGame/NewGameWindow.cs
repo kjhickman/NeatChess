@@ -52,41 +52,21 @@ sealed class NewGameWindow : Window
             Clock(setup, PlayerColor.Black, above: Form.SideGap),
             FormRows.Of(new(null, ownTimes), new(null, timeProblem))).Grid();
 
-        var footer = new StartFooter<GamePage>(this, () => setup.Blocker?.Page, setup.Show);
-        footer.Start.Click += (_, _) =>
-        {
-            if (setup.TryBegin(out var begun))
+        SetupDialog.Fill(
+            this,
+            setup,
+            GameSetup.PageTitle,
+            () => setup.TryBegin(out var start) ? start : null,
+            () =>
             {
-                Close(begun);
-            }
-        };
-
-        var dialog = new PagedDialog<GamePage>(
-            [
-                Page(GamePage.Players, global::Icon.Users, players),
-                Page(GamePage.Time, global::Icon.Timer, time),
-                Page(GamePage.Opening, global::Icon.BookOpen, OpeningRows.For(setup.Opening, files, above: 0).Fields()),
-                Page(GamePage.Adjudication, global::Icon.Scale, AdjudicationRows.For(setup.Adjudication, files, above: 0).ShownWhile(setup, () => setup.EnginePlays).Fields()),
-            ],
-            footer,
-            setup.Show);
-
-        void Show()
-        {
-            ownTimes.IsChecked = setup.OwnTimes;
-            Form.ShowProblem(timeProblem, setup.TimeProblem);
-            footer.Show(setup.BlockerText);
-            dialog.Offer(setup.Offers);
-            dialog.Show(setup.Page);
-        }
-
-        Show();
-        setup.Changed += Show;
-        Content = new Border { Classes = { NeatTheme.Canvas }, Child = dialog };
-        Opened += (_, _) => footer.Start.Focus();
+                ownTimes.IsChecked = setup.OwnTimes;
+                Form.ShowProblem(timeProblem, setup.TimeProblem);
+            },
+            (GamePage.Players, global::Icon.Users, players),
+            (GamePage.Time, global::Icon.Timer, time),
+            (GamePage.Opening, global::Icon.BookOpen, OpeningRows.For(setup.Opening, files, above: 0).Fields()),
+            (GamePage.Adjudication, global::Icon.Scale, AdjudicationRows.For(setup.Adjudication, files, above: 0).ShownWhile(setup, () => setup.EnginePlays).Fields()));
     }
-
-    static DialogPage<GamePage> Page(GamePage page, global::Icon icon, Control content) => new(page, GameSetup.PageTitle(page), icon, content);
 
     static FormRows Side(GameSetup setup, PlayerColor side, string name, double above)
     {

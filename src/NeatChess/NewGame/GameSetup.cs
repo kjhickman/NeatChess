@@ -37,7 +37,7 @@ enum GamePage : byte
 /// <see cref="EnginePace"/>. The sides then differ, so the editors split. While the setup changes its editors itself, it hears none
 /// of their changes, and it raises one <see cref="Changed"/> after.
 /// </remarks>
-sealed class GameSetup : IEditor
+sealed class GameSetup : ISetup<GamePage>
 {
     public const string OwnTimesLabel = "Give each side its own time";
 
@@ -135,9 +135,6 @@ sealed class GameSetup : IEditor
         : Opening.Problem is { } opening ? (GamePage.Opening, opening)
         : AdjudicationProblem is { } adjudication ? (GamePage.Adjudication, adjudication)
         : null;
-
-    /// <summary>The <see cref="Blocker"/> after the title of its page, such as "Opening: There's no file at this path."</summary>
-    public string? BlockerText => Blocker is { } blocker ? $"{PageTitle(blocker.Page)}: {blocker.Problem}" : null;
 
     /// <summary>Whether each side has its own time editor, instead of one shared editor for both.</summary>
     public bool OwnTimes => _ownTimes;

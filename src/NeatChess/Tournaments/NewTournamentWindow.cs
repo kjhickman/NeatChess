@@ -22,43 +22,20 @@ sealed class NewTournamentWindow : Window
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
 
         var timeProblem = Form.Problem("TimeProblem");
-        var footer = new StartFooter<TournamentPage>(this, () => setup.Blocker?.Page, setup.Show);
-        footer.Start.Click += (_, _) =>
-        {
-            if (setup.TryBegin(out var plan))
-            {
-                Close(plan);
-            }
-        };
-
-        var dialog = new PagedDialog<TournamentPage>(
-            [
-                Page(TournamentPage.Engines, global::Icon.Cpu, TournamentRows.Entrants(setup)),
-                Page(TournamentPage.Format, global::Icon.Trophy, FormRows.Join(TournamentRows.NameAndFormat(setup), TournamentRows.Games(setup)).Grid()),
-                Page(TournamentPage.Time, global::Icon.Timer, FormRows.Join(
-                    ClockRows.For(setup.Clock, GameSetup.EditorLabel(null), above: 0),
-                    FormRows.Of(new FormRow(null, timeProblem)),
-                    TuningRows.For(setup.Tuning, "Each engine")).Fields()),
-                Page(TournamentPage.Opening, global::Icon.BookOpen, OpeningRows.For(setup.Opening, files, above: 0).Fields()),
-                Page(TournamentPage.Adjudication, global::Icon.Scale, AdjudicationRows.For(setup.Adjudication, files, above: 0).Fields()),
-                Page(TournamentPage.Output, global::Icon.FileOutput, TournamentRows.Output(setup, files).Grid()),
-            ],
-            footer,
-            setup.Show);
-
-        void Show()
-        {
-            Form.ShowProblem(timeProblem, setup.TimeProblem);
-            footer.Show(setup.BlockerText);
-            dialog.Show(setup.Page);
-        }
-
-        Show();
-        setup.Changed += Show;
-        Content = new Border { Classes = { NeatTheme.Canvas }, Child = dialog };
-        Opened += (_, _) => footer.Start.Focus();
+        SetupDialog.Fill(
+            this,
+            setup,
+            TournamentSetup.PageTitle,
+            () => setup.TryBegin(out var plan) ? plan : null,
+            () => Form.ShowProblem(timeProblem, setup.TimeProblem),
+            (TournamentPage.Engines, global::Icon.Cpu, TournamentRows.Entrants(setup)),
+            (TournamentPage.Format, global::Icon.Trophy, FormRows.Join(TournamentRows.NameAndFormat(setup), TournamentRows.Games(setup)).Grid()),
+            (TournamentPage.Time, global::Icon.Timer, FormRows.Join(
+                ClockRows.For(setup.Clock, GameSetup.EditorLabel(null), above: 0),
+                FormRows.Of(new FormRow(null, timeProblem)),
+                TuningRows.For(setup.Tuning, "Each engine")).Fields()),
+            (TournamentPage.Opening, global::Icon.BookOpen, OpeningRows.For(setup.Opening, files, above: 0).Fields()),
+            (TournamentPage.Adjudication, global::Icon.Scale, AdjudicationRows.For(setup.Adjudication, files, above: 0).Fields()),
+            (TournamentPage.Output, global::Icon.FileOutput, TournamentRows.Output(setup, files).Grid()));
     }
-
-    static DialogPage<TournamentPage> Page(TournamentPage page, global::Icon icon, Control content) =>
-        new(page, TournamentSetup.PageTitle(page), icon, content);
 }
