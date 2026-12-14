@@ -200,13 +200,9 @@ sealed partial class Engine
                 using var thinking = Process.Wait(limit.Budget + Process.Timeouts.SearchGrace, EngineFailure.DidNotStop, stop);
                 while (await thinking.TryReadAsync().ConfigureAwait(false) is { } message)
                 {
-                    switch (message)
+                    if (Note(message, ref final) is { } best)
                     {
-                        case UciMessage.Info { MultiPv: 1 } info:
-                            final = info.Thinking;
-                            break;
-                        case UciMessage.BestMove best:
-                            return (best, final);
+                        return (best, final);
                     }
                 }
             }
@@ -256,15 +252,17 @@ sealed partial class Engine
             Process.Send(Uci.Stop);
             while (true)
             {
-                switch (await wait.ReadAsync().ConfigureAwait(false))
+                if (Note(await wait.ReadAsync().ConfigureAwait(false), ref final) is { } best)
                 {
-                    case UciMessage.Info { MultiPv: 1 } info:
-                        final = info.Thinking;
-                        break;
-                    case UciMessage.BestMove best:
-                        return (best, final);
+                    return (best, final);
                 }
             }
+        }
+
+        static UciMessage.BestMove? Note(UciMessage message, ref Thinking? final)
+        {
+            final = message is UciMessage.Info { MultiPv: 1 } info ? info.Thinking : final;
+            return message as UciMessage.BestMove;
         }
 
         sealed class Watched(Line line, string? expectedReply, int mostRanks)
