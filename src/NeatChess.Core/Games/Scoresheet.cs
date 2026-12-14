@@ -21,12 +21,16 @@ sealed class Scoresheet
     Ply[] _plies;
     int _length;
 
-    Scoresheet(Game game, Position initial, IEnumerable<MoveOrigin> origins)
+    Scoresheet(Position initial, IEnumerable<Move> moves, IEnumerable<MoveOrigin> origins)
     {
-        _game = game;
+        _game = new Game(initial);
         _initial = initial;
-        _plies = Replay(game, initial, [.. origins]);
-        _length = _plies.Length;
+        _plies = [Ply.After(_game, null, "", origin: null, spent: null)];
+        _length = 1;
+        foreach (var (move, origin) in moves.Zip(origins))
+        {
+            Append(move, origin, spent: null);
+        }
     }
 
     public ReadOnlySpan<Ply> Plies => _plies.AsSpan(0, _length);
@@ -48,30 +52,20 @@ sealed class Scoresheet
     public DrawClaim DrawClaims => _game.GetCurrentDrawClaims();
 
     /// <summary>A sheet at <paramref name="initial"/> with no move played.</summary>
-    public static Scoresheet Of(Position initial) => new(new Game(initial), initial, []);
+    public static Scoresheet Of(Position initial) => new(initial, [], []);
 
     /// <summary>
     /// A sheet at <paramref name="start"/>'s position with its line played, each move recorded as
     /// <see cref="MoveOrigin.FromBook"/> with no time.
     /// </summary>
     /// <exception cref="ArgumentException">A move of the line isn't legal where it is played.</exception>
-    public static Scoresheet Of(GameStart start)
-    {
-        var game = new Game(start.Initial);
-        foreach (var move in start.Line)
-        {
-            game.MakeMove(move);
-        }
-
-        return new(game, start.Initial, start.Line.Select(_ => new MoveOrigin.FromBook()));
-    }
+    public static Scoresheet Of(GameStart start) => new(start.Initial, start.Line, start.Line.Select(_ => new MoveOrigin.FromBook()));
 
     /// <summary>
     /// A sheet of <paramref name="record"/>'s moves, each recorded with the origin <see cref="MoveComment.Read"/> reads from its
     /// comment and no time.
     /// </summary>
-    public static Scoresheet Of(PgnRecord record) =>
-        new(record.CreateGame(), record.InitialPosition, record.Comments.Select(MoveComment.Read));
+    public static Scoresheet Of(PgnRecord record) => new(record.InitialPosition, record.Mainline, record.Comments.Select(MoveComment.Read));
 
     public PlayerColor SideToMoveAt(int ply) => Plies[ply].Position.WhiteToMove ? PlayerColor.White : PlayerColor.Black;
 
@@ -122,20 +116,6 @@ sealed class Scoresheet
     /// <see cref="MoveComment.Write"/> gives it, and <paramref name="result"/>.
     /// </summary>
     public string ToPgn(GameResult? result, GameTags tags) => Pgn.Format(Pgn.FromGame(_game, result?.PgnResult, tags.Headers, Comments()));
-
-    static Ply[] Replay(Game game, Position initial, IReadOnlyList<MoveOrigin> origins)
-    {
-        var replay = new Game(initial);
-        var plies = new List<Ply> { Ply.After(replay, null, "", origin: null, spent: null) };
-        foreach (var move in game.GetMoveHistory())
-        {
-            var san = San.Format(replay.Position, move);
-            replay.MakeMove(move);
-            plies.Add(Ply.After(replay, move, san, origins[plies.Count - 1], spent: null));
-        }
-
-        return [.. plies];
-    }
 
     string?[] Comments()
     {
