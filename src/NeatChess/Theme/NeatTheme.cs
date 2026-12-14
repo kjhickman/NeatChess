@@ -353,8 +353,8 @@ static class NeatTheme
             (ContentControl.HorizontalContentAlignmentProperty, HorizontalAlignment.Stretch)),
         Style(
             x => Selectors.Or(
-                x.OfType<Border>().Class(PaletteCard).Descendant().OfType<ListBoxItem>().Class(":pointerover").Template().OfType<ContentPresenter>().Name("PART_ContentPresenter"),
-                x.OfType<Border>().Class(PaletteCard).Descendant().OfType<ListBoxItem>().Class(":selected").Template().OfType<ContentPresenter>().Name("PART_ContentPresenter")),
+                x.OfType<Border>().Class(PaletteCard).Descendant().OfType<ListBoxItem>().Class(":pointerover").Presenter(),
+                x.OfType<Border>().Class(PaletteCard).Descendant().OfType<ListBoxItem>().Class(":selected").Presenter()),
             HairlineHover),
         Style(
             x => x.OfType<Border>().Class(PaletteCard).Descendant().OfType<ListBoxItem>().Template().OfType<Rectangle>().Name("SelectionIndicator"),
@@ -414,8 +414,8 @@ static class NeatTheme
         Style(x => Selectors.Or(x.OfType<Button>().Class(Tool).Class(":disabled"), x.OfType<Button>().Class(Nav).Class(":disabled")), (Visual.OpacityProperty, 0.3)),
         Style(
             x => Selectors.Or(
-                x.OfType<Button>().Class(Tool).Class(":disabled").Template().OfType<ContentPresenter>().Name("PART_ContentPresenter"),
-                x.OfType<Button>().Class(Nav).Class(":disabled").Template().OfType<ContentPresenter>().Name("PART_ContentPresenter")),
+                x.OfType<Button>().Class(Tool).Class(":disabled").Presenter(),
+                x.OfType<Button>().Class(Nav).Class(":disabled").Presenter()),
             (ContentPresenter.BackgroundProperty, Brushes.Transparent),
             (ContentPresenter.ForegroundProperty, Dynamic(PrimaryText))),
         Style(
@@ -427,12 +427,12 @@ static class NeatTheme
             (TemplatedControl.PaddingProperty, new Thickness(10, 5)),
             (TemplatedControl.FontSizeProperty, 12.5),
             (TemplatedControl.FontWeightProperty, FontWeight.SemiBold)),
-        Style(x => x.OfType<Button>().Class(Primary).Class(":pointerover").Template().OfType<ContentPresenter>().Name("PART_ContentPresenter"), AccentFill),
+        Style(x => x.OfType<Button>().Class(Primary).Class(":pointerover").Presenter(), AccentFill),
         Style(
-            x => x.OfType<Button>().Class(Primary).Class(":pressed").Template().OfType<ContentPresenter>().Name("PART_ContentPresenter"),
+            x => x.OfType<Button>().Class(Primary).Class(":pressed").Presenter(),
             [.. AccentFill, (Visual.OpacityProperty, 0.85)]),
         Style(
-            x => x.OfType<Button>().Class(Primary).Class(":disabled").Template().OfType<ContentPresenter>().Name("PART_ContentPresenter"),
+            x => x.OfType<Button>().Class(Primary).Class(":disabled").Presenter(),
             [.. AccentFill, (Visual.OpacityProperty, 0.4)]),
         Style(x => x.OfType<TextBox>(), (TextBox.VerticalContentAlignmentProperty, VerticalAlignment.Center)),
         Style(x => x.OfType<CheckBox>(), (TemplatedControl.CornerRadiusProperty, new CornerRadius(4))),
@@ -455,11 +455,11 @@ static class NeatTheme
             (TemplatedControl.FontSizeProperty, 13.0),
             (TemplatedControl.FontWeightProperty, FontWeight.SemiBold)),
         Style(
-            x => x.OfType<Button>().Class(Destructive).Class(":pointerover").Template().OfType<ContentPresenter>().Name("PART_ContentPresenter"),
+            x => x.OfType<Button>().Class(Destructive).Class(":pointerover").Presenter(),
             (ContentPresenter.BackgroundProperty, Dynamic(ProblemText)),
             (ContentPresenter.ForegroundProperty, Dynamic(OnProblemBrush))),
         Style(
-            x => x.OfType<Button>().Class(Destructive).Class(":pressed").Template().OfType<ContentPresenter>().Name("PART_ContentPresenter"),
+            x => x.OfType<Button>().Class(Destructive).Class(":pressed").Presenter(),
             (ContentPresenter.BackgroundProperty, Dynamic(ProblemText)),
             (ContentPresenter.ForegroundProperty, Dynamic(OnProblemBrush)),
             (Visual.OpacityProperty, 0.85)),
@@ -475,7 +475,7 @@ static class NeatTheme
             [.. Chip(26, 12, 8), (Layoutable.MarginProperty, new Thickness(2, 1)), (ContentControl.HorizontalContentAlignmentProperty, HorizontalAlignment.Left)]),
         Style(x => x.OfType<ToggleButton>().Class(Ply).Class(Book), (TemplatedControl.ForegroundProperty, Dynamic(SecondaryText))),
         Style(x => x.OfType<ToggleButton>().Class(Ply).Class(":checked"), (TemplatedControl.FontWeightProperty, FontWeight.SemiBold)),
-        Style(x => x.OfType<ToggleButton>().Class(Ply).Class(":checked").Template().OfType<ContentPresenter>().Name("PART_ContentPresenter"), AccentFill),
+        Style(x => x.OfType<ToggleButton>().Class(Ply).Class(":checked").Presenter(), AccentFill),
     ];
 
     static Style[] TitleBarAndTabs() =>
@@ -496,10 +496,10 @@ static class NeatTheme
             (TemplatedControl.PaddingProperty, new Thickness(12, 0, 32, 0))),
         Style(
             x => Selectors.Or(
-                x.OfType<Grid>().Class(TabPill).Class(":pointerover").Child().OfType<ToggleButton>().Class(TabHeader).Template().OfType<ContentPresenter>().Name("PART_ContentPresenter"),
-                x.OfType<Grid>().Class(TabPill).Child().OfType<ToggleButton>().Class(TabHeader).Class(":pointerover").Template().OfType<ContentPresenter>().Name("PART_ContentPresenter")),
+                x.OfType<Grid>().Class(TabPill).Class(":pointerover").Child().OfType<ToggleButton>().Class(TabHeader).Presenter(),
+                x.OfType<Grid>().Class(TabPill).Child().OfType<ToggleButton>().Class(TabHeader).Class(":pointerover").Presenter()),
             HairlineHover),
-        Style(x => x.OfType<ToggleButton>().Class(TabHeader).Class(":checked").Template().OfType<ContentPresenter>().Name("PART_ContentPresenter"), CheckedChip),
+        Style(x => x.OfType<ToggleButton>().Class(TabHeader).Class(":checked").Presenter(), CheckedChip),
         Style(x => x.OfType<ToggleButton>().Class(TabHeader).Class(":checked"), (TemplatedControl.FontWeightProperty, FontWeight.SemiBold)),
         Style(
             x => x.OfType<ToggleButton>().Class(PageLink),
@@ -509,18 +509,18 @@ static class NeatTheme
                 (ContentControl.HorizontalContentAlignmentProperty, HorizontalAlignment.Left),
                 (TemplatedControl.ForegroundProperty, Dynamic(SecondaryText)),
             ]),
-        Style(x => x.OfType<ToggleButton>().Class(PageLink).Class(":pointerover").Template().OfType<ContentPresenter>().Name("PART_ContentPresenter"), HairlineHover),
-        Style(x => x.OfType<ToggleButton>().Class(PageLink).Class(":checked").Template().OfType<ContentPresenter>().Name("PART_ContentPresenter"), CheckedChip),
+        Style(x => x.OfType<ToggleButton>().Class(PageLink).Class(":pointerover").Presenter(), HairlineHover),
+        Style(x => x.OfType<ToggleButton>().Class(PageLink).Class(":checked").Presenter(), CheckedChip),
         Style(x => x.OfType<ToggleButton>().Class(PageLink).Class(":checked"), (TemplatedControl.FontWeightProperty, FontWeight.SemiBold)),
         Style(
-            x => x.OfType<ToggleButton>().Class(PageLink).Class(":disabled").Template().OfType<ContentPresenter>().Name("PART_ContentPresenter"),
+            x => x.OfType<ToggleButton>().Class(PageLink).Class(":disabled").Presenter(),
             (ContentPresenter.BackgroundProperty, Brushes.Transparent),
             (ContentPresenter.ForegroundProperty, Dynamic(TertiaryText))),
         Style(
             x => x.OfType<ToggleButton>().Class(Segment),
             [.. Chip(30, 15, 16), (TemplatedControl.ForegroundProperty, Dynamic(SecondaryText))]),
-        Style(x => x.OfType<ToggleButton>().Class(Segment).Class(":pointerover").Template().OfType<ContentPresenter>().Name("PART_ContentPresenter"), HairlineHover),
-        Style(x => x.OfType<ToggleButton>().Class(Segment).Class(":checked").Template().OfType<ContentPresenter>().Name("PART_ContentPresenter"), AccentFill),
+        Style(x => x.OfType<ToggleButton>().Class(Segment).Class(":pointerover").Presenter(), HairlineHover),
+        Style(x => x.OfType<ToggleButton>().Class(Segment).Class(":checked").Presenter(), AccentFill),
         Style(x => x.OfType<ToggleButton>().Class(Segment).Class(":checked"), (TemplatedControl.FontWeightProperty, FontWeight.SemiBold)),
         Style(
             x => x.OfType<Button>().Class(TabClose),
@@ -576,8 +576,8 @@ static class NeatTheme
             ]),
         Style(
             x => Selectors.Or(
-                x.OfType<Button>().Class(ProblemLink).Class(":pointerover").Template().OfType<ContentPresenter>().Name("PART_ContentPresenter"),
-                x.OfType<Button>().Class(ProblemLink).Class(":pressed").Template().OfType<ContentPresenter>().Name("PART_ContentPresenter")),
+                x.OfType<Button>().Class(ProblemLink).Class(":pointerover").Presenter(),
+                x.OfType<Button>().Class(ProblemLink).Class(":pressed").Presenter()),
             (ContentPresenter.BackgroundProperty, Brushes.Transparent),
             (ContentPresenter.ForegroundProperty, Dynamic(ProblemText))),
         Style(
@@ -671,13 +671,13 @@ static class NeatTheme
             (ContentControl.HorizontalContentAlignmentProperty, HorizontalAlignment.Stretch)),
         Style(
             x => Selectors.Or(
-                x.OfType<ToggleButton>().Class(ThemeTile).Class(":pointerover").Template().OfType<ContentPresenter>().Name("PART_ContentPresenter"),
-                x.OfType<ToggleButton>().Class(ThemeTile).Class(":pressed").Template().OfType<ContentPresenter>().Name("PART_ContentPresenter")),
+                x.OfType<ToggleButton>().Class(ThemeTile).Class(":pointerover").Presenter(),
+                x.OfType<ToggleButton>().Class(ThemeTile).Class(":pressed").Presenter()),
             (ContentPresenter.BackgroundProperty, Dynamic(CardBrush)),
             (ContentPresenter.BorderBrushProperty, Dynamic(AccentRing)),
             (ContentPresenter.ForegroundProperty, Dynamic(PrimaryText))),
         Style(
-            x => x.OfType<ToggleButton>().Class(ThemeTile).Class(":checked").Template().OfType<ContentPresenter>().Name("PART_ContentPresenter"),
+            x => x.OfType<ToggleButton>().Class(ThemeTile).Class(":checked").Presenter(),
             (ContentPresenter.BackgroundProperty, Dynamic(CardBrush)),
             (ContentPresenter.BorderBrushProperty, Dynamic(AccentBrush)),
             (ContentPresenter.BorderThicknessProperty, new Thickness(2)),
@@ -697,8 +697,8 @@ static class NeatTheme
             (ContentControl.VerticalContentAlignmentProperty, VerticalAlignment.Stretch)),
         Style(
             x => Selectors.Or(
-                x.OfType<Button>().Class(Tile).Class(":pointerover").Template().OfType<ContentPresenter>().Name("PART_ContentPresenter"),
-                x.OfType<Button>().Class(Tile).Class(":pressed").Template().OfType<ContentPresenter>().Name("PART_ContentPresenter")),
+                x.OfType<Button>().Class(Tile).Class(":pointerover").Presenter(),
+                x.OfType<Button>().Class(Tile).Class(":pressed").Presenter()),
             (ContentPresenter.BackgroundProperty, Dynamic(CardBrush)),
             (ContentPresenter.BorderBrushProperty, Dynamic(AccentRing)),
             (ContentPresenter.ForegroundProperty, Dynamic(PrimaryText))),
@@ -714,11 +714,11 @@ static class NeatTheme
             ]),
         Style(
             x => Selectors.Or(
-                x.OfType<Button>().Class(ResultLine).Class(":pointerover").Template().OfType<ContentPresenter>().Name("PART_ContentPresenter"),
-                x.OfType<Button>().Class(ResultLine).Class(":pressed").Template().OfType<ContentPresenter>().Name("PART_ContentPresenter")),
+                x.OfType<Button>().Class(ResultLine).Class(":pointerover").Presenter(),
+                x.OfType<Button>().Class(ResultLine).Class(":pressed").Presenter()),
             HairlineHover),
         Style(
-            x => x.OfType<Button>().Class(ResultLine).Class(":disabled").Template().OfType<ContentPresenter>().Name("PART_ContentPresenter"),
+            x => x.OfType<Button>().Class(ResultLine).Class(":disabled").Presenter(),
             (ContentPresenter.BackgroundProperty, Brushes.Transparent),
             (ContentPresenter.ForegroundProperty, Dynamic(PrimaryText))),
     ];
@@ -804,6 +804,8 @@ static class NeatTheme
 
         return style;
     }
+
+    static Selector Presenter(this Selector selector) => selector.Template().OfType<ContentPresenter>().Name("PART_ContentPresenter");
 
     static DynamicResourceExtension Dynamic(string key) => new(key);
 }
