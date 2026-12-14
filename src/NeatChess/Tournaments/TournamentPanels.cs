@@ -3,6 +3,7 @@ using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
+using static TableCells;
 
 /// <summary>
 /// The standings in a tournament tab's side column, with the sidebar's look, under the tournament's name and its
@@ -85,20 +86,7 @@ sealed class StandingsPanel : Border
             Children.AddRange([_rank, _engine, _points, _detail]);
         }
 
-        public static Grid Heading()
-        {
-            var heading = new Grid { ColumnDefinitions = Columns(), ColumnSpacing = 8 };
-            string[] titles = ["#", "Engine", "Points"];
-            for (var column = 0; column < titles.Length; column++)
-            {
-                var title = new TextBlock { Text = titles[column], Classes = { NeatTheme.Section } };
-                title.HorizontalAlignment = column == 1 ? HorizontalAlignment.Left : HorizontalAlignment.Right;
-                SetColumn(title, column);
-                heading.Children.Add(title);
-            }
-
-            return heading;
-        }
+        public static Grid Heading() => TableCells.Heading(Columns(), 8, ["#", "Engine", "Points"], left: [1]);
 
         public void Show(StandingRow row)
         {
@@ -115,8 +103,6 @@ sealed class StandingsPanel : Border
             new ColumnDefinition(GridLength.Star),
             new ColumnDefinition(GridLength.Auto) { SharedSizeGroup = "Points" },
         ];
-
-        static TextBlock Cell(string name, string style) => new() { Name = name, Classes = { style } };
     }
 }
 
@@ -291,20 +277,7 @@ sealed class ResultsList : Border
 
         protected override Type StyleKeyOverride => typeof(Button);
 
-        public static Grid Heading()
-        {
-            var heading = new Grid { ColumnDefinitions = Columns(), ColumnSpacing = 16 };
-            string[] titles = ["#", "Round", "White", "Black", "Result"];
-            for (var column = 0; column < titles.Length; column++)
-            {
-                var title = new TextBlock { Text = titles[column], Classes = { NeatTheme.Section } };
-                title.HorizontalAlignment = column is 2 or 3 ? HorizontalAlignment.Left : HorizontalAlignment.Right;
-                Grid.SetColumn(title, column);
-                heading.Children.Add(title);
-            }
-
-            return heading;
-        }
+        public static Grid Heading() => TableCells.Heading(Columns(), 16, ["#", "Round", "White", "Black", "Result"], left: [2, 3]);
 
         public void Show(ResultRow row)
         {
@@ -324,7 +297,25 @@ sealed class ResultsList : Border
             new ColumnDefinition(GridLength.Star),
             new ColumnDefinition(GridLength.Auto) { SharedSizeGroup = "Result" },
         ];
+    }
+}
 
-        static TextBlock Cell(string name, string style) => new() { Name = name, Classes = { style } };
+static class TableCells
+{
+    public static TextBlock Cell(string name, string style) => new() { Name = name, Classes = { style } };
+
+    /// <summary>A title over each column, at its right but in the <paramref name="left"/> columns.</summary>
+    public static Grid Heading(ColumnDefinitions columns, double spacing, string[] titles, int[] left)
+    {
+        var heading = new Grid { ColumnDefinitions = columns, ColumnSpacing = spacing };
+        for (var column = 0; column < titles.Length; column++)
+        {
+            var title = new TextBlock { Text = titles[column], Classes = { NeatTheme.Section } };
+            title.HorizontalAlignment = left.Contains(column) ? HorizontalAlignment.Left : HorizontalAlignment.Right;
+            Grid.SetColumn(title, column);
+            heading.Children.Add(title);
+        }
+
+        return heading;
     }
 }
