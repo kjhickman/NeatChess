@@ -3,7 +3,6 @@ using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Controls.Chrome;
-using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
@@ -25,7 +24,7 @@ sealed class TabStrip : Border
     readonly Action<Tab> _close;
     readonly TabRow _row = new();
     ImmutableArray<Tab> _shown = [];
-    (Tab Tab, Header Header, Button? Close)[] _headers = [];
+    (Tab Tab, ChoiceButton Header, TextBlock Title, Button? Close)[] _headers = [];
     Tab? _revealed;
 
     /// <param name="close">Closes a tab when its close button is clicked, asking first when the tab asks to be asked.</param>
@@ -46,9 +45,13 @@ sealed class TabStrip : Border
         if (_shown != _tabs.All)
         {
             _shown = _tabs.All;
-            _headers = [.. _shown.Select(tab => (tab, new Header(tab, _tabs), tab.CanClose ? CloseButton(tab) : null))];
+            _headers = [.. _shown.Select(tab =>
+            {
+                var title = new TextBlock { TextTrimming = TextTrimming.CharacterEllipsis };
+                return (tab, Header(tab, title), title, tab.CanClose ? CloseButton(tab) : null);
+            })];
             _row.Children.Clear();
-            foreach (var (_, header, close) in _headers)
+            foreach (var (_, header, _, close) in _headers)
             {
                 var pill = new Grid { Classes = { NeatTheme.TabPill } };
                 pill.Children.Add(header);
@@ -62,9 +65,9 @@ sealed class TabStrip : Border
             }
         }
 
-        foreach (var (tab, header, close) in _headers)
+        foreach (var (tab, header, title, close) in _headers)
         {
-            header.Title = tab.Header;
+            title.Text = tab.Header;
             header.IsChecked = tab == _tabs.Active;
             AutomationProperties.SetName(header, tab.Header);
             ToolTip.SetTip(header, tab.Header);
@@ -81,37 +84,19 @@ sealed class TabStrip : Border
         }
     }
 
+    ChoiceButton Header(Tab tab, TextBlock title)
+    {
+        var header = new ChoiceButton(tab.Header, title, NeatTheme.TabHeader, () => _tabs.Activate(tab));
+        WindowDecorationProperties.SetElementRole(header, WindowDecorationsElementRole.User);
+        return header;
+    }
+
     Button CloseButton(Tab tab)
     {
         var close = new Button { Content = Icons.Create(Icon.X, 12), Classes = { NeatTheme.TabClose }, HorizontalAlignment = HorizontalAlignment.Right };
         WindowDecorationProperties.SetElementRole(close, WindowDecorationsElementRole.User);
         close.Click += (_, _) => _close(tab);
         return close;
-    }
-
-    sealed class Header : ToggleButton
-    {
-        readonly TextBlock _text = new() { TextTrimming = TextTrimming.CharacterEllipsis };
-
-        public Header(Tab tab, TabList tabs)
-        {
-            Content = _text;
-            Classes.Add(NeatTheme.TabHeader);
-            WindowDecorationProperties.SetElementRole(this, WindowDecorationsElementRole.User);
-            Click += (_, _) => tabs.Activate(tab);
-        }
-
-        public string? Title
-        {
-            get => _text.Text;
-            set => _text.Text = value;
-        }
-
-        protected override Type StyleKeyOverride => typeof(ToggleButton);
-
-        protected override void Toggle()
-        {
-        }
     }
 
     /// <summary>
