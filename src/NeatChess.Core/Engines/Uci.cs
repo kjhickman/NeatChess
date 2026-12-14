@@ -40,7 +40,6 @@ static class Uci
 {
     public const string Hello = "uci";
     public const string IsReady = "isready";
-    public const string NewGame = "ucinewgame";
     public const string Stop = "stop";
 
     /// <summary>A search with no deadline, which only <see cref="Stop"/> ends, unless the engine ends it itself.</summary>
