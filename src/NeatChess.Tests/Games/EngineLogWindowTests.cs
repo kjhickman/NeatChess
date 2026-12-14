@@ -151,7 +151,7 @@ public class EngineLogWindowTests
     public async Task Log_AnalysisOfAGameOfTwoPeople_ShowsItsEngineAlone()
     {
         using var folder = new TestFolder();
-        using var board = AnalysisCardTests.AfterFoolsMate(folder);
+        using var board = BoardWindow.AfterFoolsMate(folder);
         var log = EngineLogView.Open(board);
         var before = (log.Tabs.Length, log.EmptyText);
 

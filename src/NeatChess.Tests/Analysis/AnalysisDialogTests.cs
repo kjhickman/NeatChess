@@ -4,18 +4,11 @@ namespace NeatChess.Tests;
 
 public class AnalysisDialogTests
 {
-    static BoardWindow AfterFoolsMate(TestFolder folder, AppSettings? settings, params string[] engines)
-    {
-        var board = BoardWindow.Open(TestEngines.List(folder, [.. engines.Select(name => (name, FakeEngine.Launch()))]), settings: settings);
-        board.Play(AnalysisCardTests.FoolsMate);
-        return board;
-    }
-
     [Test]
     public async Task Opens_OnTheFirstEngineAndThreeLines_AndOffersEveryEngineAndUpToFiveLines()
     {
         using var folder = new TestFolder();
-        using var board = AfterFoolsMate(folder, settings: null, "First", "Second");
+        using var board = BoardWindow.AfterFoolsMate(TestEngines.Named(folder, "First", "Second"));
 
         var dialog = board.Analysis.Settings();
         var opened = (dialog.Engine, dialog.Lines, dialog.Hint, dialog.CanSave);
@@ -36,10 +29,9 @@ public class AnalysisDialogTests
         using var folder = new TestFolder();
         using var journal = new FakeEngine.Journal();
         var settings = AppSettings.Load(folder.SettingsFile);
-        using var board = BoardWindow.Open(
+        using var board = BoardWindow.AfterFoolsMate(
             TestEngines.List(folder, ("First", FakeEngine.Launch()), ("Second", FakeEngine.Launch("--log", journal.Path))),
             settings: settings);
-        board.Play(AnalysisCardTests.FoolsMate);
 
         var dialog = board.Analysis.Settings();
         dialog.Choose("Second").ChooseLines(2).Save();
@@ -61,7 +53,7 @@ public class AnalysisDialogTests
     public async Task Cancel_StartsNothingAndRemembersNothing()
     {
         using var folder = new TestFolder();
-        using var board = AfterFoolsMate(folder, settings: null, "First", "Second");
+        using var board = BoardWindow.AfterFoolsMate(TestEngines.Named(folder, "First", "Second"));
 
         var dialog = board.Analysis.Settings();
         dialog.Choose("Second").ChooseLines(5).Cancel();
@@ -81,7 +73,7 @@ public class AnalysisDialogTests
     public async Task NoEngineSaved_ShowsAHintAndSaveIsOff()
     {
         using var folder = new TestFolder();
-        using var board = AfterFoolsMate(folder, settings: null);
+        using var board = BoardWindow.AfterFoolsMate(TestEngines.Named(folder));
 
         var dialog = board.Analysis.Settings();
         var opened = (dialog.Engine, dialog.Hint, dialog.CanSave);

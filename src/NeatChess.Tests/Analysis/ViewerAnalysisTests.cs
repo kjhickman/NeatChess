@@ -8,8 +8,6 @@ public class ViewerAnalysisTests
 {
     const string KingsAndAPawn = "4k3/8/8/8/8/8/4P3/4K3 w - - 0 1";
 
-    static readonly string[] FoolsMate = ["f2f3", "e7e5", "g2g4", "d8h4"];
-
     static EngineEntry Fake(params string[] script) => TestEngines.Entry("Fake", FakeEngine.Launch(script));
 
     static string[] Heard(FakeEngine.Journal journal, string command) =>
@@ -18,7 +16,7 @@ public class ViewerAnalysisTests
     [Test]
     public async Task Step_SaysThinkingAndKeepsTheBar_UntilTheEngineReportsOnTheNewPosition()
     {
-        await using var review = new Review(FoolsMate);
+        await using var review = new Review(GameMoves.FoolsMate);
         review.Analyst.Start(Fake("--reports", "2"), lines: 1);
         review.Viewer.View(2);
         await review.Analysed(depth: 2);
@@ -39,7 +37,7 @@ public class ViewerAnalysisTests
     [Test]
     public async Task Start_DismissesTheResult_AndStopLeavesItDismissed()
     {
-        await using var review = new Review(FoolsMate);
+        await using var review = new Review(GameMoves.FoolsMate);
         var finished = review.Viewer.ShowsResult;
 
         review.Analyst.Start(Fake(), lines: 1);
@@ -58,7 +56,7 @@ public class ViewerAnalysisTests
     public async Task TakeBack_EndsTheAnalysisAndItsEngine()
     {
         using var journal = new FakeEngine.Journal();
-        await using var review = new Review(FoolsMate);
+        await using var review = new Review(GameMoves.FoolsMate);
         review.Analyst.Start(Fake("--log", journal.Path), lines: 1);
         review.Viewer.View(3);
         await review.Analysed();
@@ -78,7 +76,7 @@ public class ViewerAnalysisTests
     public async Task Paste_EndsTheAnalysisAndItsEngine()
     {
         using var journal = new FakeEngine.Journal();
-        await using var review = new Review(FoolsMate);
+        await using var review = new Review(GameMoves.FoolsMate);
         review.Analyst.Start(Fake("--log", journal.Path), lines: 1);
         review.Viewer.View(3);
         await review.Analysed();
@@ -97,7 +95,7 @@ public class ViewerAnalysisTests
     [Test]
     public async Task StepAndGameChange_WhileAnalysing_EachRaiseChangedOnce()
     {
-        await using var review = new Review(FoolsMate);
+        await using var review = new Review(GameMoves.FoolsMate);
         review.Analyst.Start(Fake(), lines: 1);
         review.Viewer.View(3);
         await review.Analysed();
@@ -114,7 +112,7 @@ public class ViewerAnalysisTests
     [Test]
     public async Task EngineFails_AnalysisSaysWhyUntilItStops()
     {
-        await using var review = new Review(FoolsMate);
+        await using var review = new Review(GameMoves.FoolsMate);
         review.Viewer.View(3);
 
         review.Analyst.Start(Fake("--exit-on-go", "3"), lines: 1);
@@ -138,7 +136,7 @@ public class ViewerAnalysisTests
         const int Depths = 400;
         using var folder = new TestFolder();
         var hold = Path.Combine(folder.Path, "hold");
-        await using var review = new Review(FoolsMate);
+        await using var review = new Review(GameMoves.FoolsMate);
         review.Viewer.View(3);
         var updates = 0;
         review.Viewer.ThinkingChanged += () => updates++;

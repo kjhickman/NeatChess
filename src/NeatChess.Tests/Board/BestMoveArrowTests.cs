@@ -250,7 +250,7 @@ public class BestMoveArrowTests
     public async Task Analysis_AnArrowPointsAtEachLinesFirstMove_BoldForTheBestAndFaintForTheRest()
     {
         using var folder = new TestFolder();
-        using var board = AnalysisCardTests.AfterFoolsMate(folder, "--analysis-options", "5");
+        using var board = BoardWindow.AfterFoolsMate(folder, "--analysis-options", "5");
         board.Moves.Click(2);
         var lines = LegalMovesShown(board)[..3];
         var bare = lines.Select(move => BrightnessInsideTheArrowHead(board, move)).ToArray();
@@ -273,7 +273,7 @@ public class BestMoveArrowTests
     public async Task Analysis_BestMoveArrowsTurnedOff_DrawsNoArrowUntilTurnedOnAgain()
     {
         using var folder = new TestFolder();
-        using var board = AnalysisCardTests.AfterFoolsMate(folder);
+        using var board = BoardWindow.AfterFoolsMate(folder);
         board.Moves.Click(2);
         var best = LegalMovesShown(board)[0];
         var bare = BrightnessInsideTheArrowHead(board, best);
@@ -323,7 +323,7 @@ public class BestMoveArrowTests
     {
         using var folder = new TestFolder();
         var hold = Path.Combine(folder.Path, "hold");
-        using var board = AnalysisCardTests.AfterFoolsMate(folder, "--reports", "3", "--hold", hold);
+        using var board = BoardWindow.AfterFoolsMate(folder, "--reports", "3", "--hold", hold);
         board.Moves.Click(2);
         board.Analysis.Start("Fake");
         await board.Analysis.Thought(depth: 1);

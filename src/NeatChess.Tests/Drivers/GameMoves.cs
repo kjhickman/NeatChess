@@ -10,6 +10,8 @@ namespace NeatChess.Tests;
 
 static class GameMoves
 {
+    public static readonly string[] FoolsMate = ["f2f3", "e7e5", "g2g4", "d8h4"];
+
     public static void Play(this ChessGame game, params string[] uciMoves)
     {
         foreach (var uci in uciMoves)

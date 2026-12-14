@@ -4,7 +4,6 @@ namespace NeatChess.Tests;
 
 public class AnalystTests
 {
-    static readonly string[] FoolsMate = ["f2f3", "e7e5", "g2g4", "d8h4"];
     static readonly EngineTimeouts ShortStop = FakeEngine.Timeouts with { Stop = TimeSpan.FromMilliseconds(300) };
 
     static EngineEntry Fake(params string[] script) => TestEngines.Entry("Fake", FakeEngine.Launch(script));
@@ -162,7 +161,7 @@ public class AnalystTests
     {
         using var journal = new FakeEngine.Journal();
         await using var analyst = new Analyst(FakeEngine.Timeouts);
-        var (played, mated, other) = (Played(FoolsMate[..3]), Played(FoolsMate), Played("e2e4"));
+        var (played, mated, other) = (Played(GameMoves.FoolsMate[..3]), Played(GameMoves.FoolsMate), Played("e2e4"));
         analyst.Follow(played.Plies);
         analyst.Start(Fake("--log", journal.Path), lines: 1);
         await ThoughtAbout(analyst, played);
@@ -334,7 +333,7 @@ public class AnalystTests
     {
         using var journal = new FakeEngine.Journal();
         await using var analyst = new Analyst(FakeEngine.Timeouts);
-        var (played, mated) = (Played(FoolsMate[..3]), Played(FoolsMate));
+        var (played, mated) = (Played(GameMoves.FoolsMate[..3]), Played(GameMoves.FoolsMate));
         analyst.Follow(played.Plies);
         analyst.Start(Fake("--log", journal.Path), lines: 1);
         await ThoughtAbout(analyst, played);
