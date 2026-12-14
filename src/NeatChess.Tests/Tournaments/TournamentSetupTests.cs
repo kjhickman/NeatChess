@@ -8,9 +8,6 @@ public class TournamentSetupTests
 {
     const string Italian = "r1bqkbnr/pppp1ppp/2n5/4p3/2B1P3/5N2/PPPP1PPP/RNBQK2R b KQkq - 3 3";
 
-    static EngineList Engines(TestFolder folder, params string[] names) =>
-        TestEngines.List(folder, [.. names.Select(name => (name, FakeEngine.Launch()))]);
-
     static TournamentFolder Tournaments => new(BoardWindow.ThrowawayFile("Tournaments"), new FakeTimeProvider());
 
     static Guid Id(TournamentSetup setup, string name) => setup.Roster.Single(listed => listed.Engine.Name == name).Engine.Id;
@@ -65,7 +62,7 @@ public class TournamentSetupTests
     {
         using var folder = new TestFolder();
 
-        var plan = Begin(Ready(Engines(folder, "A", "B"), "A", "B"));
+        var plan = Begin(Ready(TestEngines.Named(folder, "A", "B"), "A", "B"));
 
         using (Assert.Multiple())
         {
@@ -84,7 +81,7 @@ public class TournamentSetupTests
     public async Task FewerThanTwoPlay_KeepsStartOffAndSaysWhy(string saved, string playing, string problem)
     {
         using var folder = new TestFolder();
-        var setup = Ready(Engines(folder, saved.Split('|', StringSplitOptions.RemoveEmptyEntries)), playing.Split('|', StringSplitOptions.RemoveEmptyEntries));
+        var setup = Ready(TestEngines.Named(folder, saved.Split('|', StringSplitOptions.RemoveEmptyEntries)), playing.Split('|', StringSplitOptions.RemoveEmptyEntries));
 
         using (Assert.Multiple())
         {
@@ -102,7 +99,7 @@ public class TournamentSetupTests
         using var folder = new TestFolder();
         var time = new FakeTimeProvider(new DateTimeOffset(2026, 12, 13, 14, 5, 30, TimeSpan.Zero));
         var tournaments = new TournamentFolder(Path.Combine(folder.Path, "Tournaments"), time);
-        var setup = new TournamentSetup(Engines(folder, "A", "B"), tournaments);
+        var setup = new TournamentSetup(TestEngines.Named(folder, "A", "B"), tournaments);
         setup.Include(Id(setup, "A"), plays: true);
         setup.Include(Id(setup, "B"), plays: true);
 
@@ -115,7 +112,7 @@ public class TournamentSetupTests
     public async Task Blocker_IsTheFirstProblemInPageOrder_WithItsPage()
     {
         using var folder = new TestFolder();
-        var setup = new TournamentSetup(Engines(folder, "A", "B"), Tournaments);
+        var setup = new TournamentSetup(TestEngines.Named(folder, "A", "B"), Tournaments);
         var fresh = (setup.Blocker, setup.BlockerText);
         setup.Clock.Edit(setup.Clock.Draft with { Kind = ClockKind.WholeGame, Minutes = 0, Seconds = 0 });
         var enginesFirst = setup.Blocker;
@@ -139,7 +136,7 @@ public class TournamentSetupTests
     public async Task Show_GoesToAnotherPage_AndSaysSo()
     {
         using var folder = new TestFolder();
-        var setup = new TournamentSetup(Engines(folder, "A", "B"), Tournaments);
+        var setup = new TournamentSetup(TestEngines.Named(folder, "A", "B"), Tournaments);
         var changes = 0;
         setup.Changed += () => changes++;
         var first = setup.Page;
@@ -159,7 +156,7 @@ public class TournamentSetupTests
     public async Task TryBegin_SuitePathWaiting_ReadsItAndSaysWhy()
     {
         using var folder = new TestFolder();
-        var setup = Ready(Engines(folder, "A", "B"), "A", "B");
+        var setup = Ready(TestEngines.Named(folder, "A", "B"), "A", "B");
         setup.Opening.Edit(setup.Opening.Draft with { Kind = OpeningKind.Suite, SuitePath = Path.Combine(folder.Path, "missing.pgn") });
         var waiting = (setup.Opening.Problem, setup.CanStart);
 
@@ -178,7 +175,7 @@ public class TournamentSetupTests
     public async Task Move_ChangesSeedOrder_AndStopsAtEitherEnd()
     {
         using var folder = new TestFolder();
-        var setup = Ready(Engines(folder, "A", "B", "C", "D"), "A", "B", "C");
+        var setup = Ready(TestEngines.Named(folder, "A", "B", "C", "D"), "A", "B", "C");
         var changes = 0;
         setup.Changed += () => changes++;
 
@@ -201,7 +198,7 @@ public class TournamentSetupTests
     public async Task Include_EngineTakenOut_LeavesThePlan()
     {
         using var folder = new TestFolder();
-        var setup = Ready(Engines(folder, "A", "B", "C"), "A", "B", "C");
+        var setup = Ready(TestEngines.Named(folder, "A", "B", "C"), "A", "B", "C");
 
         setup.Include(Id(setup, "B"), plays: false);
 
@@ -212,7 +209,7 @@ public class TournamentSetupTests
     public async Task Format_EachKind_SetsTheFormatWithTheFieldsItUses()
     {
         using var folder = new TestFolder();
-        var setup = Ready(Engines(folder, "A", "B", "C"), "A", "B", "C");
+        var setup = Ready(TestEngines.Named(folder, "A", "B", "C"), "A", "B", "C");
         setup.Edit(setup.Draft with { Rounds = 2, Seeds = 1 });
 
         var built = TournamentSetup.Formats.Select(format =>
@@ -235,7 +232,7 @@ public class TournamentSetupTests
     public async Task Name_BlankFollowsTheFormat_TypedNameIsTrimmed()
     {
         using var folder = new TestFolder();
-        var setup = Ready(Engines(folder, "A", "B"), "A", "B");
+        var setup = Ready(TestEngines.Named(folder, "A", "B"), "A", "B");
         setup.Edit(setup.Draft with { PgnPath = "" });
 
         setup.Edit(setup.Draft with { Format = FormatKind.Knockout });
@@ -258,7 +255,7 @@ public class TournamentSetupTests
     public async Task Rerun_FromAPreviousPlan_KeepsEveryChoice()
     {
         using var folder = new TestFolder();
-        var engines = Engines(folder, "A", "B", "C", "D");
+        var engines = TestEngines.Named(folder, "A", "B", "C", "D");
         var previous = Begin(Tuned(engines));
 
         var setup = new TournamentSetup(engines, Tournaments, previous);
@@ -281,7 +278,7 @@ public class TournamentSetupTests
     public async Task Rerun_EngineListChangedSince_DropsTheGoneAndOffersTheNew()
     {
         using var folder = new TestFolder();
-        var engines = Engines(folder, "A", "B", "C");
+        var engines = TestEngines.Named(folder, "A", "B", "C");
         var previous = Begin(Ready(engines, "A", "B", "C"));
         var a = engines.Entries.Single(entry => entry.Name == "A");
         engines.Remove(engines.Entries.Single(entry => entry.Name == "B").Id);
@@ -298,7 +295,7 @@ public class TournamentSetupTests
     public async Task Rerun_NamedAfterItsFormat_NameFollowsTheFormat()
     {
         using var folder = new TestFolder();
-        var engines = Engines(folder, "A", "B");
+        var engines = TestEngines.Named(folder, "A", "B");
         var previous = Begin(Ready(engines, "A", "B"));
 
         var setup = new TournamentSetup(engines, Tournaments, previous);
@@ -316,7 +313,7 @@ public class TournamentSetupTests
     public async Task Rerun_WithASuite_KeepsItAndItsCursorWithoutReadingItAgain()
     {
         using var folder = new TestFolder();
-        var engines = Engines(folder, "A", "B");
+        var engines = TestEngines.Named(folder, "A", "B");
         var path = folder.Write("suite.pgn", "1. e4 e5 *\n\n1. d4 d5 *\n\n1. c4 c5 *\n");
         var suite = OpeningSuite.TryRead(path, out var read, out _) ? read : throw new InvalidOperationException("The suite didn't read.");
         var previous = new TournamentPlan(
@@ -343,7 +340,7 @@ public class TournamentSetupTests
     public async Task Edit_CountBelowOneOrWaitBelowZero_Throws()
     {
         using var folder = new TestFolder();
-        var setup = new TournamentSetup(Engines(folder, "A", "B"), Tournaments);
+        var setup = new TournamentSetup(TestEngines.Named(folder, "A", "B"), Tournaments);
 
         using (Assert.Multiple())
         {

@@ -15,6 +15,12 @@ static class TestEngines
         return list;
     }
 
+    public static EngineList Named(TestFolder folder, params string[] names) =>
+        List(folder, [.. names.Select(name => (name, FakeEngine.Launch()))]);
+
+    public static EngineList Scripted(TestFolder folder, params (string Name, string[] Script)[] engines) =>
+        List(folder, [.. engines.Select(engine => (engine.Name, FakeEngine.Launch(engine.Script)))]);
+
     public static EngineEntry Entry(string name, EngineLaunch launch) =>
         new(Guid.NewGuid(), name, launch, [], new Dictionary<string, string>());
 

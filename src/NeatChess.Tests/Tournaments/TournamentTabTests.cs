@@ -11,9 +11,6 @@ public class TournamentTabTests
 
     static readonly string[] Thinks = ["--think", "60000"];
 
-    static EngineList Engines(TestFolder folder, params (string Name, string[] Script)[] engines) =>
-        TestEngines.List(folder, [.. engines.Select(engine => (engine.Name, FakeEngine.Launch(engine.Script)))]);
-
     static string PgnIn(TestFolder folder) => Path.Combine(folder.Path, "cup.pgn");
 
     static NewTournamentDialog Ready(NewTournamentDialog dialog, string pgn, params string[] engines) =>
@@ -60,7 +57,7 @@ public class TournamentTabTests
     {
         using var folder = new TestFolder();
         using var journals = new FakeEngine.JournalFolder();
-        var engines = Engines(folder, ("A", journals.Flags), ("B", journals.Flags));
+        var engines = TestEngines.Scripted(folder, ("A", journals.Flags), ("B", journals.Flags));
         using var board = BoardWindow.Open(engines);
 
         var dialog = board.NewTournament();
@@ -88,7 +85,7 @@ public class TournamentTabTests
     {
         using var folder = new TestFolder();
         using var journals = new FakeEngine.JournalFolder();
-        var engines = Engines(folder, ("Steady", journals.Flags), ("Even", journals.Flags), ("Crashing", [.. journals.Flags, "--exit-on-go", "3"]));
+        var engines = TestEngines.Scripted(folder, ("Steady", journals.Flags), ("Even", journals.Flags), ("Crashing", [.. journals.Flags, "--exit-on-go", "3"]));
         using var board = BoardWindow.Open(engines);
 
         Ready(board.NewTournament(), PgnIn(folder), "Steady", "Even", "Crashing").Start();
@@ -120,7 +117,7 @@ public class TournamentTabTests
     {
         using var folder = new TestFolder();
         using var journals = new FakeEngine.JournalFolder();
-        var engines = Engines(folder, ("Quick", journals.Flags), ("Brisk", journals.Flags), ("Slow", [.. journals.Flags, .. Thinks]));
+        var engines = TestEngines.Scripted(folder, ("Quick", journals.Flags), ("Brisk", journals.Flags), ("Slow", [.. journals.Flags, .. Thinks]));
         using var board = BoardWindow.Open(engines);
         Ready(board.NewTournament().PickFormat("Pyramid").Enter("Games per pairing", 1).Enter("Games at once", 1), PgnIn(folder), "Quick", "Brisk", "Slow")
             .Toggle("Save unfinished games")
@@ -152,7 +149,7 @@ public class TournamentTabTests
     {
         using var folder = new TestFolder();
         using var journals = new FakeEngine.JournalFolder();
-        var engines = Engines(folder, ("A", [.. journals.Flags, .. Thinks]), ("B", [.. journals.Flags, .. Thinks]));
+        var engines = TestEngines.Scripted(folder, ("A", [.. journals.Flags, .. Thinks]), ("B", [.. journals.Flags, .. Thinks]));
         using var board = BoardWindow.Open(engines);
         Ready(board.NewTournament(), PgnIn(folder), "A", "B").Start();
         var tab = board.Strip.Tournaments.Single();
@@ -177,7 +174,7 @@ public class TournamentTabTests
     {
         using var folder = new TestFolder();
         using var journals = new FakeEngine.JournalFolder();
-        var engines = Engines(folder, ("A", [.. journals.Flags, .. Thinks]), ("B", [.. journals.Flags, .. Thinks]));
+        var engines = TestEngines.Scripted(folder, ("A", [.. journals.Flags, .. Thinks]), ("B", [.. journals.Flags, .. Thinks]));
         var board = BoardWindow.Open(engines);
         Ready(board.NewTournament(), PgnIn(folder), "A", "B").Start();
         await journals.Started(processes: 4);
@@ -198,7 +195,7 @@ public class TournamentTabTests
     public async Task SwitchToTheGameTabAndBack_TheTournamentPlaysOn_AndTheGameWorksAsBefore()
     {
         using var folder = new TestFolder();
-        var engines = Engines(folder, ("A", []), ("B", []));
+        var engines = TestEngines.Scripted(folder, ("A", []), ("B", []));
         using var board = BoardWindow.Open(engines);
         Ready(board.NewTournament(), PgnIn(folder), "A", "B").Start();
         var tab = board.Strip.Tournaments.Single();
@@ -224,7 +221,7 @@ public class TournamentTabTests
     public async Task TournamentTab_CommandsThatChangeAGame_CantRun_AndPasteOpensItsGameInANewTab()
     {
         using var folder = new TestFolder();
-        var engines = Engines(folder, ("A", Thinks), ("B", Thinks));
+        var engines = TestEngines.Scripted(folder, ("A", Thinks), ("B", Thinks));
         using var board = BoardWindow.Open(engines);
         board.Play("e2e4");
         var played = board.GameTab;
@@ -263,7 +260,7 @@ public class TournamentTabTests
         using var folder = new TestFolder();
         using var journals = new FakeEngine.JournalFolder();
         using var victims = new FakeEngine.JournalFolder();
-        var engines = Engines(folder, ("Steady", journals.Flags), ("Even", journals.Flags), ("Victim", [.. victims.Flags, .. Thinks]));
+        var engines = TestEngines.Scripted(folder, ("Steady", journals.Flags), ("Even", journals.Flags), ("Victim", [.. victims.Flags, .. Thinks]));
         using var board = BoardWindow.Open(engines);
         Ready(board.NewTournament().Enter("Games per pairing", 1).Enter("Games at once", 1), PgnIn(folder), "Steady", "Even", "Victim").Start();
         var tab = board.Strip.Tournaments.Single();
@@ -299,7 +296,7 @@ public class TournamentTabTests
     public async Task Knockout_Standings_ShowTheRoundEachEntrantReached()
     {
         using var folder = new TestFolder();
-        var engines = Engines(folder, ("Steady", []), ("Crashing", ["--exit-on-go", "3"]));
+        var engines = TestEngines.Scripted(folder, ("Steady", []), ("Crashing", ["--exit-on-go", "3"]));
         using var board = BoardWindow.Open(engines);
 
         Ready(board.NewTournament().PickFormat("Knockout"), PgnIn(folder), "Steady", "Crashing").Start();
@@ -321,7 +318,7 @@ public class TournamentTabTests
     public async Task CrashRecoveryOff_AnEngineQuits_StopsTheTournamentAndSaysWhoInWhichGame()
     {
         using var folder = new TestFolder();
-        var engines = Engines(folder, ("Crashing", ["--exit-on-go", "3"]), ("Steady", []));
+        var engines = TestEngines.Scripted(folder, ("Crashing", ["--exit-on-go", "3"]), ("Steady", []));
         using var board = BoardWindow.Open(engines);
 
         Ready(board.NewTournament().Enter("Games at once", 1), PgnIn(folder), "Crashing", "Steady").Toggle("Restart crashed engines").Start();
@@ -340,7 +337,7 @@ public class TournamentTabTests
     public async Task PgnFileCantBeWritten_StopsTheTournamentAndNamesTheFile()
     {
         using var folder = new TestFolder();
-        var engines = Engines(folder, ("A", []), ("B", []));
+        var engines = TestEngines.Scripted(folder, ("A", []), ("B", []));
         using var board = BoardWindow.Open(engines);
 
         Ready(board.NewTournament().Enter("Games at once", 1), folder.Path, "A", "B").Start();
@@ -353,7 +350,7 @@ public class TournamentTabTests
     public async Task NoPgnFile_SavesEveryGameToANewFileInTheTournamentsFolder()
     {
         using var folder = new TestFolder();
-        var engines = Engines(folder, ("A", []), ("B", []));
+        var engines = TestEngines.Scripted(folder, ("A", []), ("B", []));
         using var board = BoardWindow.Open(engines);
 
         board.NewTournament().Toggle("A", "B").Toggle("Move limit").Enter("Move limit moves", 1).Start();
@@ -372,7 +369,7 @@ public class TournamentTabTests
     public async Task NewTournamentAgain_OpensOnTheLastPlan_EvenAfterItsTabClosed()
     {
         using var folder = new TestFolder();
-        var engines = Engines(folder, ("A", []), ("B", []), ("C", []));
+        var engines = TestEngines.Scripted(folder, ("A", []), ("B", []), ("C", []));
         using var board = BoardWindow.Open(engines);
         Ready(board.NewTournament().Type("Name", "Spring cup").Enter("Games per pairing", 1), PgnIn(folder), "A", "C").Start();
         var tab = board.Strip.Tournaments.Single();
