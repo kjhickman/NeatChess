@@ -50,11 +50,6 @@ sealed record SearchLimit
 
     /// <summary>The longest this search may take: the searching side's time left, never below zero, plus its margin.</summary>
     public TimeSpan Budget => (Own.Left > TimeSpan.Zero ? Own.Left : TimeSpan.Zero) + Margin;
-
-    /// <summary>A fixed time for one move, with no opponent clock.</summary>
-    /// <exception cref="ArgumentOutOfRangeException"><paramref name="moveTime"/> is zero or less.</exception>
-    public static SearchLimit Time(TimeSpan moveTime) =>
-        new(new TimeControl.PerMove(moveTime), new ClockTime(moveTime, TimeSpan.Zero));
 }
 
 /// <summary>One side's clock as an engine is told it: the time left and the increment it gains after each move.</summary>
