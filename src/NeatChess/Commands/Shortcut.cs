@@ -9,15 +9,13 @@ readonly struct Shortcut
 
     public static Shortcut None => default;
 
-    public static Shortcut Plain(Key key) => new(_ => [new KeyGesture(key)]);
-
     public static Shortcut Chord(Key key, KeyModifiers extra = KeyModifiers.None) =>
         new(hotkeys => [new KeyGesture(key, hotkeys.CommandModifiers | extra)]);
 
     public static Shortcut Platform(Func<PlatformHotkeyConfiguration, List<KeyGesture>> pick) => new(pick);
 
     /// <summary>A key with the same modifiers on every platform, such as Control+Tab, which macOS uses to move between tabs too.</summary>
-    public static Shortcut Exact(Key key, KeyModifiers modifiers) => new(_ => [new KeyGesture(key, modifiers)]);
+    public static Shortcut Exact(Key key, KeyModifiers modifiers = KeyModifiers.None) => new(_ => [new KeyGesture(key, modifiers)]);
 
     public bool Matches(KeyEventArgs e, PlatformHotkeyConfiguration hotkeys) => Gestures(hotkeys).Any(gesture => gesture.Matches(e));
 
