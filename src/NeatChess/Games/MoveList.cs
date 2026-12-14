@@ -17,6 +17,7 @@ sealed class MoveList
     {
         _viewer = viewer;
         _scroll = new ScrollViewer { Name = "Moves", Content = _grid };
+        _scroll.SizeChanged += (_, _) => BringViewedIntoView();
     }
 
     public Control View => _scroll;
@@ -68,13 +69,18 @@ sealed class MoveList
         }
 
         _scrolledTo = view;
-        if (_viewer.Viewed == 0)
+        BringViewedIntoView();
+    }
+
+    void BringViewedIntoView()
+    {
+        if (_checked == 0)
         {
             _scroll.ScrollToHome();
         }
         else
         {
-            _cells[_viewer.Viewed - 1].BringIntoView();
+            _cells[_checked - 1].BringIntoView();
         }
     }
 
