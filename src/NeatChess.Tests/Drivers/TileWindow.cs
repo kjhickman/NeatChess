@@ -56,11 +56,7 @@ sealed class TileWindow : IDisposable
         new(new GameSlot(number, round, Encounter: 0, White: 0, Black: 1, Tiebreak: false), game, seats);
 
     /// <summary>Runs what is posted to the UI thread and renders the window's next frame, then reads the tile's board from it.</summary>
-    public Frame Capture()
-    {
-        Ui.RunFrame();
-        return Frame.Capture(_window, Board, Board.Map.Squares, flipped: false);
-    }
+    public Frame Capture() => Frame.Capture(_window, Board, Board.Map.Squares, flipped: false);
 
     public void ClickBoard() => _ui.Click(Board);
 

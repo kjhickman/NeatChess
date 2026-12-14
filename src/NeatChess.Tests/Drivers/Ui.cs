@@ -89,22 +89,22 @@ sealed class Ui
 
     public void Click(Point inWindow)
     {
-        Settle(() => Window.MouseDown(inWindow, MouseButton.Left));
-        Settle(() => Window.MouseUp(inWindow, MouseButton.Left));
+        Window.MouseDown(inWindow, MouseButton.Left);
+        Window.MouseUp(inWindow, MouseButton.Left);
     }
 
-    public void Hover(Control control) => Settle(() => Window.MouseMove(Center(control)));
+    public void Hover(Control control) => Window.MouseMove(Center(control));
 
-    public void Wheel(Control control, Vector delta) => Settle(() => Window.MouseWheel(Center(control), delta));
+    public void Wheel(Control control, Vector delta) => Window.MouseWheel(Center(control), delta);
 
     /// <summary>Presses <paramref name="key"/>, and releases it unless the press closed the window, as Escape and Enter close a dialog.</summary>
     public void Press(Key key, KeyModifiers modifiers = KeyModifiers.None)
     {
-        Settle(() => Window.KeyPress(key, (RawInputModifiers)modifiers, PhysicalKey.None, null));
+        Window.KeyPress(key, (RawInputModifiers)modifiers, PhysicalKey.None, null);
         var keyClosedTheWindow = !Window.IsVisible;
         if (!keyClosedTheWindow)
         {
-            Settle(() => Window.KeyRelease(key, (RawInputModifiers)modifiers, PhysicalKey.None, null));
+            Window.KeyRelease(key, (RawInputModifiers)modifiers, PhysicalKey.None, null);
         }
     }
 
@@ -116,12 +116,9 @@ sealed class Ui
             var key = letter == ' ' ? Key.Space
                 : char.IsAsciiLetterLower(letter) ? Enum.Parse<Key>(char.ToUpperInvariant(letter).ToString())
                 : throw new ArgumentException($"Type only lowercase letters and spaces, not '{letter}'.", nameof(text));
-            Settle(() =>
-            {
-                Window.KeyPress(key, RawInputModifiers.None, PhysicalKey.None, null);
-                Window.KeyTextInput(letter.ToString());
-                Window.KeyRelease(key, RawInputModifiers.None, PhysicalKey.None, null);
-            });
+            Window.KeyPress(key, RawInputModifiers.None, PhysicalKey.None, null);
+            Window.KeyTextInput(letter.ToString());
+            Window.KeyRelease(key, RawInputModifiers.None, PhysicalKey.None, null);
         }
     }
 
@@ -137,7 +134,7 @@ sealed class Ui
         }
         else
         {
-            Settle(() => Window.KeyTextInput(text));
+            Window.KeyTextInput(text);
         }
     }
 
@@ -159,10 +156,10 @@ sealed class Ui
         Click(Items(picker).Single(choice => Equals(choice.Content, item)));
     }
 
-    /// <summary>Runs <paramref name="input"/>, then whatever it posted to the UI thread.</summary>
-    public static void Settle(Action input)
+    /// <summary>Runs <paramref name="action"/>, then whatever it posted to the UI thread.</summary>
+    public static void Settle(Action action)
     {
-        input();
+        action();
         Dispatcher.UIThread.RunJobs();
     }
 

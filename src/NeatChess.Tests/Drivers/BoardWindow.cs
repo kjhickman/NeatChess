@@ -166,11 +166,11 @@ sealed class BoardWindow : IDisposable
         ? new(('h' - square[0] + 0.5) * Cell, (square[1] - '1' + 0.5) * Cell)
         : new((square[0] - 'a' + 0.5) * Cell, ('8' - square[1] + 0.5) * Cell);
 
-    public void Press(Point at) => Settle(() => _window.MouseDown(ToWindow(at), MouseButton.Left));
+    public void Press(Point at) => _window.MouseDown(ToWindow(at), MouseButton.Left);
 
-    public void MoveTo(Point at) => Settle(() => _window.MouseMove(ToWindow(at)));
+    public void MoveTo(Point at) => _window.MouseMove(ToWindow(at));
 
-    public void Release(Point at) => Settle(() => _window.MouseUp(ToWindow(at), MouseButton.Left));
+    public void Release(Point at) => _window.MouseUp(ToWindow(at), MouseButton.Left);
 
     public void Click(string square)
     {
@@ -222,11 +222,7 @@ sealed class BoardWindow : IDisposable
     IClipboard Clipboard => _window.Clipboard
         ?? throw new InvalidOperationException("The headless window has no clipboard.");
 
-    public Frame Capture()
-    {
-        AvaloniaHeadlessPlatform.ForceRenderTimerTick();
-        return Frame.Capture(_window, Board, Board.Map.Squares, Flipped);
-    }
+    public Frame Capture() => Frame.Capture(_window, Board, Board.Map.Squares, Flipped);
 
     public T OwnedWindow<T>() where T : Window => _window.OwnedWindows.OfType<T>().Single();
 

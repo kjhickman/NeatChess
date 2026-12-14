@@ -97,11 +97,7 @@ sealed class SettingsDialog : IDisposable
 
     public void Dispose() => _window.Close();
 
-    Rgb Painted(ToggleButton segment)
-    {
-        Ui.RunFrame();
-        return Frame.Capture(_window, segment, new Rect(SegmentInset, segment.Bounds.Height / 2, 0, 0), flipped: false).Origin;
-    }
+    Rgb Painted(ToggleButton segment) => Frame.Capture(_window, segment, new Rect(SegmentInset, segment.Bounds.Height / 2, 0, 0), flipped: false).Origin;
 
     IEnumerable<ToggleButton> Choices(string kind) => _ui.All<ToggleButton>().Where(choice => choice.Classes.Contains(kind));
 
