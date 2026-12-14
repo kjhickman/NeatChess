@@ -56,8 +56,6 @@ readonly struct BoardMap
         double SnapToDevicePixels(double offset) => Math.Round(offset * scaling) / scaling;
     }
 
-    public Point ToControl(Point onBoard) => onBoard.Transform(Transform);
-
     /// <summary>The point in board units, or NaN in both coordinates when the board has no size.</summary>
     public Point ToBoard(Point inControl) =>
         Transform.TryInvert(out var toBoard) ? inControl.Transform(toBoard) : new Point(double.NaN, double.NaN);
