@@ -34,7 +34,6 @@ public class EngineLogTests
             await Assert.That(read).IsEquivalentTo([To("uci"), From("uciok")], CollectionOrdering.Matching);
             await Assert.That((first, next)).IsEqualTo((0L, 2L));
             await Assert.That(later).IsEquivalentTo([To("isready")], CollectionOrdering.Matching);
-            await Assert.That(log.TotalAppended).IsEqualTo(3);
         }
     }
 
@@ -54,7 +53,6 @@ public class EngineLogTests
         {
             await Assert.That(read).IsEquivalentTo([From("line 2"), From("line 3"), From("line 4")], CollectionOrdering.Matching);
             await Assert.That((first, next)).IsEqualTo((2L, 5L));
-            await Assert.That(log.TotalAppended).IsEqualTo(5);
         }
     }
 

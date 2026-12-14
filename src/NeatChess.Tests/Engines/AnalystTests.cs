@@ -319,7 +319,7 @@ public class AnalystTests
 
         analyst.Start(Fake("--exit-on-go", "3"), lines: 1);
         await NextChange(analyst);
-        var failed = (analyst.IsOn, analyst.Failure?.Failure, analyst.Failure?.ExitCode, analyst.Feed?.Log.TotalAppended > 0);
+        var failed = (analyst.IsOn, analyst.Failure?.Failure, analyst.Failure?.ExitCode, analyst.Feed?.Log.ReadFrom(0, [], out _) > 0);
         analyst.Stop();
 
         using (Assert.Multiple())

@@ -30,9 +30,6 @@ sealed partial class PolyglotBook
 
     public string Path { get; }
 
-    /// <summary>The number of entries in the book, never zero.</summary>
-    public int Count => _keys.Length;
-
     /// <summary>
     /// Reads the book at <paramref name="path"/>. Never throws for I/O. A file whose length isn't a whole number of entries, or
     /// whose keys go down, is <see cref="OpeningFileProblem.NotABook"/>. A path whose length is zero is

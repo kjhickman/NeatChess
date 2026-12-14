@@ -361,7 +361,7 @@ public class EngineLogWindowTests
 
         using (Assert.Multiple())
         {
-            await Assert.That(feed.Log.TotalAppended).IsGreaterThan(depths);
+            await Assert.That(feed.Log.ReadFrom(0, [], out _)).IsGreaterThan(depths);
             await Assert.That(log.Lines.Length).IsEqualTo(EngineLog.DefaultCapacity);
             await Assert.That(log.Lines[0]).IsEqualTo($"< info depth 101 score cp 1000 nodes 1 time 1 pv {Variation(board)}");
             await Assert.That(log.Lines).IsEquivalentTo(Shown(feed.Log), CollectionOrdering.Matching);

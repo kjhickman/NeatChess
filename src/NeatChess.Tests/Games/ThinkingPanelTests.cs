@@ -167,11 +167,11 @@ public class ThinkingPanelTests
         board.Play("e2e4");
         await board.Thought("Black", depth: 1);
         var feed = board.Feed("Black");
-        var (updates, lines) = (board.Sidebar.ThinkingUpdates, feed.Log.TotalAppended);
+        var (updates, lines) = (board.Sidebar.ThinkingUpdates, feed.Log.ReadFrom(0, [], out _));
 
         File.WriteAllText(hold, "");
         BlockTheUiThreadUntil(() => feed.Thinking?.Report.Depth == Depths);
-        var (reports, shownWhileBlocked) = (feed.Log.TotalAppended - lines, board.Sidebar.Thinking("Black")?.Depth);
+        var (reports, shownWhileBlocked) = (feed.Log.ReadFrom(0, [], out _) - lines, board.Sidebar.Thinking("Black")?.Depth);
         BoardWindow.RunFrame();
 
         using (Assert.Multiple())
