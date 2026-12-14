@@ -1,5 +1,4 @@
 using Avalonia;
-using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
@@ -19,9 +18,9 @@ sealed class ConfirmWindow : Window
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
 
         var question = new TextBlock { Text = confirmation.Question, Classes = { NeatTheme.Title }, TextWrapping = TextWrapping.Wrap, MaxWidth = 300 };
-        var act = Action(confirmation.Action, NeatTheme.Destructive);
+        var act = Form.Action(confirmation.Action, NeatTheme.Destructive);
         act.Click += (_, _) => Close(true);
-        var cancel = Action("Cancel", NeatTheme.Secondary);
+        var cancel = Form.Action("Cancel", NeatTheme.Secondary);
         cancel.IsCancel = true;
         cancel.IsDefault = true;
         cancel.Click += (_, _) => Close(false);
@@ -31,12 +30,5 @@ sealed class ConfirmWindow : Window
         var layout = new StackPanel { Spacing = 18, Margin = new Thickness(22, 20, 22, 18), MinWidth = 280 };
         layout.Children.AddRange([question, actions]);
         Content = new Border { Classes = { NeatTheme.Canvas }, Child = layout };
-    }
-
-    static Button Action(string name, string kind)
-    {
-        var button = new Button { Content = name, Classes = { kind } };
-        AutomationProperties.SetName(button, name);
-        return button;
     }
 }
