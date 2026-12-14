@@ -12,17 +12,6 @@ public class TournamentTabTests
     static NewTournamentDialog Ready(NewTournamentDialog dialog, string pgn, params string[] engines) =>
         dialog.Toggle(engines).TypePath("PGN file", pgn).Toggle("Move limit").Enter("Move limit moves", 1);
 
-    static PgnRecord[] ReadBack(string path)
-    {
-        if (!File.Exists(path))
-        {
-            return [];
-        }
-
-        using var reader = new StreamReader(path);
-        return [.. Pgn.ReadGames(reader).Select(entry => entry.Parse())];
-    }
-
     static (string Name, int Wins, int Draws, int Losses) RecordIn(PgnRecord[] games, string name)
     {
         var (wins, draws, losses) = (0, 0, 0);
@@ -87,7 +76,7 @@ public class TournamentTabTests
         Ready(board.NewTournament(), folder.PgnFile, "Steady", "Even", "Crashing").Start();
         var tab = board.Strip.Tournaments.Single();
         await BoardWindow.Ended(tab);
-        var written = ReadBack(folder.PgnFile);
+        var written = TestFolder.ReadBack(folder.PgnFile);
 
         using (Assert.Multiple())
         {
@@ -130,7 +119,7 @@ public class TournamentTabTests
         {
             await Assert.That(stopBefore).IsTrue();
             await Assert.That(journals.AnyRunning).IsFalse();
-            await Assert.That(ReadBack(folder.PgnFile).Select(game => (game.Headers["White"], game.Headers["Black"], game.Headers["Result"])))
+            await Assert.That(TestFolder.ReadBack(folder.PgnFile).Select(game => (game.Headers["White"], game.Headers["Black"], game.Headers["Result"])))
                 .IsEquivalentTo([("Quick", "Brisk", "1/2-1/2")], CollectionOrdering.Matching);
             await Assert.That(board.Tournament.Standings.Select(row => (row.Name, row.Points, row.Detail.Split(" · ")[0])))
                 .IsEquivalentTo([("Quick", "0.5", "1 game"), ("Brisk", "0.5", "1 game"), ("Slow", "0", "No games yet")], CollectionOrdering.Matching);
@@ -209,7 +198,7 @@ public class TournamentTabTests
             await Assert.That(rows).IsEquivalentTo(["1. e4"], CollectionOrdering.Matching);
             await Assert.That(finishedWhileAway).IsEqualTo((Game, (TournamentEnd?)new TournamentEnd.Completed()));
             await Assert.That(board.Tournament.Status).IsEqualTo("Finished · 2 games");
-            await Assert.That(ReadBack(folder.PgnFile).Length).IsEqualTo(2);
+            await Assert.That(TestFolder.ReadBack(folder.PgnFile).Length).IsEqualTo(2);
         }
     }
 
@@ -283,7 +272,7 @@ public class TournamentTabTests
                         ("Victim", "0", "2 games · 0.0% · Elo —"),
                     ],
                     CollectionOrdering.Matching);
-            await Assert.That(ReadBack(folder.PgnFile).Length).IsEqualTo(3);
+            await Assert.That(TestFolder.ReadBack(folder.PgnFile).Length).IsEqualTo(3);
             await Assert.That(journals.AnyRunning || victims.AnyRunning).IsFalse();
         }
     }
@@ -357,7 +346,7 @@ public class TournamentTabTests
         {
             await Assert.That(board.Tournament.Status).IsEqualTo("Finished · 2 games");
             await Assert.That(saved).IsEquivalentTo([Path.Combine(board.Tournaments.Path, "Round robin 2000-01-01 00-00.pgn")]);
-            await Assert.That(ReadBack(saved.Single()).Length).IsEqualTo(2);
+            await Assert.That(TestFolder.ReadBack(saved.Single()).Length).IsEqualTo(2);
         }
     }
 

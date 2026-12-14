@@ -1,4 +1,3 @@
-using ChessLite.Parsing;
 using TUnit.Core.Enums;
 
 namespace NeatChess.Tests;
@@ -8,12 +7,6 @@ public class PgnAppendTests
     const string First = "[Event \"First\"]\n[Result \"1-0\"]\n\n1. e4 e5 1-0";
     const string Second = "[Event \"Second\"]\n[Result \"*\"]\n\n1. d4 *";
 
-    static PgnRecord[] ReadBack(string path)
-    {
-        using var reader = new StreamReader(path);
-        return [.. Pgn.ReadGames(reader).Select(entry => entry.Parse())];
-    }
-
     [Test]
     public async Task TryAppend_TwoGames_LeavesOneBlankLineBetweenThem()
     {
@@ -21,7 +14,7 @@ public class PgnAppendTests
         var path = Path.Combine(folder.Path, "finished.pgn");
 
         var appended = (PgnFile.TryAppend(path, First), PgnFile.TryAppend(path, Second));
-        var games = ReadBack(path);
+        var games = TestFolder.ReadBack(path);
 
         using (Assert.Multiple())
         {

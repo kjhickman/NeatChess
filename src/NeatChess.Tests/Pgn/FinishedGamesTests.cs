@@ -6,12 +6,6 @@ public class FinishedGamesTests
 {
     const string Append = "Append Finished Games…";
 
-    static PgnRecord[] ReadBack(string path)
-    {
-        using var reader = new StreamReader(path);
-        return [.. Pgn.ReadGames(reader).Select(entry => entry.Parse())];
-    }
-
     [Test]
     public async Task AppendOn_TwoFinishedGames_BothReadBackFromTheFile()
     {
@@ -26,7 +20,7 @@ public class FinishedGamesTests
         board.NewGame().Start();
         board.Play("d2d4");
         board.Menu.Choose("Adjudicate Draw");
-        var games = ReadBack(archive);
+        var games = TestFolder.ReadBack(archive);
 
         using (Assert.Multiple())
         {
@@ -50,7 +44,7 @@ public class FinishedGamesTests
 
         board.Play("f2f3", "e7e5", "g2g4", "d8h4");
 
-        await Assert.That(ReadBack(archive).Select(game => game.Result)).IsEquivalentTo([PgnResult.BlackWins]);
+        await Assert.That(TestFolder.ReadBack(archive).Select(game => game.Result)).IsEquivalentTo([PgnResult.BlackWins]);
     }
 
     [Test]

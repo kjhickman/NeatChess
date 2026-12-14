@@ -66,17 +66,6 @@ public class TournamentRunTests
 
     static Adjudication ByTablebase() => Adjudication.None with { Tablebase = TestTablebases.Read(TestTablebases.Folder) };
 
-    static PgnRecord[] ReadBack(string path)
-    {
-        if (!File.Exists(path))
-        {
-            return [];
-        }
-
-        using var reader = new StreamReader(path);
-        return [.. Pgn.ReadGames(reader).Select(entry => entry.Parse())];
-    }
-
     static (string White, string Black) Sides(PgnRecord game) => (game.Headers["White"], game.Headers["Black"]);
 
     static (string Result, string Termination) Ending(PgnRecord game) => (game.Headers["Result"], game.Headers["Termination"]);
@@ -116,7 +105,7 @@ public class TournamentRunTests
 
         await using var run = Run(plan);
         await Finished(run);
-        var written = ReadBack(plan.PgnPath);
+        var written = TestFolder.ReadBack(plan.PgnPath);
 
         using (Assert.Multiple())
         {
@@ -184,7 +173,7 @@ public class TournamentRunTests
                     CollectionOrdering.Matching);
             await Assert.That(run.Standings.Ranked.Select(row => (row.Name, row.Wins, row.Losses)))
                 .IsEquivalentTo([("Steady", 2, 0), ("Crashing", 0, 2)], CollectionOrdering.Matching);
-            await Assert.That(ReadBack(plan.PgnPath).Select(game => game.Headers["Termination"]))
+            await Assert.That(TestFolder.ReadBack(plan.PgnPath).Select(game => game.Headers["Termination"]))
                 .IsEquivalentTo(["abandoned", "abandoned"], CollectionOrdering.Matching);
             await Assert.That(journals.AnyRunning).IsFalse();
         }
@@ -203,7 +192,7 @@ public class TournamentRunTests
 
         await using var run = Run(plan);
         await Finished(run);
-        var written = ReadBack(plan.PgnPath);
+        var written = TestFolder.ReadBack(plan.PgnPath);
         var crashed = Sides(written[0]).White == "Crashing" ? PlayerColor.White : PlayerColor.Black;
         var trouble = new EngineTrouble(crashed, EngineFailure.Exited, 3, null);
 
@@ -235,7 +224,7 @@ public class TournamentRunTests
             await Assert.That(run.End).IsEqualTo(new TournamentEnd.Completed());
             await Assert.That((result?.Winner, result?.Reason, result?.Trouble?.Side, result?.Trouble?.Failure))
                 .IsEqualTo((PlayerColor.White, ResultReason.Forfeit, PlayerColor.Black, EngineFailure.Exited));
-            await Assert.That(ReadBack(plan.PgnPath).Select(Ending)).IsEquivalentTo([("1-0", "abandoned")], CollectionOrdering.Matching);
+            await Assert.That(TestFolder.ReadBack(plan.PgnPath).Select(Ending)).IsEquivalentTo([("1-0", "abandoned")], CollectionOrdering.Matching);
             await Assert.That(journals.AnyRunning).IsFalse();
         }
     }
@@ -249,7 +238,7 @@ public class TournamentRunTests
 
         await using var run = Run(plan);
         await Finished(run);
-        var written = ReadBack(plan.PgnPath);
+        var written = TestFolder.ReadBack(plan.PgnPath);
 
         using (Assert.Multiple())
         {
@@ -279,7 +268,7 @@ public class TournamentRunTests
 
         run.Stop();
         await Finished(run);
-        var written = ReadBack(plan.PgnPath);
+        var written = TestFolder.ReadBack(plan.PgnPath);
         (string, string)[] expected = saveUnfinished ? [(Drawn, "adjudication"), ("*", "unterminated")] : [(Drawn, "adjudication")];
         var changes = 0;
         run.Changed += () => changes++;
@@ -294,7 +283,7 @@ public class TournamentRunTests
             await Assert.That(run.Standings.Ranked.Select(row => (row.Name, row.Games)))
                 .IsEquivalentTo([("Quick", 1), ("Brisk", 1), ("Slow", 0)], CollectionOrdering.Matching);
             await Assert.That(journals.AnyRunning).IsFalse();
-            await Assert.That((changes, ReadBack(plan.PgnPath).Length)).IsEqualTo((0, written.Length));
+            await Assert.That((changes, TestFolder.ReadBack(plan.PgnPath).Length)).IsEqualTo((0, written.Length));
         }
     }
 
@@ -321,7 +310,7 @@ public class TournamentRunTests
             await Assert.That(ended).IsTrue();
             await Assert.That(end).IsEqualTo(new TournamentEnd.StoppedByUser());
             await Assert.That(results).IsEquivalentTo(new GameResult?[] { GameResult.MoveLimitReached }, CollectionOrdering.Matching);
-            await Assert.That(ReadBack(plan.PgnPath).Select(Ending)).IsEquivalentTo([(Drawn, "adjudication")], CollectionOrdering.Matching);
+            await Assert.That(TestFolder.ReadBack(plan.PgnPath).Select(Ending)).IsEquivalentTo([(Drawn, "adjudication")], CollectionOrdering.Matching);
         }
     }
 
@@ -347,7 +336,7 @@ public class TournamentRunTests
         {
             await Assert.That(isOver).IsFalse();
             await Assert.That(results).IsEquivalentTo(new GameResult?[] { null }, CollectionOrdering.Matching);
-            await Assert.That(ReadBack(plan.PgnPath).Select(Ending)).IsEquivalentTo([("*", "unterminated")], CollectionOrdering.Matching);
+            await Assert.That(TestFolder.ReadBack(plan.PgnPath).Select(Ending)).IsEquivalentTo([("*", "unterminated")], CollectionOrdering.Matching);
         }
     }
 
@@ -453,7 +442,7 @@ public class TournamentRunTests
         await using var run = Run(plan);
         await Finished(run);
 
-        await Assert.That(ReadBack(plan.PgnPath).Select(game => (game.Headers["FEN"], game.Headers["White"])))
+        await Assert.That(TestFolder.ReadBack(plan.PgnPath).Select(game => (game.Headers["FEN"], game.Headers["White"])))
             .IsEquivalentTo([(AfterE4, "A"), (AfterE4, "B"), (AfterD4, "A"), (AfterD4, "B")], CollectionOrdering.Matching);
     }
 
@@ -470,7 +459,7 @@ public class TournamentRunTests
 
         await using var run = Run(plan);
         await Finished(run);
-        var played = ReadBack(plan.PgnPath).Select(FirstMove).ToArray();
+        var played = TestFolder.ReadBack(plan.PgnPath).Select(FirstMove).ToArray();
 
         using (Assert.Multiple())
         {
@@ -499,7 +488,7 @@ public class TournamentRunTests
             await Assert.That(run.End).IsEqualTo(new TournamentEnd.Completed());
             await Assert.That(Results(run))
                 .IsEquivalentTo(Enumerable.Repeat<GameResult?>(GameResult.ByTablebase(PlayerColor.White), 2), CollectionOrdering.Matching);
-            await Assert.That(ReadBack(plan.PgnPath).Select(game => (Sides(game), Ending(game))))
+            await Assert.That(TestFolder.ReadBack(plan.PgnPath).Select(game => (Sides(game), Ending(game))))
                 .IsEquivalentTo([(("A", "B"), ("1-0", "adjudication")), (("B", "A"), ("1-0", "adjudication"))], CollectionOrdering.Matching);
             await Assert.That(run.Standings.Ranked.Select(row => (row.Wins, row.Losses))).IsEquivalentTo([(1, 1), (1, 1)], CollectionOrdering.Matching);
             await Assert.That(run.Lanes.ToArray()).IsEquivalentTo(new LiveGame?[] { null }, CollectionOrdering.Matching);
@@ -566,7 +555,7 @@ public class TournamentRunTests
             await Assert.That(playing).IsNotNull();
             await Assert.That(stopped).IsNotNull();
             await Assert.That(run.Games.Single().Pgn).IsNull();
-            await Assert.That(ReadBack(folder.PgnFile).Select(Ending)).IsEquivalentTo([("*", "unterminated")], CollectionOrdering.Matching);
+            await Assert.That(TestFolder.ReadBack(folder.PgnFile).Select(Ending)).IsEquivalentTo([("*", "unterminated")], CollectionOrdering.Matching);
         }
     }
 
@@ -601,7 +590,7 @@ public class TournamentRunTests
 
         await using var run = Run(plan);
         await Finished(run);
-        var written = ReadBack(plan.PgnPath);
+        var written = TestFolder.ReadBack(plan.PgnPath);
         var firstRound = written.Where(game => game.Headers["Round"] == "1").Select(Sides).ToArray();
 
         using (Assert.Multiple())

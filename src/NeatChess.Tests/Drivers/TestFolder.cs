@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using ChessLite.Parsing;
 
 namespace NeatChess.Tests;
 
@@ -30,6 +31,18 @@ sealed class TestFolder : IDisposable
         }
 
         return path;
+    }
+
+    /// <summary>The games of the PGN file at <paramref name="path"/>, or none while there is no file.</summary>
+    public static PgnRecord[] ReadBack(string path)
+    {
+        if (!File.Exists(path))
+        {
+            return [];
+        }
+
+        using var reader = new StreamReader(path);
+        return [.. Pgn.ReadGames(reader).Select(entry => entry.Parse())];
     }
 
     public void Dispose() => Directory.Delete(Path, recursive: true);
