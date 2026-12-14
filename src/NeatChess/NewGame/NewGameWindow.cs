@@ -1,7 +1,6 @@
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
-using Avalonia.Layout;
 using Avalonia.Media;
 using ChessLite;
 
@@ -53,33 +52,14 @@ sealed class NewGameWindow : Window
             Clock(setup, PlayerColor.Black, above: Form.SideGap),
             FormRows.Of(new(null, ownTimes), new(null, timeProblem))).Grid();
 
-        var start = Form.Action("Start", NeatTheme.Primary);
-        start.IsDefault = true;
-        start.Click += (_, _) =>
+        var footer = new StartFooter<GamePage>(this, () => setup.Blocker?.Page, setup.Show);
+        footer.Start.Click += (_, _) =>
         {
             if (setup.TryBegin(out var begun))
             {
                 Close(begun);
             }
         };
-        var cancel = Form.Action("Cancel", NeatTheme.Secondary);
-        cancel.IsCancel = true;
-        cancel.Click += (_, _) => Close(null);
-        var actions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
-        actions.Children.AddRange([cancel, start]);
-
-        var blockerText = new TextBlock { TextTrimming = TextTrimming.CharacterEllipsis };
-        var blocker = new Button { Name = "Blocker", Classes = { NeatTheme.ProblemLink }, Content = blockerText, VerticalAlignment = VerticalAlignment.Center };
-        blocker.Click += (_, _) =>
-        {
-            if (setup.Blocker is { } blocking)
-            {
-                setup.Show(blocking.Page);
-            }
-        };
-        var footer = new DockPanel { HorizontalSpacing = 16 };
-        DockPanel.SetDock(actions, Dock.Right);
-        footer.Children.AddRange([actions, blocker]);
 
         var dialog = new PagedDialog<GamePage>(
             [
@@ -95,11 +75,7 @@ sealed class NewGameWindow : Window
         {
             ownTimes.IsChecked = setup.OwnTimes;
             Form.ShowProblem(timeProblem, setup.TimeProblem);
-            start.IsEnabled = setup.CanStart;
-            blockerText.Text = setup.BlockerText;
-            blocker.IsVisible = setup.BlockerText is not null;
-            AutomationProperties.SetName(blocker, setup.BlockerText);
-            ToolTip.SetTip(blocker, setup.BlockerText);
+            footer.Show(setup.BlockerText);
             dialog.Offer(setup.Offers);
             dialog.Show(setup.Page);
         }
@@ -107,7 +83,7 @@ sealed class NewGameWindow : Window
         Show();
         setup.Changed += Show;
         Content = new Border { Classes = { NeatTheme.Canvas }, Child = dialog };
-        Opened += (_, _) => start.Focus();
+        Opened += (_, _) => footer.Start.Focus();
     }
 
     static DialogPage<GamePage> Page(GamePage page, global::Icon icon, Control content) => new(page, GameSetup.PageTitle(page), icon, content);
