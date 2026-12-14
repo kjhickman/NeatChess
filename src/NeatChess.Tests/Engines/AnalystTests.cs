@@ -25,9 +25,6 @@ public class AnalystTests
         return changed.Task.WaitAsync(FakeEngine.Patience);
     }
 
-    static string[] Heard(FakeEngine.Journal journal, string command) =>
-        [.. journal.Received.Where(line => line.StartsWith(command, StringComparison.Ordinal))];
-
     [Test]
     public async Task Follow_ThenStart_ThinksOnTheFollowedLineInTheLinesAskedFor()
     {
@@ -49,7 +46,7 @@ public class AnalystTests
             await Assert.That((analyst.IsOn, analyst.Entry, analyst.Failure)).IsEqualTo((true, entry, null));
             await Assert.That(analyst.Thinking?.Ranked.Length).IsEqualTo(3);
             await Assert.That(reports).IsEqualTo(3);
-            await Assert.That(Heard(journal, "setoption")).IsEquivalentTo(
+            await Assert.That(journal.Commands("setoption")).IsEquivalentTo(
                 ["setoption name MultiPV value 3", "setoption name UCI_AnalyseMode value true"],
                 CollectionOrdering.Matching);
             await Assert.That(journal.Received[^3..]).IsEquivalentTo(
@@ -73,7 +70,7 @@ public class AnalystTests
 
             analyst.Follow(Played("e2e4").Plies);
             context.RunUntilSent(analyst.Feed!.Log, "go infinite");
-            var positions = Heard(journal, "position");
+            var positions = journal.Commands("position");
             analyst.DisposeAsync().AsTask().Wait(FakeEngine.Patience);
             return (waiting, positions);
         });
@@ -151,7 +148,7 @@ public class AnalystTests
 
         await ThoughtAbout(analyst, game);
 
-        await Assert.That(Heard(journal, "position")).IsEquivalentTo(
+        await Assert.That(journal.Commands("position")).IsEquivalentTo(
             ["position startpos", "position startpos moves e2e4 e7e5 g1f3 b8c6"],
             CollectionOrdering.Matching);
     }
@@ -290,7 +287,7 @@ public class AnalystTests
             await Assert.That(failed).IsEqualTo((true, missing, EngineFailure.CouldNotStart, null));
             await Assert.That(stands).IsEqualTo(EngineFailure.CouldNotStart);
             await Assert.That(restarted).IsNull();
-            await Assert.That(Heard(journal, "position")).IsEquivalentTo(["position startpos moves d2d4"], CollectionOrdering.Matching);
+            await Assert.That(journal.Commands("position")).IsEquivalentTo(["position startpos moves d2d4"], CollectionOrdering.Matching);
         }
     }
 
@@ -369,7 +366,7 @@ public class AnalystTests
         {
             await Assert.That(analyst.Failure?.Failure).IsEqualTo(EngineFailure.DidNotStop);
             await Assert.That(changes).IsEqualTo(1);
-            await Assert.That(Heard(journal, "position")).IsEquivalentTo(["position startpos moves e2e4"], CollectionOrdering.Matching);
+            await Assert.That(journal.Commands("position")).IsEquivalentTo(["position startpos moves e2e4"], CollectionOrdering.Matching);
             await Assert.That(journal.EngineIsRunning).IsFalse();
         }
     }

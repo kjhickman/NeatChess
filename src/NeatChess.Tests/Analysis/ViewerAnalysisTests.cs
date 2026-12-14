@@ -10,9 +10,6 @@ public class ViewerAnalysisTests
 
     static EngineEntry Fake(params string[] script) => TestEngines.Entry("Fake", FakeEngine.Launch(script));
 
-    static string[] Heard(FakeEngine.Journal journal, string command) =>
-        [.. journal.Received.Where(line => line.StartsWith(command, StringComparison.Ordinal))];
-
     [Test]
     public async Task Step_SaysThinkingAndKeepsTheBar_UntilTheEngineReportsOnTheNewPosition()
     {
@@ -68,7 +65,7 @@ public class ViewerAnalysisTests
         {
             await Assert.That((review.Viewer.Analysis, review.Analyst.IsOn)).IsEqualTo((null, false));
             await Assert.That(journal.EngineIsRunning).IsFalse();
-            await Assert.That(Heard(journal, "position").Length).IsEqualTo(1);
+            await Assert.That(journal.Commands("position").Length).IsEqualTo(1);
         }
     }
 
@@ -88,7 +85,7 @@ public class ViewerAnalysisTests
         {
             await Assert.That((review.Viewer.Analysis, review.Analyst.IsOn)).IsEqualTo((null, false));
             await Assert.That(journal.EngineIsRunning).IsFalse();
-            await Assert.That(Heard(journal, "position").Length).IsEqualTo(1);
+            await Assert.That(journal.Commands("position").Length).IsEqualTo(1);
         }
     }
 

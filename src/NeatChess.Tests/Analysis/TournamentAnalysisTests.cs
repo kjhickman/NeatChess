@@ -41,9 +41,6 @@ public class TournamentAnalysisTests
         return tab;
     }
 
-    static string[] Positions(FakeEngine.Journal journal) =>
-        [.. journal.Received.Where(line => line.StartsWith("position", StringComparison.Ordinal))];
-
     [Test]
     public async Task OpenedGameThatEnds_AnalysesInPlace_WhileTheTournamentPlaysOn()
     {
@@ -66,7 +63,7 @@ public class TournamentAnalysisTests
             await Assert.That((board.Strip.Active, board.Strip.Games.Length)).IsEqualTo((tab.Header, gameTabs));
             await Assert.That(tab.Focus).IsSameReferenceAs(opened);
             await Assert.That((board.Analysis.IsOn, board.Analysis.Engine)).IsEqualTo((true, "Fake"));
-            await Assert.That(Positions(analyst)).IsEquivalentTo(["position startpos moves e2e4"], CollectionOrdering.Matching);
+            await Assert.That(analyst.Commands("position")).IsEquivalentTo(["position startpos moves e2e4"], CollectionOrdering.Matching);
             await Assert.That(board.Analysis.Bar).IsNotNull();
             await Assert.That(tab.Focus!.AnalysisMoves.Length).IsEqualTo(1);
             await Assert.That((tab.Run.IsRunning, playing.IsOver)).IsEqualTo((true, false));
@@ -98,7 +95,7 @@ public class TournamentAnalysisTests
             await Assert.That((board.Strip.Active, board.Strip.Games.Length)).IsEqualTo((tab.Header, gameTabs));
             await Assert.That(board.Tournament.OpenedGame).IsEqualTo("Game 1 · Round 1");
             await Assert.That(board.Analysis.IsOn).IsTrue();
-            await Assert.That(Positions(analyst)[^1]).IsEqualTo("position startpos moves e2e4 e7e5");
+            await Assert.That(analyst.Commands("position")[^1]).IsEqualTo("position startpos moves e2e4 e7e5");
             await Assert.That(tab.Run.IsRunning).IsTrue();
         }
     }

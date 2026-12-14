@@ -20,9 +20,6 @@ public class EngineClockTests
     static EnginePlayer Fake(TimeControl.Limited clock, params string[] script) =>
         TestEngines.Player("Fake", FakeEngine.Launch(script)) with { Clock = clock };
 
-    static string[] Heard(FakeEngine.Journal journal, string command) =>
-        [.. journal.Received.Where(line => line.StartsWith(command, StringComparison.Ordinal))];
-
     ChessGame Started(Player white, Player black)
     {
         var game = new ChessGame(_time);
@@ -44,7 +41,7 @@ public class EngineClockTests
         game.Play("d2d4");
         await seats.Settle();
 
-        await Assert.That(Heard(journal, "go ")).IsEquivalentTo(
+        await Assert.That(journal.Commands("go ")).IsEquivalentTo(
             ["go wtime 59000 btime 60000 winc 1000 binc 1000", "go wtime 57000 btime 61000 winc 1000 binc 1000"],
             CollectionOrdering.Matching);
     }
@@ -65,10 +62,10 @@ public class EngineClockTests
 
         using (Assert.Multiple())
         {
-            await Assert.That(Heard(journal, "go ponder")).IsEquivalentTo(
+            await Assert.That(journal.Commands("go ponder")).IsEquivalentTo(
                 ["go ponder wtime 59000 btime 61000 winc 1000 binc 1000", "go ponder wtime 57000 btime 62000 winc 1000 binc 1000"],
                 CollectionOrdering.Matching);
-            await Assert.That(Heard(journal, "ponderhit")).IsEquivalentTo(["ponderhit"]);
+            await Assert.That(journal.Commands("ponderhit")).IsEquivalentTo(["ponderhit"]);
             await Assert.That(game.PlyCount).IsEqualTo(4);
         }
     }
@@ -83,7 +80,7 @@ public class EngineClockTests
         game.Play("e2e4");
         await seats.Settle();
 
-        await Assert.That(Heard(journal, "go ")).IsEquivalentTo(["go movetime 1000"]);
+        await Assert.That(journal.Commands("go ")).IsEquivalentTo(["go movetime 1000"]);
     }
 
     [Test]
@@ -99,7 +96,7 @@ public class EngineClockTests
             await seats.Settle();
         }
 
-        await Assert.That(Heard(journal, "go ")).IsEquivalentTo(
+        await Assert.That(journal.Commands("go ")).IsEquivalentTo(
             ["go btime 60000 movestogo 2", "go btime 60000 movestogo 1", "go btime 120000 movestogo 2"],
             CollectionOrdering.Matching);
     }
@@ -115,7 +112,7 @@ public class EngineClockTests
         game.Play("e2e4");
         await seats.Settle();
 
-        await Assert.That(Heard(journal, "go ")).IsEquivalentTo(["go wtime 61000 btime 60000 winc 1000 binc 1000 depth 4 nodes 5000"]);
+        await Assert.That(journal.Commands("go ")).IsEquivalentTo(["go wtime 61000 btime 60000 winc 1000 binc 1000 depth 4 nodes 5000"]);
     }
 
     [Test]

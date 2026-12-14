@@ -4,9 +4,6 @@ namespace NeatChess.Tests;
 
 public class AnalysisSwitchTests
 {
-    static string[] Heard(FakeEngine.Journal journal, string command) =>
-        [.. journal.Received.Where(line => line.StartsWith(command, StringComparison.Ordinal))];
-
     [Test]
     public async Task NothingRemembered_SwitchOn_AnalysesWithTheFirstEngineInThreeLines_AndAsksNothing()
     {
@@ -28,7 +25,7 @@ public class AnalysisSwitchTests
         {
             await Assert.That(off).IsEqualTo(("First", false));
             await Assert.That((asked, board.Analysis.IsOn, board.Analysis.Engine)).IsEqualTo((false, true, "First"));
-            await Assert.That(Heard(first, "setoption name MultiPV")).IsEquivalentTo(["setoption name MultiPV value 3"], CollectionOrdering.Matching);
+            await Assert.That(first.Commands("setoption name MultiPV")).IsEquivalentTo(["setoption name MultiPV value 3"], CollectionOrdering.Matching);
             await Assert.That(board.Analysis.Lines.Length).IsEqualTo(3);
             await Assert.That(AppSettings.Load(folder.SettingsFile).AnalysisOn).IsTrue();
         }
@@ -58,7 +55,7 @@ public class AnalysisSwitchTests
         {
             await Assert.That((remembered, afterTheDelete)).IsEqualTo(("Second", "First"));
             await Assert.That(board.Analysis.Engine).IsEqualTo("First");
-            await Assert.That(Heard(first, "setoption name MultiPV")).IsEquivalentTo(["setoption name MultiPV value 2"], CollectionOrdering.Matching);
+            await Assert.That(first.Commands("setoption name MultiPV")).IsEquivalentTo(["setoption name MultiPV value 2"], CollectionOrdering.Matching);
         }
     }
 
@@ -99,7 +96,7 @@ public class AnalysisSwitchTests
         using (Assert.Multiple())
         {
             await Assert.That((board.ResultHeadline, board.Analysis.IsOn)).IsEqualTo((null, true));
-            await Assert.That(Heard(journal, "position")).IsEquivalentTo(["position startpos moves f2f3 e7e5"], CollectionOrdering.Matching);
+            await Assert.That(journal.Commands("position")).IsEquivalentTo(["position startpos moves f2f3 e7e5"], CollectionOrdering.Matching);
         }
     }
 

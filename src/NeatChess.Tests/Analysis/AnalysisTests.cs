@@ -5,9 +5,6 @@ namespace NeatChess.Tests;
 
 public class AnalysisTests
 {
-    static string[] Heard(FakeEngine.Journal journal, string command) =>
-        [.. journal.Received.Where(line => line.StartsWith(command, StringComparison.Ordinal))];
-
     [Test]
     public async Task AnalysisCommands_RunOnlyOnceTheGameIsOver()
     {
@@ -49,7 +46,7 @@ public class AnalysisTests
 
         using (Assert.Multiple())
         {
-            await Assert.That(Heard(journal, "position")).IsEquivalentTo(
+            await Assert.That(journal.Commands("position")).IsEquivalentTo(
                 [
                     "position startpos moves f2f3 e7e5 g2g4",
                     "position startpos moves f2f3 e7e5",
@@ -57,7 +54,7 @@ public class AnalysisTests
                     "position startpos",
                 ],
                 CollectionOrdering.Matching);
-            await Assert.That(Heard(journal, "go").Length).IsEqualTo(4);
+            await Assert.That(journal.Commands("go").Length).IsEqualTo(4);
             await Assert.That(board.Analysis.Status).IsEqualTo("Checkmate");
         }
     }
