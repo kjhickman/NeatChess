@@ -23,6 +23,30 @@ public class ReviewTests
     static Rgb AboveKing(Frame frame, string square) => frame.At(square, 0, -29);
 
     [Test]
+    public async Task LastMove_StaysInView_AsTheAnalysisCardAppearsAndGrows()
+    {
+        using var folder = new TestFolder();
+        using var board = BoardWindow.Open(TestEngines.List(folder, ("Fake", FakeEngine.Launch("--analysis-options", "5"))));
+        board.Play(LongGame);
+        BoardWindow.RunFrame();
+        var inPlay = (board.Analysis.Visible, board.Moves.IsVisible(LongGame.Length));
+
+        board.Menu.Choose("Resign");
+        BoardWindow.RunFrame();
+        var over = (board.Analysis.Visible, board.Moves.IsVisible(LongGame.Length));
+        board.Analysis.Toggle();
+        await board.Analysis.Thought();
+        BoardWindow.RunFrame();
+
+        using (Assert.Multiple())
+        {
+            await Assert.That(inPlay).IsEqualTo((false, true));
+            await Assert.That(over).IsEqualTo((true, true));
+            await Assert.That((board.Analysis.Lines.Length, board.Moves.Highlighted, board.Moves.IsVisible(LongGame.Length))).IsEqualTo((3, LongGame.Length, true));
+        }
+    }
+
+    [Test]
     public async Task Play_ListPairsMovesByNumber()
     {
         using var board = BoardWindow.Open();
