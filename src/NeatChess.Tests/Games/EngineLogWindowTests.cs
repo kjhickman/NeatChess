@@ -16,7 +16,7 @@ public class EngineLogWindowTests
     {
         using var folder = new TestFolder();
         using var journal = new FakeEngine.Journal();
-        using var board = ThinkingPanelTests.AgainstBlack(folder, FakeEngine.Launch("--log", journal.Path));
+        using var board = BoardWindow.AgainstBlack(folder, FakeEngine.Launch("--log", journal.Path));
         board.Play("e2e4");
         await board.EnginesSettled();
         var reply = board.Viewer.Game.Plies[2].Move.ToString();
@@ -37,7 +37,7 @@ public class EngineLogWindowTests
     public async Task Log_WhileOpen_AddsTheLinesOfEachMoveAndKeepsTheNewestInView()
     {
         using var folder = new TestFolder();
-        using var board = ThinkingPanelTests.AgainstBlack(folder, FakeEngine.Launch(FakeEngine.Reporting(40)));
+        using var board = BoardWindow.AgainstBlack(folder, FakeEngine.Launch(FakeEngine.Reporting(40)));
         var log = EngineLogView.Open(board);
         var atTheStart = log.Lines.Length;
 
@@ -61,7 +61,7 @@ public class EngineLogWindowTests
     public async Task Log_ScrolledAwayFromItsEnd_StaysWhereTheUserPutIt()
     {
         using var folder = new TestFolder();
-        using var board = ThinkingPanelTests.AgainstBlack(folder, FakeEngine.Launch(FakeEngine.Reporting(40)));
+        using var board = BoardWindow.AgainstBlack(folder, FakeEngine.Launch(FakeEngine.Reporting(40)));
         board.Play("e2e4");
         await board.EnginesSettled();
         var log = EngineLogView.Open(board);
@@ -107,7 +107,7 @@ public class EngineLogWindowTests
     public async Task Log_AnalysisEngine_HasATabOfItsOwnWhileTheAnalysisIsOn()
     {
         using var folder = new TestFolder();
-        using var board = ThinkingPanelTests.AgainstBlack(folder, FakeEngine.Launch());
+        using var board = BoardWindow.AgainstBlack(folder, FakeEngine.Launch());
         board.Play("e2e4");
         await board.EnginesSettled();
         board.Menu.Choose("Resign");
@@ -182,7 +182,7 @@ public class EngineLogWindowTests
     public async Task Log_FollowsTheActiveTab()
     {
         using var folder = new TestFolder();
-        using var board = ThinkingPanelTests.AgainstBlack(folder, FakeEngine.Launch());
+        using var board = BoardWindow.AgainstBlack(folder, FakeEngine.Launch());
         board.Play("e2e4");
         await board.EnginesSettled();
         var log = EngineLogView.Open(board);
@@ -219,7 +219,7 @@ public class EngineLogWindowTests
     public async Task Log_RowsLongerThanTheWindow_ScrollSideways()
     {
         using var folder = new TestFolder();
-        using var board = ThinkingPanelTests.AgainstBlack(folder, FakeEngine.Launch("--variation", "60"));
+        using var board = BoardWindow.AgainstBlack(folder, FakeEngine.Launch("--variation", "60"));
         board.Play("e2e4");
         await board.EnginesSettled();
         var log = EngineLogView.Open(board);
@@ -240,7 +240,7 @@ public class EngineLogWindowTests
     public async Task Log_ScrolledSidewaysWhileItFollowsNewLines_StaysSideways()
     {
         using var folder = new TestFolder();
-        using var board = ThinkingPanelTests.AgainstBlack(folder, FakeEngine.Launch("--reports", "40", "--report-at-start", "--variation", "60"));
+        using var board = BoardWindow.AgainstBlack(folder, FakeEngine.Launch("--reports", "40", "--report-at-start", "--variation", "60"));
         board.Play("e2e4");
         await board.EnginesSettled();
         var log = EngineLogView.Open(board);
@@ -265,14 +265,14 @@ public class EngineLogWindowTests
     {
         using var folder = new TestFolder();
         var hold = Path.Combine(folder.Path, "hold");
-        using var board = ThinkingPanelTests.AgainstBlack(folder, FakeEngine.Launch(["--think", "60000", .. FakeEngine.Reporting(3), "--hold", hold]));
+        using var board = BoardWindow.AgainstBlack(folder, FakeEngine.Launch(["--think", "60000", .. FakeEngine.Reporting(3), "--hold", hold]));
         board.Play("e2e4");
         await board.Thought("Black", depth: 1);
         var log = EngineLogView.Open(board);
         var feed = board.Feed("Black");
         var updates = log.Updates;
         File.WriteAllText(hold, "");
-        ThinkingPanelTests.BlockTheUiThreadUntil(() => feed.Thinking?.Report.Depth == 3, "wrote");
+        FakeEngine.BlockTheUiThreadUntil(() => feed.Thinking?.Report.Depth == 3, "wrote");
 
         log.Close();
         BoardWindow.RunFrame();
@@ -295,7 +295,7 @@ public class EngineLogWindowTests
     public async Task Copy_PutsTheOpenTabOnTheClipboard()
     {
         using var folder = new TestFolder();
-        using var board = ThinkingPanelTests.AgainstBlack(folder, FakeEngine.Launch());
+        using var board = BoardWindow.AgainstBlack(folder, FakeEngine.Launch());
         board.Play("e2e4");
         await board.EnginesSettled();
         var log = EngineLogView.Open(board);
@@ -311,7 +311,7 @@ public class EngineLogWindowTests
         const int Depths = 400;
         using var folder = new TestFolder();
         var hold = Path.Combine(folder.Path, "hold");
-        using var board = ThinkingPanelTests.AgainstBlack(folder, FakeEngine.Launch(["--think", "60000", .. FakeEngine.Reporting(Depths), "--hold", hold]));
+        using var board = BoardWindow.AgainstBlack(folder, FakeEngine.Launch(["--think", "60000", .. FakeEngine.Reporting(Depths), "--hold", hold]));
         board.Play("e2e4");
         await board.Thought("Black", depth: 1);
         var log = EngineLogView.Open(board);
@@ -319,7 +319,7 @@ public class EngineLogWindowTests
         var (updates, rows) = (log.Updates, log.Lines.Length);
 
         File.WriteAllText(hold, "");
-        ThinkingPanelTests.BlockTheUiThreadUntil(() => feed.Thinking?.Report.Depth == Depths, "wrote");
+        FakeEngine.BlockTheUiThreadUntil(() => feed.Thinking?.Report.Depth == Depths, "wrote");
         var rowsWhileBlocked = log.Lines.Length;
         BoardWindow.RunFrame();
 
@@ -337,7 +337,7 @@ public class EngineLogWindowTests
     {
         var depths = EngineLog.DefaultCapacity + 100;
         using var folder = new TestFolder();
-        using var board = ThinkingPanelTests.AgainstBlack(folder, FakeEngine.Launch(["--think", "60000", .. FakeEngine.Reporting(depths)]));
+        using var board = BoardWindow.AgainstBlack(folder, FakeEngine.Launch(["--think", "60000", .. FakeEngine.Reporting(depths)]));
         var log = EngineLogView.Open(board);
         board.Play("e2e4");
 

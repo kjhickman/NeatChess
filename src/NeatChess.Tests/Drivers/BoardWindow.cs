@@ -123,6 +123,13 @@ sealed class BoardWindow : IDisposable
     public static BoardWindow AfterFoolsMate(TestFolder folder, params string[] script) =>
         AfterFoolsMate(TestEngines.List(folder, ("Fake", FakeEngine.Launch(script))));
 
+    public static BoardWindow AgainstBlack(TestFolder folder, EngineLaunch launch)
+    {
+        var board = Open(TestEngines.List(folder, ("Fake", launch)));
+        board.NewGame().Choose("Black", "Fake").Start();
+        return board;
+    }
+
     /// <summary>
     /// Opens a window on its home tab, with no other tab, whose games take the time from <paramref name="time"/>, or from a clock
     /// that never moves, so no engine runs out of time while a test waits for it. It takes its chance from
