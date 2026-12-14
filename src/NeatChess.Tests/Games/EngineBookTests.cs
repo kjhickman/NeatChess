@@ -23,8 +23,6 @@ public class EngineBookTests
 
     static EnginePlayer Fake(params string[] script) => TestEngines.Player("Fake", FakeEngine.Launch(script));
 
-    static Task Settle(EngineSeats seats) => seats.Settled.WaitAsync(FakeEngine.Patience);
-
     static PolyglotBook Book(string path) =>
         PolyglotBook.TryRead(path, out var book, out var problem)
             ? book
@@ -86,11 +84,11 @@ public class EngineBookTests
         var game = Game();
         await using var seats = new EngineSeats(game, FakeEngine.Timeouts, new Random(0));
         game.NewGame(new Players(new Person(), Fake()), Start(Lines(folder, 6), plies: null));
-        await Settle(seats);
+        await seats.Settle();
         var atTheStart = game.PlyCount;
 
         game.Play("e2e4");
-        await Settle(seats);
+        await seats.Settle();
 
         using (Assert.Multiple())
         {
@@ -110,12 +108,12 @@ public class EngineBookTests
         var game = Game();
         await using var seats = new EngineSeats(game, FakeEngine.Timeouts, new Random(0));
         game.NewGame(new Players(Fake("--log", journal.Path) with { Clock = MinutePlusOne }, new Person(MinutePlusOne)), Start(Book(BookFile.WriteLines(folder, "e2e4")), plies: null));
-        await Settle(seats);
+        await seats.Settle();
         var afterTheBook = (game.Plies[1].Origin, WhiteLeft: game.Clocks.Remaining(PlayerColor.White), Searches: Heard(journal, "go"));
 
         _time.Pass(TimeSpan.FromSeconds(2));
         game.Play("e7e5");
-        await Settle(seats);
+        await seats.Settle();
 
         using (Assert.Multiple())
         {
@@ -140,7 +138,7 @@ public class EngineBookTests
         game.NewGame(
             new Players(Fake("--log", journal.Path) with { Ponders = true }, new Person()),
             Start(Book(BookFile.Write(folder, BookEntry.At(position.Position, listed))), plies: null));
-        await Settle(seats);
+        await seats.Settle();
         await journal.Heard("go ponder");
         string[] heardByTheBookMove = [];
         game.Changed += _ =>
@@ -152,7 +150,7 @@ public class EngineBookTests
         };
 
         game.Play("e7e5");
-        await Settle(seats);
+        await seats.Settle();
 
         var sincePondering = heardByTheBookMove.SkipWhile(line => !line.StartsWith("go ponder", StringComparison.Ordinal)).Skip(1).ToArray();
         using (Assert.Multiple())
@@ -216,12 +214,12 @@ public class EngineBookTests
         game.NewGame(
             broken == PlayerColor.White ? new Players(missing, new Person()) : new Players(new Person(), missing),
             Start(Lines(folder, 6), plies: null));
-        await Settle(seats);
+        await seats.Settle();
 
         foreach (var move in personPlays.Split(' ', StringSplitOptions.RemoveEmptyEntries))
         {
             game.Play(move);
-            await Settle(seats);
+            await seats.Settle();
         }
 
         using (Assert.Multiple())
