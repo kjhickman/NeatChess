@@ -3,6 +3,7 @@ using ChessLite;
 using Microsoft.Extensions.Time.Testing;
 using TUnit.Assertions.Enums;
 using static NeatChess.Tests.GameMoves;
+using static System.TimeSpan;
 
 namespace NeatChess.Tests;
 
@@ -15,13 +16,9 @@ public class ClockRuleTests
 
     static readonly TimeSpan Minute = TimeSpan.FromMinutes(1);
     static readonly TimeControl.Limited OneMinute = new TimeControl.Periods(Minute);
-    static readonly TimeControl.Limited OneSecondAMove = new TimeControl.PerMove(Seconds(1));
+    static readonly TimeControl.Limited OneSecondAMove = new TimeControl.PerMove(FromSeconds(1));
 
     readonly FakeTimeProvider _time = new();
-
-    static TimeSpan Seconds(int seconds) => TimeSpan.FromSeconds(seconds);
-
-    static TimeSpan Milliseconds(int milliseconds) => TimeSpan.FromMilliseconds(milliseconds);
 
     static EnginePlayer EngineOn(TimeControl.Limited clock) => TestEngines.Player("Fake", FakeEngine.Launch()) with { Clock = clock };
 
@@ -68,12 +65,12 @@ public class ClockRuleTests
     {
         var game = TwoPeopleOn(OneMinute);
 
-        _time.Pass(Minute - Milliseconds(100));
+        _time.Pass(Minute - FromMilliseconds(100));
 
         using (Assert.Multiple())
         {
             await Assert.That(game.Result).IsNull();
-            await Assert.That(game.Clocks.Remaining(PlayerColor.White)).IsEqualTo(Milliseconds(100));
+            await Assert.That(game.Clocks.Remaining(PlayerColor.White)).IsEqualTo(FromMilliseconds(100));
         }
     }
 
@@ -97,29 +94,29 @@ public class ClockRuleTests
     {
         var game = TwoPeopleOn(new TimeControl.Hourglass(Minute));
 
-        _time.Pass(Seconds(90));
+        _time.Pass(FromSeconds(90));
 
         using (Assert.Multiple())
         {
             await Assert.That(game.Result?.Winner).IsEqualTo(PlayerColor.Black);
             await Assert.That(game.Clocks.Remaining(PlayerColor.White)).IsEqualTo(TimeSpan.Zero);
-            await Assert.That(game.Clocks.Remaining(PlayerColor.Black)).IsEqualTo(Seconds(120));
+            await Assert.That(game.Clocks.Remaining(PlayerColor.Black)).IsEqualTo(FromSeconds(120));
         }
     }
 
     [Test]
     public async Task FlagFall_NoticedLate_StopsAnEnginesClockAtItsMargin()
     {
-        var game = Started(new Person(), EngineOn(OneSecondAMove) with { Margin = Milliseconds(100) });
+        var game = Started(new Person(), EngineOn(OneSecondAMove) with { Margin = FromMilliseconds(100) });
         game.Play("e2e4");
         Held(game).TryBeginSearch(out _);
 
-        _time.Pass(Seconds(5));
+        _time.Pass(FromSeconds(5));
 
         using (Assert.Multiple())
         {
             await Assert.That(game.Result?.Reason).IsEqualTo(ResultReason.OutOfTime);
-            await Assert.That(game.Clocks.Limit(PlayerColor.Black).Own.Left).IsEqualTo(Milliseconds(-100));
+            await Assert.That(game.Clocks.Limit(PlayerColor.Black).Own.Left).IsEqualTo(FromMilliseconds(-100));
             await Assert.That(game.Clocks.Remaining(PlayerColor.Black)).IsEqualTo(TimeSpan.Zero);
         }
     }
@@ -134,33 +131,33 @@ public class ClockRuleTests
 
         for (var step = 0; step < 10; step++)
         {
-            _time.Pass(Milliseconds(100));
+            _time.Pass(FromMilliseconds(100));
         }
 
         using (Assert.Multiple())
         {
             await Assert.That(ticks).IsEqualTo(10);
             await Assert.That(changes).IsEqualTo(0);
-            await Assert.That(game.Clocks.Remaining(PlayerColor.White)).IsEqualTo(Seconds(59));
+            await Assert.That(game.Clocks.Remaining(PlayerColor.White)).IsEqualTo(FromSeconds(59));
         }
     }
 
     [Test]
     public async Task Increment_IsAddedAfterEachMove()
     {
-        var game = TwoPeopleOn(new TimeControl.Periods(Minute, increment: Seconds(2)));
+        var game = TwoPeopleOn(new TimeControl.Periods(Minute, increment: FromSeconds(2)));
 
-        _time.Pass(Seconds(5));
+        _time.Pass(FromSeconds(5));
         game.Play("e2e4");
-        _time.Pass(Seconds(3));
+        _time.Pass(FromSeconds(3));
         game.Play("e7e5");
-        _time.Pass(Seconds(4));
+        _time.Pass(FromSeconds(4));
         game.Play("g1f3");
 
         using (Assert.Multiple())
         {
-            await Assert.That(game.Clocks.Remaining(PlayerColor.White)).IsEqualTo(Seconds(55));
-            await Assert.That(game.Clocks.Remaining(PlayerColor.Black)).IsEqualTo(Seconds(59));
+            await Assert.That(game.Clocks.Remaining(PlayerColor.White)).IsEqualTo(FromSeconds(55));
+            await Assert.That(game.Clocks.Remaining(PlayerColor.Black)).IsEqualTo(FromSeconds(59));
         }
     }
 
@@ -170,7 +167,7 @@ public class ClockRuleTests
         var game = TwoPeopleOn(OneMinute);
         var changes = new List<GameChange>();
         game.Changed += changes.Add;
-        _time.Advance(Seconds(61));
+        _time.Advance(FromSeconds(61));
 
         game.Play("e2e4");
         var (plies, result) = (game.PlyCount, game.Result);
@@ -192,7 +189,7 @@ public class ClockRuleTests
     {
         var game = TwoPeopleOn(OneMinute);
         game.TryLoad(ThreefoldWithWhiteToMove);
-        _time.Advance(Seconds(61));
+        _time.Advance(FromSeconds(61));
 
         if (declaration == "resign")
         {
@@ -213,11 +210,11 @@ public class ClockRuleTests
     [Test]
     public async Task HeldTurn_ReplyAfterTheDeadline_IsNotPlayedAndReturnsFalse()
     {
-        var game = Started(new Person(), EngineOn(OneSecondAMove) with { Margin = Milliseconds(100) });
+        var game = Started(new Person(), EngineOn(OneSecondAMove) with { Margin = FromMilliseconds(100) });
         game.Play("e2e4");
         var turn = Held(game);
         turn.TryBeginSearch(out _);
-        _time.Advance(Milliseconds(1100));
+        _time.Advance(FromMilliseconds(1100));
 
         var played = turn.TryPlay(MoveIn(turn, "e7e5"), thinking: null);
 
@@ -233,11 +230,11 @@ public class ClockRuleTests
     [Test]
     public async Task HeldTurn_ReplyWithinTheMargin_IsPlayed()
     {
-        var game = Started(new Person(), EngineOn(OneSecondAMove) with { Margin = Milliseconds(100) });
+        var game = Started(new Person(), EngineOn(OneSecondAMove) with { Margin = FromMilliseconds(100) });
         game.Play("e2e4");
         var turn = Held(game);
         turn.TryBeginSearch(out _);
-        _time.Pass(Milliseconds(1050));
+        _time.Pass(FromMilliseconds(1050));
 
         var played = turn.TryPlay(MoveIn(turn, "e7e5"), thinking: null);
 
@@ -255,7 +252,7 @@ public class ClockRuleTests
         var game = TwoPeopleOn(OneMinute);
         var changes = new List<GameChange>();
         game.Changed += changes.Add;
-        _time.Advance(Milliseconds(100));
+        _time.Advance(FromMilliseconds(100));
 
         game.Play("e2e4");
         Dispatcher.UIThread.RunJobs();
@@ -277,7 +274,7 @@ public class ClockRuleTests
 
         game.TakeBack();
         var (plies, left) = (game.PlyCount, game.Clocks.Remaining(PlayerColor.Black));
-        _time.Pass(Seconds(59));
+        _time.Pass(FromSeconds(59));
 
         using (Assert.Multiple())
         {
@@ -285,7 +282,7 @@ public class ClockRuleTests
             await Assert.That(plies).IsEqualTo(1);
             await Assert.That(left).IsEqualTo(Minute);
             await Assert.That(game.Result).IsNull();
-            await Assert.That(game.Clocks.Remaining(PlayerColor.Black)).IsEqualTo(Seconds(1));
+            await Assert.That(game.Clocks.Remaining(PlayerColor.Black)).IsEqualTo(FromSeconds(1));
         }
     }
 
@@ -293,22 +290,22 @@ public class ClockRuleTests
     public async Task TakeBack_RewindsBothClocksToTheTargetPly()
     {
         var game = Started(new Person(OneMinute), EngineOn(OneMinute));
-        _time.Pass(Seconds(10));
+        _time.Pass(FromSeconds(10));
         game.Play("e2e4");
-        EngineReplies(game, "e7e5", after: Seconds(5));
-        _time.Pass(Seconds(3));
+        EngineReplies(game, "e7e5", after: FromSeconds(5));
+        _time.Pass(FromSeconds(3));
         var before = (game.Clocks.Remaining(PlayerColor.White), game.Clocks.Remaining(PlayerColor.Black));
 
         game.TakeBack();
         var after = (game.Clocks.Remaining(PlayerColor.White), game.Clocks.Remaining(PlayerColor.Black));
-        _time.Pass(Seconds(2));
+        _time.Pass(FromSeconds(2));
 
         using (Assert.Multiple())
         {
-            await Assert.That(before).IsEqualTo((Seconds(47), Seconds(55)));
+            await Assert.That(before).IsEqualTo((FromSeconds(47), FromSeconds(55)));
             await Assert.That(game.PlyCount).IsEqualTo(0);
             await Assert.That(after).IsEqualTo((Minute, Minute));
-            await Assert.That(game.Clocks.Remaining(PlayerColor.White)).IsEqualTo(Seconds(58));
+            await Assert.That(game.Clocks.Remaining(PlayerColor.White)).IsEqualTo(FromSeconds(58));
         }
     }
 
@@ -316,17 +313,17 @@ public class ClockRuleTests
     public async Task Resign_StopsTheRunningClockWhereItStands()
     {
         var game = TwoPeopleOn(OneMinute);
-        _time.Pass(Seconds(7));
+        _time.Pass(FromSeconds(7));
 
         game.Resign();
         var ticks = 0;
         game.ClockTicked += () => ticks++;
-        _time.Pass(Seconds(30));
+        _time.Pass(FromSeconds(30));
 
         using (Assert.Multiple())
         {
             await Assert.That(game.Result?.Reason).IsEqualTo(ResultReason.Resignation);
-            await Assert.That(game.Clocks.Remaining(PlayerColor.White)).IsEqualTo(Seconds(53));
+            await Assert.That(game.Clocks.Remaining(PlayerColor.White)).IsEqualTo(FromSeconds(53));
             await Assert.That(ticks).IsEqualTo(0);
         }
     }
@@ -336,15 +333,15 @@ public class ClockRuleTests
     {
         var game = TwoPeopleOn(OneMinute);
         game.TryLoad(ThreefoldWithWhiteToMove);
-        _time.Pass(Seconds(7));
+        _time.Pass(FromSeconds(7));
 
         game.ClaimDraw();
-        _time.Pass(Seconds(30));
+        _time.Pass(FromSeconds(30));
 
         using (Assert.Multiple())
         {
             await Assert.That(game.Result?.Reason).IsEqualTo(ResultReason.ThreefoldClaim);
-            await Assert.That(game.Clocks.Remaining(PlayerColor.White)).IsEqualTo(Seconds(53));
+            await Assert.That(game.Clocks.Remaining(PlayerColor.White)).IsEqualTo(FromSeconds(53));
         }
     }
 
@@ -352,9 +349,9 @@ public class ClockRuleTests
     public async Task Checkmate_StopsBothClocks()
     {
         var game = TwoPeopleOn(OneMinute);
-        _time.Pass(Seconds(5));
+        _time.Pass(FromSeconds(5));
         game.Play("f2f3", "e7e5", "g2g4");
-        _time.Pass(Seconds(2));
+        _time.Pass(FromSeconds(2));
 
         game.Play("d8h4");
         _time.Pass(Minute * 2);
@@ -362,8 +359,8 @@ public class ClockRuleTests
         using (Assert.Multiple())
         {
             await Assert.That(game.Result?.Reason).IsEqualTo(ResultReason.Checkmate);
-            await Assert.That(game.Clocks.Remaining(PlayerColor.White)).IsEqualTo(Seconds(55));
-            await Assert.That(game.Clocks.Remaining(PlayerColor.Black)).IsEqualTo(Seconds(58));
+            await Assert.That(game.Clocks.Remaining(PlayerColor.White)).IsEqualTo(FromSeconds(55));
+            await Assert.That(game.Clocks.Remaining(PlayerColor.Black)).IsEqualTo(FromSeconds(58));
         }
     }
 
@@ -372,9 +369,9 @@ public class ClockRuleTests
     {
         var twoMovesAMinute = new TimeControl.Periods(Minute, moves: 2);
         var game = Started(new Person(twoMovesAMinute), EngineOn(twoMovesAMinute));
-        _time.Pass(Seconds(10));
+        _time.Pass(FromSeconds(10));
         game.Play("e2e4");
-        EngineReplies(game, "e7e5", after: Seconds(5));
+        EngineReplies(game, "e7e5", after: FromSeconds(5));
         var movesToGoBefore = game.Clocks.Limit(PlayerColor.Black).MovesToGo;
 
         game.TryLoad(ThreeMovesEach);
@@ -407,19 +404,19 @@ public class ClockRuleTests
     public async Task NewGame_StartsTheNewControls()
     {
         var game = TwoPeopleOn(OneMinute);
-        _time.Pass(Seconds(20));
+        _time.Pass(FromSeconds(20));
         game.Play("e2e4");
-        _time.Pass(Seconds(5));
+        _time.Pass(FromSeconds(5));
         var fiveMinutes = new TimeControl.Periods(Minute * 5);
 
         game.NewGame(new Players(new Person(fiveMinutes), new Person(fiveMinutes)));
         var atStart = (game.Clocks.Remaining(PlayerColor.White), game.Clocks.Remaining(PlayerColor.Black));
-        _time.Pass(Seconds(10));
+        _time.Pass(FromSeconds(10));
 
         using (Assert.Multiple())
         {
             await Assert.That(atStart).IsEqualTo((Minute * 5, Minute * 5));
-            await Assert.That(game.Clocks.Remaining(PlayerColor.White)).IsEqualTo(Seconds(290));
+            await Assert.That(game.Clocks.Remaining(PlayerColor.White)).IsEqualTo(FromSeconds(290));
             await Assert.That(game.Clocks.Remaining(PlayerColor.Black)).IsEqualTo(Minute * 5);
         }
     }
@@ -437,20 +434,20 @@ public class ClockRuleTests
     [Test]
     public async Task PerMove_UnusedTimeIsLostAndAnOverlongMoveFlags()
     {
-        var game = TwoPeopleOn(new TimeControl.PerMove(Seconds(10)));
-        _time.Pass(Seconds(4));
+        var game = TwoPeopleOn(new TimeControl.PerMove(FromSeconds(10)));
+        _time.Pass(FromSeconds(4));
         game.Play("e2e4");
         var afterAQuickMove = game.Clocks.Remaining(PlayerColor.White);
         game.Play("e7e5");
 
-        _time.Pass(Seconds(9));
+        _time.Pass(FromSeconds(9));
         var (nearTheEnd, stillPlaying) = (game.Clocks.Remaining(PlayerColor.White), game.Result is null);
-        _time.Pass(Seconds(1));
+        _time.Pass(FromSeconds(1));
 
         using (Assert.Multiple())
         {
-            await Assert.That(afterAQuickMove).IsEqualTo(Seconds(10));
-            await Assert.That(nearTheEnd).IsEqualTo(Seconds(1));
+            await Assert.That(afterAQuickMove).IsEqualTo(FromSeconds(10));
+            await Assert.That(nearTheEnd).IsEqualTo(FromSeconds(1));
             await Assert.That(stillPlaying).IsTrue();
             await Assert.That(game.Result?.Reason).IsEqualTo(ResultReason.OutOfTime);
             await Assert.That(game.Result?.Winner).IsEqualTo(PlayerColor.Black);
@@ -462,16 +459,16 @@ public class ClockRuleTests
     {
         var game = TwoPeopleOn(new TimeControl.Hourglass(Minute));
 
-        _time.Pass(Seconds(10));
+        _time.Pass(FromSeconds(10));
         game.Play("e2e4");
         var afterTheMove = (game.Clocks.Remaining(PlayerColor.White), game.Clocks.Remaining(PlayerColor.Black));
-        _time.Pass(Seconds(4));
+        _time.Pass(FromSeconds(4));
 
         using (Assert.Multiple())
         {
-            await Assert.That(afterTheMove).IsEqualTo((Seconds(50), Seconds(70)));
-            await Assert.That(game.Clocks.Remaining(PlayerColor.White)).IsEqualTo(Seconds(54));
-            await Assert.That(game.Clocks.Remaining(PlayerColor.Black)).IsEqualTo(Seconds(66));
+            await Assert.That(afterTheMove).IsEqualTo((FromSeconds(50), FromSeconds(70)));
+            await Assert.That(game.Clocks.Remaining(PlayerColor.White)).IsEqualTo(FromSeconds(54));
+            await Assert.That(game.Clocks.Remaining(PlayerColor.Black)).IsEqualTo(FromSeconds(66));
         }
     }
 
@@ -482,12 +479,12 @@ public class ClockRuleTests
         var ticks = 0;
         game.ClockTicked += () => ticks++;
 
-        _time.Pass(Milliseconds(100));
+        _time.Pass(FromMilliseconds(100));
 
         using (Assert.Multiple())
         {
             await Assert.That(ticks).IsEqualTo(1);
-            await Assert.That(game.Clocks.Remaining(PlayerColor.Black)).IsEqualTo(Minute + Milliseconds(100));
+            await Assert.That(game.Clocks.Remaining(PlayerColor.Black)).IsEqualTo(Minute + FromMilliseconds(100));
         }
     }
 
@@ -495,17 +492,17 @@ public class ClockRuleTests
     public async Task MovesPerPeriod_AddsThePeriodAfterItsLastMove()
     {
         var game = TwoPeopleOn(new TimeControl.Periods(Minute, moves: 2));
-        _time.Pass(Seconds(20));
+        _time.Pass(FromSeconds(20));
         game.Play("e2e4", "e7e5");
-        _time.Pass(Seconds(10));
+        _time.Pass(FromSeconds(10));
         var beforeTheLastMove = game.Clocks.Remaining(PlayerColor.White);
 
         game.Play("g1f3");
 
         using (Assert.Multiple())
         {
-            await Assert.That(beforeTheLastMove).IsEqualTo(Seconds(30));
-            await Assert.That(game.Clocks.Remaining(PlayerColor.White)).IsEqualTo(Seconds(90));
+            await Assert.That(beforeTheLastMove).IsEqualTo(FromSeconds(30));
+            await Assert.That(game.Clocks.Remaining(PlayerColor.White)).IsEqualTo(FromSeconds(90));
         }
     }
 
@@ -513,19 +510,19 @@ public class ClockRuleTests
     public async Task MixedControls_EachSideRunsItsOwn()
     {
         var game = Started(new Person(new TimeControl.Periods(Minute * 5)), new Person(OneSecondAMove));
-        _time.Pass(Seconds(30));
+        _time.Pass(FromSeconds(30));
         game.Play("e2e4");
-        _time.Pass(Milliseconds(400));
+        _time.Pass(FromMilliseconds(400));
         var onBlacksTurn = (game.Clocks.Remaining(PlayerColor.White), game.Clocks.Remaining(PlayerColor.Black));
         game.Play("e7e5", "d2d4");
 
-        _time.Pass(Seconds(1));
+        _time.Pass(FromSeconds(1));
 
         using (Assert.Multiple())
         {
-            await Assert.That(onBlacksTurn).IsEqualTo((Seconds(270), Milliseconds(600)));
+            await Assert.That(onBlacksTurn).IsEqualTo((FromSeconds(270), FromMilliseconds(600)));
             await Assert.That(game.Result?.Winner).IsEqualTo(PlayerColor.White);
-            await Assert.That(game.Clocks.Remaining(PlayerColor.White)).IsEqualTo(Seconds(270));
+            await Assert.That(game.Clocks.Remaining(PlayerColor.White)).IsEqualTo(FromSeconds(270));
         }
     }
 
@@ -568,7 +565,7 @@ public class ClockRuleTests
     public async Task SystemTime_ASideThatNeverMoves_RunsOutOfTime()
     {
         using var game = new ChessGame();
-        var briefly = new TimeControl.PerMove(Milliseconds(300));
+        var briefly = new TimeControl.PerMove(FromMilliseconds(300));
         game.NewGame(new Players(new Person(briefly), new Person(briefly)));
         var ended = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         game.Changed += _ => ended.TrySetResult();
@@ -609,33 +606,33 @@ public class ClockRuleTests
         var ticks = 0;
         game.ClockTicked += () => ticks++;
 
-        _time.Pass(Seconds(5));
+        _time.Pass(FromSeconds(5));
         var waiting = (game.Clocks.Runs(PlayerColor.Black), game.Clocks.Remaining(PlayerColor.Black), game.Result, ticks);
         Held(game).TryBeginSearch(out _);
         var ticksAtTheStart = ticks;
-        _time.Pass(Milliseconds(400));
+        _time.Pass(FromMilliseconds(400));
 
         using (Assert.Multiple())
         {
-            await Assert.That(waiting).IsEqualTo((false, Seconds(1), null, 0));
+            await Assert.That(waiting).IsEqualTo((false, FromSeconds(1), null, 0));
             await Assert.That(ticksAtTheStart).IsEqualTo(1);
             await Assert.That(game.Clocks.Runs(PlayerColor.Black)).IsTrue();
-            await Assert.That(game.Clocks.Remaining(PlayerColor.Black)).IsEqualTo(Milliseconds(600));
+            await Assert.That(game.Clocks.Remaining(PlayerColor.Black)).IsEqualTo(FromMilliseconds(600));
         }
     }
 
     [Test]
     public async Task TryBeginSearch_GivesTheEngineItsClockAndMargin()
     {
-        var clock = new TimeControl.Periods(Minute, increment: Seconds(1));
-        var engine = EngineOn(clock) with { Depth = 4, Nodes = 5000, Margin = Milliseconds(50) };
+        var clock = new TimeControl.Periods(Minute, increment: FromSeconds(1));
+        var engine = EngineOn(clock) with { Depth = 4, Nodes = 5000, Margin = FromMilliseconds(50) };
         var game = Started(new Person(clock), engine);
-        _time.Pass(Seconds(2));
+        _time.Pass(FromSeconds(2));
         game.Play("e2e4");
         var turn = Held(game);
 
         var began = turn.TryBeginSearch(out var limit);
-        _time.Pass(Seconds(3));
+        _time.Pass(FromSeconds(3));
         turn.TryBeginSearch(out var later);
 
         using (Assert.Multiple())
@@ -643,13 +640,13 @@ public class ClockRuleTests
             await Assert.That(began).IsTrue();
             await Assert.That(limit).IsEqualTo(new SearchLimit(
                 clock,
-                new ClockTime(Minute, Seconds(1)),
-                new ClockTime(Seconds(59), Seconds(1)),
+                new ClockTime(Minute, FromSeconds(1)),
+                new ClockTime(FromSeconds(59), FromSeconds(1)),
                 depth: 4,
                 nodes: 5000,
-                margin: Milliseconds(50)));
-            await Assert.That(limit?.Budget).IsEqualTo(Minute + Milliseconds(50));
-            await Assert.That(later?.Own.Left).IsEqualTo(Seconds(57));
+                margin: FromMilliseconds(50)));
+            await Assert.That(limit?.Budget).IsEqualTo(Minute + FromMilliseconds(50));
+            await Assert.That(later?.Own.Left).IsEqualTo(FromSeconds(57));
         }
     }
 
@@ -674,22 +671,22 @@ public class ClockRuleTests
     [Test]
     public async Task Limit_AfterTheEnginesMove_IsTheClockItPondersOn()
     {
-        var clock = new TimeControl.Periods(Minute, increment: Seconds(1));
+        var clock = new TimeControl.Periods(Minute, increment: FromSeconds(1));
         var game = Started(new Person(clock), EngineOn(clock));
-        _time.Pass(Seconds(2));
+        _time.Pass(FromSeconds(2));
         game.Play("e2e4");
-        EngineReplies(game, "e7e5", after: Seconds(3));
+        EngineReplies(game, "e7e5", after: FromSeconds(3));
 
         var pondered = game.Clocks.Limit(PlayerColor.Black);
-        _time.Pass(Seconds(4));
+        _time.Pass(FromSeconds(4));
         var later = game.Clocks.Limit(PlayerColor.Black);
 
         using (Assert.Multiple())
         {
-            await Assert.That(pondered.Own).IsEqualTo(new ClockTime(Seconds(58), Seconds(1)));
-            await Assert.That(pondered.Opponent).IsEqualTo(new ClockTime(Seconds(59), Seconds(1)));
-            await Assert.That(later.Own.Left).IsEqualTo(Seconds(58));
-            await Assert.That(later.Opponent?.Left).IsEqualTo(Seconds(55));
+            await Assert.That(pondered.Own).IsEqualTo(new ClockTime(FromSeconds(58), FromSeconds(1)));
+            await Assert.That(pondered.Opponent).IsEqualTo(new ClockTime(FromSeconds(59), FromSeconds(1)));
+            await Assert.That(later.Own.Left).IsEqualTo(FromSeconds(58));
+            await Assert.That(later.Opponent?.Left).IsEqualTo(FromSeconds(55));
         }
     }
 

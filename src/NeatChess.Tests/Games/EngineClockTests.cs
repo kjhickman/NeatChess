@@ -2,6 +2,7 @@ using Avalonia.Threading;
 using ChessLite;
 using Microsoft.Extensions.Time.Testing;
 using TUnit.Assertions.Enums;
+using static System.TimeSpan;
 
 namespace NeatChess.Tests;
 
@@ -9,13 +10,9 @@ public class EngineClockTests
 {
     static readonly TimeSpan Minute = TimeSpan.FromMinutes(1);
     static readonly TimeSpan WholeGame = TimeSpan.FromMinutes(2);
-    static readonly TimeControl.Limited MinutePlusOne = new TimeControl.Periods(Minute, increment: Seconds(1));
+    static readonly TimeControl.Limited MinutePlusOne = new TimeControl.Periods(Minute, increment: FromSeconds(1));
 
     readonly FakeTimeProvider _time = new();
-
-    static TimeSpan Seconds(int seconds) => TimeSpan.FromSeconds(seconds);
-
-    static TimeSpan Milliseconds(int milliseconds) => TimeSpan.FromMilliseconds(milliseconds);
 
     static EnginePlayer Fake(TimeControl.Limited clock, params string[] script) =>
         TestEngines.Player("Fake", FakeEngine.Launch(script)) with { Clock = clock };
@@ -34,10 +31,10 @@ public class EngineClockTests
         var game = Started(new Person(MinutePlusOne), Fake(MinutePlusOne, "--log", journal.Path));
         await using var seats = new EngineSeats(game, FakeEngine.Timeouts);
 
-        _time.Pass(Seconds(2));
+        _time.Pass(FromSeconds(2));
         game.Play("e2e4");
         await seats.Settle();
-        _time.Pass(Seconds(3));
+        _time.Pass(FromSeconds(3));
         game.Play("d2d4");
         await seats.Settle();
 
@@ -53,10 +50,10 @@ public class EngineClockTests
         var game = Started(new Person(MinutePlusOne), Fake(MinutePlusOne, "--log", journal.Path) with { Ponders = true });
         await using var seats = new EngineSeats(game, FakeEngine.Timeouts);
 
-        _time.Pass(Seconds(2));
+        _time.Pass(FromSeconds(2));
         game.Play("e2e4");
         await seats.Settle();
-        _time.Pass(Seconds(3));
+        _time.Pass(FromSeconds(3));
         game.Play(journal.GuessedReply);
         await seats.Settle();
 
@@ -74,7 +71,7 @@ public class EngineClockTests
     public async Task Go_PerMove_SendsMoveTime()
     {
         using var journal = new FakeEngine.Journal();
-        var game = Started(new Person(), Fake(new TimeControl.PerMove(Seconds(1)), "--log", journal.Path));
+        var game = Started(new Person(), Fake(new TimeControl.PerMove(FromSeconds(1)), "--log", journal.Path));
         await using var seats = new EngineSeats(game, FakeEngine.Timeouts);
 
         game.Play("e2e4");
@@ -119,15 +116,15 @@ public class EngineClockTests
     public async Task EngineThinksPastItsClock_LosesOnTimeAndIsStopped()
     {
         using var journal = new FakeEngine.Journal();
-        var engine = Fake(new TimeControl.PerMove(Seconds(1)), "--think", "60000", "--log", journal.Path) with { Margin = Milliseconds(100) };
+        var engine = Fake(new TimeControl.PerMove(FromSeconds(1)), "--think", "60000", "--log", journal.Path) with { Margin = FromMilliseconds(100) };
         var game = Started(new Person(), engine);
         await using var seats = new EngineSeats(game, FakeEngine.Timeouts);
         game.Play("e2e4");
         await journal.Heard("go");
 
-        _time.Pass(Milliseconds(1050));
+        _time.Pass(FromMilliseconds(1050));
         var withinTheMargin = game.Result;
-        _time.Pass(Milliseconds(60));
+        _time.Pass(FromMilliseconds(60));
         await journal.Heard("stop");
         await seats.Settle();
 
@@ -149,16 +146,16 @@ public class EngineClockTests
         await using var seats = new EngineSeats(game, FakeEngine.Timeouts);
         Dispatcher.UIThread.RunJobs();
 
-        _time.Advance(Seconds(5));
+        _time.Advance(FromSeconds(5));
         var starting = (game.Clocks.Runs(PlayerColor.White), game.Clocks.Remaining(PlayerColor.White));
         await journal.Heard("go");
-        _time.Pass(Seconds(5));
+        _time.Pass(FromSeconds(5));
 
         using (Assert.Multiple())
         {
             await Assert.That(starting).IsEqualTo((false, Minute));
             await Assert.That(game.Clocks.Runs(PlayerColor.White)).IsTrue();
-            await Assert.That(game.Clocks.Remaining(PlayerColor.White)).IsEqualTo(Seconds(55));
+            await Assert.That(game.Clocks.Remaining(PlayerColor.White)).IsEqualTo(FromSeconds(55));
         }
     }
 
@@ -167,7 +164,7 @@ public class EngineClockTests
     {
         using var game = new ChessGame(TimeProvider.System);
         await using var seats = new EngineSeats(game, FakeEngine.Timeouts);
-        game.NewGame(new Players(new Person(), Fake(new TimeControl.PerMove(Milliseconds(200)), "--budget", "1")));
+        game.NewGame(new Players(new Person(), Fake(new TimeControl.PerMove(FromMilliseconds(200)), "--budget", "1")));
 
         game.Play("e2e4");
         await seats.Settle();
@@ -184,7 +181,7 @@ public class EngineClockTests
     {
         using var game = new ChessGame(TimeProvider.System);
         await using var seats = new EngineSeats(game, FakeEngine.Timeouts);
-        var clock = new TimeControl.Periods(Seconds(5), increment: Milliseconds(100));
+        var clock = new TimeControl.Periods(FromSeconds(5), increment: FromMilliseconds(100));
         string[] budgeting = ["--budget", "100", "--think", "60000"];
 
         game.NewGame(new Players(Fake(clock, budgeting), Fake(clock, budgeting)));

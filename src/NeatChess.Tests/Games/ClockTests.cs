@@ -1,4 +1,5 @@
 using Avalonia.Threading;
+using static System.TimeSpan;
 
 namespace NeatChess.Tests;
 
@@ -8,10 +9,6 @@ public class ClockTests
 
     static readonly TimeSpan Minute = TimeSpan.FromMinutes(1);
     static readonly TimeControl OneMinute = new TimeControl.Periods(Minute);
-
-    static TimeSpan Seconds(int seconds) => TimeSpan.FromSeconds(seconds);
-
-    static TimeSpan Milliseconds(int milliseconds) => TimeSpan.FromMilliseconds(milliseconds);
 
     static BoardWindow Playing(Player white, Player black, EngineList? engines = null)
     {
@@ -27,12 +24,12 @@ public class ClockTests
     public async Task OneMinuteGame_BlacksClockRunsOut_WhiteWinsOnTime()
     {
         using var board = TwoPeopleOn(OneMinute);
-        board.Advance(Seconds(10));
+        board.Advance(FromSeconds(10));
         board.Play("e2e4");
 
-        board.Advance(Milliseconds(59_900));
+        board.Advance(FromMilliseconds(59_900));
         var nearTheEnd = (board.Sidebar.ToMove, board.Sidebar.Clock("Black"), board.ResultHeadline);
-        board.Advance(Milliseconds(100));
+        board.Advance(FromMilliseconds(100));
 
         using (Assert.Multiple())
         {
@@ -78,7 +75,7 @@ public class ClockTests
         board.Capture();
         var (renders, before) = (board.Board.Renders, board.Sidebar.Clock("White"));
 
-        board.Advance(Seconds(5));
+        board.Advance(FromSeconds(5));
         board.Capture();
         var afterTicks = (board.Board.Renders, board.Sidebar.Clock("White"));
         board.Play("e2e4");
@@ -100,7 +97,7 @@ public class ClockTests
 
         for (var step = 0; step < 30; step++)
         {
-            board.Advance(Milliseconds(100));
+            board.Advance(FromMilliseconds(100));
         }
 
         using (Assert.Multiple())
@@ -121,9 +118,9 @@ public class ClockTests
     [Arguments(10, 9950, "0:00.1")]
     public async Task Clock_RoundsUpToTheUnitItShows(int seconds, int millisecondsUsed, string shown)
     {
-        using var board = TwoPeopleOn(new TimeControl.Periods(Seconds(seconds)));
+        using var board = TwoPeopleOn(new TimeControl.Periods(FromSeconds(seconds)));
 
-        board.Advance(Milliseconds(millisecondsUsed));
+        board.Advance(FromMilliseconds(millisecondsUsed));
 
         await Assert.That(board.Sidebar.Clock("White")).IsEqualTo(shown);
     }
@@ -174,7 +171,7 @@ public class ClockTests
         board.Play("e2e4", "e7e5");
         board.Moves.Click(1);
 
-        board.Advance(Seconds(5));
+        board.Advance(FromSeconds(5));
 
         using (Assert.Multiple())
         {
