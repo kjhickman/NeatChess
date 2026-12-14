@@ -210,7 +210,6 @@ sealed class CommandSet
 
     IEnumerable<Bound[]> Sections(IEnumerable<MenuSection> sections) =>
         sections
-            .Where(section => section != MenuSection.None)
             .Select(section => Array.FindAll(_bound, bound => bound.Command.Menu == section))
             .Where(section => section.Length > 0);
 
