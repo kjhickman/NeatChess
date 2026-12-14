@@ -9,8 +9,9 @@ using Avalonia.Layout;
 /// does. While no game is open, the main panel scrolls the <see cref="GameGrid"/> with the <see cref="ResultsList"/> under it, and
 /// the side column holds the <see cref="StandingsPanel"/>. A game opened from its tile takes both columns as a <see cref="GamePane"/> with no desk,
 /// whose sidebar starts with a button back to all games and the game's number and round, and it is the tab's <see cref="Focus"/>
-/// until All Games brings the grid back. The tab holds no game the user plays, so no command that changes a game reaches it. Its
-/// games go on while another tab is active, and closing it stops the tournament.
+/// until All Games brings the grid back. Once that game is over, the tab's <see cref="Analysis"/> analyses it in place. The tab
+/// holds no game the user plays, so no command that changes a game reaches it. Its games go on while another tab is active, and
+/// closing it stops the tournament.
 /// </summary>
 sealed class TournamentTab : Tab
 {
@@ -25,7 +26,7 @@ sealed class TournamentTab : Tab
     {
         _frame = frame;
         Run = new TournamentRun(plan, frame.Time, frame.Random);
-        View = new TournamentView(Run, frame.NextFrame);
+        View = new TournamentView(Run, frame.NextFrame, frame.Engines, frame.Settings);
         _grid = new GameGrid(View);
         var games = new StackPanel { Spacing = 24, Margin = new Thickness(16) };
         games.Children.AddRange([_grid, new ResultsList(View)]);
@@ -60,24 +61,26 @@ sealed class TournamentTab : Tab
 
     public override GameViewer? Focus => View.Opened;
 
+    public override AnalysisSwitch? Analysis => View.Analysis;
+
     public override Notice? Notice => View.Notice;
 
     /// <summary>
     /// Stops following the run, the open game, and every tile's game, then stops the run and waits until every engine it started
-    /// has quit, without needing the UI thread.
+    /// and every analysis engine of an opened game has quit, without needing the UI thread.
     /// </summary>
     public override async ValueTask DisposeAsync()
     {
-        View.Dispose();
+        var view = View.DisposeAsync();
         _grid.Dispose();
-        await Run.DisposeAsync().ConfigureAwait(false);
+        await Task.WhenAll(Run.DisposeAsync().AsTask(), view.AsTask()).ConfigureAwait(false);
     }
 
     void OnViewChanged()
     {
         if (View.Opened != _pane?.Viewer)
         {
-            _pane = View.Opened is { } opened ? new GamePane(opened, desk: null, analysis: null, _frame, Commands.AllGames, "All games", BackToAllGames()) : null;
+            _pane = View.Analysis is { } analysis ? new GamePane(analysis, desk: null, _frame, Commands.AllGames, "All games", BackToAllGames()) : null;
             _content.Child = _pane ?? (Control)_overview;
         }
 

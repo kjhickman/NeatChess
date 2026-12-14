@@ -19,7 +19,7 @@ sealed class Sidebar : Border
     readonly ThinkingBlock _blackThinking = new(PlayerColor.Black);
     readonly Border _thinkingRule = new() { Classes = { NeatTheme.Rule }, UseLayoutRounding = false };
     readonly Border _thinking;
-    readonly AnalysisCard? _analysis;
+    readonly AnalysisCard _analysis;
     readonly MoveList _moves;
     readonly EvaluationGraph _evaluation;
     readonly Border _trouble;
@@ -34,10 +34,10 @@ sealed class Sidebar : Border
         TextTrimming = TextTrimming.CharacterEllipsis,
     };
 
-    /// <param name="analysis">The switch of the game's analysis, whose card shows once the game is over, or null for no card.</param>
     /// <param name="heading">What shows above the players, such as the way back to a tournament's games, or null for nothing.</param>
-    public Sidebar(GameViewer viewer, AnalysisSwitch? analysis, CommandSet commands, Control? heading)
+    public Sidebar(AnalysisSwitch analysis, CommandSet commands, Control? heading)
     {
+        var viewer = analysis.Viewer;
         _viewer = viewer;
         _moves = new MoveList(viewer);
         _evaluation = new EvaluationGraph(viewer);
@@ -54,7 +54,7 @@ sealed class Sidebar : Border
         var thinking = new Grid { RowDefinitions = new RowDefinitions("Auto,Auto,Auto") };
         thinking.Children.AddRange([_whiteThinking, _thinkingRule, _blackThinking]);
         _thinking = new Border { Name = "Thinking", Classes = { NeatTheme.Card }, Child = thinking };
-        _analysis = analysis is null ? null : new AnalysisCard(analysis, commands);
+        _analysis = new AnalysisCard(analysis, commands);
 
         var claimText = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
         claimText.Children.AddRange([new TextBlock { Text = "Draw available", Classes = { NeatTheme.Title } }, _claimReason]);
@@ -82,19 +82,13 @@ sealed class Sidebar : Border
         DockPanel.SetDock(playersCard, Dock.Top);
         DockPanel.SetDock(_trouble, Dock.Top);
         DockPanel.SetDock(_thinking, Dock.Top);
+        DockPanel.SetDock(_analysis, Dock.Top);
         DockPanel.SetDock(_claim, Dock.Top);
         DockPanel.SetDock(moves, Dock.Top);
         DockPanel.SetDock(navigation, Dock.Bottom);
         DockPanel.SetDock(_review, Dock.Bottom);
         DockPanel.SetDock(_evaluation, Dock.Bottom);
-        layout.Children.AddRange([playersCard, _trouble, _thinking]);
-        if (_analysis is not null)
-        {
-            DockPanel.SetDock(_analysis, Dock.Top);
-            layout.Children.Add(_analysis);
-        }
-
-        layout.Children.AddRange([_claim, moves, navigation, _review, _evaluation, _moves.View]);
+        layout.Children.AddRange([playersCard, _trouble, _thinking, _analysis, _claim, moves, navigation, _review, _evaluation, _moves.View]);
         Child = layout;
 
         viewer.Changed += Refresh;
@@ -163,7 +157,7 @@ sealed class Sidebar : Border
         _whiteThinking.Show(_viewer.PlayerName(PlayerColor.White), white);
         _blackThinking.Show(_viewer.PlayerName(PlayerColor.Black), black);
         _thinkingRule.IsVisible = white is not null && black is not null;
-        _analysis?.Show();
+        _analysis.Show();
     }
 
     void ShowClocks()
