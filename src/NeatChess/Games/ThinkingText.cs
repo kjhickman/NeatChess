@@ -27,8 +27,9 @@ sealed record ThinkingText(string Score, string Depth, string Effort, string Lin
         var text = new StringBuilder();
         for (var ahead = 0; ahead < line.Count; ahead++)
         {
-            var number = from.FullmoveNumber + (ahead + (from.WhiteToMove ? 0 : 1)) / 2;
-            var whiteMoves = from.WhiteToMove == (ahead % 2 == 0);
+            var whiteFirst = from.SideToMove == PlayerColor.White;
+            var number = from.FullmoveNumber + (ahead + (whiteFirst ? 0 : 1)) / 2;
+            var whiteMoves = whiteFirst == (ahead % 2 == 0);
             if (whiteMoves)
             {
                 text.Append(CultureInfo.InvariantCulture, $"{number}. ");

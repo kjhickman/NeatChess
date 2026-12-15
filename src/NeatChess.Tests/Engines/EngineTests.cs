@@ -914,7 +914,7 @@ public class EngineTests
             board.MakeMove(ply.Move!.Value);
         }
 
-        Span<Move> moves = stackalloc Move[218];
+        Span<Move> moves = stackalloc Move[Move.MaxLegalMoves];
         return [.. moves[..board.WriteLegalMoves(moves)].ToArray().Select(move => move.ToString())];
     }
 

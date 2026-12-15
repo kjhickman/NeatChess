@@ -245,7 +245,7 @@ public class EngineBookTests
             return;
         }
 
-        var moves = new Move[218];
+        var moves = new Move[Move.MaxLegalMoves];
         var count = Math.Min(width, game.WriteLegalMoves(moves));
         for (var at = 0; at < count; at++)
         {

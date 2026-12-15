@@ -21,7 +21,7 @@ static class Evaluation
         {
             if (plies[ply].Origin is MoveOrigin.ByEngine { Thinking: { } thinking })
             {
-                var engine = plies[ply - 1].Position.WhiteToMove ? PlayerColor.White : PlayerColor.Black;
+                var engine = plies[ply - 1].Position.SideToMove;
                 points.Add(new EvaluationPoint(ply, engine, Height(thinking.Score.ForWhite(engine))));
             }
         }

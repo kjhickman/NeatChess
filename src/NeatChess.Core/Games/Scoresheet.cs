@@ -61,18 +61,18 @@ sealed class Scoresheet
     /// </summary>
     public static Scoresheet Of(PgnRecord record) => new(record.InitialPosition, record.Mainline, record.Comments.Select(MoveComment.Read));
 
-    public PlayerColor SideToMoveAt(int ply) => Plies[ply].Position.WhiteToMove ? PlayerColor.White : PlayerColor.Black;
+    public PlayerColor SideToMoveAt(int ply) => Plies[ply].Position.SideToMove;
 
-    public bool HasInsufficientMaterial(PlayerColor side) => _game.HasInsufficientMaterial(side);
+    public bool HasInsufficientMaterial(PlayerColor side) => _game.Position.HasInsufficientMaterial(side);
 
     /// <summary>Whether a piece of the side to move stands on <paramref name="square"/>.</summary>
     public bool IsMine(Square square)
     {
         var piece = _game.Position.PieceAt(square);
-        return piece != PieceType.None && (piece <= PieceType.WhiteKing) == _game.Position.WhiteToMove;
+        return _game.Position.SideToMove == PlayerColor.White ? piece.IsWhite() : piece.IsBlack();
     }
 
-    public int WriteLegalMovesFrom(Square from, Span<Move> moves) => _game.WriteLegalMovesFrom(from, moves);
+    public int WriteLegalMovesFrom(Square from, Span<Move> moves) => _game.Position.WriteLegalMovesFrom(from, moves);
 
     public bool TryGetLegalMove(Square from, Square to, PromotedPieceType promotion, out Move move) =>
         _game.TryGetLegalMove(from, to, promotion, out move);

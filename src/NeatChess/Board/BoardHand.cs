@@ -153,7 +153,7 @@ sealed class BoardHand(GameDesk desk)
 
         var hover = _now.Dragging is { Started: true } carried ? map.SquareAt(carried.Pointer) : Square.None;
         context.FillRectangle(palette.Selection, map.CellOf(selected));
-        Span<Move> moves = stackalloc Move[218];
+        Span<Move> moves = stackalloc Move[Move.MaxLegalMoves];
         var count = turn.WriteLegalMovesFrom(selected, moves);
         var hoverIsLegal = false;
         foreach (var move in moves[..count])

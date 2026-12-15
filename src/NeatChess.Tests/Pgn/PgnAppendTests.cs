@@ -4,8 +4,8 @@ namespace NeatChess.Tests;
 
 public class PgnAppendTests
 {
-    const string First = "[Event \"First\"]\n[Result \"1-0\"]\n\n1. e4 e5 1-0";
-    const string Second = "[Event \"Second\"]\n[Result \"*\"]\n\n1. d4 *";
+    const string First = "[Event \"First\"]\n[Result \"1-0\"]\n\n1. e4 e5 1-0\n";
+    const string Second = "[Event \"Second\"]\n[Result \"*\"]\n\n1. d4 *\n";
 
     [Test]
     public async Task TryAppend_TwoGames_LeavesOneBlankLineBetweenThem()
@@ -19,7 +19,7 @@ public class PgnAppendTests
         using (Assert.Multiple())
         {
             await Assert.That(appended).IsEqualTo((true, true));
-            await Assert.That(File.ReadAllText(path)).IsEqualTo($"{First}\n\n{Second}\n");
+            await Assert.That(File.ReadAllText(path)).IsEqualTo($"{First}\n{Second}");
             await Assert.That(games.Select(game => game.Headers["Event"])).IsEquivalentTo(["First", "Second"]);
         }
     }
@@ -28,11 +28,11 @@ public class PgnAppendTests
     public async Task TryAppend_ToAFileWithNoNewlineAtTheEnd_StillLeavesABlankLine()
     {
         using var folder = new TestFolder();
-        var path = folder.Write("finished.pgn", First);
+        var path = folder.Write("finished.pgn", First.TrimEnd());
 
         PgnFile.TryAppend(path, Second);
 
-        await Assert.That(File.ReadAllText(path)).IsEqualTo($"{First}\n\n{Second}\n");
+        await Assert.That(File.ReadAllText(path)).IsEqualTo($"{First}\n{Second}");
     }
 
     [Test]
@@ -46,7 +46,7 @@ public class PgnAppendTests
         using (Assert.Multiple())
         {
             await Assert.That(appended).IsTrue();
-            await Assert.That(File.ReadAllText(path)).IsEqualTo($"{First}\n");
+            await Assert.That(File.ReadAllText(path)).IsEqualTo(First);
         }
     }
 
@@ -61,7 +61,7 @@ public class PgnAppendTests
         using (Assert.Multiple())
         {
             await Assert.That(appended).IsTrue();
-            await Assert.That(File.ReadAllText(path)).IsEqualTo($"{First}\n");
+            await Assert.That(File.ReadAllText(path)).IsEqualTo(First);
         }
     }
 
@@ -77,7 +77,7 @@ public class PgnAppendTests
         using (Assert.Multiple())
         {
             await Assert.That(appended).IsTrue();
-            await Assert.That(File.ReadAllText(path)).IsEqualTo($"{First}\n");
+            await Assert.That(File.ReadAllText(path)).IsEqualTo(First);
         }
     }
 

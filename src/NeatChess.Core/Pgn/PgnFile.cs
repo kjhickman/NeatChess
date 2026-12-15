@@ -33,12 +33,12 @@ static class PgnFile
             return (first is null ? null : new PgnFileGame(first, index, count), FileProblem.Empty);
         }, out game, out problem);
 
-    /// <summary>Writes <paramref name="pgn"/> and a newline to <paramref name="path"/>, in place of what it held. False when it couldn't.</summary>
+    /// <summary>Writes <paramref name="pgn"/> to <paramref name="path"/>, in place of what it held. False when it couldn't.</summary>
     public static bool TryWrite(string path, string pgn)
     {
         try
         {
-            File.WriteAllText(path, pgn + "\n");
+            File.WriteAllText(path, pgn);
             return true;
         }
         catch (Exception failure) when (failure is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
@@ -48,7 +48,7 @@ static class PgnFile
     }
 
     /// <summary>
-    /// Adds <paramref name="pgn"/> and a newline to the end of the file at <paramref name="path"/>, after one blank line when the
+    /// Adds <paramref name="pgn"/> to the end of the file at <paramref name="path"/>, after one blank line when the
     /// file holds anything, and creates the file and its folder when there are none. A path whose length is zero is never opened,
     /// because opening a pipe with no reader waits for one: a new file takes its place. False when it couldn't.
     /// </summary>
@@ -65,7 +65,7 @@ static class PgnFile
             if (new FileInfo(full) is { Exists: true, Length: 0 })
             {
                 var temporary = full + ".tmp";
-                File.WriteAllText(temporary, pgn + "\n");
+                File.WriteAllText(temporary, pgn);
                 File.Move(temporary, full, overwrite: true);
                 return true;
             }
@@ -74,7 +74,7 @@ static class PgnFile
             var length = RandomAccess.GetLength(file);
             Span<byte> last = stackalloc byte[1];
             var separator = length == 0 ? "" : RandomAccess.Read(file, last, length - 1) == 1 && last[0] == '\n' ? "\n" : "\n\n";
-            RandomAccess.Write(file, Encoding.UTF8.GetBytes(separator + pgn + "\n"), length);
+            RandomAccess.Write(file, Encoding.UTF8.GetBytes(separator + pgn), length);
             return true;
         }
         catch (Exception failure) when (failure is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)

@@ -13,14 +13,14 @@ static partial class MoveComment
     /// <summary>
     /// The comment for a move that came in as <paramref name="origin"/> and took <paramref name="spent"/>, or null for none. An
     /// engine's move gives its seconds as <paramref name="spent"/>, or as its thinking's time when no clock measured it, and leaves
-    /// them out when neither is known. A pasted comment that holds <c>}</c> can't be written, so it gives null.
+    /// them out when neither is known.
     /// </summary>
     public static string? Write(MoveOrigin origin, TimeSpan? spent) => origin switch
     {
         MoveOrigin.ByEngine { Thinking: { } thinking } => Evaluation(thinking, spent ?? thinking.Time),
         MoveOrigin.ByEngine or MoveOrigin.ByPerson => null,
         MoveOrigin.FromBook => Book,
-        MoveOrigin.Pasted { Comment: var comment } => comment?.Contains('}') == true ? null : comment,
+        MoveOrigin.Pasted { Comment: var comment } => comment,
         _ => throw new ArgumentOutOfRangeException(nameof(origin), origin, null),
     };
 

@@ -118,7 +118,7 @@ sealed class Board : Control
             }
 
             DrawPieces(context, map, shown.Position, lifted: _hand?.Lifted ?? Square.None);
-            _arrows.Draw(context, map, whiteToMove: shown.Position.WhiteToMove);
+            _arrows.Draw(context, map, whiteToMove: shown.Position.SideToMove == PlayerColor.White);
 
             if (_viewer.ShowsResult)
             {

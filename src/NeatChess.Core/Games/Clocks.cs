@@ -87,7 +87,7 @@ readonly record struct ClockTally(ClockUse White, ClockUse Black)
                 continue;
             }
 
-            if (plies[ply - 1].Position.WhiteToMove)
+            if (plies[ply - 1].Position.SideToMove == PlayerColor.White)
             {
                 white = white.After(took);
             }

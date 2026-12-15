@@ -307,7 +307,7 @@ sealed partial class Engine : IAsyncDisposable
 
         public Line WithoutLast => new(start, moves[..^1]);
 
-        public PlayerColor SideToMove => start.WhiteToMove == (moves.Length % 2 == 0) ? PlayerColor.White : PlayerColor.Black;
+        public PlayerColor SideToMove => moves.Length % 2 == 0 ? start.SideToMove : start.SideToMove.Opponent();
 
         public Line Then(params ReadOnlySpan<Move> more) => new(start, [.. moves, .. more]);
 

@@ -47,7 +47,7 @@ sealed record AnalysisText(
         {
             return shown.CheckedKing == Square.None
                 ? new(Stalemate, null, [], [], 0)
-                : new(Checkmate, null, [], [], position.WhiteToMove ? -1 : 1);
+                : new(Checkmate, null, [], [], position.SideToMove == PlayerColor.White ? -1 : 1);
         }
 
         if (thinking is null)
@@ -55,7 +55,7 @@ sealed record AnalysisText(
             return new(Thinking, null, [], [], lastBar);
         }
 
-        var mover = position.WhiteToMove ? PlayerColor.White : PlayerColor.Black;
+        var mover = position.SideToMove;
         var ranks = Math.Min(thinking.Ranked.Length, MostLines);
         var lines = ImmutableArray.CreateBuilder<ThinkingText>(ranks);
         var bestMoves = ImmutableArray.CreateBuilder<Move>(ranks);

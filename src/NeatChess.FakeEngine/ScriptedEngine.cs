@@ -286,8 +286,8 @@ public static class ScriptedEngine
 
         static string? LegalMove(Game game, int at)
         {
-            Span<Move> moves = stackalloc Move[218];
-            return game.WriteLegalMoves(moves) > at ? moves[at].ToString() : null;
+            var moves = game.GetLegalMoves();
+            return moves.Length > at ? moves[at].ToString() : null;
         }
 
         int? Ranks
@@ -299,8 +299,7 @@ public static class ScriptedEngine
                     return script.MultiPv;
                 }
 
-                Span<Move> moves = stackalloc Move[218];
-                return Math.Clamp(Game.WriteLegalMoves(moves), 1, asked);
+                return Math.Clamp(Game.GetLegalMoves().Length, 1, asked);
             }
         }
 
@@ -406,7 +405,7 @@ public static class ScriptedEngine
         void Move(string move) => Say(Guess(move) is { } reply ? $"bestmove {move} ponder {reply}" : $"bestmove {move}");
 
         TimeSpan ThinkTimeFor(string[] fields) =>
-            ThinkTime(Milliseconds(fields, "movetime"), Milliseconds(fields, Game.Position.WhiteToMove ? "wtime" : "btime"));
+            ThinkTime(Milliseconds(fields, "movetime"), Milliseconds(fields, Game.Position.SideToMove == PlayerColor.White ? "wtime" : "btime"));
 
         static TimeSpan? Milliseconds(string[] fields, string name) =>
             Array.IndexOf(fields, name) is >= 0 and var at && at + 1 < fields.Length && long.TryParse(fields[at + 1], out var milliseconds)

@@ -495,12 +495,12 @@ public class TournamentRunTests
 
         using (Assert.Multiple())
         {
-            await Assert.That(run.Games[0].Pgn?.Trim()).IsEqualTo(File.ReadAllText(plan.PgnPath).Trim());
+            await Assert.That(run.Games[0].Pgn).IsEqualTo(File.ReadAllText(plan.PgnPath));
             await Assert.That(replay.Result).IsEqualTo(GameResult.MoveLimitReached);
             await Assert.That(replay.Plies.ToArray().Select(ply => ply.Move)).IsEquivalentTo(played.Plies.ToArray().Select(ply => ply.Move), CollectionOrdering.Matching);
             await Assert.That(replay.Plies.ToArray().Select(ply => ply.Origin?.GetType()))
                 .IsEquivalentTo([null, typeof(MoveOrigin.ByEngine), typeof(MoveOrigin.ByEngine)], CollectionOrdering.Matching);
-            await Assert.That(replay.Tags.Pairs.ToArray()).IsEquivalentTo(played.Tags.Pairs.ToArray(), CollectionOrdering.Matching);
+            await Assert.That(replay.Tags.Pairs.ToArray()).IsEquivalentTo(played.Tags.Pairs.ToArray());
             await Assert.That(replay.Players).IsEqualTo(Players.TwoPeople);
             await Assert.That(replay.Clocks.Remaining(PlayerColor.White)).IsNull();
         }

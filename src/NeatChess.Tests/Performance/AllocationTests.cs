@@ -145,7 +145,7 @@ public class AllocationTests
 
     static Move[] RandomGame(int plies)
     {
-        Span<Move> legal = stackalloc Move[218];
+        Span<Move> legal = stackalloc Move[Move.MaxLegalMoves];
         for (var seed = 0; ; seed++)
         {
             var random = new Random(seed);
@@ -175,7 +175,7 @@ public class AllocationTests
     {
         var line = new Game(game.Plies[^1].Position);
         var pv = new List<string>();
-        Span<Move> legal = stackalloc Move[218];
+        Span<Move> legal = stackalloc Move[Move.MaxLegalMoves];
         while (pv.Count < 18 && line.WriteLegalMoves(legal) > 0)
         {
             pv.Add(legal[0].ToString());

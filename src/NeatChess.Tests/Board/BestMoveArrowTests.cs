@@ -31,7 +31,7 @@ public class BestMoveArrowTests
 
     static string[] LegalMovesShown(BoardWindow board)
     {
-        Span<Move> legal = stackalloc Move[218];
+        Span<Move> legal = stackalloc Move[Move.MaxLegalMoves];
         var count = new Game(board.Viewer.Shown.Position).WriteLegalMoves(legal);
         return [.. legal[..count].ToArray().Select(move => move.ToString())];
     }

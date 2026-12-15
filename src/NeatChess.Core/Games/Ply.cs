@@ -13,7 +13,7 @@ readonly record struct Ply(Position Position, Move? Move, string San, Square Che
     public static Ply After(Game game, Move? move, string san, MoveOrigin? origin, TimeSpan? spent)
     {
         var position = game.Position.Clone();
-        var king = position.WhiteToMove ? position.WhiteKing : position.BlackKing;
+        var king = position.SideToMove == PlayerColor.White ? position.WhiteKing : position.BlackKing;
         return new(position, move, san, game.IsInCheck() ? king.GetFirstSquare() : Square.None, origin, spent);
     }
 }

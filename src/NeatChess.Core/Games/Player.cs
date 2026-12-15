@@ -75,8 +75,3 @@ sealed record Players(Player White, Player Black)
     /// <summary>How far past zero <paramref name="side"/>'s clock may run: an engine's margin, and nothing for a person.</summary>
     public TimeSpan Margin(PlayerColor side) => this[side] is EnginePlayer engine ? engine.Margin : TimeSpan.Zero;
 }
-
-static class PlayerColors
-{
-    public static PlayerColor Opponent(this PlayerColor side) => side == PlayerColor.White ? PlayerColor.Black : PlayerColor.White;
-}

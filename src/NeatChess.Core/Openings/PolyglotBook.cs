@@ -70,7 +70,7 @@ sealed partial class PolyglotBook
             key ^= keys[EnPassantKeys + file];
         }
 
-        if (position.WhiteToMove)
+        if (position.SideToMove == PlayerColor.White)
         {
             key ^= keys[WhiteToMoveKey];
         }
@@ -213,8 +213,9 @@ sealed partial class PolyglotBook
         }
 
         var file = target.GetFile();
-        var pushedRank = target.GetRank() + (position.WhiteToMove ? -1 : 1);
-        var capturer = position.WhiteToMove ? PieceType.WhitePawn : PieceType.BlackPawn;
+        var whiteCaptures = position.SideToMove == PlayerColor.White;
+        var pushedRank = target.GetRank() + (whiteCaptures ? -1 : 1);
+        var capturer = whiteCaptures ? PieceType.WhitePawn : PieceType.BlackPawn;
         return Beside(file - 1) || Beside(file + 1) ? file : null;
 
         bool Beside(int besideFile) => besideFile is >= 0 and < 8 && position.PieceAt((Square)(8 * pushedRank + besideFile)) == capturer;

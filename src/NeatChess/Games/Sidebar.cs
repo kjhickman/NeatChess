@@ -125,7 +125,7 @@ sealed class Sidebar : Border
     void Refresh()
     {
         var material = _viewer.ShownMaterial;
-        var whiteToMove = _viewer.Shown.Position.WhiteToMove;
+        var whiteToMove = _viewer.Shown.Position.SideToMove == PlayerColor.White;
         var live = !_viewer.IsReviewing && !_viewer.Game.IsOver;
         _white.Show(_viewer.PlayerName(PlayerColor.White), material, toMove: live && whiteToMove);
         _black.Show(_viewer.PlayerName(PlayerColor.Black), material, toMove: live && !whiteToMove);

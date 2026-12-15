@@ -71,10 +71,9 @@ public partial class MoveCommentTests
             MoveComment.Write(new MoveOrigin.FromBook(), spent: null),
             MoveComment.Write(new MoveOrigin.Pasted("Only move"), spent: null),
             MoveComment.Write(new MoveOrigin.Pasted(Comment: null), spent: null),
-            MoveComment.Write(new MoveOrigin.Pasted("a } b"), spent: null),
         ];
 
-        await Assert.That(written).IsEquivalentTo([null, null, "book", "Only move", null, null], CollectionOrdering.Matching);
+        await Assert.That(written).IsEquivalentTo([null, null, "book", "Only move", null], CollectionOrdering.Matching);
     }
 
     [Test]

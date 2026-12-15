@@ -135,7 +135,7 @@ sealed record ResignAdjudication
     GameResult? Lost(ReadOnlySpan<Ply> plies, int loserLatest, int winnerLatest) =>
         Adjudication.EachScore(plies, loserLatest, MoveCount, IsLost)
         && (!BothAgree || Adjudication.EachScore(plies, winnerLatest, MoveCount, IsWon))
-            ? GameResult.ResignAdjudicated(plies[loserLatest - 1].Position.WhiteToMove ? PlayerColor.White : PlayerColor.Black)
+            ? GameResult.ResignAdjudicated(plies[loserLatest - 1].Position.SideToMove)
             : null;
 
     bool IsLost(Score score) => score.Kind == ScoreKind.Mate ? score.Value < 0 : score.Value <= -Centipawns;
@@ -156,7 +156,7 @@ sealed record TablebaseAdjudication(string Folder, SyzygyTablebases Tables)
             return null;
         }
 
-        var toMove = position.WhiteToMove ? PlayerColor.White : PlayerColor.Black;
+        var toMove = position.SideToMove;
         return GameResult.ByTablebase(wdl switch
         {
             SyzygyWdl.Win => toMove,

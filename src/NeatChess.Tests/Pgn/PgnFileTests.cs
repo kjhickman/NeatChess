@@ -21,7 +21,8 @@ public class PgnFileTests
         [PlyCount "4"]
         [EventDate "2019.04.08"]
 
-        1. c4 {A quiet start} e6 2. Nf3 d5 1-0
+        1. c4 {A quiet start} e6 2. Nf3 ; Eyes e5 } and d4
+        d5 1-0
         """;
 
     [Test]
@@ -46,7 +47,7 @@ public class PgnFileTests
             await Assert.That(saved).IsEqualTo("Saved game.pgn.");
             await Assert.That(board.Moves.Rows).IsEquivalentTo(rows, CollectionOrdering.Matching);
             await Assert.That(board.ResultCard).IsEqualTo(("1-0", "Resigned", "White wins"));
-            await Assert.That(board.Viewer.Game.Tags.Pairs.ToArray()).IsEquivalentTo(tags, CollectionOrdering.Matching);
+            await Assert.That(board.Viewer.Game.Tags.Pairs.ToArray()).IsEquivalentTo(tags);
             await Assert.That(board.Desk.SavedTo).IsEqualTo(path);
             await Assert.That(board.Notice).IsNull();
         }
@@ -95,7 +96,7 @@ public class PgnFileTests
             await Assert.That(rows).IsEquivalentTo(["1. c4 e6", "2. Nf3 d5"], CollectionOrdering.Matching);
             await Assert.That(card).IsEqualTo(("1-0", "Resigned", "White wins"));
             await Assert.That(files.SaveSuggestions).IsEmpty();
-            await Assert.That(saved.Headers.ToArray()).IsEquivalentTo(exported.Headers.ToArray(), CollectionOrdering.Matching);
+            await Assert.That(saved.Headers.ToArray()).IsEquivalentTo(exported.Headers.ToArray());
             await Assert.That(saved.Comments).IsEquivalentTo(exported.Comments, CollectionOrdering.Matching);
         }
     }

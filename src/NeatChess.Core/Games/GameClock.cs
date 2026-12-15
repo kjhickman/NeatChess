@@ -70,7 +70,7 @@ sealed class GameClock : IDisposable
     public void Settle(long now, Players players, ReadOnlySpan<Ply> plies, bool over, GameChange change)
     {
         _players = players;
-        _toMove = plies[^1].Position.WhiteToMove ? PlayerColor.White : PlayerColor.Black;
+        _toMove = plies[^1].Position.SideToMove;
         _tally = ClockTally.Of(plies);
         _turn = (over, change) switch
         {

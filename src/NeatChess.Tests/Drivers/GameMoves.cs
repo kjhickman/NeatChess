@@ -35,7 +35,7 @@ static class GameMoves
 
     public static string LegalMove(Game game, int at)
     {
-        Span<Move> moves = stackalloc Move[218];
+        Span<Move> moves = stackalloc Move[Move.MaxLegalMoves];
         return game.WriteLegalMoves(moves) > at ? moves[at].ToString() : throw new ArgumentOutOfRangeException(nameof(at), at, null);
     }
 
@@ -47,7 +47,7 @@ static class GameMoves
     {
         var line = new Game(game.Plies[^1].Position);
         var sans = new List<string>();
-        Span<Move> legal = stackalloc Move[218];
+        Span<Move> legal = stackalloc Move[Move.MaxLegalMoves];
         while (sans.Count < moves && line.WriteLegalMoves(legal) > 0)
         {
             sans.Add(San.Format(line.Position, legal[0]));
