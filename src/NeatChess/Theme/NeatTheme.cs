@@ -396,7 +396,7 @@ static class NeatTheme
                 (TemplatedControl.BackgroundProperty, Dynamic(AccentBrush)),
                 (TemplatedControl.ForegroundProperty, Dynamic(OnAccentBrush)),
                 (TemplatedControl.BorderThicknessProperty, new Thickness(0)),
-                .. Pill(5, 12.5),
+                .. Pill(7.5, 13),
             ]),
         Style(x => x.OfType<Button>().Class(Primary).Class(":pointerover").Presenter(), AccentFill),
         Style(
