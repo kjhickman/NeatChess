@@ -6,13 +6,11 @@ namespace NeatChess.Tests;
 /// A tab with no game, opened at the end of the strip. Its <see cref="Tab.DisposeAsync"/> completes when <c>ending</c> does, or at
 /// once.
 /// </summary>
-sealed class TestTab(string header, bool canClose = true, Task? ending = null) : Tab
+sealed class TestTab(string header, Task? ending = null) : Tab
 {
     Notice? _notice;
 
     public override string Header => header;
-
-    public override bool CanClose => canClose;
 
     public override Control Content { get; } = new Border { Classes = { NeatTheme.Canvas } };
 

@@ -229,15 +229,11 @@ public static class ScriptedEngine
             _ => script.Think,
         };
 
-        void StartPondering() => _search = new Search(Due: null);
-
-        void StopThinking() => (_search, _heldMove) = (null, null);
-
         void MoveNow()
         {
             if (_search is { } search)
             {
-                StopThinking();
+                (_search, _heldMove) = (null, null);
                 var move = Choice;
                 if (!script.ReportAtStart && !search.Infinite)
                 {
@@ -290,18 +286,7 @@ public static class ScriptedEngine
             return moves.Length > at ? moves[at].ToString() : null;
         }
 
-        int? Ranks
-        {
-            get
-            {
-                if (_multiPv is not { } asked)
-                {
-                    return script.MultiPv;
-                }
-
-                return Math.Clamp(Game.GetLegalMoves().Length, 1, asked);
-            }
-        }
+        int? Ranks => _multiPv is { } asked ? Math.Clamp(Game.GetLegalMoves().Length, 1, asked) : script.MultiPv;
 
         void Listen()
         {
@@ -359,7 +344,7 @@ public static class ScriptedEngine
                     break;
                 case ["go", "ponder", .. var fields]:
                     _ponderhitThinks = ThinkTimeFor(fields);
-                    StartPondering();
+                    _search = new Search(Due: null);
                     if (FirstLegalMove(Game) is { } reply)
                     {
                         Say($"info depth 2 score cp 7 nodes 1 time 1 pv {reply}");

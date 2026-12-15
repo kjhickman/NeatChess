@@ -55,4 +55,10 @@ static class TestTournaments
     public static GameResult LowerNumberWins(GameSlot slot) => WonBy(Math.Min(slot.White, slot.Black), slot);
 
     public static GameResult HigherNumberWins(GameSlot slot) => WonBy(Math.Max(slot.White, slot.Black), slot);
+
+    public static (int Lower, int Higher) Pair(GameSlot slot) => (Math.Min(slot.White, slot.Black), Math.Max(slot.White, slot.Black));
+
+    public static string[] Names(IEnumerable<EngineEntry> engines) => [.. engines.Select(engine => engine.Name)];
+
+    public static string[] Names(TournamentPlan plan) => [.. plan.Entrants.Select(player => player.Entry.Name)];
 }

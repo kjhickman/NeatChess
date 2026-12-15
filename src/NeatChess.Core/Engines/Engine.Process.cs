@@ -86,12 +86,12 @@ sealed partial class Engine
 
         public void Close() => _closing.Cancel();
 
-        public async Task EndAsync(string? quit)
+        public async Task EndAsync(bool quit)
         {
             Volatile.Write(ref _requested, 1);
-            if (quit is not null && !HasEnded)
+            if (quit && !HasEnded)
             {
-                Send(quit);
+                Send(Uci.Quit);
                 await WithinAsync(_ended.Task, Timeouts.Quit).ConfigureAwait(false);
             }
 

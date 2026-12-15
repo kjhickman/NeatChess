@@ -66,15 +66,16 @@ sealed record TournamentDraft(
     {
         var shown = plan.Format switch
         {
-            TournamentFormat.RoundRobin format => this with { Format = FormatKind.RoundRobin, Rounds = format.Rounds },
-            TournamentFormat.Gauntlet format => this with { Format = FormatKind.Gauntlet, Rounds = format.Rounds, Seeds = format.Seeds },
-            TournamentFormat.Knockout => this with { Format = FormatKind.Knockout },
-            TournamentFormat.Pyramid format => this with { Format = FormatKind.Pyramid, Rounds = format.Rounds },
-            var format => throw new ArgumentOutOfRangeException(nameof(plan), format, null),
+            TournamentFormat.RoundRobin format => this with { Rounds = format.Rounds },
+            TournamentFormat.Gauntlet format => this with { Rounds = format.Rounds, Seeds = format.Seeds },
+            TournamentFormat.Pyramid format => this with { Rounds = format.Rounds },
+            _ => this,
         };
+        var kind = KindOf(plan.Format);
         return shown with
         {
-            Name = plan.Name == TournamentSetup.FormatName(shown.Format) ? "" : plan.Name,
+            Format = kind,
+            Name = plan.Name == TournamentSetup.FormatName(kind) ? "" : plan.Name,
             GamesPerPairing = plan.GamesPerPairing,
             SwapColors = plan.SwapColors,
             OpeningRepeats = plan.OpeningRepeats,
@@ -85,6 +86,15 @@ sealed record TournamentDraft(
             PgnPath = plan.PgnPath,
         };
     }
+
+    public static FormatKind KindOf(TournamentFormat format) => format switch
+    {
+        TournamentFormat.RoundRobin => FormatKind.RoundRobin,
+        TournamentFormat.Gauntlet => FormatKind.Gauntlet,
+        TournamentFormat.Knockout => FormatKind.Knockout,
+        TournamentFormat.Pyramid => FormatKind.Pyramid,
+        _ => throw new ArgumentOutOfRangeException(nameof(format), format, null),
+    };
 }
 
 /// <summary>The pages of the New Tournament dialog, in the order its nav lists them.</summary>
@@ -112,15 +122,6 @@ sealed record RosterEntry(EngineEntry Engine, bool Plays);
 sealed class TournamentSetup : DraftEditor<TournamentDraft>, ISetup<TournamentPage>
 {
     public const string FormatLabel = "Format";
-
-    /// <summary>Each problem that keeps Start off, with the page that shows it, in the order of the pages.</summary>
-    static readonly (TournamentPage Page, Func<TournamentSetup, string?> Problem)[] ProblemPages =
-    [
-        (TournamentPage.Engines, setup => setup.EntrantsProblem),
-        (TournamentPage.Time, setup => setup.TimeProblem),
-        (TournamentPage.Opening, setup => setup.Opening.Problem),
-        (TournamentPage.Adjudication, setup => setup.Adjudication.Problem),
-    ];
 
     readonly TournamentFolder _folder;
 
@@ -204,25 +205,13 @@ sealed class TournamentSetup : DraftEditor<TournamentDraft>, ISetup<TournamentPa
         _ => null,
     };
 
-    /// <summary>Why the time editor sets no clock: its base time is zero.</summary>
-    public string? TimeProblem => Clock.Problem;
-
     /// <summary>The first problem that keeps Start off, in the order of the pages, with the page that shows it, or null when none does.</summary>
-    public (TournamentPage Page, string Problem)? Blocker
-    {
-        get
-        {
-            foreach (var (page, problem) in ProblemPages)
-            {
-                if (problem(this) is { } text)
-                {
-                    return (page, text);
-                }
-            }
-
-            return null;
-        }
-    }
+    public (TournamentPage Page, string Problem)? Blocker =>
+        EntrantsProblem is { } entrants ? (TournamentPage.Engines, entrants)
+        : Clock.Problem is { } time ? (TournamentPage.Time, time)
+        : Opening.Problem is { } opening ? (TournamentPage.Opening, opening)
+        : Adjudication.Problem is { } adjudication ? (TournamentPage.Adjudication, adjudication)
+        : null;
 
     /// <summary>
     /// Whether nothing keeps Start off. A suite, book, or tablebase path waiting to be read doesn't, until
@@ -231,17 +220,6 @@ sealed class TournamentSetup : DraftEditor<TournamentDraft>, ISetup<TournamentPa
     public bool CanStart => Blocker is null;
 
     string PgnPath => Draft.PgnPath.Trim();
-
-    public static string PageTitle(TournamentPage page) => page switch
-    {
-        TournamentPage.Engines => "Engines",
-        TournamentPage.Format => "Format",
-        TournamentPage.Time => "Time",
-        TournamentPage.Opening => "Opening",
-        TournamentPage.Adjudication => "Adjudication",
-        TournamentPage.Output => "Output",
-        _ => throw new ArgumentOutOfRangeException(nameof(page), page, null),
-    };
 
     public static string FormatName(FormatKind format) => format switch
     {
@@ -260,10 +238,6 @@ sealed class TournamentSetup : DraftEditor<TournamentDraft>, ISetup<TournamentPa
             RaiseChanged();
         }
     }
-
-    public static string MoveUpName(EngineEntry engine) => $"Move {engine.Name} up";
-
-    public static string MoveDownName(EngineEntry engine) => $"Move {engine.Name} down";
 
     /// <exception cref="ArgumentException">No saved engine has the id <paramref name="engine"/>.</exception>
     public void Include(Guid engine, bool plays)

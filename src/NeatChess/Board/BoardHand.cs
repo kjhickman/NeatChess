@@ -37,13 +37,15 @@ sealed class BoardHand(GameDesk desk)
     static readonly ImmutableSolidColorBrush TargetInk = new(Color.FromArgb(51, 25, 25, 40));
     static readonly ImmutablePen CaptureRing = new(new ImmutableSolidColorBrush(Color.FromArgb(61, 25, 25, 40)), CaptureRingWidth);
 
-    Interaction _now;
+    Square _selected = Square.None;
+    Drag? _drag;
+    (Square From, Square To)? _promotion;
 
     /// <summary>Whether a press on a piece still waits for its release, so pointer moves matter.</summary>
-    public bool IsDragging => _now.Dragging is not null;
+    public bool IsDragging => _drag is not null;
 
     /// <summary>The square of the piece carried off its square, which the board draws faint there, or <see cref="Square.None"/>.</summary>
-    public Square Lifted => _now.Lifted;
+    public Square Lifted => _drag is { Started: true } ? _selected : Square.None;
 
     public HandEffect Press(Point pointer, in BoardMap map)
     {
@@ -53,27 +55,27 @@ sealed class BoardHand(GameDesk desk)
         }
 
         var target = map.SquareAt(pointer);
-        if (_now.TryGetPromotion(out var from, out var to))
+        if (_promotion is { } promotion)
         {
-            var choice = new PromotionPicker(to).ChoiceAt(target);
-            if (choice != PromotedPieceType.None && turn.TryGetLegalMove(from, to, choice, out var move))
+            var choice = new PromotionPicker(promotion.To).ChoiceAt(target);
+            if (choice != PromotedPieceType.None && turn.TryGetLegalMove(promotion.From, promotion.To, choice, out var move))
             {
                 turn.Play(move);
             }
             else
             {
-                _now = Interaction.Idle;
+                Clear();
             }
 
             return HandEffect.Redraw;
         }
 
-        if (_now.Dragging is not null || target == Square.None)
+        if (_drag is not null || target == Square.None)
         {
             return HandEffect.None;
         }
 
-        var previous = _now.Selected;
+        var previous = _selected;
         if (previous != Square.None && TryMove(turn, previous, target))
         {
             return HandEffect.Redraw;
@@ -81,35 +83,35 @@ sealed class BoardHand(GameDesk desk)
 
         if (!turn.IsMine(target))
         {
-            _now = Interaction.Idle;
+            Clear();
             return HandEffect.Redraw;
         }
 
-        _now = Interaction.Select(target, Drag.Press(pointer, wasSelected: previous == target));
+        (_selected, _drag) = (target, Drag.Press(pointer, wasSelected: previous == target));
         return HandEffect.Redraw | HandEffect.Capture;
     }
 
     public HandEffect MoveTo(Point pointer, in BoardMap map)
     {
-        if (_now.Dragging is not { } drag)
+        if (_drag is not { } drag)
         {
             return HandEffect.None;
         }
 
-        var moved = drag.MoveTo(pointer, overOrigin: map.SquareAt(pointer) == _now.Selected);
-        _now = _now.WithDrag(moved);
+        var moved = drag.MoveTo(pointer, overOrigin: map.SquareAt(pointer) == _selected);
+        _drag = moved;
         return moved.Started ? HandEffect.Redraw : HandEffect.None;
     }
 
     public HandEffect Release(Point pointer, in BoardMap map)
     {
-        if (_now.Dragging is not { } current || !desk.TryTakeTurn(out var turn))
+        if (_drag is not { } current || !desk.TryTakeTurn(out var turn))
         {
             return HandEffect.None;
         }
 
-        var from = _now.Selected;
-        _now = Interaction.Select(from);
+        var from = _selected;
+        _drag = null;
         var dest = map.SquareAt(pointer);
         var drag = current.MoveTo(pointer, overOrigin: dest == from);
 
@@ -117,12 +119,12 @@ sealed class BoardHand(GameDesk desk)
         {
             if (!TryMove(turn, from, dest))
             {
-                _now = Interaction.Idle;
+                Clear();
             }
         }
         else if (drag.DeselectOnReturn && (dest == from || dest == Square.None))
         {
-            _now = Interaction.Idle;
+            Clear();
         }
 
         return HandEffect.Redraw;
@@ -134,8 +136,8 @@ sealed class BoardHand(GameDesk desk)
     /// <summary>Drops the selection, the carried piece, and the open picker. True when the hand held any of them.</summary>
     public bool Clear()
     {
-        var held = !_now.IsIdle;
-        _now = Interaction.Idle;
+        var held = _selected != Square.None || _promotion is not null;
+        (_selected, _drag, _promotion) = (Square.None, null, null);
         return held;
     }
 
@@ -145,13 +147,13 @@ sealed class BoardHand(GameDesk desk)
     /// </summary>
     public void DrawTargets(DrawingContext context, in BoardMap map, Position position, BoardPalette palette)
     {
-        var selected = _now.Selected;
+        var selected = _selected;
         if (selected == Square.None || !desk.TryTakeTurn(out var turn))
         {
             return;
         }
 
-        var hover = _now.Dragging is { Started: true } carried ? map.SquareAt(carried.Pointer) : Square.None;
+        var hover = _drag is { Started: true } carried ? map.SquareAt(carried.Pointer) : Square.None;
         context.FillRectangle(palette.Selection, map.CellOf(selected));
         Span<Move> moves = stackalloc Move[Move.MaxLegalMoves];
         var count = turn.WriteLegalMovesFrom(selected, moves);
@@ -188,7 +190,7 @@ sealed class BoardHand(GameDesk desk)
 
     public void DrawPickerDim(DrawingContext context)
     {
-        if (_now.TryGetPromotion(out _, out _))
+        if (_promotion is not null)
         {
             PromotionPicker.DrawDim(context);
         }
@@ -196,21 +198,21 @@ sealed class BoardHand(GameDesk desk)
 
     public void DrawLifted(DrawingContext context, in BoardMap map, Position position)
     {
-        if (_now.Dragging is not { Started: true } carried)
+        if (_drag is not { Started: true } carried)
         {
             return;
         }
 
         var center = map.ToBoard(carried.Pointer);
         using var floating = context.PushTransform(Matrix.CreateTranslation(center.X - BoardMap.Cell / 2, center.Y - BoardMap.Cell / 2));
-        PieceShapes.Draw(context, position.PieceAt(_now.Lifted));
+        PieceShapes.Draw(context, position.PieceAt(_selected));
     }
 
     public void DrawPicker(DrawingContext context, in BoardMap map, BoardPalette palette)
     {
-        if (_now.TryGetPromotion(out _, out var promotion))
+        if (_promotion is { } promotion)
         {
-            new PromotionPicker(promotion).Draw(context, map, palette);
+            new PromotionPicker(promotion.To).Draw(context, map, palette);
         }
     }
 
@@ -224,46 +226,11 @@ sealed class BoardHand(GameDesk desk)
 
         if (turn.TryGetLegalMove(from, to, PromotedPieceType.Queen, out _))
         {
-            _now = Interaction.Promote(from, to);
+            (_selected, _drag, _promotion) = (Square.None, null, (from, to));
             return true;
         }
 
         return false;
-    }
-
-    readonly struct Interaction
-    {
-        enum Kind : byte { Idle, Selecting, Promoting }
-
-        readonly Kind _kind;
-        readonly Square _from;
-        readonly Square _to;
-        readonly Drag? _drag;
-
-        Interaction(Kind kind, Square from, Square to, Drag? drag) =>
-            (_kind, _from, _to, _drag) = (kind, from, to, drag);
-
-        public static Interaction Idle => default;
-
-        public static Interaction Select(Square from, Drag? drag = null) => new(Kind.Selecting, from, Square.None, drag);
-
-        public static Interaction Promote(Square from, Square to) => new(Kind.Promoting, from, to, null);
-
-        public bool IsIdle => _kind == Kind.Idle;
-
-        public Square Selected => _kind == Kind.Selecting ? _from : Square.None;
-
-        public Drag? Dragging => _drag;
-
-        public Square Lifted => _drag is { Started: true } ? _from : Square.None;
-
-        public Interaction WithDrag(Drag drag) => _kind == Kind.Selecting ? new(Kind.Selecting, _from, Square.None, drag) : this;
-
-        public bool TryGetPromotion(out Square from, out Square to)
-        {
-            (from, to) = _kind == Kind.Promoting ? (_from, _to) : (Square.None, Square.None);
-            return _kind == Kind.Promoting;
-        }
     }
 
     readonly record struct Drag(Point PressedAt, Point Pointer, bool Started, bool DeselectOnReturn)

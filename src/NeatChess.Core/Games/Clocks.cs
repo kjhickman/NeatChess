@@ -82,18 +82,11 @@ readonly record struct ClockTally(ClockUse White, ClockUse Black)
         var (white, black) = (default(ClockUse), default(ClockUse));
         for (var ply = 1; ply < plies.Length; ply++)
         {
-            if (plies[ply].Spent is not { } took)
+            if (plies[ply].Spent is { } took)
             {
-                continue;
-            }
-
-            if (plies[ply - 1].Position.SideToMove == PlayerColor.White)
-            {
-                white = white.After(took);
-            }
-            else
-            {
-                black = black.After(took);
+                (white, black) = plies[ply - 1].Position.SideToMove == PlayerColor.White
+                    ? (white.After(took), black)
+                    : (white, black.After(took));
             }
         }
 

@@ -30,21 +30,14 @@ public class PgnTagTests
 
     readonly FakeTimeProvider _time = new(Today);
 
-    ChessGame Seated(Players players, Adjudication? adjudication = null)
-    {
-        var game = new ChessGame(_time);
-        game.NewGame(players, adjudication: adjudication);
-        return game;
-    }
-
-    static PgnTag[] Pairs(ChessGame game) => [.. game.Tags.Pairs];
+    static KeyValuePair<string, string>[] Pairs(ChessGame game) => [.. game.Tags.Pairs];
 
     [Test]
     public async Task NewGame_TwoEngines_NamesBothEnginesAndTheirTimeControl()
     {
-        var game = Seated(new Players(Stockfish, Leela));
+        var game = new Players(Stockfish, Leela).Seated(_time);
 
-        PgnTag[] fresh =
+        KeyValuePair<string, string>[] fresh =
         [
             new("Event", "?"),
             new("Site", "?"),
@@ -61,7 +54,7 @@ public class PgnTagTests
     [Test]
     public async Task NewGame_TwoPeople_AreUnknownAndPlayWithNoTimeControl()
     {
-        var game = Seated(Players.TwoPeople);
+        var game = Players.TwoPeople.Seated(_time);
 
         await Assert.That((game.Tags["White"], game.Tags["Black"], game.Tags["TimeControl"])).IsEqualTo(("?", "?", "-"));
     }
@@ -89,7 +82,7 @@ public class PgnTagTests
             _ => TimeControl.Unlimited,
         };
 
-        var game = Seated(new Players(new Person(clock), new Person(clock)));
+        var game = new Players(new Person(clock), new Person(clock)).Seated(_time);
 
         await Assert.That(game.Tags["TimeControl"]).IsEqualTo(tag);
     }
@@ -97,7 +90,7 @@ public class PgnTagTests
     [Test]
     public async Task NewGame_DifferentControls_WritesEachSidesTimeControl()
     {
-        var game = Seated(new Players(new Person(new TimeControl.Periods(TimeSpan.FromMinutes(5))), Stockfish));
+        var game = new Players(new Person(new TimeControl.Periods(TimeSpan.FromMinutes(5))), Stockfish).Seated(_time);
 
         using (Assert.Multiple())
         {
@@ -116,9 +109,9 @@ public class PgnTagTests
     {
         var game = ending switch
         {
-            "the move limit" => Seated(Players.TwoPeople, Adjudication.None with { MoveLimit = 1 }),
-            "a flag fall" => Seated(new Players(new Person(new TimeControl.Periods(Minute)), new Person())),
-            _ => Seated(Players.TwoPeople),
+            "the move limit" => Players.TwoPeople.Seated(_time, adjudication: Adjudication.None with { MoveLimit = 1 }),
+            "a flag fall" => new Players(new Person(new TimeControl.Periods(Minute)), new Person()).Seated(_time),
+            _ => Players.TwoPeople.Seated(_time),
         };
         var during = game.Tags["Termination"];
 
@@ -143,7 +136,7 @@ public class PgnTagTests
     [Test]
     public async Task TakeBack_AfterTheEnd_IsUnterminatedAgain()
     {
-        var game = Seated(Players.TwoPeople);
+        var game = Players.TwoPeople.Seated(_time);
         game.Play("e2e4");
         game.Resign();
 
@@ -155,13 +148,13 @@ public class PgnTagTests
     [Test]
     public async Task Load_Pgn_KeepsItsTagsAsWrittenWithoutTheOnesTheGameGives()
     {
-        var game = Seated(new Players(Stockfish, Leela));
+        var game = new Players(Stockfish, Leela).Seated(_time);
         var changes = new List<GameChange>();
         game.Changed += changes.Add;
 
         game.Load(Pgn.Parse(Tagged));
 
-        PgnTag[] written =
+        KeyValuePair<string, string>[] written =
         [
             new("Event", "Club Championship"),
             new("Site", "Leiden"),
@@ -184,11 +177,11 @@ public class PgnTagTests
     [Test]
     public async Task TryLoad_PgnWithNoTags_FillsTheSevenTagRosterWithUnknowns()
     {
-        var game = Seated(new Players(Stockfish, Leela));
+        var game = new Players(Stockfish, Leela).Seated(_time);
 
         game.TryLoad("1. e4 e5 *");
 
-        PgnTag[] unknown =
+        KeyValuePair<string, string>[] unknown =
         [
             new("Event", "?"),
             new("Site", "?"),
@@ -203,9 +196,9 @@ public class PgnTagTests
     [Test]
     public async Task TryLoad_Fen_GivesTheFreshTagsOfThePlayers()
     {
-        var game = Seated(new Players(new Person(), Leela));
+        var game = new Players(new Person(), Leela).Seated(_time);
         game.Load(Pgn.Parse(Tagged));
-        var fresh = Pairs(Seated(new Players(new Person(), Leela)));
+        var fresh = Pairs(new Players(new Person(), Leela).Seated(_time));
 
         game.TryLoad("4k3/8/8/8/8/8/4P3/4K3 w - - 0 1");
 
@@ -215,7 +208,7 @@ public class PgnTagTests
     [Test]
     public async Task MovesAndTakeBack_KeepTheTags()
     {
-        var game = Seated(Players.TwoPeople);
+        var game = Players.TwoPeople.Seated(_time);
         game.TryLoad("[Event \"Casual\"]\n[White \"Ann\"]\n\n1. e4 e5 *");
 
         game.Play("g1f3");
@@ -232,7 +225,7 @@ public class PgnTagTests
     [Test]
     public async Task EditTags_RaisesNoChange_AndThePgnCarriesThem()
     {
-        var game = Seated(Players.TwoPeople);
+        var game = Players.TwoPeople.Seated(_time);
         game.Play("e2e4");
         var changes = new List<GameChange>();
         game.Changed += changes.Add;

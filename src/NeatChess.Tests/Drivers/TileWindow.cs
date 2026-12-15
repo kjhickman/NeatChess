@@ -53,7 +53,7 @@ sealed class TileWindow : IDisposable
 
     /// <summary>Game <paramref name="number"/> of round <paramref name="round"/>, played on <paramref name="game"/>, as a tournament's lane hands it out.</summary>
     public static LiveGame Lane(ChessGame game, EngineSeats seats, int number = 1, int round = 1) =>
-        new(new GameSlot(number, round, Encounter: 0, White: 0, Black: 1, Tiebreak: false), game, seats);
+        new(new GameSlot(number, round, Encounter: 0, White: 0, Black: 1), game, seats);
 
     /// <summary>Runs what is posted to the UI thread and renders the window's next frame, then reads the tile's board from it.</summary>
     public Frame Capture() => Frame.Capture(_window, Board, Board.Map.Squares, flipped: false);

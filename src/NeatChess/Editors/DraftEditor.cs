@@ -1,13 +1,15 @@
 /// <summary>
-/// An <see cref="IDraftEditor{TDraft}"/> that keeps its draft. <see cref="Edit"/> checks a draft with <see cref="Check"/>, then
-/// publishes it, which raises <see cref="Changed"/> only when it differs.
+/// A model that edits one immutable draft, which a <see cref="DraftBinder{TDraft}"/> binds a form to. <see cref="Draft"/> is what
+/// the form shows. <see cref="Edit"/> checks a draft the user changed with <see cref="Check"/>, then publishes it, which raises
+/// <see cref="Changed"/> only when it differs.
 /// </summary>
-abstract class DraftEditor<TDraft>(TDraft draft) : IDraftEditor<TDraft>
+abstract class DraftEditor<TDraft>(TDraft draft) : IEditor
 {
     /// <summary>Raised when the draft changes, and when anything else a form shows of the editor changes.</summary>
     public event Action? Changed;
 
-    public TDraft Draft { get; private set; } = draft;
+    /// <summary>The draft the form shows. An editor that sets it itself raises <see cref="Changed"/> after.</summary>
+    public TDraft Draft { get; protected set; } = draft;
 
     /// <summary>Shows the draft the user edited.</summary>
     public void Edit(TDraft draft)

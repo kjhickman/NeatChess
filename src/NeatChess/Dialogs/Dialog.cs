@@ -31,6 +31,24 @@ static class Dialog
         return cancel;
     }
 
+    /// <summary>
+    /// The default button, such as OK or Start, which Enter presses. It closes <paramref name="window"/> with what
+    /// <paramref name="result"/> gives, and leaves it open while that is null.
+    /// </summary>
+    public static Button Default(Window window, string label, Func<object?> result)
+    {
+        var button = Form.Action(label, NeatTheme.Primary);
+        button.IsDefault = true;
+        button.Click += (_, _) =>
+        {
+            if (result() is { } closing)
+            {
+                window.Close(closing);
+            }
+        };
+        return button;
+    }
+
     /// <summary><paramref name="buttons"/> side by side at the right.</summary>
     public static StackPanel Actions(params Button[] buttons)
     {

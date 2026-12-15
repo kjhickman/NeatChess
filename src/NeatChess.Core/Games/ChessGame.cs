@@ -307,7 +307,7 @@ sealed class ChessGame : IDisposable
 
     void FlagFell(PlayerColor flagged, long now) =>
         Commit(
-            GameResult.OutOfTime(flagged, opponentCanMate: !_sheet.HasInsufficientMaterial(flagged.Opponent())),
+            GameResult.OutOfTime(flagged, opponentCanMate: !_sheet.Plies[^1].Position.HasInsufficientMaterial(flagged.Opponent())),
             GameChange.Declared,
             now);
 

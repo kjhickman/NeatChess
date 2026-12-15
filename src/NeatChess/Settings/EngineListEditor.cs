@@ -1,30 +1,25 @@
 using System.Collections.Immutable;
 
-sealed class EngineListEditor : IDraftEditor<EngineLaunch>, IDisposable
+sealed class EngineListEditor : DraftEditor<EngineLaunch>, IDisposable
 {
     static readonly EngineLaunch Blank = new("", "", "");
 
     readonly EngineList _engines;
     Guid? _selected;
-    EngineLaunch _draft;
     string? _failure;
     CancellationTokenSource? _probe;
 
     public EngineListEditor(EngineList engines)
+        : base(engines.Entries.FirstOrDefault()?.Launch ?? Blank)
     {
         _engines = engines;
         _selected = engines.Entries.FirstOrDefault()?.Id;
-        _draft = Selected?.Launch ?? Blank;
-        engines.Changed += Publish;
+        engines.Changed += RaiseChanged;
     }
-
-    public event Action? Changed;
 
     public ImmutableArray<EngineEntry> Engines => _engines.Entries;
 
     public EngineEntry? Selected => _engines.Entries.FirstOrDefault(entry => entry.Id == _selected);
-
-    public EngineLaunch Draft => _draft;
 
     public bool IsProbing => _probe is not null;
 
@@ -33,9 +28,9 @@ sealed class EngineListEditor : IDraftEditor<EngineLaunch>, IDisposable
 
     public string CommitTitle => Selected is null ? "Add" : "Update";
 
-    public bool CanCommit => !IsProbing && !string.IsNullOrWhiteSpace(_draft.Command);
+    public bool CanCommit => !IsProbing && !string.IsNullOrWhiteSpace(Draft.Command);
 
-    public string? Progress => IsProbing ? $"Starting {EngineName(_draft)}…" : null;
+    public string? Progress => IsProbing ? $"Starting {EngineName(Draft)}…" : null;
 
     public string? Problem => _failure ?? _engines.Problem switch
     {
@@ -48,7 +43,7 @@ sealed class EngineListEditor : IDraftEditor<EngineLaunch>, IDisposable
 
     /// <summary>The options the option table shows: all but the engine's Ponder option, which each game sets.</summary>
     public static IEnumerable<EngineOption> ShownOptions(EngineEntry entry) =>
-        entry.Options.Where(option => !string.Equals(option.Name, Uci.PonderOption, StringComparison.OrdinalIgnoreCase));
+        entry.Options.Where(option => !option.Matches(Uci.PonderOption));
 
     public void Select(Guid? id)
     {
@@ -58,15 +53,9 @@ sealed class EngineListEditor : IDraftEditor<EngineLaunch>, IDisposable
         }
 
         _selected = id;
-        _draft = Selected?.Launch ?? Blank;
+        Draft = Selected?.Launch ?? Blank;
         _failure = null;
-        Publish();
-    }
-
-    public void Edit(EngineLaunch draft)
-    {
-        _draft = draft;
-        Publish();
+        RaiseChanged();
     }
 
     /// <summary>
@@ -92,7 +81,7 @@ sealed class EngineListEditor : IDraftEditor<EngineLaunch>, IDisposable
         }
         else
         {
-            Publish();
+            RaiseChanged();
         }
     }
 
@@ -106,7 +95,7 @@ sealed class EngineListEditor : IDraftEditor<EngineLaunch>, IDisposable
         var changed = entry.WithValue(option, text);
         if (changed.ValueOf(option) == entry.ValueOf(option))
         {
-            Publish();
+            RaiseChanged();
         }
         else
         {
@@ -123,25 +112,25 @@ sealed class EngineListEditor : IDraftEditor<EngineLaunch>, IDisposable
 
         var next = _engines.Entries.FirstOrDefault(other => other.Id != entry.Id);
         _selected = next?.Id;
-        _draft = next?.Launch ?? Blank;
+        Draft = next?.Launch ?? Blank;
         _failure = null;
         _engines.Remove(entry.Id);
     }
 
     public void Dispose()
     {
-        _engines.Changed -= Publish;
+        _engines.Changed -= RaiseChanged;
         CancelProbe();
     }
 
     async Task CommitAsync()
     {
-        var launch = _draft;
+        var launch = Draft;
         var updating = Selected;
         using var probe = new CancellationTokenSource();
         _probe = probe;
         _failure = null;
-        Publish();
+        RaiseChanged();
         try
         {
             var identity = await Engine.ProbeAsync(launch, cancel: probe.Token);
@@ -159,7 +148,7 @@ sealed class EngineListEditor : IDraftEditor<EngineLaunch>, IDisposable
         finally
         {
             _probe = null;
-            Publish();
+            RaiseChanged();
         }
     }
 
@@ -180,6 +169,4 @@ sealed class EngineListEditor : IDraftEditor<EngineLaunch>, IDisposable
     }
 
     static string EngineName(EngineLaunch launch) => Path.GetFileName(launch.Command.Trim());
-
-    void Publish() => Changed?.Invoke();
 }

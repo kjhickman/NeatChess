@@ -29,9 +29,9 @@ sealed record Encounter(int Round, EncounterSide First, EncounterSide Second);
 /// <summary>
 /// One game of a tournament, numbered from 1 in the order the games start. <see cref="Encounter"/> is its encounter's place in
 /// <see cref="Schedule.Encounters"/>. <see cref="White"/> and <see cref="Black"/> are entrants, each by its place in
-/// <see cref="TournamentPlan.Entrants"/>. A <see cref="Tiebreak"/> game is one a tied knockout encounter plays on with.
+/// <see cref="TournamentPlan.Entrants"/>.
 /// </summary>
-sealed record GameSlot(int Number, int Round, int Encounter, int White, int Black, bool Tiebreak);
+sealed record GameSlot(int Number, int Round, int Encounter, int White, int Black);
 
 /// <summary>
 /// One game a tournament started, and its result once it has one. The result is null while the game runs, and stays null when the
@@ -176,7 +176,7 @@ sealed class Schedule
 
         var alternates = _plan.SwapColors || ready.Tiebreak;
         var (white, black) = alternates && met % 2 == 1 ? (ready.Second, ready.First) : (ready.First, ready.Second);
-        return new GameSlot(games.Length + 1, Encounters[ready.Encounter].Round, ready.Encounter, white, black, ready.Tiebreak);
+        return new GameSlot(games.Length + 1, Encounters[ready.Encounter].Round, ready.Encounter, white, black);
     }
 
     abstract record Stage

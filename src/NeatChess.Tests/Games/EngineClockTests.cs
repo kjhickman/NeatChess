@@ -16,18 +16,11 @@ public class EngineClockTests
 
     static EnginePlayer Fake(TimeControl.Limited clock, params string[] script) => TestEngines.Fake(script) with { Clock = clock };
 
-    ChessGame Started(Player white, Player black)
-    {
-        var game = new ChessGame(_time);
-        game.NewGame(new Players(white, black));
-        return game;
-    }
-
     [Test]
     public async Task Go_CarriesBothClocksAndIncrements()
     {
         using var journal = new FakeEngine.Journal();
-        var game = Started(new Person(MinutePlusOne), Fake(MinutePlusOne, "--log", journal.Path));
+        var game = new Players(new Person(MinutePlusOne), Fake(MinutePlusOne, "--log", journal.Path)).Seated(_time);
         await using var seats = new EngineSeats(game, FakeEngine.Timeouts);
 
         _time.Pass(FromSeconds(2));
@@ -46,7 +39,7 @@ public class EngineClockTests
     public async Task GoPonder_CarriesTheEnginesClockAfterItsMove()
     {
         using var journal = new FakeEngine.Journal();
-        var game = Started(new Person(MinutePlusOne), Fake(MinutePlusOne, "--log", journal.Path) with { Ponders = true });
+        var game = new Players(new Person(MinutePlusOne), Fake(MinutePlusOne, "--log", journal.Path) with { Ponders = true }).Seated(_time);
         await using var seats = new EngineSeats(game, FakeEngine.Timeouts);
 
         _time.Pass(FromSeconds(2));
@@ -70,7 +63,7 @@ public class EngineClockTests
     public async Task Go_PerMove_SendsMoveTime()
     {
         using var journal = new FakeEngine.Journal();
-        var game = Started(new Person(), Fake(new TimeControl.PerMove(FromSeconds(1)), "--log", journal.Path));
+        var game = new Players(new Person(), Fake(new TimeControl.PerMove(FromSeconds(1)), "--log", journal.Path)).Seated(_time);
         await using var seats = new EngineSeats(game, FakeEngine.Timeouts);
 
         game.Play("e2e4");
@@ -83,7 +76,7 @@ public class EngineClockTests
     public async Task Go_MovesPerPeriod_SendsMovesToGoAndRefillsAfterThePeriod()
     {
         using var journal = new FakeEngine.Journal();
-        var game = Started(new Person(), Fake(new TimeControl.Periods(Minute, moves: 2), "--log", journal.Path));
+        var game = new Players(new Person(), Fake(new TimeControl.Periods(Minute, moves: 2), "--log", journal.Path)).Seated(_time);
         await using var seats = new EngineSeats(game, FakeEngine.Timeouts);
 
         foreach (var move in (string[])["e2e4", "d2d4", "g1f3"])
@@ -102,7 +95,7 @@ public class EngineClockTests
     {
         using var journal = new FakeEngine.Journal();
         var engine = Fake(MinutePlusOne, "--log", journal.Path) with { Depth = 4, Nodes = 5000 };
-        var game = Started(new Person(MinutePlusOne), engine);
+        var game = new Players(new Person(MinutePlusOne), engine).Seated(_time);
         await using var seats = new EngineSeats(game, FakeEngine.Timeouts);
 
         game.Play("e2e4");
@@ -116,7 +109,7 @@ public class EngineClockTests
     {
         using var journal = new FakeEngine.Journal();
         var engine = Fake(new TimeControl.PerMove(FromSeconds(1)), "--think", "60000", "--log", journal.Path) with { Margin = FromMilliseconds(100) };
-        var game = Started(new Person(), engine);
+        var game = new Players(new Person(), engine).Seated(_time);
         await using var seats = new EngineSeats(game, FakeEngine.Timeouts);
         game.Play("e2e4");
         await journal.Heard("go");
@@ -141,7 +134,7 @@ public class EngineClockTests
     public async Task EngineClock_WaitsForItsEngineToStart()
     {
         using var journal = new FakeEngine.Journal();
-        var game = Started(Fake(new TimeControl.Periods(Minute), "--think", "60000", "--log", journal.Path), new Person());
+        var game = new Players(Fake(new TimeControl.Periods(Minute), "--think", "60000", "--log", journal.Path), new Person()).Seated(_time);
         await using var seats = new EngineSeats(game, FakeEngine.Timeouts);
         Dispatcher.UIThread.RunJobs();
 

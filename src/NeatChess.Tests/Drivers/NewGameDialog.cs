@@ -62,15 +62,6 @@ sealed class NewGameDialog : PagedDialogDriver<NewGameDialog>
 
     public NewGameDialog ToggleOwnTimes() => Toggle(GameSetup.OwnTimesLabel);
 
-    /// <summary>Clicks the check box a user knows by <paramref name="name"/>, such as "Draw adjudication", on the page that holds it.</summary>
-    public NewGameDialog Toggle(string name)
-    {
-        Ui.Click(Shown(Ui.Labelled<CheckBox>(name)));
-        return this;
-    }
-
-    public NewGameDialog Opening(string kind) => Pick(Ui.Labelled<ComboBox>("Opening"), kind);
-
     public string? SuiteOrder => Ui.Labelled<ComboBox>("Order").SelectedItem as string;
 
     public NewGameDialog Order(string order) => Pick(Ui.Labelled<ComboBox>("Order"), order);

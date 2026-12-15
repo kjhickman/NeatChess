@@ -44,7 +44,7 @@ static partial class MoveComment
             { Kind: ScoreKind.Mate } mating => string.Create(CultureInfo.InvariantCulture, $"+M{mating.Value}"),
             var centipawns => (centipawns.Value / 100m).ToString("+0.00;-0.00;0.00", CultureInfo.InvariantCulture),
         };
-        var seconds = time is { } took ? $" {took.TotalSeconds.ToString("0.###", CultureInfo.InvariantCulture)}s" : "";
+        var seconds = time is { } took ? $" {GameTags.Seconds(took)}s" : "";
         return string.Create(CultureInfo.InvariantCulture, $"{score}/{thinking.Depth}{seconds}");
     }
 

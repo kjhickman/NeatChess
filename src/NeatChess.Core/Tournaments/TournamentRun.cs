@@ -28,7 +28,7 @@ abstract record TournamentEnd
     public sealed record PgnNotWritten(int Game) : TournamentEnd;
 
     /// <summary>The next game's opening couldn't be drawn, as when the suite's file changed or went away.</summary>
-    public sealed record OpeningNotDrawn(FileProblem Problem) : TournamentEnd;
+    public sealed record OpeningNotDrawn : TournamentEnd;
 }
 
 /// <summary>
@@ -94,16 +94,16 @@ sealed class TournamentRun : IAsyncDisposable
     OpeningDraw? _repeated;
     ImmutableArray<TournamentGame> _games = [];
 
-    /// <param name="time">Where every game's clocks and every lane's rest take the time from, <see cref="TimeProvider.System"/> by default.</param>
-    /// <param name="random">Where the opening draws and each game's book moves take their chance from, <see cref="Random.Shared"/> by default.</param>
+    /// <param name="time">Where every game's clocks and every lane's rest take the time from.</param>
+    /// <param name="random">Where the opening draws and each game's book moves take their chance from.</param>
     /// <exception cref="InvalidOperationException">The calling thread has no <see cref="SynchronizationContext"/>.</exception>
-    public TournamentRun(TournamentPlan plan, TimeProvider? time = null, Random? random = null, EngineTimeouts? timeouts = null)
+    public TournamentRun(TournamentPlan plan, TimeProvider time, Random random, EngineTimeouts? timeouts = null)
     {
         _thread = SynchronizationContext.Current
             ?? throw new InvalidOperationException("A tournament run needs the thread that builds it to have a synchronization context.");
         Plan = plan;
-        _time = time ?? TimeProvider.System;
-        _random = random ?? Random.Shared;
+        _time = time;
+        _random = random;
         _timeouts = timeouts ?? EngineTimeouts.Default;
         _schedule = Schedule.For(plan);
         _opening = plan.Opening;
@@ -195,9 +195,9 @@ sealed class TournamentRun : IAsyncDisposable
                         return;
                     }
 
-                    if (!TryDrawOpening(slot, out var opening, out var problem))
+                    if (!TryDrawOpening(slot, out var opening))
                     {
-                        Finish(new TournamentEnd.OpeningNotDrawn(problem));
+                        Finish(new TournamentEnd.OpeningNotDrawn());
                         return;
                     }
 
@@ -218,12 +218,11 @@ sealed class TournamentRun : IAsyncDisposable
         }
     }
 
-    bool TryDrawOpening(GameSlot slot, [NotNullWhen(true)] out OpeningDraw? opening, out FileProblem problem)
+    bool TryDrawOpening(GameSlot slot, [NotNullWhen(true)] out OpeningDraw? opening)
     {
-        problem = default;
         if (_repeated is null || (slot.Number - 1) % Plan.OpeningRepeats == 0)
         {
-            if (!_opening.TryDraw(_random, out var start, out problem))
+            if (!_opening.TryDraw(_random, out var start, out _))
             {
                 opening = null;
                 return false;
@@ -268,7 +267,7 @@ sealed class TournamentRun : IAsyncDisposable
     {
         if (IsPlaying(table))
         {
-            table.Game.Forfeit(trouble);
+            table.Live.Game.Forfeit(trouble);
         }
     }
 
@@ -280,13 +279,13 @@ sealed class TournamentRun : IAsyncDisposable
         }
 
         var number = table.Live.Slot.Number;
-        var wrote = RecordAndAppend(table.Live.Slot, table.Game);
+        var wrote = RecordAndAppend(table.Live.Slot, table.Live.Game);
         Clear(table.Lane, Retire(table));
         if (!wrote)
         {
             Finish(new TournamentEnd.PgnNotWritten(number));
         }
-        else if (table.Game.Result is { Reason: ResultReason.Forfeit, Trouble: { } trouble } && !Plan.RecoverCrashes)
+        else if (table.Live.Game.Result is { Reason: ResultReason.Forfeit, Trouble: { } trouble } && !Plan.RecoverCrashes)
         {
             Finish(new TournamentEnd.EngineFailed(number, trouble));
         }
@@ -315,7 +314,7 @@ sealed class TournamentRun : IAsyncDisposable
     {
         table.Close();
         _ending.RemoveAll(static ending => ending.IsCompleted);
-        var ending = table.Seats.DisposeAsync().AsTask();
+        var ending = table.Live.Seats.DisposeAsync().AsTask();
         _ending.Add(ending);
         return ending;
     }
@@ -332,14 +331,9 @@ sealed class TournamentRun : IAsyncDisposable
 
         if (_lanes[lane] is LaneState.Clearing)
         {
-            Open(lane);
+            _lanes[lane] = new LaneState.Open();
+            Fill();
         }
-    }
-
-    void Open(int lane)
-    {
-        _lanes[lane] = new LaneState.Open();
-        Fill();
     }
 
     void Finish(TournamentEnd end)
@@ -354,18 +348,14 @@ sealed class TournamentRun : IAsyncDisposable
         {
             if (_lanes[lane] is LaneState.Playing { Table: var table })
             {
-                RecordAndAppend(table.Live.Slot, table.Game);
+                RecordAndAppend(table.Live.Slot, table.Live.Game);
                 Retire(table);
             }
 
             _lanes[lane] = new LaneState.Closed();
         }
 
-        Task.WhenAll(_ending).ContinueWith(
-            _ => _ended.SetResult(),
-            CancellationToken.None,
-            TaskContinuationOptions.None,
-            TaskScheduler.Default);
+        Task.WhenAll(_ending).ContinueWith(_ => _ended.SetResult(), TaskScheduler.Default);
         Changed?.Invoke();
     }
 
@@ -388,7 +378,7 @@ sealed class TournamentRun : IAsyncDisposable
 
         public Table(TournamentRun run, int lane, GameSlot slot, ChessGame game, EngineSeats seats)
         {
-            (_run, Lane, Game, Seats) = (run, lane, game, seats);
+            (_run, Lane) = (run, lane);
             Live = new LiveGame(slot, game, seats);
             game.Changed += OnGameChanged;
             seats.Changed += OnSeatsChanged;
@@ -396,23 +386,19 @@ sealed class TournamentRun : IAsyncDisposable
 
         public int Lane { get; }
 
-        public ChessGame Game { get; }
-
-        public EngineSeats Seats { get; }
-
         public LiveGame Live { get; }
 
         public void Close()
         {
-            Game.Changed -= OnGameChanged;
-            Seats.Changed -= OnSeatsChanged;
-            Game.Dispose();
+            Live.Game.Changed -= OnGameChanged;
+            Live.Seats.Changed -= OnSeatsChanged;
+            Live.Game.Dispose();
             Live.IsRunning = false;
         }
 
         void OnGameChanged(GameChange change)
         {
-            if (Game.IsOver)
+            if (Live.Game.IsOver)
             {
                 _run._thread.Post(_ => _run.WrapUp(this), null);
             }
@@ -420,7 +406,7 @@ sealed class TournamentRun : IAsyncDisposable
 
         void OnSeatsChanged()
         {
-            if (Seats.Trouble is { } trouble)
+            if (Live.Seats.Trouble is { } trouble)
             {
                 _run._thread.Post(_ => _run.Forfeit(this, trouble), null);
             }

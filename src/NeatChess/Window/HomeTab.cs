@@ -30,7 +30,5 @@ sealed class HomeTab : Tab
 
     public override string Header => "Home";
 
-    public override bool CanClose => false;
-
     public override Control Content { get; }
 }

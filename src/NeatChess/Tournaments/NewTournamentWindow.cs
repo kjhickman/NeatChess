@@ -25,9 +25,8 @@ sealed class NewTournamentWindow : Window
         SetupDialog.Fill(
             this,
             setup,
-            TournamentSetup.PageTitle,
             () => setup.TryBegin(out var plan) ? plan : null,
-            () => Form.ShowProblem(timeProblem, setup.TimeProblem),
+            () => Form.ShowProblem(timeProblem, setup.Clock.Problem),
             (TournamentPage.Engines, global::Icon.Cpu, TournamentRows.Entrants(setup)),
             (TournamentPage.Format, global::Icon.Trophy, FormRows.Join(TournamentRows.NameAndFormat(setup), TournamentRows.Games(setup)).Grid()),
             (TournamentPage.Time, global::Icon.Timer, FormRows.Join(

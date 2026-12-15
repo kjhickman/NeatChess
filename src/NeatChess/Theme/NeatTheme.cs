@@ -71,7 +71,6 @@ static class NeatTheme
     public const string TabHeader = "tab-header";
     public const string TabClose = "tab-close";
     public const string TabPill = "tab-pill";
-    public const string Closable = "closable";
     public const string Cell = "cell";
     public const string Figure = "figure";
     public const string Thumbnail = "thumbnail";
@@ -388,15 +387,14 @@ static class NeatTheme
             x => Selectors.Or(
                 x.OfType<Button>().Class(Tool).Class(":disabled").Presenter(),
                 x.OfType<Button>().Class(Nav).Class(":disabled").Presenter()),
-            (ContentPresenter.BackgroundProperty, Brushes.Transparent),
-            (ContentPresenter.ForegroundProperty, Dynamic(PrimaryText))),
+            Bare(PrimaryText)),
         Style(
             x => x.OfType<Button>().Class(Primary),
             [
                 (TemplatedControl.BackgroundProperty, Dynamic(AccentBrush)),
                 (TemplatedControl.ForegroundProperty, Dynamic(OnAccentBrush)),
                 (TemplatedControl.BorderThicknessProperty, new Thickness(0)),
-                .. Pill(7.5, 13),
+                .. Pill(7.5),
             ]),
         Style(x => x.OfType<Button>().Class(Primary).Class(":pointerover").Presenter(), AccentFill),
         Style(
@@ -413,7 +411,7 @@ static class NeatTheme
                 (TemplatedControl.BackgroundProperty, Dynamic(ControlBrush)),
                 (TemplatedControl.BorderBrushProperty, Dynamic(HairlineBrush)),
                 (TemplatedControl.BorderThicknessProperty, new Thickness(0.5)),
-                .. Pill(7, 13),
+                .. Pill(7),
             ]),
         Style(
             x => x.OfType<Button>().Class(Destructive),
@@ -421,7 +419,7 @@ static class NeatTheme
                 (TemplatedControl.BackgroundProperty, Dynamic(ProblemText)),
                 (TemplatedControl.ForegroundProperty, Dynamic(OnProblemBrush)),
                 (TemplatedControl.BorderThicknessProperty, new Thickness(0)),
-                .. Pill(7, 13),
+                .. Pill(7),
             ]),
         Style(x => x.OfType<Button>().Class(Destructive).Class(":pointerover").Presenter(), ProblemFill),
         Style(x => x.OfType<Button>().Class(Destructive).Class(":pressed").Presenter(), [.. ProblemFill, (Visual.OpacityProperty, 0.85)]),
@@ -441,19 +439,12 @@ static class NeatTheme
 
     static Style[] TitleBarAndTabs() =>
     [
-        Style(
-            x => x.OfType<ToggleButton>().Class(TabHeader),
-            [
-                .. Chip(32, 8, 12),
-                (Layoutable.HorizontalAlignmentProperty, HorizontalAlignment.Stretch),
-                (ContentControl.HorizontalContentAlignmentProperty, HorizontalAlignment.Left),
-                (TemplatedControl.ForegroundProperty, Dynamic(SecondaryText)),
-            ]),
+        Style(x => x.OfType<ToggleButton>().Class(TabHeader), NavChip(12)),
         Style(
             x => x.OfType<Window>().Class(TallTitleBar).Descendant().OfType<ToggleButton>().Class(TabHeader),
             (Layoutable.HeightProperty, 34.0)),
         Style(
-            x => x.OfType<Grid>().Class(TabPill).Class(":pointerover").Child().OfType<ToggleButton>().Class(TabHeader).Class(Closable),
+            x => x.OfType<Grid>().Class(TabPill).Class(":pointerover").Child().OfType<ToggleButton>().Class(TabHeader),
             (TemplatedControl.PaddingProperty, new Thickness(12, 0, 32, 0))),
         Style(
             x => Selectors.Or(
@@ -461,20 +452,12 @@ static class NeatTheme
                 x.OfType<Grid>().Class(TabPill).Child().OfType<ToggleButton>().Class(TabHeader).Class(":pointerover").Presenter()),
             HairlineHover),
         Style(x => x.OfType<ToggleButton>().Class(TabHeader).Class(":checked").Presenter(), CheckedChip),
-        Style(
-            x => x.OfType<ToggleButton>().Class(PageLink),
-            [
-                .. Chip(32, 8, 10),
-                (Layoutable.HorizontalAlignmentProperty, HorizontalAlignment.Stretch),
-                (ContentControl.HorizontalContentAlignmentProperty, HorizontalAlignment.Left),
-                (TemplatedControl.ForegroundProperty, Dynamic(SecondaryText)),
-            ]),
+        Style(x => x.OfType<ToggleButton>().Class(PageLink), NavChip(10)),
         Style(x => x.OfType<ToggleButton>().Class(PageLink).Class(":pointerover").Presenter(), HairlineHover),
         Style(x => x.OfType<ToggleButton>().Class(PageLink).Class(":checked").Presenter(), CheckedChip),
         Style(
             x => x.OfType<ToggleButton>().Class(PageLink).Class(":disabled").Presenter(),
-            (ContentPresenter.BackgroundProperty, Brushes.Transparent),
-            (ContentPresenter.ForegroundProperty, Dynamic(TertiaryText))),
+            Bare(TertiaryText)),
         Style(
             x => x.OfType<ToggleButton>().Class(Segment),
             [.. Chip(30, 15, 16), (TemplatedControl.ForegroundProperty, Dynamic(SecondaryText))]),
@@ -536,8 +519,7 @@ static class NeatTheme
             x => Selectors.Or(
                 x.OfType<Button>().Class(ProblemLink).Class(":pointerover").Presenter(),
                 x.OfType<Button>().Class(ProblemLink).Class(":pressed").Presenter()),
-            (ContentPresenter.BackgroundProperty, Brushes.Transparent),
-            (ContentPresenter.ForegroundProperty, Dynamic(ProblemText))),
+            Bare(ProblemText)),
         Style(
             x => x.OfType<Button>().Class(ProblemLink).Class(":pointerover").Descendant().OfType<TextBlock>(),
             (TextBlock.TextDecorationsProperty, TextDecorations.Underline)),
@@ -674,8 +656,7 @@ static class NeatTheme
             HairlineHover),
         Style(
             x => x.OfType<Button>().Class(ResultLine).Class(":disabled").Presenter(),
-            (ContentPresenter.BackgroundProperty, Brushes.Transparent),
-            (ContentPresenter.ForegroundProperty, Dynamic(PrimaryText))),
+            Bare(PrimaryText)),
     ];
 
     static Style[] CaptionButtons() =>
@@ -723,6 +704,12 @@ static class NeatTheme
         (ContentPresenter.ForegroundProperty, Dynamic(OnProblemBrush)),
     ];
 
+    static (AvaloniaProperty, object?)[] Bare(string ink) =>
+    [
+        (ContentPresenter.BackgroundProperty, Brushes.Transparent),
+        (ContentPresenter.ForegroundProperty, Dynamic(ink)),
+    ];
+
     static (AvaloniaProperty, object?)[] HairlineHover =>
     [
         (ContentPresenter.BackgroundProperty, Dynamic(HairlineBrush)),
@@ -747,11 +734,19 @@ static class NeatTheme
         (TemplatedControl.FontWeightProperty, FontWeight.Medium),
     ];
 
-    static (AvaloniaProperty, object?)[] Pill(double padding, double fontSize) =>
+    static (AvaloniaProperty, object?)[] NavChip(double padding) =>
+    [
+        .. Chip(32, 8, padding),
+        (Layoutable.HorizontalAlignmentProperty, HorizontalAlignment.Stretch),
+        (ContentControl.HorizontalContentAlignmentProperty, HorizontalAlignment.Left),
+        (TemplatedControl.ForegroundProperty, Dynamic(SecondaryText)),
+    ];
+
+    static (AvaloniaProperty, object?)[] Pill(double padding) =>
     [
         (TemplatedControl.CornerRadiusProperty, new CornerRadius(14)),
         (TemplatedControl.PaddingProperty, new Thickness(10, padding)),
-        (TemplatedControl.FontSizeProperty, fontSize),
+        (TemplatedControl.FontSizeProperty, 13.0),
         (TemplatedControl.FontWeightProperty, FontWeight.SemiBold),
     ];
 

@@ -265,7 +265,7 @@ public class TabTests
     public async Task TabList_Changed_FollowsOnlyTheActiveTab()
     {
         var (first, other) = (new TestTab("First"), new TestTab("Other"));
-        var tabs = new TabList { Home = new TestTab("Home", canClose: false) };
+        var tabs = new TabList { Home = new TestTab("Home") };
         tabs.Open(first);
         tabs.Open(other);
         var changes = 0;
@@ -286,7 +286,7 @@ public class TabTests
     public async Task TabList_CloseTheActiveTab_ActivatesTheTabToItsLeft()
     {
         var (game, first, second) = (new TestTab("Game"), new TestTab("First"), new TestTab("Second"));
-        var tabs = new TabList { Home = new TestTab("Home", canClose: false) };
+        var tabs = new TabList { Home = new TestTab("Home") };
         tabs.Open(game);
         tabs.Open(first);
         tabs.Open(second);
@@ -304,7 +304,7 @@ public class TabTests
     [Test]
     public async Task TabList_CloseTheLastTab_ActivatesHome_AndFollowsIt()
     {
-        var (home, only) = (new TestTab("Home", canClose: false), new TestTab("Only"));
+        var (home, only) = (new TestTab("Home"), new TestTab("Only"));
         var tabs = new TabList { Home = home };
         var homeFirst = tabs.Active;
         tabs.Open(only);
@@ -326,28 +326,11 @@ public class TabTests
     }
 
     [Test]
-    public async Task TabList_CloseATabThatCantClose_KeepsIt()
-    {
-        var pinned = new TestTab("Pinned", canClose: false);
-        var tabs = new TabList { Home = new TestTab("Home", canClose: false) };
-        tabs.Open(pinned);
-        tabs.Open(new TestTab("Other"));
-
-        tabs.Close(pinned);
-
-        using (Assert.Multiple())
-        {
-            await Assert.That(tabs.All.Length).IsEqualTo(2);
-            await Assert.That(pinned.Disposals).IsEqualTo(0);
-        }
-    }
-
-    [Test]
     public async Task TabList_DisposeAsync_EndsEveryOpenTabAndWaitsForEachClosedOne()
     {
         var ending = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var (game, closed) = (new TestTab("Game"), new TestTab("Closed", ending: ending.Task));
-        var tabs = new TabList { Home = new TestTab("Home", canClose: false) };
+        var tabs = new TabList { Home = new TestTab("Home") };
         tabs.Open(game);
         tabs.Open(closed);
 

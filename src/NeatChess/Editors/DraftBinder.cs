@@ -2,16 +2,16 @@ using System.Collections.Immutable;
 using Avalonia.Controls;
 
 /// <summary>
-/// Binds a form's controls to one <see cref="IDraftEditor{TDraft}"/>, both ways, one call per control: each bind names how the
+/// Binds a form's controls to one <see cref="DraftEditor{TDraft}"/>, both ways, one call per control: each bind names how the
 /// control shows the draft and how a change of the control changes it. A change the user makes edits the draft. A change of the
 /// editor shows the draft in every control, and a change a control makes while it is being shown is never taken as an edit, so
 /// nothing echoes. A number field the user left blank shows the draft's value again when it loses focus.
 /// </summary>
 /// <remarks>
 /// Build the controls, bind each, add a <see cref="Show"/> for anything else the form shows, such as a group's visibility or a
-/// problem, then call <see cref="Follow"/> once. The binder lives as long as the editor's <see cref="IEditor.Changed"/> holds it.
+/// problem, then call <see cref="Follow"/> once. The binder lives as long as the editor's <see cref="DraftEditor{TDraft}.Changed"/> holds it.
 /// </remarks>
-sealed class DraftBinder<TDraft>(IDraftEditor<TDraft> editor)
+sealed class DraftBinder<TDraft>(DraftEditor<TDraft> editor)
 {
     readonly List<Action<TDraft>> _shows = [];
     bool _showing;

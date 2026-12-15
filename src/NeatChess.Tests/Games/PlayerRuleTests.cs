@@ -17,16 +17,10 @@ public class PlayerRuleTests
     static readonly Players PersonAsBlack = new(Fake, new Person());
     static readonly Players TwoEngines = new(Fake, Fake);
 
-    static ChessGame Seated(Players players, string? moves = null)
+    static ChessGame Loaded(Players players, string moves)
     {
-        var game = new ChessGame(new FakeTimeProvider());
-        game.NewGame(players);
-        if (moves is not null && !game.TryLoad(moves))
-        {
-            throw new ArgumentException($"{moves} is not a game.", nameof(moves));
-        }
-
-        return game;
+        var game = players.Seated();
+        return game.TryLoad(moves) ? game : throw new ArgumentException($"{moves} is not a game.", nameof(moves));
     }
 
     [Test]
@@ -60,7 +54,7 @@ public class PlayerRuleTests
     [Test]
     public async Task TryTakeTurn_EngineToMove_Refuses()
     {
-        var game = Seated(PersonAsWhite);
+        var game = PersonAsWhite.Seated();
         var onPersonsTurn = game.PersonCanMove();
 
         game.Play("e2e4");
@@ -75,7 +69,7 @@ public class PlayerRuleTests
     [Test]
     public async Task TryHoldTurn_PersonToMove_Refuses()
     {
-        var game = Seated(PersonAsWhite);
+        var game = PersonAsWhite.Seated();
 
         await Assert.That(game.TryHoldTurn(out _)).IsFalse();
     }
@@ -83,7 +77,7 @@ public class PlayerRuleTests
     [Test]
     public async Task TryHoldTurn_EngineToMove_HoldsTheLineToMoveIn()
     {
-        var game = Seated(PersonAsWhite);
+        var game = PersonAsWhite.Seated();
         game.Play("e2e4");
 
         var held = game.TryHoldTurn(out var turn);
@@ -100,7 +94,7 @@ public class PlayerRuleTests
     [Test]
     public async Task HeldTurn_AfterTakeBackAndAnotherMove_KeepsTheLineItHeld()
     {
-        var game = Seated(PersonAsWhite);
+        var game = PersonAsWhite.Seated();
         game.Play("e2e4");
         game.TryHoldTurn(out var turn);
 
@@ -119,7 +113,7 @@ public class PlayerRuleTests
     [Test]
     public async Task HeldTurn_WhileCurrent_PlaysTheMove()
     {
-        var game = Seated(PersonAsWhite);
+        var game = PersonAsWhite.Seated();
         game.Play("e2e4");
         game.TryHoldTurn(out var turn);
 
@@ -137,8 +131,7 @@ public class PlayerRuleTests
     public async Task Play_ByAPerson_RecordsThePersonAndTheTimeTheMoveTook()
     {
         var time = new FakeTimeProvider();
-        var game = new ChessGame(time);
-        game.NewGame(new Players(new Person(new TimeControl.Periods(TimeSpan.FromMinutes(5))), Fake));
+        var game = new Players(new Person(new TimeControl.Periods(TimeSpan.FromMinutes(5))), Fake).Seated(time);
 
         time.Pass(TimeSpan.FromSeconds(3));
         game.Play("e2e4");
@@ -150,8 +143,7 @@ public class PlayerRuleTests
     public async Task HeldTurn_Play_RecordsTheEngineWithItsThinkingAndTheTimeTheMoveTook()
     {
         var time = new FakeTimeProvider();
-        var game = new ChessGame(time);
-        game.NewGame(PersonAsWhite);
+        var game = PersonAsWhite.Seated(time);
         game.Play("e2e4");
         game.TryHoldTurn(out var turn);
         turn!.TryBeginSearch(out _);
@@ -167,7 +159,7 @@ public class PlayerRuleTests
     [Test]
     public async Task Paste_RecordsEachMoveAsPastedWithNoTime()
     {
-        var game = Seated(PersonAsWhite, OneMoveEach);
+        var game = Loaded(PersonAsWhite, OneMoveEach);
 
         (MoveOrigin?, TimeSpan?)[] pasted = [(null, null), (new MoveOrigin.Pasted(Comment: null), null), (new MoveOrigin.Pasted(Comment: null), null)];
         await Assert.That(game.Plies.ToArray().Select(ply => (ply.Origin, ply.Spent))).IsEquivalentTo(pasted, CollectionOrdering.Matching);
@@ -181,7 +173,7 @@ public class PlayerRuleTests
     [Arguments("started")]
     public async Task HeldTurn_AfterAnyChange_PlaysNothing(string change)
     {
-        var game = Seated(PersonAsWhite);
+        var game = PersonAsWhite.Seated();
         game.Play("e2e4");
         game.TryHoldTurn(out var turn);
         var reply = MoveIn(turn!, "e7e5");
@@ -215,7 +207,7 @@ public class PlayerRuleTests
     [Test]
     public async Task NewGame_SamePlayers_IsOneStartedChangeFromTheStart()
     {
-        var game = Seated(PersonAsWhite, OneMoveEach);
+        var game = Loaded(PersonAsWhite, OneMoveEach);
         var changes = new List<GameChange>();
         game.Changed += changes.Add;
 
@@ -232,7 +224,7 @@ public class PlayerRuleTests
     [Test]
     public async Task Paste_KeepsThePlayers()
     {
-        var game = Seated(PersonAsBlack);
+        var game = PersonAsBlack.Seated();
         var changes = new List<GameChange>();
         game.Changed += changes.Add;
 
@@ -248,7 +240,7 @@ public class PlayerRuleTests
     [Test]
     public async Task TakeBack_AfterTheEnginesReply_UndoesBothPliesInOneChange()
     {
-        var game = Seated(PersonAsWhite, OneMoveEach);
+        var game = Loaded(PersonAsWhite, OneMoveEach);
         var changes = new List<GameChange>();
         game.Changed += changes.Add;
 
@@ -265,7 +257,7 @@ public class PlayerRuleTests
     [Test]
     public async Task TakeBack_OnTheEnginesTurn_UndoesThePersonsMove()
     {
-        var game = Seated(PersonAsWhite);
+        var game = PersonAsWhite.Seated();
         game.Play("e2e4");
 
         game.TakeBack();
@@ -280,7 +272,7 @@ public class PlayerRuleTests
     [Test]
     public async Task TakeBack_DropsTheRecordsOfTheMovesItUndoes()
     {
-        var game = Seated(PersonAsWhite);
+        var game = PersonAsWhite.Seated();
         game.Play("e2e4");
         game.TryHoldTurn(out var turn);
         turn!.TryPlay(MoveIn(turn, "e7e5"), new Thinking(8, Score.Centipawns(-20), ["e7e5"], Time: null, Nodes: null, SelectiveDepth: null));
@@ -302,7 +294,7 @@ public class PlayerRuleTests
     [Test]
     public async Task TakeBack_OnlyTheEngineHasMoved_IsDisabled()
     {
-        var game = Seated(PersonAsBlack, WhiteMoved);
+        var game = Loaded(PersonAsBlack, WhiteMoved);
 
         game.TakeBack();
 
@@ -316,7 +308,7 @@ public class PlayerRuleTests
     [Test]
     public async Task TakeBack_ResignedOnTheEnginesTurn_LandsOnThePersonsTurn()
     {
-        var game = Seated(PersonAsWhite);
+        var game = PersonAsWhite.Seated();
         game.Play("e2e4");
         game.Resign();
 
@@ -333,7 +325,7 @@ public class PlayerRuleTests
     [Test]
     public async Task TakeBack_ResignedOnThePersonsTurn_ClearsTheResultAlone()
     {
-        var game = Seated(PersonAsWhite, OneMoveEach);
+        var game = Loaded(PersonAsWhite, OneMoveEach);
         game.Resign();
 
         game.TakeBack();
@@ -348,7 +340,7 @@ public class PlayerRuleTests
     [Test]
     public async Task TakeBack_PersonMatedByTheEngine_ReturnsToThePersonsLastMove()
     {
-        var game = Seated(PersonAsWhite, FoolsMate);
+        var game = Loaded(PersonAsWhite, FoolsMate);
 
         game.TakeBack();
 
@@ -363,7 +355,7 @@ public class PlayerRuleTests
     [Test]
     public async Task TakeBack_NoPerson_IsDisabledEvenOnADeclaredResult()
     {
-        var game = Seated(TwoEngines, "1. e4 e5 1-0");
+        var game = Loaded(TwoEngines, "1. e4 e5 1-0");
 
         game.TakeBack();
 
@@ -378,7 +370,7 @@ public class PlayerRuleTests
     [Test]
     public async Task Resign_OnTheEnginesTurn_ResignsThePerson()
     {
-        var game = Seated(PersonAsWhite);
+        var game = PersonAsWhite.Seated();
         game.Play("e2e4");
 
         game.Resign();
@@ -393,7 +385,7 @@ public class PlayerRuleTests
     [Test]
     public async Task Resign_NoPerson_IsDisabled()
     {
-        var game = Seated(TwoEngines);
+        var game = TwoEngines.Seated();
 
         game.Resign();
 
@@ -407,8 +399,8 @@ public class PlayerRuleTests
     [Test]
     public async Task ClaimDraw_OnTheEnginesTurn_IsUnavailable()
     {
-        var personToMove = Seated(PersonAsWhite, ThreefoldWithWhiteToMove);
-        var engineToMove = Seated(PersonAsBlack, ThreefoldWithWhiteToMove);
+        var personToMove = Loaded(PersonAsWhite, ThreefoldWithWhiteToMove);
+        var engineToMove = Loaded(PersonAsBlack, ThreefoldWithWhiteToMove);
 
         engineToMove.ClaimDraw();
 

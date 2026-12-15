@@ -29,9 +29,6 @@ abstract class Tab : IAsyncDisposable
     /// <summary>The tab's name in the tab strip.</summary>
     public abstract string Header { get; }
 
-    /// <summary>Whether the user can close the tab. Only the home tab can't.</summary>
-    public virtual bool CanClose => true;
-
     /// <summary>What to ask before the tab closes, or null to close it at once, as while nothing it runs would be lost.</summary>
     public virtual Confirmation? CloseConfirmation => null;
 
@@ -140,12 +137,13 @@ sealed class TabList : IAsyncDisposable
 
     /// <summary>
     /// Takes <paramref name="tab"/> out of the strip, activates the tab to its left when it was active, or <see cref="Home"/> when
-    /// it was the last, and starts ending everything it owns. Does nothing for a tab that can't close.
+    /// it was the last, and starts ending everything it owns. Does nothing for a tab that isn't in the strip, such as
+    /// <see cref="Home"/>.
     /// </summary>
     public void Close(Tab tab)
     {
         var index = All.IndexOf(tab);
-        if (!tab.CanClose || index < 0)
+        if (index < 0)
         {
             return;
         }

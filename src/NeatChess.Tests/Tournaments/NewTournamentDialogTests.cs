@@ -1,6 +1,7 @@
 using Avalonia.Input;
 using ChessLite.Parsing;
 using TUnit.Assertions.Enums;
+using static NeatChess.Tests.TestTournaments;
 
 namespace NeatChess.Tests;
 
@@ -14,8 +15,6 @@ public class NewTournamentDialogTests
 
     static NewTournamentDialog Open(BoardWindow board, EngineList engines, TournamentPlan? previous = null, FilePicks? files = null) =>
         NewTournamentDialog.Open(board, new TournamentSetup(engines, board.Tournaments, previous), files);
-
-    static string[] Names(TournamentPlan plan) => [.. plan.Entrants.Select(player => player.Entry.Name)];
 
     static async Task<TournamentPlan> Started(NewTournamentDialog dialog)
     {

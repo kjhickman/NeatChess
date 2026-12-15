@@ -17,19 +17,12 @@ public class ForfeitRuleTests
 
     static EngineTrouble Quit(PlayerColor side) => new(side, EngineFailure.Exited, ExitCode: 3, EngineText: null);
 
-    ChessGame Seated(Players players)
-    {
-        var game = new ChessGame(_time);
-        game.NewGame(players);
-        return game;
-    }
-
     [Test]
     [Arguments(PlayerColor.White)]
     [Arguments(PlayerColor.Black)]
     public async Task Forfeit_EngineFailed_IsOneDeclaredLossForItsSide(PlayerColor side)
     {
-        var game = Seated(TwoEngines);
+        var game = TwoEngines.Seated(_time);
         var changes = new List<GameChange>();
         game.Changed += changes.Add;
 
@@ -47,7 +40,7 @@ public class ForfeitRuleTests
     [Test]
     public async Task Forfeit_GameAlreadyOver_ChangesNothing()
     {
-        var game = Seated(TwoEngines);
+        var game = TwoEngines.Seated(_time);
         game.TryLoad(FoolsMate);
         var changes = new List<GameChange>();
         game.Changed += changes.Add;
@@ -65,7 +58,7 @@ public class ForfeitRuleTests
     [Test]
     public async Task Forfeit_AfterTheDeadline_BeforeTheWake_LosesOnTime()
     {
-        var game = Seated(TwoEngines);
+        var game = TwoEngines.Seated(_time);
         game.Held().TryBeginSearch(out _);
         _time.Advance(TimeSpan.FromMilliseconds(1100));
 
@@ -82,7 +75,7 @@ public class ForfeitRuleTests
     [Test]
     public async Task TakeBack_AfterAForfeitOnAPersonsTurn_ClearsTheResultAlone()
     {
-        var game = Seated(new Players(new Person(), Komodo));
+        var game = new Players(new Person(), Komodo).Seated(_time);
         game.Play("e2e4");
         var turn = game.Held();
         turn.TryPlay(MoveIn(turn, "e7e5"), thinking: null);
@@ -107,7 +100,7 @@ public class ForfeitRuleTests
     [Arguments("White played an illegal move", "0-1", "rules infraction")]
     public async Task Pgn_Forfeit_WritesTheWinnerAndTermination(string failure, string result, string termination)
     {
-        var game = Seated(TwoEngines);
+        var game = TwoEngines.Seated(_time);
         var trouble = failure switch
         {
             "White quit" => Quit(PlayerColor.White),

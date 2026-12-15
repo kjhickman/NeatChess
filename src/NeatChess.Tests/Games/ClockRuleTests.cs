@@ -22,22 +22,7 @@ public class ClockRuleTests
 
     static EnginePlayer EngineOn(TimeControl.Limited clock) => TestEngines.Fake() with { Clock = clock };
 
-    ChessGame Started(Player white, Player black)
-    {
-        var game = new ChessGame(_time);
-        game.NewGame(new Players(white, black));
-        return game;
-    }
-
-    ChessGame TwoPeopleOn(TimeControl clock) => Started(new Person(clock), new Person(clock));
-
-    void EngineReplies(ChessGame game, string uci, TimeSpan after)
-    {
-        var turn = game.Held();
-        turn.TryBeginSearch(out _);
-        _time.Pass(after);
-        turn.TryPlay(MoveIn(turn, uci), thinking: null);
-    }
+    ChessGame TwoPeopleOn(TimeControl clock) => new Players(new Person(clock), new Person(clock)).Seated(_time);
 
     [Test]
     public async Task FlagFall_IsOneDeclaredChange()
@@ -104,7 +89,7 @@ public class ClockRuleTests
     [Test]
     public async Task FlagFall_NoticedLate_StopsAnEnginesClockAtItsMargin()
     {
-        var game = Started(new Person(), EngineOn(OneSecondAMove) with { Margin = FromMilliseconds(100) });
+        var game = new Players(new Person(), EngineOn(OneSecondAMove) with { Margin = FromMilliseconds(100) }).Seated(_time);
         game.Play("e2e4");
         game.Held().TryBeginSearch(out _);
 
@@ -207,7 +192,7 @@ public class ClockRuleTests
     [Test]
     public async Task HeldTurn_ReplyAfterTheDeadline_IsNotPlayedAndReturnsFalse()
     {
-        var game = Started(new Person(), EngineOn(OneSecondAMove) with { Margin = FromMilliseconds(100) });
+        var game = new Players(new Person(), EngineOn(OneSecondAMove) with { Margin = FromMilliseconds(100) }).Seated(_time);
         game.Play("e2e4");
         var turn = game.Held();
         turn.TryBeginSearch(out _);
@@ -227,7 +212,7 @@ public class ClockRuleTests
     [Test]
     public async Task HeldTurn_ReplyWithinTheMargin_IsPlayed()
     {
-        var game = Started(new Person(), EngineOn(OneSecondAMove) with { Margin = FromMilliseconds(100) });
+        var game = new Players(new Person(), EngineOn(OneSecondAMove) with { Margin = FromMilliseconds(100) }).Seated(_time);
         game.Play("e2e4");
         var turn = game.Held();
         turn.TryBeginSearch(out _);
@@ -286,10 +271,10 @@ public class ClockRuleTests
     [Test]
     public async Task TakeBack_RewindsBothClocksToTheTargetPly()
     {
-        var game = Started(new Person(OneMinute), EngineOn(OneMinute));
+        var game = new Players(new Person(OneMinute), EngineOn(OneMinute)).Seated(_time);
         _time.Pass(FromSeconds(10));
         game.Play("e2e4");
-        EngineReplies(game, "e7e5", after: FromSeconds(5));
+        game.EnginePlays("e7e5", time: _time, took: FromSeconds(5));
         _time.Pass(FromSeconds(3));
         var before = (game.Clocks.Remaining(PlayerColor.White), game.Clocks.Remaining(PlayerColor.Black));
 
@@ -365,10 +350,10 @@ public class ClockRuleTests
     public async Task Paste_StartsBothClocksOverAndCountsPeriodsFromIt()
     {
         var twoMovesAMinute = new TimeControl.Periods(Minute, moves: 2);
-        var game = Started(new Person(twoMovesAMinute), EngineOn(twoMovesAMinute));
+        var game = new Players(new Person(twoMovesAMinute), EngineOn(twoMovesAMinute)).Seated(_time);
         _time.Pass(FromSeconds(10));
         game.Play("e2e4");
-        EngineReplies(game, "e7e5", after: FromSeconds(5));
+        game.EnginePlays("e7e5", time: _time, took: FromSeconds(5));
         var movesToGoBefore = game.Clocks.Limit(PlayerColor.Black).MovesToGo;
 
         game.TryLoad(ThreeMovesEach);
@@ -472,7 +457,7 @@ public class ClockRuleTests
     [Test]
     public async Task Hourglass_OpponentWithoutAClock_StillTicksAsItGains()
     {
-        var game = Started(new Person(), new Person(new TimeControl.Hourglass(Minute)));
+        var game = new Players(new Person(), new Person(new TimeControl.Hourglass(Minute))).Seated(_time);
         var ticks = 0;
         game.ClockTicked += () => ticks++;
 
@@ -506,7 +491,7 @@ public class ClockRuleTests
     [Test]
     public async Task MixedControls_EachSideRunsItsOwn()
     {
-        var game = Started(new Person(new TimeControl.Periods(Minute * 5)), new Person(OneSecondAMove));
+        var game = new Players(new Person(new TimeControl.Periods(Minute * 5)), new Person(OneSecondAMove)).Seated(_time);
         _time.Pass(FromSeconds(30));
         game.Play("e2e4");
         _time.Pass(FromMilliseconds(400));
@@ -526,7 +511,7 @@ public class ClockRuleTests
     [Test]
     public async Task NoLimit_HasNoClockAndNeverFlags()
     {
-        var game = Started(new Person(), new Person());
+        var game = new Players(new Person(), new Person()).Seated(_time);
         var ticks = 0;
         game.ClockTicked += () => ticks++;
 
@@ -579,7 +564,7 @@ public class ClockRuleTests
     [Test]
     public async Task Runs_OnlyTheSideToMoveWithAClock()
     {
-        var game = Started(new Person(OneMinute), new Person());
+        var game = new Players(new Person(OneMinute), new Person()).Seated(_time);
         var onWhitesTurn = (game.Clocks.Runs(PlayerColor.White), game.Clocks.Runs(PlayerColor.Black));
         game.Play("e2e4");
         var onBlacksTurn = (game.Clocks.Runs(PlayerColor.White), game.Clocks.Runs(PlayerColor.Black));
@@ -598,7 +583,7 @@ public class ClockRuleTests
     [Test]
     public async Task EnginesClock_WaitsUntilItsSearchBegins()
     {
-        var game = Started(new Person(OneMinute), EngineOn(OneSecondAMove));
+        var game = new Players(new Person(OneMinute), EngineOn(OneSecondAMove)).Seated(_time);
         game.Play("e2e4");
         var ticks = 0;
         game.ClockTicked += () => ticks++;
@@ -623,7 +608,7 @@ public class ClockRuleTests
     {
         var clock = new TimeControl.Periods(Minute, increment: FromSeconds(1));
         var engine = EngineOn(clock) with { Depth = 4, Nodes = 5000, Margin = FromMilliseconds(50) };
-        var game = Started(new Person(clock), engine);
+        var game = new Players(new Person(clock), engine).Seated(_time);
         _time.Pass(FromSeconds(2));
         game.Play("e2e4");
         var turn = game.Held();
@@ -650,7 +635,7 @@ public class ClockRuleTests
     [Test]
     public async Task TryBeginSearch_AfterTheTurnLapsed_RefusesAndStartsNoClock()
     {
-        var game = Started(new Person(OneMinute), EngineOn(OneSecondAMove));
+        var game = new Players(new Person(OneMinute), EngineOn(OneSecondAMove)).Seated(_time);
         game.Play("e2e4");
         var turn = game.Held();
         game.TryLoad(KnightAgainstRook);
@@ -669,10 +654,10 @@ public class ClockRuleTests
     public async Task Limit_AfterTheEnginesMove_IsTheClockItPondersOn()
     {
         var clock = new TimeControl.Periods(Minute, increment: FromSeconds(1));
-        var game = Started(new Person(clock), EngineOn(clock));
+        var game = new Players(new Person(clock), EngineOn(clock)).Seated(_time);
         _time.Pass(FromSeconds(2));
         game.Play("e2e4");
-        EngineReplies(game, "e7e5", after: FromSeconds(3));
+        game.EnginePlays("e7e5", time: _time, took: FromSeconds(3));
 
         var pondered = game.Clocks.Limit(PlayerColor.Black);
         _time.Pass(FromSeconds(4));
@@ -690,7 +675,7 @@ public class ClockRuleTests
     [Test]
     public async Task Limit_OpponentWithoutAClock_HasNoOpponentTime()
     {
-        var game = Started(new Person(), EngineOn(OneSecondAMove));
+        var game = new Players(new Person(), EngineOn(OneSecondAMove)).Seated(_time);
 
         await Assert.That(game.Clocks.Limit(PlayerColor.Black).Opponent).IsNull();
     }
@@ -698,7 +683,7 @@ public class ClockRuleTests
     [Test]
     public async Task Limit_ForAPerson_Throws()
     {
-        var game = Started(new Person(OneMinute), EngineOn(OneSecondAMove));
+        var game = new Players(new Person(OneMinute), EngineOn(OneSecondAMove)).Seated(_time);
 
         await Assert.That(() => game.Clocks.Limit(PlayerColor.White)).Throws<InvalidOperationException>();
     }

@@ -1,5 +1,4 @@
 using Avalonia.Controls;
-using Avalonia.Media;
 
 /// <summary>
 /// The Analysis Settings dialog, opened modally by the Analysis Settings… command: a picker for the engine, a picker for the
@@ -26,24 +25,8 @@ sealed class AnalysisWindow : Window
             draft => draft.Lines,
             (draft, count) => draft with { Lines = count });
 
-        var hint = new TextBlock
-        {
-            Name = "Hint",
-            Text = setup.Hint,
-            IsVisible = setup.Hint is not null,
-            Classes = { NeatTheme.Caption },
-            TextWrapping = TextWrapping.Wrap,
-        };
-
-        var save = Form.Action("Save", NeatTheme.Primary);
-        save.IsDefault = true;
-        save.Click += (_, _) =>
-        {
-            if (setup.Save() is { } choice)
-            {
-                Close(choice);
-            }
-        };
+        var hint = Form.Note("Hint", setup.Hint);
+        var save = Dialog.Default(this, "Save", setup.Save);
 
         bind.Show(_ => save.IsEnabled = setup.CanSave);
         bind.Follow();

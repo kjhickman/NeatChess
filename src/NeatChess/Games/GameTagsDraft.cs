@@ -26,14 +26,14 @@ sealed class GameTagsDraft
     {
         Edited = [.. Fields.Where(field => field.Always || tags[field.Name] is not null).Select(field => (field.Name, field.Label))];
         _texts = Edited.ToDictionary(field => field.Name, field => tags[field.Name] ?? "");
-        Others = [.. tags.Pairs.Where(tag => !_texts.ContainsKey(tag.Name))];
+        Others = [.. tags.Pairs.Where(tag => !_texts.ContainsKey(tag.Key))];
     }
 
     /// <summary>Each tag the dialog edits, in order, with the label its field shows.</summary>
     public ImmutableArray<(string Name, string Label)> Edited { get; }
 
     /// <summary>The game's other tags, such as Termination or ECO, in the order the game keeps them.</summary>
-    public ImmutableArray<PgnTag> Others { get; }
+    public ImmutableArray<KeyValuePair<string, string>> Others { get; }
 
     public string Text(string name) => _texts[name];
 

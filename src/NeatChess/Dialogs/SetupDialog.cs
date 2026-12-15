@@ -25,32 +25,26 @@ interface ISetup<TPage> : IEditor
 /// </summary>
 static class SetupDialog
 {
-    /// <summary>The first problem that keeps Start off, after the title of its page, such as "Opening: There's no file at this path."</summary>
-    public static string? BlockerText<TPage>((TPage Page, string Problem)? blocker, Func<TPage, string> title) =>
-        blocker is { } first ? $"{title(first.Page)}: {first.Problem}" : null;
+    /// <summary>
+    /// The first problem that keeps Start off, after the title of its page, such as "Opening: There's no file at this path." A page's
+    /// title, in the nav and here, is its name.
+    /// </summary>
+    public static string? BlockerText<TPage>((TPage Page, string Problem)? blocker)
+        where TPage : struct, Enum =>
+        blocker is { } first ? $"{first.Page}: {first.Problem}" : null;
 
     /// <summary>Fills <paramref name="window"/> with the dialog, over <paramref name="pages"/> in the order its nav lists them.</summary>
-    /// <param name="title">The title of a page, in the nav and before a problem the link names.</param>
     /// <param name="begin">What Start closes the window with, or null when the setup can't begin and the window stays open.</param>
     /// <param name="show">Shows what else the window shows of the setup, after each of its changes.</param>
     public static void Fill<TPage>(
         Window window,
         ISetup<TPage> setup,
-        Func<TPage, string> title,
         Func<object?> begin,
         Action show,
         params (TPage Key, Icon Icon, Control Content)[] pages)
         where TPage : struct, Enum
     {
-        var start = Form.Action("Start", NeatTheme.Primary);
-        start.IsDefault = true;
-        start.Click += (_, _) =>
-        {
-            if (begin() is { } begun)
-            {
-                window.Close(begun);
-            }
-        };
+        var start = Dialog.Default(window, "Start", begin);
 
         var blockerText = new TextBlock { TextTrimming = TextTrimming.CharacterEllipsis };
         var blocker = new Button { Name = "Blocker", Classes = { NeatTheme.ProblemLink }, Content = blockerText, VerticalAlignment = VerticalAlignment.Center };
@@ -66,12 +60,12 @@ static class SetupDialog
         var footer = new DockPanel { HorizontalSpacing = 16 };
         DockPanel.SetDock(actions, Dock.Right);
         footer.Children.AddRange([actions, blocker]);
-        var dialog = new PagedDialog<TPage>([.. pages.Select(page => new DialogPage<TPage>(page.Key, title(page.Key), page.Icon, page.Content))], footer, setup.Show);
+        var dialog = new PagedDialog<TPage>([.. pages.Select(page => new DialogPage<TPage>(page.Key, Enum.GetName(page.Key)!, page.Icon, page.Content))], footer, setup.Show);
 
         void Show()
         {
             show();
-            var text = BlockerText(setup.Blocker, title);
+            var text = BlockerText(setup.Blocker);
             start.IsEnabled = text is null;
             blockerText.Text = text;
             blocker.IsVisible = text is not null;

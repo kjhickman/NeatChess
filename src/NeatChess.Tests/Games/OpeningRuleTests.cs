@@ -15,14 +15,7 @@ public class OpeningRuleTests
 
     readonly FakeTimeProvider _time = new();
 
-    ChessGame Started(Players players, GameStart start)
-    {
-        var game = new ChessGame(_time);
-        game.NewGame(players, start);
-        return game;
-    }
-
-    ChessGame TwoPeopleOn(TimeControl clock, GameStart start) => Started(new Players(new Person(clock), new Person(clock)), start);
+    ChessGame TwoPeopleOn(TimeControl clock, GameStart start) => new Players(new Person(clock), new Person(clock)).Seated(_time, start);
 
     static GameStart FromBook(TestFolder folder, params string[] lines) =>
         PolyglotBook.TryRead(BookFile.WriteLines(folder, lines), out var book, out var problem)
@@ -50,7 +43,7 @@ public class OpeningRuleTests
     [Test]
     public async Task NewGame_WithALine_RecordsEachMoveFromTheBookWithNoTime()
     {
-        var game = Started(Players.TwoPeople, Start(Opening.Standard, "d2d4", "d7d5", "c2c4"));
+        var game = Players.TwoPeople.Seated(_time, Start(Opening.Standard, "d2d4", "d7d5", "c2c4"));
 
         game.Play("e7e6");
 
@@ -102,7 +95,7 @@ public class OpeningRuleTests
     [Test]
     public async Task Opening_IsTheStartsAndOutlivesTakeBackAndPaste()
     {
-        var game = Started(Players.TwoPeople, Start(SomePosition, "e2e4"));
+        var game = Players.TwoPeople.Seated(_time, Start(SomePosition, "e2e4"));
         var started = game.Opening;
 
         game.Play("e7e5");
@@ -121,7 +114,7 @@ public class OpeningRuleTests
     [Test]
     public async Task NewGame_WithoutAStart_OpensTheStandardWay()
     {
-        var game = Started(Players.TwoPeople, Start(SomePosition, "e2e4"));
+        var game = Players.TwoPeople.Seated(_time, Start(SomePosition, "e2e4"));
 
         game.NewGame(Players.TwoPeople);
 
@@ -135,7 +128,7 @@ public class OpeningRuleTests
     [Test]
     public async Task NewGame_IllegalLine_ThrowsAndChangesNothing()
     {
-        var game = Started(Players.TwoPeople, Start(SomePosition, "e2e4"));
+        var game = Players.TwoPeople.Seated(_time, Start(SomePosition, "e2e4"));
         var blacksReply = Start(Opening.Standard, "e2e4", "e7e5").Line[1];
         var engineAsWhite = new Players(TestEngines.Fake(), new Person());
         var changes = new List<GameChange>();
@@ -159,7 +152,7 @@ public class OpeningRuleTests
         using var folder = new TestFolder();
         var clock = new TimeControl.Periods(Minute, increment: TimeSpan.FromSeconds(1));
         var engine = TestEngines.Fake() with { Clock = clock };
-        var game = Started(new Players(engine, new Person(clock)), FromBook(folder, "e2e4"));
+        var game = new Players(engine, new Person(clock)).Seated(_time, FromBook(folder, "e2e4"));
         var turn = game.Held();
 
         _time.Pass(TimeSpan.FromSeconds(3));
@@ -180,7 +173,7 @@ public class OpeningRuleTests
     public async Task TryPlayFromBook_OnceTheSearchBegan_RefusesAndPlaysNothing()
     {
         using var folder = new TestFolder();
-        var game = Started(new Players(TestEngines.Fake(), new Person()), FromBook(folder, "e2e4"));
+        var game = new Players(TestEngines.Fake(), new Person()).Seated(_time, FromBook(folder, "e2e4"));
         var turn = game.Held();
 
         turn.TryBeginSearch(out _);

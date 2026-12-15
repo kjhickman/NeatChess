@@ -29,6 +29,21 @@ static class GameMoves
     public static ChessGame.HeldTurn Held(this ChessGame game) =>
         game.TryHoldTurn(out var turn) ? turn : throw new InvalidOperationException("No engine is to move.");
 
+    /// <summary>
+    /// Plays <paramref name="uci"/> for the engine to move as its seat does: it begins the search, lets <paramref name="took"/> pass
+    /// on <paramref name="time"/> when given, and plays the move with <paramref name="thinking"/>.
+    /// </summary>
+    public static void EnginePlays(this ChessGame game, string uci, Thinking? thinking = null, FakeTimeProvider? time = null, TimeSpan took = default)
+    {
+        var turn = game.Held();
+        turn.TryBeginSearch(out _);
+        time?.Pass(took);
+        if (!turn.TryPlay(MoveIn(turn, uci), thinking))
+        {
+            throw new InvalidOperationException($"No engine can play {uci} here.");
+        }
+    }
+
     public static bool PersonCanMove(this ChessGame game) => game.TryTakeTurn(out _);
 
     public static string FirstLegalMove(this ChessGame game) => LegalMove(new Game(game.Plies[^1].Position), 0);
@@ -66,6 +81,14 @@ static class GameMoves
     {
         var game = new ChessGame();
         game.Play(moves);
+        return game;
+    }
+
+    /// <summary>A game on <paramref name="time"/>, or on a fake time of its own, newly started between <paramref name="players"/>.</summary>
+    public static ChessGame Seated(this Players players, FakeTimeProvider? time = null, GameStart? start = null, Adjudication? adjudication = null)
+    {
+        var game = new ChessGame(time ?? new FakeTimeProvider());
+        game.NewGame(players, start, adjudication);
         return game;
     }
 

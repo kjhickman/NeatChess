@@ -2,12 +2,10 @@ using System.Collections.Immutable;
 using System.Globalization;
 using ChessLite;
 
-/// <summary>One PGN tag pair, such as <c>[Event "Casual"]</c>.</summary>
-readonly record struct PgnTag(string Name, string Value);
-
 /// <summary>
-/// The PGN tags a game keeps, in the order they were written. It never holds Result, SetUp, or FEN, because ChessLite writes
-/// those from the game itself. A value never holds a control character, because a PGN tag value can't.
+/// The PGN tags a game keeps, in the order they were written, each a name and its value, such as <c>[Event "Casual"]</c>. It never
+/// holds Result, SetUp, or FEN, because ChessLite writes those from the game itself. A value never holds a control character,
+/// because a PGN tag value can't.
 /// </summary>
 sealed class GameTags
 {
@@ -15,19 +13,20 @@ sealed class GameTags
 
     static readonly string[] FromTheGame = ["Result", "SetUp", "FEN"];
 
-    static readonly PgnTag[] UnknownRoster =
+    static readonly KeyValuePair<string, string>[] UnknownRoster =
     [
-        .. ((string[])["Event", "Site", "Date", "Round", "White", "Black"]).Select(name => new PgnTag(name, UnknownValueOf(name))),
+        .. ((string[])["Event", "Site", "Date", "Round", "White", "Black"]).Select(name => KeyValuePair.Create(name, UnknownValueOf(name))),
     ];
 
-    GameTags(ImmutableArray<PgnTag> pairs) => Pairs = pairs;
+    static readonly IEqualityComparer<KeyValuePair<string, string>> SameName =
+        EqualityComparer<KeyValuePair<string, string>>.Create((one, other) => one.Key == other.Key);
+
+    GameTags(ImmutableArray<KeyValuePair<string, string>> pairs) => Pairs = pairs;
 
     public static GameTags Empty { get; } = new([]);
 
-    public ImmutableArray<PgnTag> Pairs { get; }
-
-    /// <summary>The tags as the headers ChessLite's <c>Pgn.FromGame</c> takes.</summary>
-    public IEnumerable<KeyValuePair<string, string>> Headers => Pairs.Select(tag => KeyValuePair.Create(tag.Name, tag.Value));
+    /// <summary>The tags, as the headers ChessLite's <c>Pgn.FromGame</c> takes.</summary>
+    public ImmutableArray<KeyValuePair<string, string>> Pairs { get; }
 
     /// <summary>The value of the tag named <paramref name="name"/>, or null when there is none.</summary>
     public string? this[string name] => IndexOf(name) is var at and >= 0 ? Pairs[at].Value : null;
@@ -63,8 +62,8 @@ sealed class GameTags
     public static GameTags Read(IEnumerable<KeyValuePair<string, string>> headers)
     {
         var read = headers.Where(header => !FromTheGame.Contains(header.Key)).ToArray();
-        var missing = UnknownRoster.Where(tag => !read.Any(header => header.Key == tag.Name));
-        return new([.. missing, .. read.Select(header => new PgnTag(header.Key, Clean(header.Value)))]);
+        var missing = UnknownRoster.Where(tag => !read.Any(header => header.Key == tag.Key));
+        return new([.. missing, .. read.Select(header => KeyValuePair.Create(header.Key, Clean(header.Value)))]);
     }
 
     /// <summary>
@@ -115,7 +114,7 @@ sealed class GameTags
             throw new ArgumentException($"{name} comes from the game, not its tags.", nameof(name));
         }
 
-        var tag = new PgnTag(name, Clean(value));
+        var tag = KeyValuePair.Create(name, Clean(value));
         return new(IndexOf(name) is var at and >= 0 ? Pairs.SetItem(at, tag) : Pairs.Add(tag));
     }
 
@@ -124,23 +123,13 @@ sealed class GameTags
 
     static string NameOf(Player player) => player is EnginePlayer engine ? engine.Entry.Name : Unknown;
 
-    static string Seconds(TimeSpan time) => time.TotalSeconds.ToString("0.###", CultureInfo.InvariantCulture);
+    /// <summary><paramref name="time"/> in seconds, to the millisecond, without trailing zeros: <c>300</c>, <c>1.5</c>.</summary>
+    public static string Seconds(TimeSpan time) => time.TotalSeconds.ToString("0.###", CultureInfo.InvariantCulture);
 
     static string Increment(TimeSpan increment) => increment > TimeSpan.Zero ? $"+{Seconds(increment)}" : "";
 
     static string Clean(string value) =>
         value.Any(char.IsControl) ? new string([.. value.Select(c => char.IsControl(c) ? ' ' : c)]) : value;
 
-    int IndexOf(string name)
-    {
-        for (var at = 0; at < Pairs.Length; at++)
-        {
-            if (Pairs[at].Name == name)
-            {
-                return at;
-            }
-        }
-
-        return -1;
-    }
+    int IndexOf(string name) => Pairs.IndexOf(KeyValuePair.Create(name, ""), 0, SameName);
 }

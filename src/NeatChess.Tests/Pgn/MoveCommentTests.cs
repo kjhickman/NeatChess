@@ -143,8 +143,7 @@ public partial class MoveCommentTests
     public async Task Pgn_EngineGame_CarriesEachEvaluationAndReloadsWithTheSameOrigins()
     {
         var time = new FakeTimeProvider();
-        var game = new ChessGame(time);
-        game.NewGame(new Players(Fake, Fake), Start(Opening.Standard, "e2e4"));
+        var game = new Players(Fake, Fake).Seated(time, Start(Opening.Standard, "e2e4"));
         (string Uci, Thinking? Thinking, TimeSpan Took)[] replies =
         [
             ("e7e5", Thought(9, Score.Centipawns(-20), Ms(390)), Ms(400)),
@@ -155,10 +154,7 @@ public partial class MoveCommentTests
         ];
         foreach (var (uci, thinking, took) in replies)
         {
-            var turn = game.TryHoldTurn(out var held) ? held : throw new InvalidOperationException("No engine is to move.");
-            turn.TryBeginSearch(out _);
-            time.Pass(took);
-            turn.TryPlay(MoveIn(turn, uci), thinking);
+            game.EnginePlays(uci, thinking, time, took);
         }
 
         var reloaded = new ChessGame(time);

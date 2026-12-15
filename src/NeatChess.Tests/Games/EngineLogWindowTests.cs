@@ -335,7 +335,7 @@ public class EngineLogWindowTests
     [Test]
     public async Task Log_PastItsCapacity_ShowsOnlyTheNewestLines()
     {
-        var depths = EngineLog.DefaultCapacity + 100;
+        var depths = EngineLog.Capacity + 100;
         using var folder = new TestFolder();
         using var board = BoardWindow.AgainstBlack(folder, FakeEngine.Launch(["--think", "60000", .. FakeEngine.Reporting(depths)]));
         var log = EngineLogView.Open(board);
@@ -347,7 +347,7 @@ public class EngineLogWindowTests
         using (Assert.Multiple())
         {
             await Assert.That(feed.Log.ReadFrom(0, [], out _)).IsGreaterThan(depths);
-            await Assert.That(log.Lines.Length).IsEqualTo(EngineLog.DefaultCapacity);
+            await Assert.That(log.Lines.Length).IsEqualTo(EngineLog.Capacity);
             await Assert.That(log.Lines[0]).IsEqualTo($"< info depth 101 score cp 1000 nodes 1 time 1 pv {Variation(board)}");
             await Assert.That(log.Lines).IsEquivalentTo(Shown(feed.Log), CollectionOrdering.Matching);
         }

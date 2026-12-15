@@ -124,19 +124,9 @@ sealed class CommandSet
         return button;
     }
 
-    static MenuFlyout Flyout(List<Control> items)
-    {
-        var flyout = new MenuFlyout { Placement = PlacementMode.BottomEdgeAlignedLeft };
-        items.ForEach(item => flyout.Items.Add(item));
-        return flyout;
-    }
+    static MenuFlyout Flyout(List<Control> items) => new() { Placement = PlacementMode.BottomEdgeAlignedLeft, ItemsSource = items };
 
-    static MenuItem Submenu(string title, List<Control> items)
-    {
-        var menu = new MenuItem { Header = title };
-        items.ForEach(item => menu.Items.Add(item));
-        return menu;
-    }
+    static MenuItem Submenu(string title, List<Control> items) => new() { Header = title, ItemsSource = items };
 
     MenuFlyout Menu() => Flyout(Lay<Control>(Submenu, () => new Separator(), Item));
 

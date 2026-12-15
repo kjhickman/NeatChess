@@ -19,17 +19,15 @@ readonly record struct EngineLine(LineDirection Direction, string Text);
 /// conversation, so it must return at once and must not touch state another thread owns. To show the lines, a handler only notes
 /// that there are more, and the thread that shows them calls <see cref="ReadFrom"/>.
 /// </remarks>
-sealed class EngineLog(int capacity = EngineLog.DefaultCapacity)
+sealed class EngineLog
 {
-    public const int DefaultCapacity = 10_000;
+    public const int Capacity = 10_000;
 
     readonly Lock _gate = new();
-    readonly EngineLine[] _lines = new EngineLine[capacity];
+    readonly EngineLine[] _lines = new EngineLine[Capacity];
     long _appended;
 
     public event Action? AppendedOnAnyThread;
-
-    public int Capacity => _lines.Length;
 
     public void Append(LineDirection direction, string text)
     {

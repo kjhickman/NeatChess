@@ -205,9 +205,6 @@ sealed class GameViewer : IDisposable
             : string.Create(CultureInfo.InvariantCulture, $"{(long)seconds.TotalHours}:{seconds.Minutes:00}:{seconds.Seconds:00}");
     }
 
-    /// <summary>Whether <paramref name="side"/>'s clock is the one running down now.</summary>
-    public bool ClockRuns(PlayerColor side) => Game.Clocks.Runs(side);
-
     public void DismissResult()
     {
         if (ShowsResult)

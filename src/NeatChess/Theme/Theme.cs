@@ -57,8 +57,11 @@ sealed record ThemePalette
     /// <summary>The sidebar and the dialog nav: between Chrome and Canvas in light, a step above Canvas in dark.</summary>
     public required Color Sidebar { get; init; }
 
-    /// <summary>Cards, tiles, and the segmented control. Translucent. Its color, made opaque, is Fluent2's control fill.</summary>
-    public Color Card { get; init; }
+    /// <summary>
+    /// Cards, tiles, and the segmented control. Translucent, and white at alpha 184 unless the theme sets it. Its color, made
+    /// opaque, is Fluent2's control fill.
+    /// </summary>
+    public Color Card { get; init; } = Color.FromArgb(184, 255, 255, 255);
 
     /// <summary>Secondary buttons and the checked tab. Translucent.</summary>
     public Color Control { get; init; }

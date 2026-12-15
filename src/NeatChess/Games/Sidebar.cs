@@ -162,8 +162,8 @@ sealed class Sidebar : Border
 
     void ShowClocks()
     {
-        _white.ShowClock(_viewer.ClockText(PlayerColor.White), _viewer.ClockRuns(PlayerColor.White));
-        _black.ShowClock(_viewer.ClockText(PlayerColor.Black), _viewer.ClockRuns(PlayerColor.Black));
+        _white.ShowClock(_viewer.ClockText(PlayerColor.White), _viewer.Game.Clocks.Runs(PlayerColor.White));
+        _black.ShowClock(_viewer.ClockText(PlayerColor.Black), _viewer.Game.Clocks.Runs(PlayerColor.Black));
     }
 
     sealed class PlayerRow : Grid

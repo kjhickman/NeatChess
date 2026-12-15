@@ -10,8 +10,6 @@ public class StandingsTests
 
     static readonly TournamentFormat RoundRobin = new TournamentFormat.RoundRobin();
 
-    static (int Lower, int Higher) Pair(GameSlot slot) => (Math.Min(slot.White, slot.Black), Math.Max(slot.White, slot.Black));
-
     static Standings After(TournamentPlan plan, Func<GameSlot, GameResult?> ending)
     {
         var schedule = Schedule.For(plan);

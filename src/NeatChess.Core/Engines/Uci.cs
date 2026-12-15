@@ -61,20 +61,11 @@ static class Uci
     /// <summary><paramref name="value"/> has passed <see cref="EngineOption.TryAccept"/>.</summary>
     public static string SetOption(EngineOption option, string value) => $"setoption name {option.Name} value {(value is "" ? EmptyText : value)}";
 
-    public static string Position(Position start, ReadOnlySpan<Move> moves)
+    public static string Position(Position start, Move[] moves)
     {
-        var text = new StringBuilder("position ");
-        text.Append(Fen.Format(start) == StandardFen ? "startpos" : $"fen {Fen.Format(start)}");
-        if (!moves.IsEmpty)
-        {
-            text.Append(" moves");
-            foreach (var move in moves)
-            {
-                text.Append(' ').Append(move.ToString());
-            }
-        }
-
-        return text.ToString();
+        var fen = Fen.Format(start);
+        var position = fen == StandardFen ? "startpos" : $"fen {fen}";
+        return moves.Length == 0 ? $"position {position}" : $"position {position} moves {string.Join(' ', moves)}";
     }
 
     /// <summary>

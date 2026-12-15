@@ -26,15 +26,12 @@ sealed class GameTagsWindow : Window
         if (draft.Others.Length > 0)
         {
             var others = FormRows.Of([.. draft.Others.Select(tag => new FormRow(
-                Form.Unit(tag.Name),
+                Form.Unit(tag.Key),
                 new TextBlock { Text = tag.Value, TextWrapping = TextWrapping.Wrap, MaxWidth = TextWidth }))]).Grid(RowGap);
             others.Name = "OtherTags";
             parts.AddRange([new TextBlock { Text = "Other tags", Classes = { NeatTheme.Section } }, others]);
         }
 
-        var ok = Form.Action("OK", NeatTheme.Primary);
-        ok.IsDefault = true;
-        ok.Click += (_, _) => Close(true);
-        Dialog.Small(this, "Game Tags", parts, Dialog.Cancel(this, false), ok);
+        Dialog.Small(this, "Game Tags", parts, Dialog.Cancel(this, false), Dialog.Default(this, "OK", () => true));
     }
 }

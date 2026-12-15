@@ -81,7 +81,7 @@ static class Commands
         OnTab("Previous Tab", Shortcut.Exact(Key.Tab, KeyModifiers.Control | KeyModifiers.Shift), null, MenuSection.Window,
             Always, StepTabs(-1), inPalette: false),
         OnTab("Close Tab", Shortcut.Chord(Key.W), null, MenuSection.Window,
-            tab => tab.CanClose, Close),
+            tab => tab is not HomeTab, Close),
         First = OnFocus("First Move", Shortcut.Exact(Key.Home), Icon.ChevronsLeft, MenuSection.None,
             viewer => viewer.Viewed > 0, Sync<GameViewer>(viewer => viewer.View(0))),
         Previous = OnFocus("Previous Move", Shortcut.Exact(Key.Left), Icon.ChevronLeft, MenuSection.None,

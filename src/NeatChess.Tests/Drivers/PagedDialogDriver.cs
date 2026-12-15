@@ -64,21 +64,24 @@ abstract class PagedDialogDriver<TSelf>
 
     public bool IsEnabled(string name) => Ui.Labelled<Control>(name).IsEffectivelyEnabled;
 
-    /// <summary>Types <paramref name="value"/> into a number field, such as "Black depth" or "Games per pairing", and tabs out of it.</summary>
-    public TSelf Enter(string field, decimal value)
+    /// <summary>Clicks each check box a user knows by its name, such as an engine's or "Draw adjudication", on the page that holds it.</summary>
+    public TSelf Toggle(params string[] names)
     {
-        Replace(field, value.ToString(CultureInfo.CurrentCulture));
-        Ui.Press(Key.Tab);
+        foreach (var name in names)
+        {
+            Ui.Click(Shown(Ui.Labelled<CheckBox>(name)));
+        }
+
         return Self;
     }
 
+    public TSelf Opening(string kind) => Pick(Ui.Labelled<ComboBox>("Opening"), kind);
+
+    /// <summary>Types <paramref name="value"/> into a number field, such as "Black depth" or "Games per pairing", and tabs out of it.</summary>
+    public TSelf Enter(string field, decimal value) => TypePath(field, value.ToString(CultureInfo.CurrentCulture));
+
     /// <summary>Empties a field, such as "Book plies" or "Rounds", and tabs out of it.</summary>
-    public TSelf Clear(string field)
-    {
-        Replace(field, "");
-        Ui.Press(Key.Tab);
-        return Self;
-    }
+    public TSelf Clear(string field) => TypePath(field, "");
 
     /// <summary>Types <paramref name="text"/> into a text box, such as "FEN" or "Name", in place of what it held.</summary>
     public TSelf Type(string field, string text)

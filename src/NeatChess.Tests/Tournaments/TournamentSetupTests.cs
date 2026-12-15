@@ -1,6 +1,7 @@
 using ChessLite.Parsing;
 using Microsoft.Extensions.Time.Testing;
 using TUnit.Assertions.Enums;
+using static NeatChess.Tests.TestTournaments;
 
 namespace NeatChess.Tests;
 
@@ -11,10 +12,6 @@ public class TournamentSetupTests
     static TournamentFolder Tournaments => new(BoardWindow.ThrowawayFile("Tournaments"), new FakeTimeProvider());
 
     static Guid Id(TournamentSetup setup, string name) => setup.Roster.Single(listed => listed.Engine.Name == name).Engine.Id;
-
-    static string[] Names(IEnumerable<EngineEntry> engines) => [.. engines.Select(engine => engine.Name)];
-
-    static string[] Names(TournamentPlan plan) => Names(plan.Entrants.Select(player => player.Entry));
 
     static TournamentSetup Ready(EngineList engines, params string[] playing)
     {
@@ -113,7 +110,7 @@ public class TournamentSetupTests
     {
         using var folder = new TestFolder();
         var setup = new TournamentSetup(TestEngines.Named(folder, "A", "B"), Tournaments);
-        var fresh = (setup.Blocker, SetupDialog.BlockerText(setup.Blocker, TournamentSetup.PageTitle));
+        var fresh = (setup.Blocker, SetupDialog.BlockerText(setup.Blocker));
         setup.Clock.Edit(setup.Clock.Draft with { Kind = ClockKind.WholeGame, Minutes = 0, Seconds = 0 });
         var enginesFirst = setup.Blocker;
         setup.Include(Id(setup, "A"), plays: true);
@@ -127,7 +124,7 @@ public class TournamentSetupTests
             await Assert.That(enginesFirst).IsEqualTo((TournamentPage.Engines, "Choose at least two engines."));
             await Assert.That(time).IsEqualTo((TournamentPage.Time, "Set a time above zero to start."));
             await Assert.That(setup.Blocker).IsNull();
-            await Assert.That(SetupDialog.BlockerText(setup.Blocker, TournamentSetup.PageTitle)).IsNull();
+            await Assert.That(SetupDialog.BlockerText(setup.Blocker)).IsNull();
             await Assert.That(setup.CanStart).IsTrue();
         }
     }

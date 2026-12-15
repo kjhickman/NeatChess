@@ -90,7 +90,7 @@ sealed partial class Engine : IAsyncDisposable
         }
         catch
         {
-            await process.EndAsync(quit: null).ConfigureAwait(false);
+            await process.EndAsync(quit: false).ConfigureAwait(false);
             throw;
         }
     }
@@ -176,7 +176,7 @@ sealed partial class Engine : IAsyncDisposable
         await _turn.WaitAsync().ConfigureAwait(false);
         try
         {
-            await _process.EndAsync(_conversation.Quit).ConfigureAwait(false);
+            await _process.EndAsync(quit: true).ConfigureAwait(false);
         }
         finally
         {

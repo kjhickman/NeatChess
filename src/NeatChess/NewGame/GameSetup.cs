@@ -144,15 +144,6 @@ sealed class GameSetup : ISetup<GamePage>
         _ => throw new ArgumentOutOfRangeException(nameof(choice), choice, null),
     };
 
-    public static string PageTitle(GamePage page) => page switch
-    {
-        GamePage.Players => "Players",
-        GamePage.Time => "Time",
-        GamePage.Opening => "Opening",
-        GamePage.Adjudication => "Adjudication",
-        _ => throw new ArgumentOutOfRangeException(nameof(page), page, null),
-    };
-
     /// <summary>The label over a time editor. <paramref name="editor"/> is the side it sets, or null for the shared editor.</summary>
     public static string EditorLabel(PlayerColor? editor) => editor switch
     {

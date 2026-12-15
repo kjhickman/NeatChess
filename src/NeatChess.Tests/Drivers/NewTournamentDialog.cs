@@ -54,17 +54,6 @@ sealed class NewTournamentDialog : PagedDialogDriver<NewTournamentDialog>
     /// <summary>The dialog New Tournament… showed over <paramref name="board"/>'s window.</summary>
     public static NewTournamentDialog Of(BoardWindow board) => new(board.OwnedWindow<NewTournamentWindow>(), closed: null);
 
-    /// <summary>Clicks each check box a user knows by its name, such as an engine's or "Save unfinished games".</summary>
-    public NewTournamentDialog Toggle(params string[] names)
-    {
-        foreach (var name in names)
-        {
-            Ui.Click(Shown(Ui.Labelled<CheckBox>(name)));
-        }
-
-        return this;
-    }
-
     public NewTournamentDialog MoveUp(string engine) => Click($"Move {engine} up");
 
     public NewTournamentDialog MoveDown(string engine) => Click($"Move {engine} down");
@@ -77,8 +66,6 @@ sealed class NewTournamentDialog : PagedDialogDriver<NewTournamentDialog>
     public string[] TimeKinds => Offered("Time");
 
     public NewTournamentDialog Time(string kind) => Pick("Time", kind);
-
-    public NewTournamentDialog Opening(string kind) => Pick("Opening", kind);
 
     /// <summary>Whether the control a user knows by <paramref name="name"/> is shown on the page the dialog shows, scrolled into view or not.</summary>
     public bool Shows(string name) => Ui.Shows(name);

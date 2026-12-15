@@ -43,9 +43,9 @@ static string Emit(List<List<Layer>> pieces)
 
 enum Ink { None, Black, White }
 
-enum Cap { Flat, Round, Square }
+enum Cap { Flat, Round }
 
-enum Join { Miter, Round, Bevel }
+enum Join { Miter, Round }
 
 readonly record struct Affine(double A, double B, double C, double D, double E, double F)
 {
@@ -143,7 +143,6 @@ static partial class Svg
             {
                 "butt" => Cap.Flat,
                 "round" => Cap.Round,
-                "square" => Cap.Square,
                 _ => throw Unsupported(property, value),
             },
         },
@@ -153,7 +152,6 @@ static partial class Svg
             {
                 "miter" => Join.Miter,
                 "round" => Join.Round,
-                "bevel" => Join.Bevel,
                 _ => throw Unsupported(property, value),
             },
         },
@@ -190,7 +188,6 @@ static partial class Svg
             .ToArray();
         return (match.Groups[1].Value, args.Length) switch
         {
-            ("translate", 1) => Affine.Identity with { E = args[0] },
             ("translate", 2) => Affine.Identity with { E = args[0], F = args[1] },
             ("matrix", 6) => new Affine(args[0], args[1], args[2], args[3], args[4], args[5]),
             _ => throw Unsupported("transform", text),

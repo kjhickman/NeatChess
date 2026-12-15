@@ -1,6 +1,5 @@
 using Avalonia;
 using Avalonia.Controls;
-using Avalonia.Media;
 using ChessLite;
 
 /// <summary>
@@ -30,15 +29,8 @@ sealed class NewGameWindow : Window
 
         var timeProblem = Form.Problem("TimeProblem");
 
-        var hint = new TextBlock
-        {
-            Name = "Hint",
-            Text = setup.Hint,
-            IsVisible = setup.Hint is not null,
-            Classes = { NeatTheme.Caption },
-            TextWrapping = TextWrapping.Wrap,
-            Margin = new Thickness(0, 16, 0, 0),
-        };
+        var hint = Form.Note("Hint", setup.Hint);
+        hint.Margin = new Thickness(0, 16, 0, 0);
         var players = new StackPanel();
         players.Children.AddRange([
             FormRows.Join(Side(setup, PlayerColor.White, "White", above: 0), Side(setup, PlayerColor.Black, "Black", above: Form.SectionGap)).Grid(),
@@ -54,7 +46,6 @@ sealed class NewGameWindow : Window
         SetupDialog.Fill(
             this,
             setup,
-            GameSetup.PageTitle,
             () => setup.TryBegin(out var start) ? start : null,
             () =>
             {

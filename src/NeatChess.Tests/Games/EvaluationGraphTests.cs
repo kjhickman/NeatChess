@@ -11,14 +11,6 @@ public class EvaluationGraphTests
 
     static Thinking Scored(Score score) => new(1, score, [], Time: null, Nodes: null, SelectiveDepth: null);
 
-    static void EnginePlays(ChessGame game, string move, Thinking? thinking)
-    {
-        if (!game.TryHoldTurn(out var turn) || !turn.TryPlay(MoveIn(turn, move), thinking))
-        {
-            throw new InvalidOperationException($"No engine can play {move} here.");
-        }
-    }
-
     static BoardWindow AgainstBlack(TestFolder folder)
     {
         var board = BoardWindow.Open(TestEngines.List(folder, ("Fake", FakeEngine.Launch(FakeEngine.Reporting(2)))));
@@ -147,14 +139,13 @@ public class EvaluationGraphTests
     [Test]
     public async Task Of_EachEngineMove_IsItsScoreFromWhitesPointOfView()
     {
-        var game = new ChessGame(new FakeTimeProvider());
-        game.NewGame(new Players(Fake, Fake));
-        EnginePlays(game, "e2e4", Scored(Score.Centipawns(50)));
-        EnginePlays(game, "e7e5", Scored(Score.Centipawns(50)));
-        EnginePlays(game, "g1f3", Scored(Score.MateIn(3)));
-        EnginePlays(game, "b8c6", Scored(Score.MateIn(2)));
-        EnginePlays(game, "f1c4", Scored(Score.MateIn(-4)));
-        EnginePlays(game, "f8c5", thinking: null);
+        var game = new Players(Fake, Fake).Seated();
+        game.EnginePlays("e2e4", Scored(Score.Centipawns(50)));
+        game.EnginePlays("e7e5", Scored(Score.Centipawns(50)));
+        game.EnginePlays("g1f3", Scored(Score.MateIn(3)));
+        game.EnginePlays("b8c6", Scored(Score.MateIn(2)));
+        game.EnginePlays("f1c4", Scored(Score.MateIn(-4)));
+        game.EnginePlays("f8c5");
 
         var points = Evaluation.Of(game.Plies);
         var half = Evaluation.Height(Score.Centipawns(50));
@@ -183,9 +174,8 @@ public class EvaluationGraphTests
     [Test]
     public async Task Of_MovesOfTheOpeningsLine_GetNoPoints()
     {
-        var game = new ChessGame(new FakeTimeProvider());
-        game.NewGame(new Players(Fake, Fake), Start(Opening.Standard, "e2e4", "e7e5"));
-        EnginePlays(game, "g1f3", Scored(Score.Centipawns(50)));
+        var game = new Players(Fake, Fake).Seated(start: Start(Opening.Standard, "e2e4", "e7e5"));
+        game.EnginePlays("g1f3", Scored(Score.Centipawns(50)));
 
         await Assert.That(Evaluation.Of(game.Plies)).IsEquivalentTo(
             [new EvaluationPoint(3, PlayerColor.White, Evaluation.Height(Score.Centipawns(50)))],

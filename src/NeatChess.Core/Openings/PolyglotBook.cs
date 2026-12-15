@@ -131,11 +131,6 @@ sealed partial class PolyglotBook
     {
         keys = [];
         movesAndWeights = [];
-        if (stream.Length == 0)
-        {
-            return FileProblem.Empty;
-        }
-
         if (stream.Length % EntrySize != 0)
         {
             return FileProblem.NotABook;
@@ -184,17 +179,10 @@ sealed partial class PolyglotBook
             (Square.e8, Square.a8, PieceType.BlackKing) => Square.c8,
             (_, var written, _) => written,
         };
-        PromotedPieceType? promotion = ((entry >> 12) & 7) switch
-        {
-            0 => PromotedPieceType.None,
-            1 => PromotedPieceType.Knight,
-            2 => PromotedPieceType.Bishop,
-            3 => PromotedPieceType.Rook,
-            4 => PromotedPieceType.Queen,
-            _ => null,
-        };
+        var promotion = (entry >> 12) & 7;
+        var piece = promotion == 0 ? PromotedPieceType.None : (PromotedPieceType)(promotion + 1);
         move = default;
-        return promotion is { } piece && game.TryGetLegalMove(from, to, piece, out move);
+        return promotion <= 4 && game.TryGetLegalMove(from, to, piece, out move);
     }
 
     static int KindOf(PieceType piece) => piece switch

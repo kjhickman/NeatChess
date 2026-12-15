@@ -160,9 +160,7 @@ static class FakeEngine
     /// </summary>
     public sealed class JournalFolder : IDisposable
     {
-        public JournalFolder() => Directory.CreateDirectory(Path);
-
-        public string Path { get; } = System.IO.Path.Combine(System.IO.Path.GetTempPath(), $"neatchess-fakes-{Guid.NewGuid():N}");
+        public string Path { get; } = Directory.CreateTempSubdirectory("neatchess-fakes-").FullName;
 
         /// <summary>The flags that make a fake journal to this folder, for <see cref="Launch"/>.</summary>
         public string[] Flags => ["--log-dir", Path];

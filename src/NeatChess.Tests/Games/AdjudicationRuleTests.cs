@@ -1,8 +1,6 @@
 using ChessLite;
 using ChessLite.Parsing;
-using Microsoft.Extensions.Time.Testing;
 using TUnit.Assertions.Enums;
-using static NeatChess.Tests.GameMoves;
 
 namespace NeatChess.Tests;
 
@@ -14,13 +12,7 @@ public class AdjudicationRuleTests
     static readonly Players PersonAsWhite = new(new Person(), Fake);
     static readonly Score? NoScore = null;
 
-    static ChessGame Seated(Players players, Adjudication adjudication, string? fen = null)
-    {
-        var game = new ChessGame(new FakeTimeProvider());
-        var start = fen is null ? null : new GameStart(Fen.Parse(fen), [], new Opening.FromPosition(Fen.Parse(fen)));
-        game.NewGame(players, start, adjudication);
-        return game;
-    }
+    static GameStart At(string fen) => new(Fen.Parse(fen), [], new Opening.FromPosition(Fen.Parse(fen)));
 
     static Score? Cp(int centipawns) => Score.Centipawns(centipawns);
 
@@ -30,9 +22,8 @@ public class AdjudicationRuleTests
     [
         .. scores.Select(score =>
         {
-            var turn = game.TryHoldTurn(out var held) ? held : throw new InvalidOperationException("No engine is to move.");
             var uci = Line[game.PlyCount];
-            turn.TryPlay(MoveIn(turn, uci), score is { } reported ? new Thinking(12, reported, [uci], Time: null, Nodes: null, SelectiveDepth: null) : null);
+            game.EnginePlays(uci, score is { } reported ? new Thinking(12, reported, [uci], Time: null, Nodes: null, SelectiveDepth: null) : null);
             return game.Result?.Reason;
         }),
     ];
@@ -62,7 +53,7 @@ public class AdjudicationRuleTests
     [Test]
     public async Task DrawRule_BothSidesNearZero_DrawsOnTheMoveThatCompletesTheCount()
     {
-        var game = Seated(TwoEngines, Adjudication.None with { Draw = new DrawAdjudication(fromMove: 1, moveCount: 2, centipawns: 10) });
+        var game = TwoEngines.Seated(adjudication: Adjudication.None with { Draw = new DrawAdjudication(fromMove: 1, moveCount: 2, centipawns: 10) });
 
         var reasons = ReasonsAfterEach(game, Cp(10), Cp(-10), Cp(0), Cp(5));
 
@@ -72,7 +63,7 @@ public class AdjudicationRuleTests
     [Test]
     public async Task DrawRule_BeforeItsMove_WaitsForIt()
     {
-        var game = Seated(TwoEngines, Adjudication.None with { Draw = new DrawAdjudication(fromMove: 3, moveCount: 1, centipawns: 10) });
+        var game = TwoEngines.Seated(adjudication: Adjudication.None with { Draw = new DrawAdjudication(fromMove: 3, moveCount: 1, centipawns: 10) });
 
         var reasons = ReasonsAfterEach(game, Cp(0), Cp(0), Cp(0), Cp(0), Cp(0), Cp(0));
 
@@ -85,7 +76,7 @@ public class AdjudicationRuleTests
     [Arguments("mate")]
     public async Task DrawRule_AMoveThatIsNotNearZero_StartsTheCountOver(string breaker)
     {
-        var game = Seated(TwoEngines, Adjudication.None with { Draw = new DrawAdjudication(fromMove: 0, moveCount: 2, centipawns: 10) });
+        var game = TwoEngines.Seated(adjudication: Adjudication.None with { Draw = new DrawAdjudication(fromMove: 0, moveCount: 2, centipawns: 10) });
         var broken = breaker switch
         {
             "no score" => NoScore,
@@ -101,7 +92,7 @@ public class AdjudicationRuleTests
     [Test]
     public async Task DrawRule_APersonsMove_HasNoScoreSoNeverDraws()
     {
-        var game = Seated(PersonAsWhite, Adjudication.None with { Draw = new DrawAdjudication(fromMove: 0, moveCount: 1, centipawns: 10) });
+        var game = PersonAsWhite.Seated(adjudication: Adjudication.None with { Draw = new DrawAdjudication(fromMove: 0, moveCount: 1, centipawns: 10) });
 
         game.Play("g1f3");
         ReasonsAfterEach(game, Cp(0));
@@ -115,7 +106,7 @@ public class AdjudicationRuleTests
     [Arguments(PlayerColor.Black)]
     public async Task ResignRule_ASideScoredBelowTheThresholdForItsMoves_LosesToTheOther(PlayerColor loser)
     {
-        var game = Seated(TwoEngines, Adjudication.None with { Resign = new ResignAdjudication(moveCount: 2, centipawns: 500, bothAgree: false) });
+        var game = TwoEngines.Seated(adjudication: Adjudication.None with { Resign = new ResignAdjudication(moveCount: 2, centipawns: 500, bothAgree: false) });
         var reasons = loser == PlayerColor.White
             ? ReasonsAfterEach(game, Cp(-500), Cp(0), Cp(-500))
             : ReasonsAfterEach(game, Cp(0), Cp(-500), Cp(0), Cp(-500));
@@ -131,7 +122,7 @@ public class AdjudicationRuleTests
     [Test]
     public async Task ResignRule_MatedInTheEngineScore_CountsBelowEveryThreshold()
     {
-        var game = Seated(TwoEngines, Adjudication.None with { Resign = new ResignAdjudication(moveCount: 1, centipawns: 100_000, bothAgree: false) });
+        var game = TwoEngines.Seated(adjudication: Adjudication.None with { Resign = new ResignAdjudication(moveCount: 1, centipawns: 100_000, bothAgree: false) });
 
         ReasonsAfterEach(game, Score.MateIn(-4));
 
@@ -141,7 +132,7 @@ public class AdjudicationRuleTests
     [Test]
     public async Task ResignRule_BothAgreeAndTheOpponentDoesNot_PlaysOn()
     {
-        var game = Seated(TwoEngines, Adjudication.None with { Resign = new ResignAdjudication(moveCount: 2, centipawns: 500, bothAgree: true) });
+        var game = TwoEngines.Seated(adjudication: Adjudication.None with { Resign = new ResignAdjudication(moveCount: 2, centipawns: 500, bothAgree: true) });
 
         var reasons = ReasonsAfterEach(game, Cp(-600), Cp(499), Cp(-600), Cp(499), Cp(-600));
 
@@ -151,7 +142,7 @@ public class AdjudicationRuleTests
     [Test]
     public async Task ResignRule_BothAgree_EndsWhenTheWinnersScoresCatchUp()
     {
-        var game = Seated(TwoEngines, Adjudication.None with { Resign = new ResignAdjudication(moveCount: 2, centipawns: 500, bothAgree: true) });
+        var game = TwoEngines.Seated(adjudication: Adjudication.None with { Resign = new ResignAdjudication(moveCount: 2, centipawns: 500, bothAgree: true) });
 
         var reasons = ReasonsAfterEach(game, Cp(-600), Cp(0), Cp(-600), Cp(600), Cp(-600), Cp(600));
 
@@ -165,7 +156,7 @@ public class AdjudicationRuleTests
     [Test]
     public async Task MoveLimit_DrawsOnceTheGameReachesIt()
     {
-        var game = Seated(Players.TwoPeople, Adjudication.None with { MoveLimit = 2 });
+        var game = Players.TwoPeople.Seated(adjudication: Adjudication.None with { MoveLimit = 2 });
 
         game.Play("e2e4", "e7e5", "g1f3");
         var beforeTheLimit = game.Result;
@@ -182,7 +173,7 @@ public class AdjudicationRuleTests
     [Test]
     public async Task PastedGamePastTheMoveLimit_KeepsItsRecordedResult()
     {
-        var game = Seated(Players.TwoPeople, Adjudication.None with { MoveLimit = 1 });
+        var game = Players.TwoPeople.Seated(adjudication: Adjudication.None with { MoveLimit = 1 });
 
         game.TryLoad("1. e4 e5 2. Nf3 Nc6 1-0");
 
@@ -196,7 +187,7 @@ public class AdjudicationRuleTests
     [Test]
     public async Task TakeBack_AfterAnAdjudication_ReopensTheGame()
     {
-        var game = Seated(PersonAsWhite, Adjudication.None with { MoveLimit = 2 });
+        var game = PersonAsWhite.Seated(adjudication: Adjudication.None with { MoveLimit = 2 });
         game.Play("g1f3");
         ReasonsAfterEach(game, Cp(0));
         game.Play("b1c3");
@@ -220,7 +211,7 @@ public class AdjudicationRuleTests
     [Arguments("8/8/8/8/8/8/1k6/2Q1K3 b - - 0 1", null)]
     public async Task Tablebase_KingAndQueenAgainstKing_EndsAtOnceWithTheTablesResult(string fen, PlayerColor? winner)
     {
-        var game = Seated(Players.TwoPeople, Adjudication.None with { Tablebase = TestTablebases.Read(TestTablebases.Folder) }, fen);
+        var game = Players.TwoPeople.Seated(start: At(fen), adjudication: Adjudication.None with { Tablebase = TestTablebases.Read(TestTablebases.Folder) });
 
         using (Assert.Multiple())
         {
@@ -233,7 +224,7 @@ public class AdjudicationRuleTests
     [Test]
     public async Task Tablebase_MorePiecesThanItsTables_PlaysOnUntilACaptureBringsThemIn()
     {
-        var game = Seated(Players.TwoPeople, Adjudication.None with { Tablebase = TestTablebases.Read(TestTablebases.Folder) }, "1k1r4/8/8/8/8/8/8/3QK3 w - - 0 1");
+        var game = Players.TwoPeople.Seated(start: At("1k1r4/8/8/8/8/8/8/3QK3 w - - 0 1"), adjudication: Adjudication.None with { Tablebase = TestTablebases.Read(TestTablebases.Folder) });
         var before = game.Result;
 
         game.Play("d1d8");
@@ -251,7 +242,7 @@ public class AdjudicationRuleTests
     {
         using var folder = new TestFolder();
         var tablebase = TestTablebases.Read(TestTablebases.WriteCorrupt(folder));
-        var game = Seated(Players.TwoPeople, Adjudication.None with { Tablebase = tablebase }, "8/8/8/8/8/8/1k6/3QK3 w - - 0 1");
+        var game = Players.TwoPeople.Seated(start: At("8/8/8/8/8/8/1k6/3QK3 w - - 0 1"), adjudication: Adjudication.None with { Tablebase = tablebase });
 
         game.Play("d1d2");
 
@@ -267,7 +258,7 @@ public class AdjudicationRuleTests
     public async Task Adjudication_PasteAndTakeBackKeepIt_NewGameReplacesIt()
     {
         var rules = Adjudication.None with { MoveLimit = 40 };
-        var game = Seated(PersonAsWhite, rules);
+        var game = PersonAsWhite.Seated(adjudication: rules);
 
         game.TryLoad("1. e4 e5 *");
         game.TakeBack();

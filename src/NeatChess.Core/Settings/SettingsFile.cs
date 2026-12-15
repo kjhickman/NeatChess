@@ -15,58 +15,45 @@ sealed record SettingsFile(
     [property: JsonConverter(typeof(LenientBool))] bool? AnalysisOn = null);
 
 /// <summary>
-/// Reads a JSON string as itself and any other value, a number, a boolean, an object, or an array, as null, so a setting of the
-/// wrong type falls back to its default instead of making the whole file unreadable.
+/// Reads a JSON value of the setting's type as itself and any other value, such as an object or an array, as null, so a setting
+/// of the wrong type falls back to its default instead of making the whole file unreadable.
 /// </summary>
-sealed class LenientString : JsonConverter<string?>
+abstract class Lenient<T> : JsonConverter<T>
 {
-    public override string? Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
+    public sealed override T? Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
     {
-        if (reader.TokenType == JsonTokenType.String)
+        var value = ValueOrNull(ref reader);
+        if (value is null)
         {
-            return reader.GetString();
+            reader.Skip();
         }
 
-        reader.Skip();
-        return null;
+        return value;
     }
+
+    protected abstract T? ValueOrNull(ref Utf8JsonReader reader);
+}
+
+sealed class LenientString : Lenient<string?>
+{
+    protected override string? ValueOrNull(ref Utf8JsonReader reader) => reader.TokenType == JsonTokenType.String ? reader.GetString() : null;
 
     public override void Write(Utf8JsonWriter writer, string? value, JsonSerializerOptions options) => writer.WriteStringValue(value);
 }
 
-/// <summary>
-/// Reads a JSON number that is a whole number an <see cref="int"/> holds as itself and any other value as null, as
-/// <see cref="LenientString"/> reads text.
-/// </summary>
-sealed class LenientInt : JsonConverter<int?>
+/// <summary>Reads a whole JSON number that an <see cref="int"/> holds.</summary>
+sealed class LenientInt : Lenient<int?>
 {
-    public override int? Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
-    {
-        if (reader.TokenType == JsonTokenType.Number && reader.TryGetInt32(out var number))
-        {
-            return number;
-        }
-
-        reader.Skip();
-        return null;
-    }
+    protected override int? ValueOrNull(ref Utf8JsonReader reader) =>
+        reader.TokenType == JsonTokenType.Number && reader.TryGetInt32(out var number) ? number : null;
 
     public override void Write(Utf8JsonWriter writer, int? value, JsonSerializerOptions options) => writer.WriteNumberValue(value!.Value);
 }
 
-/// <summary>Reads a JSON boolean as itself and any other value as null, as <see cref="LenientString"/> reads text.</summary>
-sealed class LenientBool : JsonConverter<bool?>
+sealed class LenientBool : Lenient<bool?>
 {
-    public override bool? Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
-    {
-        if (reader.TokenType is JsonTokenType.True or JsonTokenType.False)
-        {
-            return reader.GetBoolean();
-        }
-
-        reader.Skip();
-        return null;
-    }
+    protected override bool? ValueOrNull(ref Utf8JsonReader reader) =>
+        reader.TokenType is JsonTokenType.True or JsonTokenType.False ? reader.GetBoolean() : null;
 
     public override void Write(Utf8JsonWriter writer, bool? value, JsonSerializerOptions options) => writer.WriteBooleanValue(value!.Value);
 }

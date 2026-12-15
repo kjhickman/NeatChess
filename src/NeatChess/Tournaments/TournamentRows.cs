@@ -1,7 +1,6 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Layout;
-using Avalonia.Media;
 
 /// <summary>
 /// The tournament-only parts of New Tournament, bound to its <see cref="TournamentSetup"/> the way the editors' rows are bound to
@@ -38,8 +37,8 @@ static class TournamentRows
         {
             var plays = Form.Check(engine.Name, engine.Name);
             plays.IsCheckedChanged += (_, _) => bind.Guard(() => setup.Include(engine.Id, plays.IsChecked == true));
-            var up = Form.ToolButton(global::Icon.ChevronUp, TournamentSetup.MoveUpName(engine), () => setup.Move(engine.Id, -1));
-            var down = Form.ToolButton(global::Icon.ChevronDown, TournamentSetup.MoveDownName(engine), () => setup.Move(engine.Id, 1));
+            var up = Form.ToolButton(global::Icon.ChevronUp, $"Move {engine.Name} up", () => setup.Move(engine.Id, -1));
+            var down = Form.ToolButton(global::Icon.ChevronDown, $"Move {engine.Name} down", () => setup.Move(engine.Id, 1));
             Grid.SetColumn(up, 1);
             Grid.SetColumn(down, 2);
             list.RowDefinitions.Add(new RowDefinition(EntryHeight, GridUnitType.Pixel));
@@ -159,15 +158,9 @@ static class TournamentRows
             owner => files.AppendPgn(owner, setup.SuggestedFileName),
             chosen => setup.Edit(setup.Draft with { PgnPath = chosen }));
         var row = Form.Group(path, browse);
-        var detail = Form.Below(new TextBlock
-        {
-            Name = "PgnDetail",
-            Text = setup.PgnDetail,
-            Classes = { NeatTheme.Caption },
-            TextWrapping = TextWrapping.Wrap,
-            MaxWidth = Form.TextWidth,
-            HorizontalAlignment = HorizontalAlignment.Left,
-        });
+        var detail = Form.Below(Form.Note("PgnDetail", setup.PgnDetail));
+        detail.MaxWidth = Form.TextWidth;
+        detail.HorizontalAlignment = HorizontalAlignment.Left;
 
         var recover = bind.Check(
             Form.Check(RecoverCrashesLabel, RecoverCrashesLabel),

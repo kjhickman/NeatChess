@@ -28,8 +28,6 @@ sealed partial class Engine
 
         public Action<UciMessage>? HeardOnReadingThread { get; }
 
-        public string Quit => Uci.Quit;
-
         public int MultiPv { get; private set; } = 1;
 
         EngineProcess Process { get; }

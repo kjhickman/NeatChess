@@ -282,14 +282,7 @@ sealed class TournamentView : IAsyncDisposable
             ? string.Create(CultureInfo.InvariantCulture, $"{estimate.Difference:+0;-0;0} ± {(estimate.Margin is { } margin ? margin.ToString("0", CultureInfo.InvariantCulture) : "∞")}")
             : "—";
 
-    static string FormatName(TournamentFormat format) => TournamentSetup.FormatName(format switch
-    {
-        TournamentFormat.RoundRobin => FormatKind.RoundRobin,
-        TournamentFormat.Gauntlet => FormatKind.Gauntlet,
-        TournamentFormat.Knockout => FormatKind.Knockout,
-        TournamentFormat.Pyramid => FormatKind.Pyramid,
-        _ => throw new ArgumentOutOfRangeException(nameof(format), format, null),
-    });
+    static string FormatName(TournamentFormat format) => TournamentSetup.FormatName(TournamentDraft.KindOf(format));
 
     static string OpeningFileName(Opening opening) => opening switch
     {

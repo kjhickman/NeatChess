@@ -38,8 +38,8 @@ public class EngineLogTests
     [Test]
     public async Task Append_PastTheCapacity_DropsTheOldestLines()
     {
-        var log = new EngineLog(capacity: 3);
-        foreach (var number in Enumerable.Range(0, 5))
+        var log = new EngineLog();
+        foreach (var number in Enumerable.Range(0, EngineLog.Capacity + 2))
         {
             log.Append(LineDirection.FromEngine, $"line {number}");
         }
@@ -49,8 +49,9 @@ public class EngineLogTests
 
         using (Assert.Multiple())
         {
-            await Assert.That(read).IsEquivalentTo([From("line 2"), From("line 3"), From("line 4")], CollectionOrdering.Matching);
-            await Assert.That((first, next)).IsEqualTo((2L, 5L));
+            await Assert.That(read.Count).IsEqualTo(EngineLog.Capacity);
+            await Assert.That((read[0], read[^1])).IsEqualTo((From("line 2"), From($"line {EngineLog.Capacity + 1}")));
+            await Assert.That((first, next)).IsEqualTo((2L, EngineLog.Capacity + 2L));
         }
     }
 
@@ -65,12 +66,6 @@ public class EngineLogTests
         log.Append(LineDirection.FromEngine, "uciok");
 
         await Assert.That(raised).IsEqualTo(2);
-    }
-
-    [Test]
-    public async Task DefaultCapacity_IsTenThousandLines()
-    {
-        await Assert.That(new EngineLog().Capacity).IsEqualTo(10_000);
     }
 
     [Test]

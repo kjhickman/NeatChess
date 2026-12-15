@@ -8,8 +8,8 @@ using Avalonia.Layout;
 using Avalonia.Media;
 
 /// <summary>
-/// A header for each of the window's tabs, in strip order, all as wide as each other. A tab that can close has a close button
-/// inside its header's pill, which shows while the pointer is over the pill, and the header's text makes room for it then. A click
+/// A header for each of the window's tabs, in strip order, all as wide as each other. Each tab has a close button inside its
+/// header's pill, which shows while the pointer is over the pill, and the header's text makes room for it then. A click
 /// on a header makes its tab active. The strip is empty while the home tab shows. Each header and close button takes clicks inside
 /// the title bar's drag region.
 /// </summary>
@@ -24,7 +24,7 @@ sealed class TabStrip : Border
     readonly Action<Tab> _close;
     readonly TabRow _row = new();
     ImmutableArray<Tab> _shown = [];
-    (Tab Tab, ChoiceButton Header, TextBlock Title, Button? Close)[] _headers = [];
+    (Tab Tab, ChoiceButton Header, TextBlock Title, Button Close)[] _headers = [];
     Tab? _revealed;
 
     /// <param name="close">Closes a tab when its close button is clicked, asking first when the tab asks to be asked.</param>
@@ -48,20 +48,12 @@ sealed class TabStrip : Border
             _headers = [.. _shown.Select(tab =>
             {
                 var title = new TextBlock { TextTrimming = TextTrimming.CharacterEllipsis };
-                return (tab, Header(tab, title), title, tab.CanClose ? CloseButton(tab) : null);
+                return (tab, Header(tab, title), title, CloseButton(tab));
             })];
             _row.Children.Clear();
             foreach (var (_, header, _, close) in _headers)
             {
-                var pill = new Grid { Classes = { NeatTheme.TabPill } };
-                pill.Children.Add(header);
-                if (close is not null)
-                {
-                    header.Classes.Add(NeatTheme.Closable);
-                    pill.Children.Add(close);
-                }
-
-                _row.Children.Add(pill);
+                _row.Children.Add(new Grid { Classes = { NeatTheme.TabPill }, Children = { header, close } });
             }
         }
 
@@ -71,10 +63,7 @@ sealed class TabStrip : Border
             header.IsChecked = tab == _tabs.Active;
             AutomationProperties.SetName(header, tab.Header);
             ToolTip.SetTip(header, tab.Header);
-            if (close is not null)
-            {
-                AutomationProperties.SetName(close, $"Close {tab.Header}");
-            }
+            AutomationProperties.SetName(close, $"Close {tab.Header}");
         }
 
         if (_tabs.Active != _revealed)

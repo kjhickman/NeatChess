@@ -170,7 +170,7 @@ sealed class EngineLogWindow : Window
                 _lines.Add((line.Direction == LineDirection.ToEngine ? SentMark : ReceivedMark) + line.Text);
             }
 
-            while (_lines.Count > Feed.Log.Capacity)
+            while (_lines.Count > EngineLog.Capacity)
             {
                 _lines.RemoveAt(0);
             }

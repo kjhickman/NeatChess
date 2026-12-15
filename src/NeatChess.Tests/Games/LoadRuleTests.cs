@@ -2,7 +2,6 @@ using ChessLite;
 using ChessLite.Parsing;
 using Microsoft.Extensions.Time.Testing;
 using TUnit.Assertions.Enums;
-using static NeatChess.Tests.GameMoves;
 
 namespace NeatChess.Tests;
 
@@ -16,15 +15,9 @@ public class LoadRuleTests
 
     ChessGame Ended(string ending)
     {
-        var game = new ChessGame(_time);
-        game.NewGame(new Players(Fake, Fake), adjudication: ending == "move limit" ? Adjudication.None with { MoveLimit = 1 } : null);
-        foreach (var (uci, centipawns) in (ReadOnlySpan<(string, int)>)[("e2e4", 30), ("e7e5", -25)])
-        {
-            var turn = game.Held();
-            turn.TryBeginSearch(out _);
-            _time.Pass(TimeSpan.FromSeconds(1));
-            turn.TryPlay(MoveIn(turn, uci), Thought(centipawns));
-        }
+        var game = new Players(Fake, Fake).Seated(_time, adjudication: ending == "move limit" ? Adjudication.None with { MoveLimit = 1 } : null);
+        game.EnginePlays("e2e4", Thought(30), _time, TimeSpan.FromSeconds(1));
+        game.EnginePlays("e7e5", Thought(-25), _time, TimeSpan.FromSeconds(1));
 
         switch (ending)
         {

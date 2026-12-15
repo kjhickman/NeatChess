@@ -63,8 +63,6 @@ sealed class Scoresheet
 
     public PlayerColor SideToMoveAt(int ply) => Plies[ply].Position.SideToMove;
 
-    public bool HasInsufficientMaterial(PlayerColor side) => _game.Position.HasInsufficientMaterial(side);
-
     /// <summary>Whether a piece of the side to move stands on <paramref name="square"/>.</summary>
     public bool IsMine(Square square)
     {
@@ -109,7 +107,7 @@ sealed class Scoresheet
     /// The game as PGN: <paramref name="tags"/>, the tags ChessLite writes from the game, the moves, each with the comment
     /// <see cref="MoveComment.Write"/> gives it, and <paramref name="result"/>.
     /// </summary>
-    public string ToPgn(GameResult? result, GameTags tags) => Pgn.Format(Pgn.FromGame(_game, result?.PgnResult, tags.Headers, Comments()));
+    public string ToPgn(GameResult? result, GameTags tags) => Pgn.Format(Pgn.FromGame(_game, result?.PgnResult, tags.Pairs, Comments()));
 
     string?[] Comments()
     {

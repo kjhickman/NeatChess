@@ -16,8 +16,6 @@ public class ScheduleTests
         _ => throw new ArgumentOutOfRangeException(nameof(name), name, null),
     };
 
-    static (int Lower, int Higher) Pair(GameSlot slot) => (Math.Min(slot.White, slot.Black), Math.Max(slot.White, slot.Black));
-
     static (int Round, (int Lower, int Higher) Pair)[] Pairings(IEnumerable<TournamentGame> games) =>
         [.. games.Select(game => (game.Slot.Round, Pair(game.Slot)))];
 
@@ -403,8 +401,7 @@ public class ScheduleTests
 
         using (Assert.Multiple())
         {
-            await Assert.That((first.Tiebreak, second.Tiebreak)).IsEqualTo((false, false));
-            await Assert.That((third.Number, third.Round, third.Tiebreak)).IsEqualTo((3, 1, true));
+            await Assert.That((third.Number, third.Round)).IsEqualTo((3, 1));
             await Assert.That(fourth).IsEqualTo(third with { Number = 4, White = third.Black, Black = third.White });
             await Assert.That(whileThePairRuns).IsEqualTo(new ScheduleStep.AwaitResults());
             await Assert.That(schedule.Winners(tied)[0]).IsNull();
@@ -427,7 +424,7 @@ public class ScheduleTests
 
         using (Assert.Multiple())
         {
-            await Assert.That((fifth.Number, fifth.Tiebreak)).IsEqualTo((5, true));
+            await Assert.That(fifth.Number).IsEqualTo(5);
             await Assert.That(sixth).IsEqualTo(fifth with { Number = 6, White = fifth.Black, Black = fifth.White });
             await Assert.That(schedule.Next([.. tiedTwice, WonByWhite(fifth), Running(sixth)])).IsEqualTo(new ScheduleStep.AwaitResults());
             await Assert.That(schedule.Next(decided)).IsEqualTo(new ScheduleStep.Complete());
@@ -448,7 +445,6 @@ public class ScheduleTests
         using (Assert.Multiple())
         {
             await Assert.That(second.White).IsEqualTo(first.White);
-            await Assert.That((third.Tiebreak, fourth.Tiebreak)).IsEqualTo((true, true));
             await Assert.That(fourth.White).IsEqualTo(third.Black);
         }
     }

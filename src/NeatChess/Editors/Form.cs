@@ -24,6 +24,13 @@ static class Form
     public static TextBlock Problem(string name) =>
         Below(new TextBlock { Name = name, Classes = { NeatTheme.Problem }, TextWrapping = TextWrapping.Wrap });
 
+    /// <summary>
+    /// A sentence in small type that tells the user more about a form, shown only while <paramref name="text"/> isn't null.
+    /// <paramref name="name"/> is how the tests find it.
+    /// </summary>
+    public static TextBlock Note(string name, string? text) =>
+        new() { Name = name, Text = text, IsVisible = text is not null, Classes = { NeatTheme.Caption }, TextWrapping = TextWrapping.Wrap };
+
     public static void ShowProblem(TextBlock problem, string? text)
     {
         problem.Text = text;
