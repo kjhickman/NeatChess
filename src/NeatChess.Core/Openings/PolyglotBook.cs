@@ -1,8 +1,10 @@
 using System.Buffers.Binary;
 using System.Collections.Immutable;
 using System.Diagnostics.CodeAnalysis;
+using System.Runtime.InteropServices;
 using ChessLite;
 using ChessLite.Movement;
+using ChessLite.Parsing;
 using ChessLite.Primitives;
 using ChessLite.State;
 
@@ -12,6 +14,9 @@ using ChessLite.State;
 /// </summary>
 sealed partial class PolyglotBook
 {
+    /// <summary>How many plies of each game, from its start, <see cref="TryWrite"/> puts in a book.</summary>
+    public const int BookPlies = 30;
+
     const int EntrySize = 16;
     const int EntriesPerRead = 4096;
     const int CastlingKeys = 768;
@@ -43,6 +48,64 @@ sealed partial class PolyglotBook
                 ? (null, found)
                 : (new PolyglotBook(full, keys, movesAndWeights), default);
         }, out book, out problem);
+
+    /// <summary>
+    /// Writes a book of the first <see cref="BookPlies"/> plies of each of <paramref name="games"/> to <paramref name="path"/>, in
+    /// place of what it held. A move weighs as many games as played it from its position. A position whose heaviest move passes
+    /// 65,535 has each of its weights scaled to fit, none below 1. Entries go by key, then heaviest first, then by move, each with
+    /// learn 0. The book is written whole, through a temporary file, once every game is read, so an exception from
+    /// <paramref name="games"/> passes through and leaves the file as it was. False when it couldn't write.
+    /// </summary>
+    public static bool TryWrite(string path, IEnumerable<PgnRecord> games)
+    {
+        var bytes = Bytes(Tally(games));
+        var temporary = path + ".tmp";
+        try
+        {
+            File.WriteAllBytes(temporary, bytes);
+            File.Move(temporary, path, overwrite: true);
+            return true;
+        }
+        catch (Exception failure) when (failure is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
+        {
+            return false;
+        }
+        finally
+        {
+            Discard(temporary);
+        }
+    }
+
+    static void Discard(string path)
+    {
+        try
+        {
+            File.Delete(path);
+        }
+        catch (Exception failure) when (failure is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
+        {
+        }
+    }
+
+    /// <summary>
+    /// The 16 bits an entry stores <paramref name="move"/> in: its target square, its origin square above that, and its promotion
+    /// above both, from 1 for a knight to 4 for a queen. A castle is stored as the king moving onto its own rook.
+    /// </summary>
+    internal static ushort Encode(Move move)
+    {
+        var to = move.SpecialMoveType is SpecialMoveType.ShortCastle or SpecialMoveType.LongCastle
+            ? Enum.Parse<Square>(ChessLite.Parsing.Uci.Format(move, chess960: true).AsSpan(2, 2))
+            : move.To;
+        var promotion = move.PromotedPieceType switch
+        {
+            PromotedPieceType.Knight => 1,
+            PromotedPieceType.Bishop => 2,
+            PromotedPieceType.Rook => 3,
+            PromotedPieceType.Queen => 4,
+            _ => 0,
+        };
+        return (ushort)((int)to | (int)move.From << 6 | promotion << 12);
+    }
 
     /// <summary>
     /// The Polyglot key of <paramref name="position"/>. The en passant file counts only when a pawn of the side to move stands
@@ -155,6 +218,58 @@ sealed partial class PolyglotBook
         }
 
         return null;
+    }
+
+    static Dictionary<(ulong Key, ushort Move), int> Tally(IEnumerable<PgnRecord> games)
+    {
+        var counts = new Dictionary<(ulong Key, ushort Move), int>();
+        var played = new HashSet<(ulong Key, ushort Move)>();
+        foreach (var record in games)
+        {
+            played.Clear();
+            var game = new Game(record.InitialPosition);
+            foreach (var move in record.Mainline.Take(BookPlies))
+            {
+                played.Add((Key(game.Position), Encode(move)));
+                game.MakeMove(move);
+            }
+
+            foreach (var entry in played)
+            {
+                CollectionsMarshal.GetValueRefOrAddDefault(counts, entry, out _)++;
+            }
+        }
+
+        return counts;
+    }
+
+    static byte[] Bytes(Dictionary<(ulong Key, ushort Move), int> counts)
+    {
+        var heaviest = new Dictionary<ulong, int>();
+        foreach (var ((key, _), count) in counts)
+        {
+            heaviest[key] = Math.Max(heaviest.GetValueOrDefault(key), count);
+        }
+
+        var entries = counts
+            .Select(pair => (pair.Key.Key, pair.Key.Move, Weight: Scaled(pair.Value, heaviest[pair.Key.Key])))
+            .OrderBy(entry => entry.Key)
+            .ThenByDescending(entry => entry.Weight)
+            .ThenBy(entry => entry.Move)
+            .ToArray();
+        var bytes = new byte[EntrySize * entries.Length];
+        for (var index = 0; index < entries.Length; index++)
+        {
+            var entry = bytes.AsSpan(EntrySize * index, EntrySize);
+            BinaryPrimitives.WriteUInt64BigEndian(entry, entries[index].Key);
+            BinaryPrimitives.WriteUInt16BigEndian(entry[8..], entries[index].Move);
+            BinaryPrimitives.WriteUInt16BigEndian(entry[10..], entries[index].Weight);
+        }
+
+        return bytes;
+
+        static ushort Scaled(int count, int heaviest) =>
+            (ushort)(heaviest <= ushort.MaxValue ? count : Math.Max(1, (long)count * ushort.MaxValue / heaviest));
     }
 
     int FirstIndexOf(ulong key)
