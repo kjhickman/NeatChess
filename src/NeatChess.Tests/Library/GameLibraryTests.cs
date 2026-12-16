@@ -198,4 +198,185 @@ public class GameLibraryTests
             await Assert.That(games[9_999].White).IsEqualTo("Player 10000");
         }
     }
+
+    [Test]
+    public async Task Remove_MidScan_CancelsReadEarly_ClearsCurrentFile_AndExcludesRemovedGamesFromProgress()
+    {
+        using var folder = new TestFolder();
+        var first = folder.Write("first.pgn", ManyGames("First", 500));
+        var second = folder.Write("second.pgn", TwoGames);
+        var firstLength = new FileInfo(first).Length;
+        using var paused = new ManualResetEventSlim();
+        using var resume = new ManualResetEventSlim();
+        GatedStream? firstStream = null;
+        await using var library = new GameLibrary(
+            LibraryFiles.Load(Path.Combine(folder.Path, "library.json")),
+            path => path == first
+                ? firstStream = new GatedStream(path, 4096, paused, resume)
+                : new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite));
+
+        var removing = 0;
+        var sawRemovedAsCurrent = false;
+        var maxGamesAfterRemove = 0;
+        library.ChangedOnAnyThread += () =>
+        {
+            if (Volatile.Read(ref removing) == 0 || library.Snapshot.Import is not { } import)
+            {
+                return;
+            }
+
+            if (import.CurrentFile == first)
+            {
+                sawRemovedAsCurrent = true;
+            }
+
+            maxGamesAfterRemove = Math.Max(maxGamesAfterRemove, import.GamesRead);
+        };
+
+        try
+        {
+            library.Import([first, second]);
+            var reachedPause = paused.Wait(FakeEngine.Patience);
+            var whilePaused = library.Snapshot;
+
+            Volatile.Write(ref removing, 1);
+            library.Remove(first);
+            var rightAfterRemove = library.Snapshot;
+            resume.Set();
+            await library.Settled.WaitAsync(FakeEngine.Patience);
+
+            var final = library.Snapshot;
+            using (Assert.Multiple())
+            {
+                await Assert.That(reachedPause).IsTrue();
+                await Assert.That(whilePaused.Import?.CurrentFile).IsEqualTo(first);
+                await Assert.That(rightAfterRemove.Files.Select(file => file.Path)).IsEquivalentTo([second], CollectionOrdering.Matching);
+                await Assert.That(rightAfterRemove.Import?.CurrentFile).IsNotEqualTo(first);
+                await Assert.That(firstStream!.MaxPosition).IsLessThan(firstLength);
+                await Assert.That(sawRemovedAsCurrent).IsFalse();
+                await Assert.That(maxGamesAfterRemove).IsLessThanOrEqualTo(2);
+                await Assert.That(final.Import).IsNull();
+                await Assert.That(final.Files.Select(file => file.Path)).IsEquivalentTo([second], CollectionOrdering.Matching);
+                await Assert.That(((LibraryFileState.Ready)final.Files[0].State).Games.Length).IsEqualTo(2);
+            }
+        }
+        finally
+        {
+            resume.Set();
+        }
+    }
+
+    [Test]
+    public async Task Reimport_MidScan_CancelsFirstScan_ReadsUpdatedFileOnce_AndDoesNotDoubleCountGames()
+    {
+        using var folder = new TestFolder();
+        var oldContent = ManyGames("Old", 500);
+        var file = folder.Write("reimport.pgn", oldContent);
+        var oldSnapshot = folder.Write("reimport-old.pgn", oldContent);
+        var oldLength = new FileInfo(oldSnapshot).Length;
+        using var paused = new ManualResetEventSlim();
+        using var resume = new ManualResetEventSlim();
+        var opens = 0;
+        GatedStream? firstStream = null;
+        await using var library = new GameLibrary(
+            LibraryFiles.Load(Path.Combine(folder.Path, "library.json")),
+            path => Interlocked.Increment(ref opens) == 1
+                ? firstStream = new GatedStream(oldSnapshot, 4096, paused, resume)
+                : new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite));
+
+        var reimporting = 0;
+        var maxGamesAfterReimport = 0;
+        library.ChangedOnAnyThread += () =>
+        {
+            if (Volatile.Read(ref reimporting) != 0 && library.Snapshot.Import is { } import)
+            {
+                maxGamesAfterReimport = Math.Max(maxGamesAfterReimport, import.GamesRead);
+            }
+        };
+
+        try
+        {
+            library.Import([file]);
+            var reachedPause = paused.Wait(FakeEngine.Patience);
+
+            File.WriteAllText(file, ManyGames("Fresh", 3));
+            Volatile.Write(ref reimporting, 1);
+            library.Import([file]);
+            var rightAfterReimport = library.Snapshot.Files[0].State;
+            resume.Set();
+            await library.Settled.WaitAsync(FakeEngine.Patience);
+
+            var games = ((LibraryFileState.Ready)library.Snapshot.Files[0].State).Games;
+            using (Assert.Multiple())
+            {
+                await Assert.That(reachedPause).IsTrue();
+                await Assert.That(rightAfterReimport).IsEqualTo(new LibraryFileState.Pending());
+                await Assert.That(opens).IsEqualTo(2);
+                await Assert.That(firstStream!.MaxPosition).IsLessThan(oldLength);
+                await Assert.That(maxGamesAfterReimport).IsLessThanOrEqualTo(3);
+                await Assert.That(games.Select(game => game.Event)).IsEquivalentTo(["Fresh", "Fresh", "Fresh"], CollectionOrdering.Matching);
+            }
+        }
+        finally
+        {
+            resume.Set();
+        }
+    }
+
+    [Test]
+    public async Task RemoveAndReimport_PendingFile_RaisesChangedAndScansCleanly()
+    {
+        using var folder = new TestFolder();
+        var first = folder.Write("first.pgn", ManyGames("First", 200));
+        var second = folder.Write("second.pgn", TwoGames);
+        using var paused = new ManualResetEventSlim();
+        using var resume = new ManualResetEventSlim();
+        await using var library = new GameLibrary(
+            LibraryFiles.Load(Path.Combine(folder.Path, "library.json")),
+            path => path == first
+                ? new GatedStream(path, 4096, paused, resume)
+                : new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite));
+
+        try
+        {
+            library.Import([first, second]);
+            var reachedPause = paused.Wait(FakeEngine.Patience);
+
+            library.Remove(second);
+            var changesOnReimport = 0;
+            Action count = () => Interlocked.Increment(ref changesOnReimport);
+            library.ChangedOnAnyThread += count;
+            library.Import([second]);
+            library.ChangedOnAnyThread -= count;
+
+            resume.Set();
+            await library.Settled.WaitAsync(FakeEngine.Patience);
+
+            using (Assert.Multiple())
+            {
+                await Assert.That(reachedPause).IsTrue();
+                await Assert.That(changesOnReimport).IsGreaterThan(0);
+                await Assert.That(library.Snapshot.Files.Select(file => file.Path)).IsEquivalentTo([first, second], CollectionOrdering.Matching);
+                await Assert.That(((LibraryFileState.Ready)library.Snapshot.Files[1].State).Games.Length).IsEqualTo(2);
+            }
+        }
+        finally
+        {
+            resume.Set();
+        }
+    }
+
+    static string ManyGames(string eventName, int count)
+    {
+        var text = new StringBuilder(count * 130);
+        for (var i = 1; i <= count; i++)
+        {
+            text.Append("[Event \"").Append(eventName)
+                .Append("\"]\n[Site \"City\"]\n[Date \"2026.01.01\"]\n[White \"Player ").Append(i)
+                .Append("\"]\n[Black \"Opponent ").Append(i)
+                .Append("\"]\n[Result \"1-0\"]\n\n1. e4 e5 2. Nf3 Nc6 1-0\n\n");
+        }
+
+        return text.ToString();
+    }
 }

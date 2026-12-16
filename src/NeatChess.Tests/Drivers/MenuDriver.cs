@@ -41,6 +41,8 @@ sealed class MenuDriver(Ui ui)
 
     public KeyGesture? Shortcut(string item) => Item(item).InputGesture;
 
+    public KeyGesture? NativeShortcut(string item) => NativeItem(item).Gesture;
+
     public KeyGesture? NewShortcut(string item) => NewEntry(item).InputGesture;
 
     /// <summary>Clicks the title bar's New button, then <paramref name="item"/> in the list it opens.</summary>
@@ -86,6 +88,12 @@ sealed class MenuDriver(Ui ui)
     MenuItem Submenu(string item) => Submenus.Single(menu => menu.Items.OfType<MenuItem>().Any(menuItem => Equals(menuItem.Header, item)));
 
     MenuItem Item(string item) => Submenu(item).Items.OfType<MenuItem>().Single(menuItem => Equals(menuItem.Header, item));
+
+    NativeMenuItem NativeItem(string item) =>
+        (NativeMenu.GetMenu(ui.Window)?.Items ?? [])
+            .OfType<NativeMenuItem>()
+            .SelectMany(menu => menu.Menu!.Items.OfType<NativeMenuItem>())
+            .Single(menuItem => menuItem.Header == item);
 
     MenuItem OpenMenu(string item)
     {

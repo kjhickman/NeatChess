@@ -1,3 +1,4 @@
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Threading;
 
@@ -35,6 +36,12 @@ sealed class LibraryDriver(Ui ui, Func<LibraryTab> tab)
     public string? ResultFilter => ui.Named<ComboBox>("FilterResult").SelectedItem as string;
 
     public bool CanClearFilters => ui.Shows<Button>("Clear filters");
+
+    public Rect HeadingBounds => ui.Bounds(ui.Named<Grid>("LibraryHeadings"));
+
+    public Rect FirstRowBounds =>
+        ui.Bounds(ui.Within(GamesList.ContainerFromIndex(0)
+            ?? throw new InvalidOperationException("Row 0 was not realized in the game list.")).All<Grid>().First());
 
     /// <summary>Each realized row currently shown in the game list, in order.</summary>
     public (string White, string Black, string Result, string Event, string Site, string Date)[] VisibleRows =>

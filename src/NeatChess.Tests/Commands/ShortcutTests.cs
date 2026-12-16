@@ -68,4 +68,20 @@ public class ShortcutTests
 
         await Assert.That(board.Sidebar.ToMove).IsEqualTo("White");
     }
+
+    [Test]
+    public async Task NativeMenu_OmitsTextEditingChords_WhileKeepingDisplayAndOtherNativeChords()
+    {
+        using var board = BoardWindow.Open();
+
+        using (Assert.Multiple())
+        {
+            await Assert.That(board.Menu.NativeShortcut("Paste Position or Game")).IsNull();
+            await Assert.That(board.Menu.NativeShortcut("Take Back")).IsNull();
+            await Assert.That(board.Menu.Shortcut("Paste Position or Game")).IsEqualTo(Ui.Hotkeys.Paste[0]);
+            await Assert.That(board.Menu.Shortcut("Take Back")).IsEqualTo(Ui.Hotkeys.Undo[0]);
+            await Assert.That(board.Menu.NativeShortcut("Open…")).IsNotNull().And.IsEqualTo(board.Menu.Shortcut("Open…"));
+            await Assert.That(board.Menu.NativeShortcut("Copy Game (PGN)")).IsNotNull().And.IsEqualTo(board.Menu.Shortcut("Copy Game (PGN)"));
+        }
+    }
 }

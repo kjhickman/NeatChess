@@ -18,6 +18,7 @@ sealed class LibraryView : IAsyncDisposable
     ImmutableArray<LibraryGame> _allGames = [];
     Task _work = Task.CompletedTask;
     int _busy;
+    int _disposed;
 
     public LibraryView(GameLibrary library, TabFrame frame)
     {
@@ -160,6 +161,11 @@ sealed class LibraryView : IAsyncDisposable
 
     public async ValueTask DisposeAsync()
     {
+        if (Interlocked.Exchange(ref _disposed, 1) != 0)
+        {
+            return;
+        }
+
         _gate.Stop();
         Library.ChangedOnAnyThread -= _gate.Request;
         _disposing.Cancel();
