@@ -1,3 +1,5 @@
+using TUnit.Assertions.Enums;
+
 namespace NeatChess.Tests;
 
 public class EnginesDialogTests
@@ -76,6 +78,18 @@ public class EnginesDialogTests
             await Assert.That(dialog.Shows("Option Hash")).IsTrue();
             await Assert.That(dialog.Shows("Option Ponder")).IsFalse();
         }
+    }
+
+    [Test]
+    public async Task Options_ShowCommonOnesFirstThenTheRestInTheEnginesOrder()
+    {
+        using var folder = new TestFolder();
+        using var board = BoardWindow.Open(EngineList.Load(folder.EnginesFile));
+        using var dialog = EnginesDialog.Open(board);
+
+        await Add(dialog, FakeEngine.Launch("--analysis-options", "3"));
+
+        await Assert.That(dialog.Options).IsEquivalentTo(["Hash", "MultiPV", "Style", "Book", "UCI_AnalyseMode"], CollectionOrdering.Matching);
     }
 
     static async Task Add(EnginesDialog dialog, EngineLaunch launch)
