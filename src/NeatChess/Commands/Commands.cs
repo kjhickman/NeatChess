@@ -17,6 +17,10 @@ static class Commands
     public static readonly Command Last;
     public static readonly Command AllGames;
     public static readonly Command StopTournament;
+    public static readonly Command GameLibrary;
+    public static readonly Command ImportGames;
+    public static readonly Command ExportGames;
+    public static readonly Command BuildBook;
 
     /// <summary>
     /// The table, in the order the menus list it and the key handler tries it. A key runs the first command whose shortcut matches
@@ -76,6 +80,14 @@ static class Commands
             stage => stage.Opened is not null, Sync<GameStage>(stage => stage.ShowAll())),
         StopTournament = OnTournament("Stop Tournament", Shortcut.None, null, MenuSection.Tournament,
             tab => tab.Run.IsRunning, Sync<TournamentTab>(tab => tab.Run.Stop())),
+        GameLibrary = OnTab("Game Library", Shortcut.Chord(Key.L, KeyModifiers.Shift), Icon.BookOpen, MenuSection.Library,
+            Always, Sync<Tab>((context, _) => context.Window.OpenLibrary())),
+        ImportGames = OnLibrary("Import PGN…", Shortcut.None, Icon.Plus, MenuSection.Library,
+            Always, ImportPgnFiles),
+        ExportGames = OnLibrary("Export Filtered Games…", Shortcut.None, Icon.FileOutput, MenuSection.Library,
+            tab => tab.View.CanExport, ExportFilteredGames),
+        BuildBook = OnLibrary("Build Polyglot Book…", Shortcut.None, Icon.BookOpen, MenuSection.Library,
+            tab => tab.View.CanExport, BuildOpeningBook),
         OnTab("Next Tab", Shortcut.Exact(Key.Tab, KeyModifiers.Control), null, MenuSection.Window,
             Always, StepTabs(1), inPalette: false),
         OnTab("Previous Tab", Shortcut.Exact(Key.Tab, KeyModifiers.Control | KeyModifiers.Shift), null, MenuSection.Window,
@@ -95,7 +107,7 @@ static class Commands
     ];
 
     /// <summary>The commands that open something new in a tab of its own, which the title bar's New button lists, in its order.</summary>
-    public static readonly Command[] Creators = [NewGame, NewTournament];
+    public static readonly Command[] Creators = [NewGame, NewTournament, GameLibrary];
 
     static Command OnFocus(string title, Shortcut shortcut, Icon? icon, MenuSection menu,
         Func<GameViewer, bool> canRun, Func<CommandContext, GameViewer, Task> run, Func<GameViewer, bool>? isOn = null) =>
@@ -116,6 +128,10 @@ static class Commands
     static Command OnTournament(string title, Shortcut shortcut, Icon? icon, MenuSection menu,
         Func<TournamentTab, bool> canRun, Func<CommandContext, TournamentTab, Task> run) =>
         Command.On(title, shortcut, icon, menu, tab => tab as TournamentTab, canRun, run);
+
+    static Command OnLibrary(string title, Shortcut shortcut, Icon? icon, MenuSection menu,
+        Func<LibraryTab, bool> canRun, Func<CommandContext, LibraryTab, Task> run) =>
+        Command.On(title, shortcut, icon, menu, tab => tab as LibraryTab, canRun, run);
 
     static Command OnTab(string title, Shortcut shortcut, Icon? icon, MenuSection menu,
         Func<Tab, bool> canRun, Func<CommandContext, Tab, Task> run, bool inPalette = true) =>
@@ -251,6 +267,31 @@ static class Commands
         if (await new NewTournamentWindow(setup, context.Files).ShowDialog<TournamentPlan?>(context.Window) is { } plan)
         {
             context.Window.OpenTournament(plan);
+        }
+    }
+
+    static async Task ImportPgnFiles(CommandContext context, LibraryTab tab)
+    {
+        var paths = await context.Files.OpenPgns(context.Window);
+        if (paths.Count > 0)
+        {
+            tab.View.Import(paths);
+        }
+    }
+
+    static async Task ExportFilteredGames(CommandContext context, LibraryTab tab)
+    {
+        if (await context.Files.SavePgn(context.Window, "games.pgn") is { } path)
+        {
+            await tab.View.ExportAsync(path);
+        }
+    }
+
+    static async Task BuildOpeningBook(CommandContext context, LibraryTab tab)
+    {
+        if (await context.Files.SaveBook(context.Window, "opening-book.bin") is { } path)
+        {
+            await tab.View.BuildBookAsync(path);
         }
     }
 

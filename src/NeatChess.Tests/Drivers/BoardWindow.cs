@@ -33,7 +33,7 @@ sealed class BoardWindow : IDisposable
         _time = time;
         Tournaments = tournaments;
         _ui = new Ui(window);
-        Sidebar = new SidebarDriver(_ui, () => Viewer);
+        Sidebar = new SidebarDriver(_ui, () => window.Tabs.Active.Focus ?? Viewer);
         Analysis = new AnalysisDriver(
             _ui,
             () => window.Tabs.Active.Analysis ?? throw new InvalidOperationException("The active tab analyses no game."),
@@ -43,6 +43,11 @@ sealed class BoardWindow : IDisposable
         Palette = new PaletteDriver(_ui);
         Strip = new StripDriver(_ui, window.Tabs);
         Tournament = new TournamentDriver(_ui);
+        Library = new LibraryDriver(
+            _ui,
+            () => window.Tabs.Active as LibraryTab
+                ?? window.Tabs.All.OfType<LibraryTab>().FirstOrDefault()
+                ?? throw new InvalidOperationException("No library tab is open."));
         Look = new LookDriver(_ui);
     }
 
@@ -59,6 +64,8 @@ sealed class BoardWindow : IDisposable
     public StripDriver Strip { get; }
 
     public TournamentDriver Tournament { get; }
+
+    public LibraryDriver Library { get; }
 
     public LookDriver Look { get; }
 
@@ -103,9 +110,10 @@ sealed class BoardWindow : IDisposable
         Random? random = null,
         FilePicks? files = null,
         AppSettings? settings = null,
-        Answers? answers = null)
+        Answers? answers = null,
+        LibraryFiles? library = null)
     {
-        var board = OpenHome(engines, time, random, files, settings, answers);
+        var board = OpenHome(engines, time, random, files, settings, answers, library);
         Settle(() => board._window.OpenGame(Players.TwoPeople, GameStart.Standard, Adjudication.None));
         board.Viewer.Changed += () => board.ViewerChanges++;
         return board;
@@ -143,18 +151,24 @@ sealed class BoardWindow : IDisposable
         Random? random = null,
         FilePicks? files = null,
         AppSettings? settings = null,
-        Answers? answers = null)
+        Answers? answers = null,
+        LibraryFiles? library = null,
+        Func<string, Stream>? openLibraryFile = null)
     {
         time ??= new FakeTimeProvider();
         var tournaments = new TournamentFolder(ThrowawayFile("Tournaments"), time);
         var window = new ChessWindow(
             engines ?? EngineList.Load(ThrowawayFile("engines.json")),
             settings ?? AppSettings.Load(ThrowawayFile("settings.json")),
+            library ?? LibraryFiles.Load(ThrowawayFile("library.json")),
             time,
             random ?? new Random(0),
             files ?? new FilePicks(),
             answers ?? new Answers(),
-            tournaments);
+            tournaments)
+        {
+            OpenLibraryFile = openLibraryFile,
+        };
         window.Show();
         Dispatcher.UIThread.RunJobs();
         return new BoardWindow(window, time, tournaments);

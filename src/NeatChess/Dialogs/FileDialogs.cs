@@ -6,7 +6,13 @@ interface IFileDialogs
 {
     Task<string?> OpenPgn(Window owner);
 
+    /// <summary>Picks one or more PGN files to import into the library, or none when the user cancels.</summary>
+    Task<IReadOnlyList<string>> OpenPgns(Window owner);
+
     Task<string?> SavePgn(Window owner, string suggestedName);
+
+    /// <summary>Picks where to save a Polyglot opening book.</summary>
+    Task<string?> SaveBook(Window owner, string suggestedName);
 
     /// <summary>Picks a PGN file to add games to, new or not, without asking to replace it.</summary>
     Task<string?> AppendPgn(Window owner, string suggestedName);
@@ -27,6 +33,11 @@ sealed class FileDialogs : IFileDialogs
         MimeTypes = ["application/x-chess-pgn"],
     };
 
+    static readonly FilePickerFileType PolyglotBooks = new("Polyglot books")
+    {
+        Patterns = ["*.bin"],
+    };
+
     public async Task<string?> OpenPgn(Window owner) =>
         LocalPath(await owner.StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
         {
@@ -34,10 +45,20 @@ sealed class FileDialogs : IFileDialogs
             FileTypeFilter = [PgnGames],
         }));
 
-    public Task<string?> SavePgn(Window owner, string suggestedName) => PickToWrite(owner, "Save Game", suggestedName, replaces: true);
+    public async Task<IReadOnlyList<string>> OpenPgns(Window owner) =>
+        LocalPaths(await owner.StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
+        {
+            Title = "Import PGN Files",
+            AllowMultiple = true,
+            FileTypeFilter = [PgnGames],
+        }));
+
+    public Task<string?> SavePgn(Window owner, string suggestedName) => PickToWrite(owner, "Save Game", suggestedName, "pgn", PgnGames, replaces: true);
+
+    public Task<string?> SaveBook(Window owner, string suggestedName) => PickToWrite(owner, "Build Polyglot Book", suggestedName, "bin", PolyglotBooks, replaces: true);
 
     public Task<string?> AppendPgn(Window owner, string suggestedName) =>
-        PickToWrite(owner, "Append Finished Games To", suggestedName, replaces: false);
+        PickToWrite(owner, "Append Finished Games To", suggestedName, "pgn", PgnGames, replaces: false);
 
     public async Task<string?> OpenFile(Window owner, IReadOnlyList<FilePickerFileType>? types) =>
         LocalPath(await owner.StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions { AllowMultiple = false, FileTypeFilter = types }));
@@ -45,11 +66,13 @@ sealed class FileDialogs : IFileDialogs
     public async Task<string?> OpenFolder(Window owner) =>
         LocalPath(await owner.StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions { AllowMultiple = false }));
 
-    static string? LocalPath(IReadOnlyList<IStorageItem> chosen)
+    static string? LocalPath(IReadOnlyList<IStorageItem> chosen) => LocalPaths(chosen) is [var first, ..] ? first : null;
+
+    static string[] LocalPaths(IReadOnlyList<IStorageItem> chosen)
     {
         try
         {
-            return chosen is [var item, ..] ? item.TryGetLocalPath() : null;
+            return [.. chosen.Select(item => item.TryGetLocalPath()).OfType<string>()];
         }
         finally
         {
@@ -60,14 +83,14 @@ sealed class FileDialogs : IFileDialogs
         }
     }
 
-    static async Task<string?> PickToWrite(Window owner, string title, string suggestedName, bool replaces)
+    static async Task<string?> PickToWrite(Window owner, string title, string suggestedName, string extension, FilePickerFileType type, bool replaces)
     {
         using var file = await owner.StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
         {
             Title = title,
             SuggestedFileName = suggestedName,
-            DefaultExtension = "pgn",
-            FileTypeChoices = [PgnGames],
+            DefaultExtension = extension,
+            FileTypeChoices = [type],
             ShowOverwritePrompt = replaces,
         });
         return file?.TryGetLocalPath();

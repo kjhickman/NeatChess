@@ -7,7 +7,7 @@ public class HomeTests
     const string Game = "White vs Black";
 
     [Test]
-    public async Task Start_ShowsHomeWithAnEmptyStrip_AndItsTwoButtons()
+    public async Task Start_ShowsHomeWithAnEmptyStrip_AndItsThreeButtons()
     {
         using var board = BoardWindow.OpenHome();
 
@@ -17,6 +17,7 @@ public class HomeTests
             await Assert.That(board.Strip.Headers).IsEmpty();
             await Assert.That(board.Menu.ShowsButton("New game")).IsTrue();
             await Assert.That(board.Menu.ShowsButton("New tournament")).IsTrue();
+            await Assert.That(board.Menu.ShowsButton("Game library")).IsTrue();
         }
     }
 
@@ -24,8 +25,8 @@ public class HomeTests
     public async Task Menus_GreyEveryCommandThatNeedsAGameOrATabToClose_AndLeaveTheRest()
     {
         using var board = BoardWindow.OpenHome();
-        string[] needAGame = ["Save", "Save As…", "Take Back", "Game Tags…", "Flip Board", "Resign", "Adjudicate Draw", "Copy Game (PGN)", "Engine Log…", "All Games", "Close Tab"];
-        string[] needNone = ["Open…", "New Game…", "Paste Position or Game", "Settings…", "Engines…", "New Tournament…"];
+        string[] needAGame = ["Save", "Save As…", "Take Back", "Game Tags…", "Flip Board", "Resign", "Adjudicate Draw", "Copy Game (PGN)", "Engine Log…", "Import PGN…", "Export Filtered Games…", "Build Polyglot Book…", "All Games", "Close Tab"];
+        string[] needNone = ["Open…", "New Game…", "Paste Position or Game", "Settings…", "Engines…", "New Tournament…", "Game Library"];
 
         var enabled = needAGame.Where(board.Menu.CanChoose).ToArray();
         var running = needNone.Where(board.Menu.CanChoose).ToArray();

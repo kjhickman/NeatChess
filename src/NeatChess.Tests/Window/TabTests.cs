@@ -13,6 +13,7 @@ public class TabTests
         "Game: New Game…, Take Back, Game Tags…, Flip Board, Best-Move Arrows, Command Palette…, Engine Analysis, Analysis Settings…, Claim Draw, "
             + "Resign, Adjudicate Draw, Adjudicate Win for White, Adjudicate Win for Black, Engines…, Engine Log…",
         "Tournament: New Tournament…, Stop Tournament",
+        "Library: Game Library, Import PGN…, Export Filtered Games…, Build Polyglot Book…",
         "Window: All Games, Next Tab, Previous Tab, Close Tab",
     ];
 

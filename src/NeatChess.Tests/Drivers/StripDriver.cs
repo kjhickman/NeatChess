@@ -22,6 +22,9 @@ sealed class StripDriver(Ui ui, TabList tabs)
     /// <summary>The window's tournament tabs, in strip order.</summary>
     public TournamentTab[] Tournaments => [.. tabs.All.OfType<TournamentTab>()];
 
+    /// <summary>The window's library tab, or null when none is open.</summary>
+    public LibraryTab? Library => tabs.All.OfType<LibraryTab>().SingleOrDefault();
+
     /// <summary>Where the tab strip lies in the window. A header shows only where it lies inside it.</summary>
     public Rect StripBounds => ui.Bounds(Strip);
 

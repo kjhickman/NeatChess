@@ -81,6 +81,9 @@ static class NeatTheme
     public const string PageTitle = "page-title";
     public const string DialogFooter = "dialog-footer";
     public const string ProblemLink = "problem-link";
+    public const string FilterBar = "filter-bar";
+    public const string GameList = "game-list";
+    public const string ProgressStrip = "progress-strip";
 
     public const double TitleBarHeight = 44;
     public const double PanelGap = 8;
@@ -215,6 +218,7 @@ static class NeatTheme
         .. TitleBarAndTabs(),
         .. Typography(),
         .. Game(),
+        .. Library(),
         .. BoardAndTiles(),
         .. CaptionButtons(),
     ];
@@ -406,6 +410,13 @@ static class NeatTheme
         Style(x => x.OfType<TextBox>(), (TextBox.VerticalContentAlignmentProperty, VerticalAlignment.Center)),
         Style(x => x.OfType<CheckBox>(), (TemplatedControl.CornerRadiusProperty, new CornerRadius(4))),
         Style(
+            x => x.OfType<ProgressBar>(),
+            (Layoutable.HeightProperty, 5.0),
+            (Layoutable.MinHeightProperty, 5.0),
+            (TemplatedControl.CornerRadiusProperty, new CornerRadius(3)),
+            (TemplatedControl.ForegroundProperty, Dynamic(AccentBrush)),
+            (TemplatedControl.BackgroundProperty, Dynamic(HairlineBrush))),
+        Style(
             x => x.OfType<Button>().Class(Secondary),
             [
                 (TemplatedControl.BackgroundProperty, Dynamic(ControlBrush)),
@@ -590,6 +601,39 @@ static class NeatTheme
             (Shape.FillProperty, Dynamic(AccentBrush)),
             (Layoutable.WidthProperty, 7.0),
             (Layoutable.HeightProperty, 7.0)),
+    ];
+
+    static Style[] Library() =>
+    [
+        Style(
+            x => x.OfType<Border>().Class(FilterBar),
+            (Border.BorderBrushProperty, Dynamic(HairlineBrush)),
+            (Border.BorderThicknessProperty, new Thickness(0, 0, 0, 0.5)),
+            (Border.PaddingProperty, new Thickness(16, 12))),
+        Style(
+            x => x.OfType<Border>().Class(ProgressStrip),
+            (Border.BorderBrushProperty, Dynamic(HairlineBrush)),
+            (Border.BorderThicknessProperty, new Thickness(0, 0.5, 0, 0)),
+            (Border.PaddingProperty, new Thickness(16, 10))),
+        Style(
+            x => x.OfType<ListBox>().Class(GameList),
+            (TemplatedControl.BackgroundProperty, Brushes.Transparent),
+            (TemplatedControl.BorderThicknessProperty, new Thickness(0)),
+            (TemplatedControl.PaddingProperty, new Thickness(10, 4, 10, 10))),
+        Style(
+            x => x.OfType<ListBox>().Class(GameList).Descendant().OfType<ListBoxItem>(),
+            (TemplatedControl.PaddingProperty, new Thickness(8, 6)),
+            (TemplatedControl.CornerRadiusProperty, new CornerRadius(6)),
+            (Layoutable.MinHeightProperty, 0.0),
+            (ContentControl.HorizontalContentAlignmentProperty, HorizontalAlignment.Stretch)),
+        Style(
+            x => Selectors.Or(
+                x.OfType<ListBox>().Class(GameList).Descendant().OfType<ListBoxItem>().Class(":pointerover").Presenter(),
+                x.OfType<ListBox>().Class(GameList).Descendant().OfType<ListBoxItem>().Class(":selected").Presenter()),
+            HairlineHover),
+        Style(
+            x => x.OfType<ListBox>().Class(GameList).Descendant().OfType<ListBoxItem>().Template().OfType<Rectangle>().Name("SelectionIndicator"),
+            (Visual.IsVisibleProperty, false)),
     ];
 
     static Style[] BoardAndTiles() =>

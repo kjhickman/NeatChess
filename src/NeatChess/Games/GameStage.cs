@@ -1,6 +1,7 @@
 using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Layout;
+using Avalonia.Media;
 
 /// <summary>
 /// The one game a tab's list opened at full size: its viewer with an analyst, its <see cref="AnalysisSwitch"/>, and its heading. A
@@ -131,6 +132,7 @@ sealed class StageContent : Border
             Classes = { NeatTheme.Emphasis },
             HorizontalAlignment = HorizontalAlignment.Right,
             VerticalAlignment = VerticalAlignment.Center,
+            TextTrimming = TextTrimming.CharacterEllipsis,
         };
         var row = new DockPanel { HorizontalSpacing = 8 };
         row.Children.AddRange([back, game]);

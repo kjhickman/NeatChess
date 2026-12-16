@@ -227,7 +227,7 @@ public class TournamentTabTests
         {
             await Assert.That(enabled).IsEmpty();
             await Assert.That(listed).IsEquivalentTo(
-                ["Open…", "New Game…", "Paste Position or Game", "Settings…", "Engines…", "New Tournament…", "Stop Tournament", "Close Tab"],
+                ["Open…", "New Game…", "Paste Position or Game", "Settings…", "Engines…", "New Tournament…", "Stop Tournament", "Game Library", "Close Tab"],
                 CollectionOrdering.Matching);
             await Assert.That(games.Select(game => game.Result)).IsEquivalentTo(new GameResult?[] { null, null }, CollectionOrdering.Matching);
             await Assert.That(tab.Run.IsRunning).IsTrue();
