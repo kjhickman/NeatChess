@@ -8,10 +8,11 @@ using ChessLite;
 
 /// <summary>
 /// Shows the lines exchanged with each engine of the game the window's active tab shows, a tab for each engine that plays it and
-/// one for the engine that analyses it. A line NeatChess sent opens with <c>&gt;</c>, and a line the engine wrote opens with
-/// <c>&lt;</c>. The rest of the row is the line as it crossed the pipe. Each tab holds what its engine's <see cref="EngineLog"/>
-/// holds, and follows a new game, a new analysis, or another tab of the window, to its engines. A tab keeps its newest line in
-/// view until the user scrolls away from it.
+/// one for the engine that analyses it. A line NeatChess sent opens with <c>&gt;</c>, a line the engine wrote to standard output
+/// opens with <c>&lt;</c>, and a line it wrote to standard error opens with <c>!</c>, as <see cref="EngineLine.Marked"/> says.
+/// The rest of the row is the line as it crossed the pipe. Each tab holds what its engine's <see cref="EngineLog"/> holds, and
+/// follows a new game, a new analysis, or another tab of the window, to its engines. A tab keeps its newest line in view until
+/// the user scrolls away from it.
 /// </summary>
 /// <remarks>
 /// The engines append lines on their own threads. The window reads them through a <see cref="FrameGate"/>, so it adds rows on
@@ -21,8 +22,6 @@ sealed class EngineLogWindow : Window
 {
     const string NoEngine = "This game has no engine.";
     const string NoGame = "No game is open.";
-    const string SentMark = "> ";
-    const string ReceivedMark = "< ";
 
     static readonly PlayerColor[] Sides = [PlayerColor.White, PlayerColor.Black];
 
@@ -167,7 +166,7 @@ sealed class EngineLogWindow : Window
 
             foreach (var line in _read)
             {
-                _lines.Add((line.Direction == LineDirection.ToEngine ? SentMark : ReceivedMark) + line.Text);
+                _lines.Add(line.Marked);
             }
 
             while (_lines.Count > EngineLog.Capacity)

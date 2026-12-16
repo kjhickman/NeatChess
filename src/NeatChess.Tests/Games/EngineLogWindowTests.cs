@@ -8,7 +8,7 @@ public class EngineLogWindowTests
     {
         var lines = new List<EngineLine>();
         log.ReadFrom(0, lines, out _);
-        return [.. lines.Select(line => (line.Direction == LineDirection.ToEngine ? "> " : "< ") + line.Text)];
+        return [.. lines.Select(line => line.Marked)];
     }
 
     [Test]
@@ -76,6 +76,23 @@ public class EngineLogWindowTests
             await Assert.That(openedAtItsEnd).IsTrue();
             await Assert.That(log.VisibleLines[0]).IsEqualTo("> uci");
             await Assert.That(log.Lines[^1]).StartsWith("< bestmove ");
+        }
+    }
+
+    [Test]
+    public async Task Log_LineTheEngineWroteToStandardError_ShowsMarkedApart()
+    {
+        using var folder = new TestFolder();
+        using var board = BoardWindow.AgainstBlack(folder, FakeEngine.Launch("--stderr", "network failed to load"));
+        board.Play("e2e4");
+        await board.EnginesSettled();
+
+        var log = EngineLogView.Open(board);
+
+        using (Assert.Multiple())
+        {
+            await Assert.That(log.Lines).Contains("! network failed to load");
+            await Assert.That(log.Received).DoesNotContain("network failed to load");
         }
     }
 

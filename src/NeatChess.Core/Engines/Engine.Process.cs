@@ -65,6 +65,7 @@ sealed partial class Engine
         {
             _heardOnReadingThread = heardOnReadingThread;
             _process.OutputDataReceived += (_, output) => Hear(output.Data);
+            _process.ErrorDataReceived += (_, error) => Complain(error.Data);
             _process.BeginOutputReadLine();
             _process.BeginErrorReadLine();
         }
@@ -123,6 +124,14 @@ sealed partial class Engine
 
             _messages.Writer.Complete();
             _ = RecordEndAsync();
+        }
+
+        void Complain(string? line)
+        {
+            if (line is not null)
+            {
+                _log?.Append(LineDirection.ErrorFromEngine, line);
+            }
         }
 
         async Task RecordEndAsync()

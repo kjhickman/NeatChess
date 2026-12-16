@@ -20,6 +20,7 @@ using ChessLite.Parsing;
 /// <c>--log-dir DIR</c> writes the same to DIR/PID.log, where PID is its process id, so every process started with one DIR keeps
 /// its own journal,
 /// <c>--banner TEXT</c> writes TEXT as soon as it starts, before it reads anything,
+/// <c>--stderr TEXT</c> writes TEXT to standard error as soon as it starts, before it reads anything,
 /// <c>--quiet-after N</c> reports its thinking for its first N moves only,
 /// <c>--reports N</c> reports N lines of thinking on each move instead of one,
 /// <c>--report-at-start</c> reports its thinking as soon as it starts to think, and none when it moves,
@@ -75,6 +76,8 @@ public static class ScriptedEngine
 
         public string? Banner { get; init; }
 
+        public string? Stderr { get; init; }
+
         public int? QuietAfter { get; init; }
 
         public int Reports { get; init; } = 1;
@@ -114,6 +117,7 @@ public static class ScriptedEngine
                     "--log" => script with { Log = args[++at] },
                     "--log-dir" => script with { Log = Path.Combine(args[++at], $"{Environment.ProcessId}.log") },
                     "--banner" => script with { Banner = args[++at] },
+                    "--stderr" => script with { Stderr = args[++at] },
                     "--quiet-after" => script with { QuietAfter = int.Parse(args[++at]) },
                     "--reports" => script with { Reports = int.Parse(args[++at]) },
                     "--report-at-start" => script with { ReportAtStart = true },
@@ -159,6 +163,11 @@ public static class ScriptedEngine
             if (script.Banner is { } banner)
             {
                 Say(banner);
+            }
+
+            if (script.Stderr is { } complaint)
+            {
+                Console.Error.WriteLine(complaint);
             }
 
             new Thread(Listen) { IsBackground = true }.Start();

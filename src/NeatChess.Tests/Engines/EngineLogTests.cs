@@ -114,6 +114,25 @@ public class EngineLogTests
     }
 
     [Test]
+    public async Task Engine_ThatWritesToStandardError_LogsTheLineAsAnError()
+    {
+        const string Complaint = "info string this is not UCI";
+        var feed = new EngineFeed();
+        await using (await Engine.StartAsync(FakeEngine.Launch("--stderr", Complaint), timeouts: FakeEngine.Timeouts, feed: feed))
+        {
+        }
+
+        var lines = Lines(feed.Log);
+
+        using (Assert.Multiple())
+        {
+            await Assert.That(lines).Contains(new EngineLine(LineDirection.ErrorFromEngine, Complaint));
+            await Assert.That(lines).DoesNotContain(From(Complaint));
+            await Assert.That(lines.Single(line => line.Direction == LineDirection.ErrorFromEngine).Marked).IsEqualTo($"! {Complaint}");
+        }
+    }
+
+    [Test]
     public async Task Engine_ThatNeverAnswers_StillLogsWhatItWasSent()
     {
         var feed = new EngineFeed();
