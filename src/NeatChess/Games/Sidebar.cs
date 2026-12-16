@@ -139,7 +139,7 @@ sealed class Sidebar : Border
         _trouble.IsVisible = trouble is not null;
         _troubleText.Text = trouble;
         _thinking.IsVisible = _viewer.HasEngine && _viewer.Analysis is null;
-        _evaluation.IsVisible = !_viewer.Game.IsOver && (_viewer.HasEngine || !_viewer.Evaluations.IsEmpty);
+        _evaluation.IsVisible = _viewer.HasEngine || !_viewer.Evaluations.IsEmpty;
         ShowThinking();
 
         var reason = _viewer.DrawClaimReason;

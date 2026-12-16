@@ -89,7 +89,7 @@ public class EvaluationGraphTests
     }
 
     [Test]
-    public async Task Graph_HidesOnceTheGameIsOver()
+    public async Task Graph_StaysOnceTheGameIsOver()
     {
         using var folder = new TestFolder();
         using var board = AgainstBlack(folder);
@@ -102,20 +102,21 @@ public class EvaluationGraphTests
         using (Assert.Multiple())
         {
             await Assert.That(inPlay).IsTrue();
-            await Assert.That(board.Sidebar.GraphVisible).IsFalse();
+            await Assert.That(board.Viewer.Game.IsOver).IsTrue();
+            await Assert.That(board.Sidebar.GraphVisible).IsTrue();
             await Assert.That(board.Sidebar.GraphPlies).IsEquivalentTo([2], CollectionOrdering.Matching);
         }
     }
 
     [Test]
-    public async Task Paste_AFinishedEngineGame_ShowsNoGraph()
+    public async Task Paste_AFinishedEngineGame_ShowsItsGraph()
     {
         using var board = BoardWindow.Open();
         await board.SetClipboard("1. e4 {+0.20/18 1.2s} 1... e5 {-0.20/9 0.4s} 2. Qh5 {+0.10/18 1.2s} 1-0");
 
         board.Paste();
 
-        await Assert.That((board.Viewer.Game.IsOver, board.Sidebar.GraphVisible, board.Sidebar.GraphPlies.Length)).IsEqualTo((true, false, 3));
+        await Assert.That((board.Viewer.Game.IsOver, board.Sidebar.GraphVisible, board.Sidebar.GraphPlies.Length)).IsEqualTo((true, true, 3));
     }
 
     [Test]
