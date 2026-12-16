@@ -129,6 +129,18 @@ sealed class BoardWindow : IDisposable
     public static BoardWindow AfterFoolsMate(TestFolder folder, params string[] script) =>
         AfterFoolsMate(TestEngines.List(folder, ("Fake", FakeEngine.Launch(script))));
 
+    /// <summary>
+    /// Opens a window on its home tab, with no game tab, and pastes <paramref name="text"/>, a FEN or a PGN, which opens it between
+    /// two people in a tab of its own. See <see cref="OpenHome"/> for the rest.
+    /// </summary>
+    public static async Task<BoardWindow> Pasted(string text, EngineList? engines = null, AppSettings? settings = null)
+    {
+        var board = OpenHome(engines, settings: settings);
+        await board.SetClipboard(text);
+        board.Paste();
+        return board;
+    }
+
     public static BoardWindow AgainstBlack(TestFolder folder, EngineLaunch launch)
     {
         var board = Open(TestEngines.List(folder, ("Fake", launch)));

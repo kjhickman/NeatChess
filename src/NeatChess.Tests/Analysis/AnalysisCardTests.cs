@@ -52,20 +52,42 @@ public class AnalysisCardTests
     }
 
     [Test]
-    public async Task ShowsOnlyOnceTheGameIsOver()
+    public async Task Shows_InAGameBetweenTwoPeople_AndAgainstAnEngineOnlyOnceItEnds()
     {
         using var folder = new TestFolder();
         using var board = BoardWindow.Open(TestEngines.List(folder, ("Fake", FakeEngine.Launch())));
-        var atTheStart = board.Analysis.Visible;
+        var twoPeopleAtTheStart = board.Analysis.Visible;
         board.Play("e2e4");
-        var inPlay = board.Analysis.Visible;
+        var twoPeopleInPlay = board.Analysis.Visible;
 
+        board.NewGame().Choose("Black", "Fake").Start();
+        board.Play("e2e4");
+        await board.EnginesSettled();
+        var againstAnEngine = board.Analysis.Visible;
         board.Menu.Choose("Resign");
 
         using (Assert.Multiple())
         {
-            await Assert.That((atTheStart, inPlay)).IsEqualTo((false, false));
+            await Assert.That((twoPeopleAtTheStart, twoPeopleInPlay)).IsEqualTo((true, true));
+            await Assert.That(againstAnEngine).IsFalse();
             await Assert.That((board.Analysis.Visible, board.Analysis.IsOn, board.Analysis.Engine)).IsEqualTo((true, false, "Fake"));
+        }
+    }
+
+    [Test]
+    public async Task OpenedPgnWithoutResult_OffersAnalysis()
+    {
+        using var folder = new TestFolder();
+        var path = folder.Write("unfinished.pgn", "1. e4 e5 *\n");
+        using var board = BoardWindow.OpenHome(TestEngines.List(folder, ("Fake", FakeEngine.Launch())), files: new FilePicks().Opening(path));
+
+        board.Menu.Choose("Open…");
+
+        using (Assert.Multiple())
+        {
+            await Assert.That(board.Moves.Rows).IsEquivalentTo(["1. e4 e5"]);
+            await Assert.That(board.ResultCard).IsNull();
+            await Assert.That((board.Analysis.Visible, board.Analysis.CanSwitch, board.Menu.CanChoose("Engine Analysis"))).IsEqualTo((true, true, true));
         }
     }
 

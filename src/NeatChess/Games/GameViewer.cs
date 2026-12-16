@@ -35,8 +35,9 @@ sealed class GameViewer : IDisposable
     /// thinking on their own threads, and the viewer reads it on the UI thread at most once a frame.
     /// </param>
     /// <param name="analyst">
-    /// The analyst of the game shown at full size, which the viewer keeps on the line that leads to the position it shows, stops
-    /// when the game changes, and reads through the same frame as the players' engines. Null for a view that offers no analysis.
+    /// The analyst of the game shown at full size, which the viewer keeps on the line that leads to the position it shows, through
+    /// every step and game change, and reads through the same frame as the players' engines. It never starts or stops it: its
+    /// <see cref="AnalysisSwitch"/> does. Null for a view that offers no analysis.
     /// </param>
     public GameViewer(ChessGame game, EngineSeats seats, Action<Action<TimeSpan>> nextFrame, Analyst? analyst = null)
         : this(game, seats)
@@ -166,7 +167,7 @@ sealed class GameViewer : IDisposable
 
     /// <summary>
     /// What the analysis says about the position the board shows, or null while no analysis runs. It stands while the engine
-    /// thinks, while it starts, and after it failed, until the analysis stops. It follows the board to each move the user steps to.
+    /// thinks, while it starts, and after it failed, until the analysis stops. It follows the board to each position it shows.
     /// </summary>
     public AnalysisText? Analysis { get; private set; }
 
@@ -352,7 +353,6 @@ sealed class GameViewer : IDisposable
         _evaluations = Evaluation.Of(Game.Plies);
         (_whiteThinking, _blackThinking) = (default, default);
         ReadThinking();
-        StopAnalysisUnheard();
         Analyst?.Follow(ViewedLine);
         ReadAnalysis();
         Publish();
@@ -363,7 +363,6 @@ sealed class GameViewer : IDisposable
 
     void OnAnalystChanged()
     {
-        _resultDismissed |= Analyst is { IsOn: true };
         ReadAnalysis();
         Publish();
     }
@@ -377,16 +376,6 @@ sealed class GameViewer : IDisposable
         }
 
         ThinkingChanged?.Invoke();
-    }
-
-    void StopAnalysisUnheard()
-    {
-        if (Analyst is { } analyst)
-        {
-            analyst.Changed -= OnAnalystChanged;
-            analyst.Stop();
-            analyst.Changed += OnAnalystChanged;
-        }
     }
 
     void ReadAnalysis()

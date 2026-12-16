@@ -1,15 +1,17 @@
 /// <summary>
-/// The user's control of one viewer's analysis, as <see cref="GameDesk"/> is of a game: it turns the viewer's
-/// <see cref="Analyst"/> on with <see cref="AnalysisChoice.Remembered"/> and off again, and the settings remember which the user
-/// left it. While they remember it on, it turns on by itself each time the review of the finished game opens, when Review or a
-/// step takes the result card away. Nothing restarts it by itself after a failure, which stands until the user turns it off or
-/// saves new settings.
+/// The user's control of one viewer's analysis, as <see cref="GameDesk"/> is of a game, and the one place its
+/// <see cref="Analyst"/> starts and stops. It offers analysis while no engine plays the game, and once the game is over. It turns
+/// the analyst on with <see cref="AnalysisChoice.Remembered"/> and off again, and the settings remember which the user left it.
+/// While they remember it on, it turns on by itself each time a position it offers opens to view: when the switch is built on
+/// one, and when Review or a step takes the result card away. A game change that takes the offer away, such as Take Back in a
+/// finished game against an engine, turns it off. Nothing restarts it by itself after a failure, which stands until the user
+/// turns it off or saves new settings.
 /// </summary>
 sealed class AnalysisSwitch : IAsyncDisposable
 {
     readonly EngineList _engines;
     readonly AppSettings _settings;
-    bool _inReview;
+    bool _open;
 
     /// <exception cref="ArgumentException"><paramref name="viewer"/> was built with no analyst.</exception>
     public AnalysisSwitch(GameViewer viewer, EngineList engines, AppSettings settings)
@@ -18,10 +20,11 @@ sealed class AnalysisSwitch : IAsyncDisposable
         Analyst = viewer.Analyst ?? throw new ArgumentException("The viewer has no analyst to switch.", nameof(viewer));
         _engines = engines;
         _settings = settings;
-        _inReview = InReview;
         viewer.Changed += OnViewerChanged;
+        viewer.GameChanged += OnGameChanged;
         engines.Changed += OnChoiceChanged;
         settings.Changed += OnChoiceChanged;
+        OnViewerChanged();
     }
 
     /// <summary>Raised when the saved engines or the settings change, which can change the engine it turns on with.</summary>
@@ -31,7 +34,7 @@ sealed class AnalysisSwitch : IAsyncDisposable
 
     public Analyst Analyst { get; }
 
-    public bool Offered => Viewer.Game.IsOver;
+    public bool Offered => !Viewer.HasEngine || Viewer.Game.IsOver;
 
     public bool IsOn => Analyst.IsOn;
 
@@ -43,7 +46,10 @@ sealed class AnalysisSwitch : IAsyncDisposable
     /// <summary>How to get an engine to analyse with while none is saved, or null.</summary>
     public string? Hint => Engine is null ? AnalysisSetup.NoEngine : null;
 
-    /// <summary>Turns the analysis off when it is on, or else on with the remembered choice, and remembers which.</summary>
+    /// <summary>
+    /// Turns the analysis off when it is on, or else on with the remembered choice, and remembers which. Turning it on takes the
+    /// result card away.
+    /// </summary>
     public void Toggle()
     {
         if (IsOn)
@@ -55,6 +61,7 @@ sealed class AnalysisSwitch : IAsyncDisposable
         {
             Analyst.Start(choice.Engine, choice.Lines);
             _settings.SetAnalysisOn(true);
+            Viewer.DismissResult();
         }
     }
 
@@ -71,20 +78,29 @@ sealed class AnalysisSwitch : IAsyncDisposable
     public async ValueTask DisposeAsync()
     {
         Viewer.Changed -= OnViewerChanged;
+        Viewer.GameChanged -= OnGameChanged;
         _engines.Changed -= OnChoiceChanged;
         _settings.Changed -= OnChoiceChanged;
         await Analyst.DisposeAsync().ConfigureAwait(false);
     }
 
-    bool InReview => Viewer.Game.IsOver && !Viewer.ShowsResult;
+    bool Open => Offered && !Viewer.ShowsResult;
 
     void OnViewerChanged()
     {
-        var opened = InReview && !_inReview;
-        _inReview = InReview;
+        var opened = Open && !_open;
+        _open = Open;
         if (opened && _settings.AnalysisOn && !IsOn && AnalysisChoice.Remembered(_engines, _settings) is { } choice)
         {
             Analyst.Start(choice.Engine, choice.Lines);
+        }
+    }
+
+    void OnGameChanged(GameChange change)
+    {
+        if (!Offered)
+        {
+            Analyst.Stop();
         }
     }
 
