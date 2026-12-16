@@ -97,6 +97,12 @@ sealed class GameViewer : IDisposable
 
     public Ply Shown => Game.Plies[Viewed];
 
+    /// <summary>
+    /// The comment of the move the board shows, as its PGN writes it, such as "+0.35/18 1.2s" or "book", or null at the start or
+    /// for a move with none.
+    /// </summary>
+    public string? ShownComment => Shown.Origin is { } origin ? MoveComment.Write(origin, Shown.Spent) : null;
+
     public PlayerColor Bottom { get; private set; }
 
     public int Viewed => _pinned ?? Game.PlyCount;
