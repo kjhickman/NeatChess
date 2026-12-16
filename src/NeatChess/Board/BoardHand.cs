@@ -142,8 +142,8 @@ sealed class BoardHand(GameDesk desk)
     }
 
     /// <summary>
-    /// The selected square, a dot on each empty square its piece can move to, a ring on each piece it can take, and a tint on the
-    /// target under a carried piece.
+    /// The selected square, a dot on each empty square its piece can move to, a ring on each piece it can take or castle with, and
+    /// a tint on the target under a carried piece. A castle marks the squares <see cref="Castling"/> names.
     /// </summary>
     public void DrawTargets(DrawingContext context, in BoardMap map, Position position, BoardPalette palette)
     {
@@ -165,20 +165,11 @@ sealed class BoardHand(GameDesk desk)
                 continue;
             }
 
-            if (move.To == hover)
+            var rook = Castling.RookOf(position, move);
+            hoverIsLegal |= Mark(context, map, position, rook, hover);
+            if (rook == Square.None || (Castling.Leaps(move) && move.To != rook))
             {
-                hoverIsLegal = true;
-                continue;
-            }
-
-            var center = map.CellOf(move.To).Center;
-            if (position.PieceAt(move.To) == PieceType.None)
-            {
-                context.DrawEllipse(TargetInk, null, center, TargetDotRadius, TargetDotRadius);
-            }
-            else
-            {
-                context.DrawEllipse(null, CaptureRing, center, CaptureRingRadius, CaptureRingRadius);
+                hoverIsLegal |= Mark(context, map, position, move.To, hover);
             }
         }
 
@@ -214,6 +205,31 @@ sealed class BoardHand(GameDesk desk)
         {
             new PromotionPicker(promotion.To).Draw(context, map, palette);
         }
+    }
+
+    static bool Mark(DrawingContext context, in BoardMap map, Position position, Square target, Square hover)
+    {
+        if (target == Square.None)
+        {
+            return false;
+        }
+
+        if (target == hover)
+        {
+            return true;
+        }
+
+        var center = map.CellOf(target).Center;
+        if (position.PieceAt(target) == PieceType.None)
+        {
+            context.DrawEllipse(TargetInk, null, center, TargetDotRadius, TargetDotRadius);
+        }
+        else
+        {
+            context.DrawEllipse(null, CaptureRing, center, CaptureRingRadius, CaptureRingRadius);
+        }
+
+        return false;
     }
 
     bool TryMove(ChessGame.Turn turn, Square from, Square to)

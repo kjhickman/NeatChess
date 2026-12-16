@@ -72,8 +72,34 @@ sealed class Scoresheet
 
     public int WriteLegalMovesFrom(Square from, Span<Move> moves) => _game.Position.WriteLegalMovesFrom(from, moves);
 
-    public bool TryGetLegalMove(Square from, Square to, PromotedPieceType promotion, out Move move) =>
-        _game.TryGetLegalMove(from, to, promotion, out move);
+    /// <summary>
+    /// The legal move of the piece on <paramref name="from"/> to <paramref name="to"/>, as ChessLite matches it, or the castle whose
+    /// rook stands on <paramref name="to"/> when the king moves onto it.
+    /// </summary>
+    public bool TryGetLegalMove(Square from, Square to, PromotedPieceType promotion, out Move move)
+    {
+        if (_game.TryGetLegalMove(from, to, promotion, out move))
+        {
+            return true;
+        }
+
+        if (promotion != PromotedPieceType.None)
+        {
+            return false;
+        }
+
+        Span<Move> moves = stackalloc Move[Move.MaxLegalMoves];
+        foreach (var candidate in moves[..WriteLegalMovesFrom(from, moves)])
+        {
+            if (Castling.RookOf(_game.Position, candidate) == to)
+            {
+                move = candidate;
+                return true;
+            }
+        }
+
+        return false;
+    }
 
     /// <summary>Plays <paramref name="move"/>, which must be legal now, and records it after the last ply.</summary>
     public void Append(Move move, MoveOrigin origin, TimeSpan? spent)
