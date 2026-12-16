@@ -11,8 +11,10 @@ sealed class Sidebar : Border
 {
     const double Gap = 10;
     const double CardGap = 8;
+    const double MinMovesHeight = 56;
 
     readonly GameViewer _viewer;
+    readonly DockPanel _layout;
     readonly PlayerRow _white = new(PlayerColor.White);
     readonly PlayerRow _black = new(PlayerColor.Black);
     readonly ThinkingBlock _whiteThinking = new(PlayerColor.White);
@@ -22,6 +24,7 @@ sealed class Sidebar : Border
     readonly AnalysisCard _analysis;
     readonly MoveList _moves;
     readonly EvaluationGraph _evaluation;
+    bool _hasEvaluation;
     readonly TextBlock _comment = new()
     {
         Name = "MoveComment",
@@ -81,11 +84,11 @@ sealed class Sidebar : Border
 
         var navigation = new Border { Classes = { NeatTheme.Segmented }, Child = steps };
         var moves = new TextBlock { Text = "Moves", Classes = { NeatTheme.Section }, Margin = new Thickness(6, 4, 0, 0) };
-        var layout = new DockPanel { VerticalSpacing = Gap };
+        _layout = new DockPanel { VerticalSpacing = Gap };
         if (heading is not null)
         {
             DockPanel.SetDock(heading, Dock.Top);
-            layout.Children.Add(heading);
+            _layout.Children.Add(heading);
         }
 
         DockPanel.SetDock(playersCard, Dock.Top);
@@ -98,8 +101,8 @@ sealed class Sidebar : Border
         DockPanel.SetDock(_review, Dock.Bottom);
         DockPanel.SetDock(_evaluation, Dock.Bottom);
         DockPanel.SetDock(_comment, Dock.Bottom);
-        layout.Children.AddRange([playersCard, _trouble, _thinking, _analysis, _claim, moves, navigation, _review, _evaluation, _comment, _moves.View]);
-        Child = layout;
+        _layout.Children.AddRange([playersCard, _trouble, _thinking, _analysis, _claim, moves, navigation, _review, _evaluation, _comment, _moves.View]);
+        Child = _layout;
 
         viewer.Changed += Refresh;
         viewer.ClockTicked += ShowClocks;
@@ -108,6 +111,47 @@ sealed class Sidebar : Border
     }
 
     protected override Type StyleKeyOverride => typeof(Border);
+
+    protected override Size MeasureOverride(Size availableSize)
+    {
+        var size = base.MeasureOverride(availableSize);
+        if (!_hasEvaluation || double.IsInfinity(availableSize.Height))
+        {
+            return size;
+        }
+
+        var remaining = RemainingForMoves(availableSize.Height);
+        var shouldShow = _evaluation.IsVisible
+            ? remaining >= MinMovesHeight
+            : remaining - (_evaluation.Height + Gap) >= MinMovesHeight;
+        if (shouldShow == _evaluation.IsVisible)
+        {
+            return size;
+        }
+
+        _evaluation.IsVisible = shouldShow;
+        return base.MeasureOverride(availableSize);
+    }
+
+    double RemainingForMoves(double availableHeight)
+    {
+        var innerHeight = availableHeight - Padding.Top - Padding.Bottom - BorderThickness.Top - BorderThickness.Bottom;
+        var used = 0.0;
+        var docked = 0;
+        for (var i = 0; i < _layout.Children.Count; i++)
+        {
+            var child = _layout.Children[i];
+            if (child == _moves.View || !child.IsVisible)
+            {
+                continue;
+            }
+
+            used += child.DesiredSize.Height;
+            docked++;
+        }
+
+        return innerHeight - used - docked * Gap;
+    }
 
     static Button Primary(Button button)
     {
@@ -149,7 +193,13 @@ sealed class Sidebar : Border
         _trouble.IsVisible = trouble is not null;
         _troubleText.Text = trouble;
         _thinking.IsVisible = _viewer.HasEngine && _viewer.Analysis is null;
-        _evaluation.IsVisible = _viewer.HasEngine || !_viewer.Evaluations.IsEmpty;
+        var hasEvaluation = _viewer.HasEngine || !_viewer.Evaluations.IsEmpty;
+        if (!hasEvaluation || !_hasEvaluation)
+        {
+            _evaluation.IsVisible = hasEvaluation;
+        }
+
+        _hasEvaluation = hasEvaluation;
         var comment = _viewer.ShownComment;
         _comment.IsVisible = comment is not null;
         _comment.Text = comment;

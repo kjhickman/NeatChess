@@ -31,6 +31,8 @@ sealed class MovesDriver(Ui ui)
 
     public double Top(int ply) => ui.Bounds(Cell(ply)).Y;
 
+    public double ViewportHeight => List.Viewport.Height;
+
     /// <summary>Whether the cell of <paramref name="ply"/> lies wholly inside the list's viewport.</summary>
     public bool IsVisible(int ply)
     {

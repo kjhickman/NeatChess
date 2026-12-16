@@ -9,7 +9,7 @@ interface IFileDialogs
     /// <summary>Picks one or more PGN files to import into the library, or none when the user cancels.</summary>
     Task<IReadOnlyList<string>> OpenPgns(Window owner);
 
-    Task<string?> SavePgn(Window owner, string suggestedName);
+    Task<string?> SavePgn(Window owner, string suggestedName, string title = "Save Game");
 
     /// <summary>Picks where to save a Polyglot opening book.</summary>
     Task<string?> SaveBook(Window owner, string suggestedName);
@@ -53,7 +53,8 @@ sealed class FileDialogs : IFileDialogs
             FileTypeFilter = [PgnGames],
         }));
 
-    public Task<string?> SavePgn(Window owner, string suggestedName) => PickToWrite(owner, "Save Game", suggestedName, "pgn", PgnGames, replaces: true);
+    public Task<string?> SavePgn(Window owner, string suggestedName, string title = "Save Game") =>
+        PickToWrite(owner, title, suggestedName, "pgn", PgnGames, replaces: true);
 
     public Task<string?> SaveBook(Window owner, string suggestedName) => PickToWrite(owner, "Build Polyglot Book", suggestedName, "bin", PolyglotBooks, replaces: true);
 

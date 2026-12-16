@@ -51,7 +51,7 @@ sealed class FilePicks : IFileDialogs
     public Task<IReadOnlyList<string>> OpenPgns(Window owner) =>
         Task.FromResult<IReadOnlyList<string>>(_imports.TryDequeue(out var paths) ? paths : []);
 
-    public Task<string?> SavePgn(Window owner, string suggestedName)
+    public Task<string?> SavePgn(Window owner, string suggestedName, string title = "Save Game")
     {
         _suggested.Add(suggestedName);
         return Task.FromResult(_saves.TryDequeue(out var path) ? path : null);

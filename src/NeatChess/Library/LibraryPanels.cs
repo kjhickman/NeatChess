@@ -81,7 +81,8 @@ sealed class LibraryGamesPanel : Border
         var filterBar = new Border { Classes = { NeatTheme.FilterBar }, Child = filters };
 
         var headings = TableCells.Heading(Columns(), 12, ["White", "Black", "Result", "Event", "Site", "Date"], left: [0, 1, 3, 4]);
-        headings.Margin = new Thickness(18, 10, 18, 4);
+        headings.Name = "LibraryHeadings";
+        headings.Margin = new Thickness(22, 10, 22, 4);
 
         _list = new ListBox
         {

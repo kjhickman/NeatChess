@@ -293,6 +293,13 @@ sealed class BoardWindow : IDisposable
         RunFrame();
     }
 
+    public void Resize(double width, double height)
+    {
+        _window.Width = width;
+        _window.Height = height;
+        RunFrame();
+    }
+
     public void Dispose() => _window.Close();
 
     Point ToWindow(Point onBoard) =>

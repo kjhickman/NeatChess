@@ -44,19 +44,17 @@ sealed class GameLibrary : IAsyncDisposable
     readonly LibraryFiles _files;
     readonly Func<string, Stream>? _openFile;
     readonly Lock _gate = new();
-    readonly Queue<(string Path, long Bytes)> _queue = new();
+    readonly List<(string Path, long Bytes)> _queue = [];
     readonly CancellationTokenSource _disposing = new();
     ImmutableArray<LibraryFile> _entries;
     TaskCompletionSource _settled = Completed();
     Task _worker = Task.CompletedTask;
+    ActiveScan? _active;
     bool _importing;
     bool _disposed;
-    string? _currentFile;
     long _bytesCompleted;
     long _bytesTotal;
-    long _currentBytes;
     int _gamesCompleted;
-    int _currentGames;
 
     public GameLibrary(LibraryFiles files, Func<string, Stream>? openFile = null)
     {
@@ -99,9 +97,9 @@ sealed class GameLibrary : IAsyncDisposable
                     return new(_entries, null);
                 }
 
-                var bytesRead = Math.Min(_bytesTotal, _bytesCompleted + Interlocked.Read(ref _currentBytes));
-                var gamesRead = _gamesCompleted + Volatile.Read(ref _currentGames);
-                return new(_entries, new ImportProgress(_currentFile, bytesRead, _bytesTotal, gamesRead));
+                var bytesRead = Math.Min(_bytesTotal, _bytesCompleted + (_active?.BytesRead ?? 0));
+                var gamesRead = _gamesCompleted + (_active?.GamesRead ?? 0);
+                return new(_entries, new ImportProgress(_active?.Path, bytesRead, _bytesTotal, gamesRead));
             }
         }
     }
@@ -138,6 +136,9 @@ sealed class GameLibrary : IAsyncDisposable
                 _entries = _entries.RemoveAt(index);
                 removed = true;
             }
+
+            RemoveQueued(full);
+            DetachActive(full);
         }
 
         if (removed)
@@ -337,6 +338,7 @@ sealed class GameLibrary : IAsyncDisposable
 
             foreach (var path in paths)
             {
+                DetachActive(path);
                 var index = IndexOf(path);
                 if (index < 0)
                 {
@@ -350,7 +352,7 @@ sealed class GameLibrary : IAsyncDisposable
                 if (!_queue.Any(item => item.Path == path))
                 {
                     var length = FileLength(path);
-                    _queue.Enqueue((path, length));
+                    _queue.Add((path, length));
                     _bytesTotal += length;
                     queued = true;
                 }
@@ -369,39 +371,56 @@ sealed class GameLibrary : IAsyncDisposable
 
     void RunAsync()
     {
-        var cancel = _disposing.Token;
+        var shutdown = _disposing.Token;
         try
         {
             while (true)
             {
-                cancel.ThrowIfCancellationRequested();
-                string path;
-                long planned;
+                shutdown.ThrowIfCancellationRequested();
+                ActiveScan scan;
                 lock (_gate)
                 {
-                    if (!TryDequeueLive(out path, out planned))
+                    if (!TryDequeueLive(out var path, out var planned))
                     {
                         FinishBatch();
                         break;
                     }
 
-                    _currentFile = path;
-                    Interlocked.Exchange(ref _currentBytes, 0);
-                    Volatile.Write(ref _currentGames, 0);
+                    scan = new ActiveScan(path, planned, CancellationTokenSource.CreateLinkedTokenSource(shutdown));
+                    _active = scan;
                     SetState(path, new LibraryFileState.Reading());
                 }
 
                 ChangedOnAnyThread?.Invoke();
-                var result = Scan(path, cancel);
-                var gamesFound = result is LibraryFileState.Ready ready ? ready.Games.Length : 0;
-
-                lock (_gate)
+                LibraryFileState? result = null;
+                try
                 {
-                    _bytesCompleted += planned;
-                    _gamesCompleted += gamesFound;
-                    Interlocked.Exchange(ref _currentBytes, 0);
-                    Volatile.Write(ref _currentGames, 0);
-                    SetState(path, result);
+                    result = Scan(scan);
+                }
+                catch (OperationCanceledException) when (!shutdown.IsCancellationRequested)
+                {
+                }
+                finally
+                {
+                    lock (_gate)
+                    {
+                        if (ReferenceEquals(_active, scan))
+                        {
+                            _active = null;
+                            if (result is not null)
+                            {
+                                _bytesCompleted += scan.PlannedBytes;
+                                if (result is LibraryFileState.Ready ready)
+                                {
+                                    _gamesCompleted += ready.Games.Length;
+                                }
+
+                                SetState(scan.Path, result);
+                            }
+                        }
+
+                        scan.Cancel.Dispose();
+                    }
                 }
 
                 ChangedOnAnyThread?.Invoke();
@@ -418,10 +437,13 @@ sealed class GameLibrary : IAsyncDisposable
         ChangedOnAnyThread?.Invoke();
     }
 
-    LibraryFileState Scan(string path, CancellationToken cancel)
+    LibraryFileState Scan(ActiveScan scan)
     {
+        var path = scan.Path;
+        var cancel = scan.Cancel.Token;
         try
         {
+            cancel.ThrowIfCancellationRequested();
             if (Directory.Exists(path))
             {
                 return new LibraryFileState.Problem(FileProblem.Unreadable);
@@ -448,11 +470,11 @@ sealed class GameLibrary : IAsyncDisposable
             {
                 cancel.ThrowIfCancellationRequested();
                 games.Add(LibraryGame.Of(path, index++, entry.Headers));
-                Interlocked.Exchange(ref _currentBytes, stream.Position);
-                Volatile.Write(ref _currentGames, index);
+                scan.Report(stream.Position, index);
                 ChangedOnAnyThread?.Invoke();
             }
 
+            cancel.ThrowIfCancellationRequested();
             return games.Count == 0
                 ? new LibraryFileState.Problem(FileProblem.Empty)
                 : new LibraryFileState.Ready(games.DrainToImmutable());
@@ -469,30 +491,55 @@ sealed class GameLibrary : IAsyncDisposable
 
     bool TryDequeueLive(out string path, out long planned)
     {
-        while (_queue.TryDequeue(out var next))
+        while (_queue.Count > 0)
         {
+            var next = _queue[0];
+            _queue.RemoveAt(0);
             if (IndexOf(next.Path) >= 0)
             {
                 (path, planned) = next;
                 return true;
             }
 
-            _bytesCompleted += next.Bytes;
+            _bytesTotal = Math.Max(0, _bytesTotal - next.Bytes);
         }
 
         (path, planned) = ("", 0);
         return false;
     }
 
+    void RemoveQueued(string path)
+    {
+        for (var i = _queue.Count - 1; i >= 0; i--)
+        {
+            if (_queue[i].Path == path)
+            {
+                _bytesTotal = Math.Max(0, _bytesTotal - _queue[i].Bytes);
+                _queue.RemoveAt(i);
+            }
+        }
+    }
+
+    void DetachActive(string path)
+    {
+        if (_active?.Path != path)
+        {
+            return;
+        }
+
+        var scan = _active;
+        _active = null;
+        _bytesTotal = Math.Max(0, _bytesTotal - scan.PlannedBytes);
+        scan.Cancel.Cancel();
+    }
+
     void FinishBatch()
     {
         _importing = false;
-        _currentFile = null;
+        _active = null;
         _bytesCompleted = 0;
         _bytesTotal = 0;
         _gamesCompleted = 0;
-        Interlocked.Exchange(ref _currentBytes, 0);
-        Volatile.Write(ref _currentGames, 0);
         _settled.TrySetResult();
     }
 
@@ -536,6 +583,28 @@ sealed class GameLibrary : IAsyncDisposable
         var done = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         done.SetResult();
         return done;
+    }
+
+    sealed class ActiveScan(string path, long plannedBytes, CancellationTokenSource cancel)
+    {
+        long _bytesRead;
+        int _gamesRead;
+
+        public string Path => path;
+
+        public long PlannedBytes => plannedBytes;
+
+        public CancellationTokenSource Cancel => cancel;
+
+        public long BytesRead => Interlocked.Read(ref _bytesRead);
+
+        public int GamesRead => Volatile.Read(ref _gamesRead);
+
+        public void Report(long bytes, int games)
+        {
+            Interlocked.Exchange(ref _bytesRead, bytes);
+            Volatile.Write(ref _gamesRead, games);
+        }
     }
 
     sealed class NoGamesException : Exception;

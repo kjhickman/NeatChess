@@ -198,7 +198,7 @@ sealed class CommandSet
             return;
         }
 
-        if (!Palette.IsOpen && e.Source is TextBox && IsTextEditing(e))
+        if (!Palette.IsOpen && e.Source is TextBox && Shortcut.IsTextEditing(e, _hotkeys))
         {
             return;
         }
@@ -213,11 +213,6 @@ sealed class CommandSet
             }
         }
     }
-
-    bool IsTextEditing(KeyEventArgs e) =>
-        (e.Key != Key.Escape && e.KeyModifiers is KeyModifiers.None or KeyModifiers.Shift)
-        || _hotkeys.Paste.Any(gesture => gesture.Matches(e))
-        || _hotkeys.Undo.Any(gesture => gesture.Matches(e));
 
     async void Run(Command command)
     {

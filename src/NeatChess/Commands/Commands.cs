@@ -281,7 +281,7 @@ static class Commands
 
     static async Task ExportFilteredGames(CommandContext context, LibraryTab tab)
     {
-        if (await context.Files.SavePgn(context.Window, "games.pgn") is { } path)
+        if (await context.Files.SavePgn(context.Window, "games.pgn", "Export Games") is { } path)
         {
             await tab.View.ExportAsync(path);
         }

@@ -160,8 +160,14 @@ public class LibraryTabTests
         board.Paste();
         var afterPaste = (board.Library.PlayerFilter, board.Library.GameCount, board.Notice);
 
+        await board.SetClipboard("1. e4 e5 *");
+        board.Menu.FocusTitleBar("Settings…");
+        board.Paste();
+        var pastedOutsideFilter = (board.Strip.Active, board.Moves.Rows);
+
         using (Assert.Multiple())
         {
+            await Assert.That(board.Menu.NativeShortcut("Paste Position or Game")).IsNull();
             await Assert.That(byPlayer.GameCount).IsEqualTo(2);
             await Assert.That(byPlayer.Rows).IsEquivalentTo([("Alice", "Bob"), ("Cara", "Alice")], CollectionOrdering.Matching);
             await Assert.That(byPlayer.Status).IsEqualTo("2 of 4 games");
@@ -170,6 +176,8 @@ public class LibraryTabTests
             await Assert.That(bySite).IsEquivalentTo([("Delft NED", "*")], CollectionOrdering.Matching);
             await Assert.That(emptyWhenNoMatch).IsEqualTo((0, "No games match these filters.", false));
             await Assert.That(afterPaste).IsEqualTo(("Cara", 1, (string?)null));
+            await Assert.That(pastedOutsideFilter.Active).IsNotEqualTo("Library");
+            await Assert.That(pastedOutsideFilter.Rows).IsEquivalentTo(["1. e4 e5"], CollectionOrdering.Matching);
         }
     }
 
@@ -382,55 +390,67 @@ public class LibraryTabTests
         }
     }
 
-    sealed class GatedStream(string path, long pauseAfter, ManualResetEventSlim paused, ManualResetEventSlim resume) : Stream
+    [Test]
+    public async Task ColumnHeadings_AlignWithFirstRowCells()
     {
-        readonly FileStream _inner = new(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
-        bool _paused;
+        using var folder = new TestFolder();
+        var pgn = folder.Write("collection.pgn", SampleCollection);
+        using var board = BoardWindow.OpenHome(files: new FilePicks().Importing(pgn));
+        board.Menu.ClickButton("Game library");
+        board.Library.ClickImport();
+        await board.Library.Settled();
 
-        public override bool CanRead => _inner.CanRead;
+        var headings = board.Library.HeadingBounds;
+        var row = board.Library.FirstRowBounds;
 
-        public override bool CanSeek => _inner.CanSeek;
-
-        public override bool CanWrite => false;
-
-        public override long Length => _inner.Length;
-
-        public override long Position
+        using (Assert.Multiple())
         {
-            get => _inner.Position;
-            set => _inner.Position = value;
+            await Assert.That(headings.Left).IsEqualTo(row.Left);
+            await Assert.That(headings.Right).IsEqualTo(row.Right);
         }
+    }
 
-        public override int Read(byte[] buffer, int offset, int count) => Read(buffer.AsSpan(offset, count));
+    [Test]
+    public async Task OpenGame_AtMinimumHeight_HidesGraphToKeepMovesVisible_AndRestoresGraphWhenTaller()
+    {
+        using var folder = new TestFolder();
+        var pgn = folder.Write("collection.pgn", SampleCollection);
+        using var board = BoardWindow.OpenHome(files: new FilePicks().Importing(pgn));
+        board.Menu.ClickButton("Game library");
+        board.Library.ClickImport();
+        await board.Library.Settled();
 
-        public override int Read(Span<byte> buffer)
+        board.Library.OpenGame(0);
+        board.Type(Key.Left);
+        var defaultSize = (board.Sidebar.GraphVisible, board.Moves.ViewportHeight, board.Sidebar.MoveComment);
+
+        board.Resize(760, 520);
+        var minimumSize = (board.Sidebar.GraphVisible, board.Moves.ViewportHeight, MoveVisible: board.Moves.IsVisible(board.Moves.Highlighted));
+
+        board.Resize(1000, 680);
+        var restoredSize = (board.Sidebar.GraphVisible, board.Moves.ViewportHeight);
+
+        using (Assert.Multiple())
         {
-            if (!_paused && _inner.Position >= pauseAfter)
-            {
-                _paused = true;
-                paused.Set();
-                resume.Wait();
-            }
-
-            return _inner.Read(buffer);
+            await Assert.That(defaultSize.GraphVisible).IsTrue();
+            await Assert.That(defaultSize.ViewportHeight).IsGreaterThanOrEqualTo(56);
+            await Assert.That(defaultSize.MoveComment).IsEqualTo("+0.45/20 1.5s");
+            await Assert.That(minimumSize.GraphVisible).IsFalse();
+            await Assert.That(minimumSize.ViewportHeight).IsGreaterThanOrEqualTo(56);
+            await Assert.That(minimumSize.MoveVisible).IsTrue();
+            await Assert.That(restoredSize.GraphVisible).IsTrue();
+            await Assert.That(restoredSize.ViewportHeight).IsGreaterThanOrEqualTo(56);
         }
+    }
 
-        public override void Flush() => _inner.Flush();
+    [Test]
+    public async Task LibraryView_DisposeAsync_IsIdempotent()
+    {
+        using var board = BoardWindow.OpenHome();
+        board.Menu.ClickButton("Game library");
+        var view = board.Strip.Library!.View;
 
-        public override long Seek(long offset, SeekOrigin origin) => _inner.Seek(offset, origin);
-
-        public override void SetLength(long value) => throw new NotSupportedException();
-
-        public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
-
-        protected override void Dispose(bool disposing)
-        {
-            if (disposing)
-            {
-                _inner.Dispose();
-            }
-
-            base.Dispose(disposing);
-        }
+        await view.DisposeAsync();
+        await view.DisposeAsync();
     }
 }
