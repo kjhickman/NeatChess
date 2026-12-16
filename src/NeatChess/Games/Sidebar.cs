@@ -325,6 +325,7 @@ sealed class Sidebar : Border
             HorizontalAlignment = HorizontalAlignment.Right,
             TextTrimming = TextTrimming.CharacterEllipsis,
         };
+        readonly TextBlock _tables = new() { Name = "Tables", Classes = { NeatTheme.Caption }, TextTrimming = TextTrimming.CharacterEllipsis };
         readonly TextBlock _line = new() { Name = "Line", Classes = { NeatTheme.Variation } };
 
         public ThinkingBlock(PlayerColor side)
@@ -332,7 +333,7 @@ sealed class Sidebar : Border
             var white = side == PlayerColor.White;
             Name = white ? "WhiteThinking" : "BlackThinking";
             ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto");
-            RowDefinitions = new RowDefinitions("Auto,Auto,Auto");
+            RowDefinitions = new RowDefinitions("Auto,Auto,Auto,Auto");
             ColumnSpacing = 6;
             RowSpacing = 2;
             Margin = new Thickness(10, 8);
@@ -345,18 +346,21 @@ sealed class Sidebar : Border
             SetColumn(_score, 2);
             SetRow(search, 1);
             SetColumnSpan(search, 3);
-            SetRow(_line, 2);
+            SetRow(_tables, 2);
+            SetColumnSpan(_tables, 3);
+            SetRow(_line, 3);
             SetColumnSpan(_line, 3);
-            Children.AddRange([piece, _engine, _score, search, _line]);
+            Children.AddRange([piece, _engine, _score, search, _tables, _line]);
         }
 
         public void Show(string engine, ThinkingText? thinking)
         {
             IsVisible = thinking is not null;
             _engine.Text = engine;
-            (_score.Text, _depth.Text, _effort.Text, _line.Text) = thinking is null
-                ? (null, null, null, null)
-                : (thinking.Score, thinking.Depth, thinking.Effort, thinking.Line);
+            (_score.Text, _depth.Text, _effort.Text, _tables.Text, _line.Text) = thinking is null
+                ? (null, null, null, null, null)
+                : (thinking.Score, thinking.Depth, thinking.Effort, thinking.Tables, thinking.Line);
+            _tables.IsVisible = !string.IsNullOrEmpty(_tables.Text);
             ToolTip.SetTip(_line, string.IsNullOrEmpty(_line.Text) ? null : _line.Text);
         }
     }

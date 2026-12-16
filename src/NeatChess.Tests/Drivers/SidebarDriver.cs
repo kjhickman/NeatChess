@@ -47,7 +47,7 @@ sealed class SidebarDriver(Ui ui, Func<GameViewer> viewer)
 
     /// <summary>What the thinking panel shows for <paramref name="side"/>, "White" or "Black", or null when it shows no block for it.</summary>
     public ThinkingText? Thinking(string side) => ThinkingBlock(side) is { } block
-        ? new ThinkingText(block.Text("Score"), block.Text("Depth"), block.Text("Effort"), block.Text("Line"))
+        ? new ThinkingText(block.Text("Score"), block.Text("Depth"), block.Text("Effort"), block.Text("Tables"), block.Text("Line"))
         : null;
 
     public string? ThinkingEngine(string side) => ThinkingBlock(side)?.Text("Engine");
@@ -55,6 +55,9 @@ sealed class SidebarDriver(Ui ui, Func<GameViewer> viewer)
     public string? ThinkingLineTip(string side) => ToolTip.GetTip(ThinkingPart(side, "Line")) as string;
 
     public Rect ThinkingPartBounds(string side, string part) => ui.Bounds(ThinkingPart(side, part));
+
+    /// <summary>Whether the part of <paramref name="side"/>'s thinking block named <paramref name="part"/> shows all of its text, with none trimmed away.</summary>
+    public bool ShowsWholeThinkingPart(string side, string part) => ThinkingPart(side, part).TextLayout.TextLines.All(line => !line.HasCollapsed);
 
     public void ClickGraphPoint(int index)
     {

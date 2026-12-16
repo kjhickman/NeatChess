@@ -12,7 +12,7 @@ public class AnalysisCardTests
         board.Analysis.Start("Fake", lines: 3);
         board.Moves.Click(2);
         await board.Analysis.Thought(depth: 2);
-        var whiteToMove = (board.Analysis.Engine, board.Analysis.Score, board.Analysis.Status, Lines: board.Analysis.Lines);
+        var whiteToMove = (board.Analysis.Engine, board.Analysis.Score, board.Analysis.Status, board.Analysis.Tables, Lines: board.Analysis.Lines);
         board.Moves.Click(1);
         await board.Analysis.Thought(depth: 2);
         var blackToMove = (board.Analysis.Score, Lines: board.Analysis.Lines);
@@ -21,6 +21,7 @@ public class AnalysisCardTests
         {
             await Assert.That(beforeAnalysis).IsEqualTo((false, null, 0));
             await Assert.That((whiteToMove.Engine, whiteToMove.Score, whiteToMove.Status)).IsEqualTo(("Fake", "+0.10", "Depth 2 · 1k/s"));
+            await Assert.That(whiteToMove.Tables).IsNull();
             await Assert.That(whiteToMove.Lines.Length).IsEqualTo(3);
             await Assert.That(whiteToMove.Lines[0]).StartsWith("+0.10 2. ");
             await Assert.That(whiteToMove.Lines[1]).StartsWith("-0.50 2. ");
@@ -48,6 +49,24 @@ public class AnalysisCardTests
         {
             await Assert.That(board.Analysis.Status).IsEqualTo(status);
             await Assert.That(board.Analysis.ShowsWholeStatus).IsTrue();
+        }
+    }
+
+    [Test]
+    public async Task Tables_ShowInFull_UnderTheHeader()
+    {
+        using var folder = new TestFolder();
+        using var board = BoardWindow.AfterFoolsMate(folder, "--reports", "32", "--nodes", "12500", "--hashfull", "999", "--tbhits", "987654321");
+        board.Moves.Click(2);
+
+        board.Analysis.Start("Fake");
+        await board.Analysis.Thought(32);
+
+        using (Assert.Multiple())
+        {
+            await Assert.That(board.Analysis.Status).IsEqualTo("Depth 32 · 12.5M/s");
+            await Assert.That(board.Analysis.Tables).IsEqualTo("99.9% hash · 988M TB hits");
+            await Assert.That((board.Analysis.ShowsWholeStatus, board.Analysis.ShowsWholeTables)).IsEqualTo((true, true));
         }
     }
 

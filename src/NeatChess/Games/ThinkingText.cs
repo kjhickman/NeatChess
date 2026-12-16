@@ -7,16 +7,19 @@ using ChessLite.State;
 /// What the thinking panel says about one engine's latest report. <see cref="Score"/> is from White's point of view whichever
 /// side the engine plays, as the evaluation graph plots it: <c>+0.31</c>, <c>-1.20</c>, <c>#3</c> when White mates in three, and
 /// <c>#-3</c> when Black does. A score the engine only bounds opens with <c>≥</c> or <c>≤</c>. <see cref="Line"/> is the principal
-/// variation from the game's last position. Every part is empty when there is nothing to say.
+/// variation from the game's last position. <see cref="Effort"/> is the nodes, speed, and time, such as
+/// <c>1.2M nodes · 850k/s · 1.41s</c>, and <see cref="Tables"/> is how full the hash table was and how many tablebase positions
+/// the engine found, such as <c>50% hash · 12 TB hits</c>, each part only when the engine reported it. Every part is empty when
+/// there is nothing to say.
 /// </summary>
-sealed record ThinkingText(string Score, string Depth, string Effort, string Line)
+sealed record ThinkingText(string Score, string Depth, string Effort, string Tables, string Line)
 {
-    public static readonly ThinkingText Nothing = new("", "", "", "");
+    public static readonly ThinkingText Nothing = new("", "", "", "", "");
 
     /// <param name="engine">The side the reporting engine plays.</param>
     /// <param name="line">The principal variation, already written out from the game's last position.</param>
     public static ThinkingText Of(Thinking report, PlayerColor engine, string line) =>
-        new(ScoreText(report.Score.ForWhite(engine)), DepthText(report), EffortText(report), line);
+        new(ScoreText(report.Score.ForWhite(engine)), DepthText(report), EffortText(report), TablesText(report), line);
 
     /// <summary>
     /// <paramref name="line"/> written out with move numbers from <paramref name="from"/>, the position its first move is played
@@ -48,6 +51,18 @@ sealed record ThinkingText(string Score, string Depth, string Effort, string Lin
     /// <summary>How fast the engine searched for <paramref name="report"/>, such as <c>850k/s</c>, or empty when it didn't say.</summary>
     public static string Speed(Thinking report) =>
         report is { Nodes: { } nodes, Time.TotalSeconds: > 0 and var seconds } ? $"{Compact(nodes / seconds)}/s" : "";
+
+    static string TablesText(Thinking report) => (report.HashFull, report.TablebaseHits) switch
+    {
+        ({ } hash, { } hits) => $"{HashText(hash)} · {HitsText(hits)}",
+        ({ } hash, null) => HashText(hash),
+        (null, { } hits) => HitsText(hits),
+        _ => "",
+    };
+
+    static string HashText(int permille) => string.Create(CultureInfo.InvariantCulture, $"{permille / 10.0:0.#}% hash");
+
+    static string HitsText(long hits) => $"{Compact(hits)} TB hits";
 
     static string ScoreText(Score score)
     {

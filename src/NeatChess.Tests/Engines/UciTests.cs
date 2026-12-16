@@ -86,6 +86,19 @@ public class UciTests
     }
 
     [Test]
+    public async Task InfoWithHashAndTablebaseHits_ParsesBoth()
+    {
+        var reported = ((UciMessage.Info)Uci.Parse("info depth 18 score cp 40 nodes 9000 time 30 hashfull 500 tbhits 12 pv e2e4")).Thinking;
+        var silent = ((UciMessage.Info)Uci.Parse("info depth 18 score cp 40 nodes 9000 time 30 pv e2e4")).Thinking;
+
+        using (Assert.Multiple())
+        {
+            await Assert.That((reported.HashFull, reported.TablebaseHits)).IsEqualTo((500, 12L));
+            await Assert.That((silent.HashFull, silent.TablebaseHits)).IsEqualTo(((int?)null, (long?)null));
+        }
+    }
+
+    [Test]
     [Arguments("info depth 20 seldepth 27 multipv 2 score cp 12 nodes 2216580 time 812 pv d7d5 e4d5 d8d5", 2)]
     [Arguments("info depth 20 seldepth 27 score cp 12 nodes 2216580 time 812 pv d7d5 e4d5 d8d5", 1)]
     public async Task InfoUnderMultiPv_ParsesItsRank(string line, int rank)
