@@ -2,7 +2,7 @@ using ChessLite.Parsing;
 
 /// <summary>
 /// One engine that thinks, with no deadline, on the position at the end of the line it follows, as a board that analyses a
-/// finished game asks. It is off until <see cref="Start"/>, and it holds one engine at a time: a second Start ends the first
+/// position asks. It is off until <see cref="Start"/>, and it holds one engine at a time: a second Start ends the first
 /// engine. <see cref="Follow"/> names the line to think on, on or off, so Start thinks where its owner already is. Each new line
 /// stops the search before it, and a line whose last position has no legal move leaves the engine idle.
 /// </summary>
@@ -11,7 +11,7 @@ using ChessLite.Parsing;
 /// <see cref="DisposeAsync"/> resumes there. Each engine reports on its own threads into a feed of its own, so a replaced engine's
 /// late lines land in a feed nobody reads, and <see cref="Thinking"/> gives only a report about the line followed now, so nothing
 /// ever clears a feed. A failure ends the engine and stands until the next Start or Stop. Nothing restarts by itself. Its owner
-/// stops it when the game it analyses changes.
+/// decides when it runs. A new line only moves its search.
 /// </remarks>
 sealed class Analyst : IAsyncDisposable
 {

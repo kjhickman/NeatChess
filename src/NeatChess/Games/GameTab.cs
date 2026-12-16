@@ -3,8 +3,8 @@ using Avalonia.Controls;
 /// <summary>
 /// A tab the user plays one game in. It owns the <see cref="ChessGame"/> it is built over, its <see cref="EngineSeats"/>, the
 /// <see cref="GameViewer"/> that shows it, the <see cref="GameDesk"/> that changes it, and the <see cref="AnalysisSwitch"/> that
-/// analyses it once it is over, and shows them in a <see cref="GamePane"/>. Its header names the players. Its engines and clocks
-/// keep running while another tab is active, and closing it ends them.
+/// analyses it while no engine plays it or once it is over, and shows them in a <see cref="GamePane"/>. Its header names the
+/// players. Its engines and clocks keep running while another tab is active, and closing it ends them.
 /// </summary>
 sealed class GameTab : Tab
 {

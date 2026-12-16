@@ -4,8 +4,8 @@ using Avalonia.Layout;
 using Avalonia.Media;
 
 /// <summary>
-/// The sidebar's card for the analysis of a finished game, with the switch that turns it on, the best line's score for White, and
-/// a row for each line. It shows while the game is over and hides during play.
+/// The sidebar's card for the analysis of the position shown, with the switch that turns it on, the best line's score for White,
+/// and a row for each line. It shows while analysis is offered: in a game no engine plays, and once a game is over.
 /// </summary>
 sealed class AnalysisCard : Border
 {

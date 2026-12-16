@@ -23,8 +23,8 @@ sealed class GameStage(TabFrame frame) : IAsyncDisposable
     public GameViewer? Opened => _shown?.Analysis.Viewer;
 
     /// <summary>
-    /// The switch of the analysis of the opened game, which analyses it in place once it is over, or null while the list shows. Its
-    /// engine ends when the game closes.
+    /// The switch of the analysis of the opened game, which analyses it in place once it is over, or at once in a game between two
+    /// people, or null while the list shows. Its engine ends when the game closes.
     /// </summary>
     public AnalysisSwitch? Analysis => _shown?.Analysis;
 

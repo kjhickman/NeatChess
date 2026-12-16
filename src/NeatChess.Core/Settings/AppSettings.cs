@@ -35,8 +35,8 @@ sealed class AppSettings(SavedFile<SettingsFile> file) : SavedValue<SettingsFile
     public int? AnalysisLines => Value.AnalysisLines;
 
     /// <summary>
-    /// Whether the user last left analysis on, so the next review starts analysing. False before the first choice, and when the
-    /// saved value isn't a boolean.
+    /// Whether the user last left analysis on, so the next position analysis is offered on starts analysing. False before the first
+    /// choice, and when the saved value isn't a boolean.
     /// </summary>
     public bool AnalysisOn => Value.AnalysisOn ?? false;
 
