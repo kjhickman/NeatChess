@@ -22,6 +22,15 @@ sealed class Sidebar : Border
     readonly AnalysisCard _analysis;
     readonly MoveList _moves;
     readonly EvaluationGraph _evaluation;
+    readonly TextBlock _comment = new()
+    {
+        Name = "MoveComment",
+        Classes = { NeatTheme.Caption },
+        Margin = new Thickness(6, 0, 0, 0),
+        TextWrapping = TextWrapping.Wrap,
+        MaxLines = 2,
+        TextTrimming = TextTrimming.CharacterEllipsis,
+    };
     readonly Border _trouble;
     readonly TextBlock _troubleText = new() { Classes = { NeatTheme.Emphasis }, TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center };
     readonly Border _claim;
@@ -88,7 +97,8 @@ sealed class Sidebar : Border
         DockPanel.SetDock(navigation, Dock.Bottom);
         DockPanel.SetDock(_review, Dock.Bottom);
         DockPanel.SetDock(_evaluation, Dock.Bottom);
-        layout.Children.AddRange([playersCard, _trouble, _thinking, _analysis, _claim, moves, navigation, _review, _evaluation, _moves.View]);
+        DockPanel.SetDock(_comment, Dock.Bottom);
+        layout.Children.AddRange([playersCard, _trouble, _thinking, _analysis, _claim, moves, navigation, _review, _evaluation, _comment, _moves.View]);
         Child = layout;
 
         viewer.Changed += Refresh;
@@ -140,6 +150,9 @@ sealed class Sidebar : Border
         _troubleText.Text = trouble;
         _thinking.IsVisible = _viewer.HasEngine && _viewer.Analysis is null;
         _evaluation.IsVisible = _viewer.HasEngine || !_viewer.Evaluations.IsEmpty;
+        var comment = _viewer.ShownComment;
+        _comment.IsVisible = comment is not null;
+        _comment.Text = comment;
         ShowThinking();
 
         var reason = _viewer.DrawClaimReason;
