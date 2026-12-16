@@ -433,6 +433,31 @@ public class TournamentRunTests
     }
 
     [Test]
+    public async Task OpeningRepeats_Two_EachDoubleChess960StartIsPlayedFromBothSides()
+    {
+        using var folder = new TestFolder();
+        var plan = Plan(
+            folder.PgnFile,
+            [Fake("A"), Fake("B")],
+            gamesPerPairing: 4,
+            opening: new Opening.FromDoubleChess960(),
+            openingRepeats: 2,
+            adjudication: Adjudication.None with { MoveLimit = 10 });
+
+        await using var run = Run(plan);
+        await Finished(run);
+        var written = TestFolder.ReadBack(plan.PgnPath);
+        var starts = written.Select(game => game.Headers["FEN"]).ToArray();
+
+        using (Assert.Multiple())
+        {
+            await Assert.That(Results(run)).IsEquivalentTo(Enumerable.Repeat<GameResult?>(GameResult.MoveLimitReached, 4), CollectionOrdering.Matching);
+            await Assert.That(written.All(game => game.Headers["Variant"] == "Chess960")).IsTrue();
+            await Assert.That((starts[0] == starts[1], starts[2] == starts[3], starts[1] == starts[2])).IsEqualTo((true, true, false));
+        }
+    }
+
+    [Test]
     public async Task OpeningRepeats_WithABook_GamesThatRepeatAnOpeningTakeTheSameBookMove()
     {
         using var folder = new TestFolder();

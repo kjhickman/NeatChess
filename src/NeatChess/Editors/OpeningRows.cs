@@ -2,9 +2,9 @@ using Avalonia.Controls;
 using Avalonia.Platform.Storage;
 
 /// <summary>
-/// The opening editor's rows: its kind picker, then the FEN box, the suite file with Browse…, order, and plies, or the book file
-/// with Browse… and plies, then its problem. A path the user browses to is read at once, as leaving a path box or pressing Enter in
-/// it reads it.
+/// The opening editor's rows: its kind picker, then the Chess960 number and the Double Chess960 box, the FEN box, the suite file
+/// with Browse…, order, and plies, or the book file with Browse… and plies, then its problem. A path the user browses to is read at
+/// once, as leaving a path box or pressing Enter in it reads it.
 /// </summary>
 static class OpeningRows
 {
@@ -15,6 +15,10 @@ static class OpeningRows
     const string PliesUnit = "plies";
     const string AllPlies = "All";
     const string BookFileLabel = "Book file";
+    const string Chess960NumberLabel = "Chess960 number";
+    const string NumberUnit = "Number";
+    const string AnyNumber = "Random";
+    const string DoubleChess960Label = "Shuffle each side on its own (Double Chess960)";
 
     static readonly FilePickerFileType[] SuiteFiles = [new("Opening suites") { Patterns = ["*.pgn", "*.epd"] }, FilePickerFileTypes.All];
     static readonly FilePickerFileType[] BookFiles = [new("Polyglot books") { Patterns = ["*.bin"] }, FilePickerFileTypes.All];
@@ -22,6 +26,7 @@ static class OpeningRows
     public static string KindLabel(OpeningKind kind) => kind switch
     {
         OpeningKind.Standard => "Standard position",
+        OpeningKind.Chess960 => "Chess960",
         OpeningKind.Position => "FEN",
         OpeningKind.Suite => "Opening suite",
         OpeningKind.Book => "Polyglot book",
@@ -41,6 +46,17 @@ static class OpeningRows
         var bind = new DraftBinder<OpeningDraft>(editor);
         var label = Form.Label(OpeningLabel, above);
         var kinds = bind.Pick(Form.Picker(OpeningLabel, label), () => OpeningEditor.Kinds, KindLabel, draft => draft.Kind, (draft, kind) => draft with { Kind = kind });
+
+        var number = bind.OptionalNumber(
+            Form.Number(Chess960NumberLabel, 0, Chess960.Count - 1, 1, 64),
+            draft => draft.Chess960Number,
+            (draft, value) => draft with { Chess960Number = (int?)value });
+        number.PlaceholderText = AnyNumber;
+        var numberRow = Form.Below(Form.Group(Form.Unit(NumberUnit), number));
+        var doubleRow = Form.Below(bind.Check(
+            Form.Check(DoubleChess960Label, DoubleChess960Label),
+            draft => draft.DoubleChess960,
+            (draft, on) => draft with { DoubleChess960 = on }));
 
         var fen = bind.Text(Form.TextField(FenLabel, Form.TextWidth), draft => draft.Fen, (draft, text) => draft with { Fen = text });
         var fenRow = Form.Below(Form.Group(Form.Unit(FenLabel), fen));
@@ -65,6 +81,8 @@ static class OpeningRows
 
         var problem = Form.Problem("OpeningProblem");
 
+        bind.Show(draft => numberRow.IsVisible = draft is { Kind: OpeningKind.Chess960, DoubleChess960: false });
+        ShownFor(OpeningKind.Chess960, doubleRow);
         ShownFor(OpeningKind.Position, fenRow);
         ShownFor(OpeningKind.Suite, suiteRow);
         ShownFor(OpeningKind.Suite, suiteOptions);
@@ -73,7 +91,16 @@ static class OpeningRows
         ShownFor(OpeningKind.Book, bookPliesGroup);
         bind.Show(_ => Form.ShowProblem(problem, editor.Problem));
         bind.Follow();
-        return FormRows.Of(new(label, kinds), new(null, fenRow), new(null, suiteRow), new(null, suiteOptions), new(null, bookRow), new(null, bookPliesGroup), new(null, problem));
+        return FormRows.Of(
+            new(label, kinds),
+            new(null, numberRow),
+            new(null, doubleRow),
+            new(null, fenRow),
+            new(null, suiteRow),
+            new(null, suiteOptions),
+            new(null, bookRow),
+            new(null, bookPliesGroup),
+            new(null, problem));
 
         void ShownFor(OpeningKind kind, Control part) => bind.Show(draft => part.IsVisible = draft.Kind == kind);
 

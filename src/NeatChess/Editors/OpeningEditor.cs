@@ -5,6 +5,7 @@ using ChessLite.Parsing;
 enum OpeningKind : byte
 {
     Standard,
+    Chess960,
     Position,
     Suite,
     Book,
@@ -14,12 +15,30 @@ enum OpeningKind : byte
 /// What the opening editor shows: a kind, and every field any kind uses, so a field keeps its value while the user tries other
 /// kinds, as <see cref="ClockDraft"/> does. <see cref="Fen"/>, <see cref="SuitePath"/>, and <see cref="BookPath"/> are the text the
 /// user typed or browsed to. A null <see cref="SuitePlies"/> is a blank field, which plays each suite line to its end, and a null
-/// <see cref="BookPlies"/> plays from the book for as long as it lists a move.
+/// <see cref="BookPlies"/> plays from the book for as long as it lists a move. A null <see cref="Chess960Number"/> draws a Chess960
+/// start for each game, and <see cref="DoubleChess960"/> draws each side's back rank on its own, whatever the number holds.
 /// </summary>
-sealed record OpeningDraft(OpeningKind Kind, string Fen, string SuitePath, SuiteOrder Order, int? SuitePlies, string BookPath, int? BookPlies)
+sealed record OpeningDraft(
+    OpeningKind Kind,
+    string Fen,
+    string SuitePath,
+    SuiteOrder Order,
+    int? SuitePlies,
+    string BookPath,
+    int? BookPlies,
+    int? Chess960Number,
+    bool DoubleChess960)
 {
-    public static readonly OpeningDraft Fresh =
-        new(OpeningKind.Standard, Fen: "", SuitePath: "", SuiteOrder.InOrder, SuitePlies: null, BookPath: "", BookPlies: 16);
+    public static readonly OpeningDraft Fresh = new(
+        OpeningKind.Standard,
+        Fen: "",
+        SuitePath: "",
+        SuiteOrder.InOrder,
+        SuitePlies: null,
+        BookPath: "",
+        BookPlies: 16,
+        Chess960Number: null,
+        DoubleChess960: false);
 
     /// <summary>This draft showing <paramref name="opening"/>, with the fields its kind doesn't use left as they were.</summary>
     public OpeningDraft Showing(Opening opening) => opening switch
@@ -27,6 +46,8 @@ sealed record OpeningDraft(OpeningKind Kind, string Fen, string SuitePath, Suite
         Opening.FromPosition from => this with { Kind = OpeningKind.Position, Fen = ChessLite.Parsing.Fen.Format(from.Position) },
         Opening.FromSuite from => this with { Kind = OpeningKind.Suite, SuitePath = from.Suite.Path, Order = from.Order, SuitePlies = from.Plies },
         Opening.FromBook from => this with { Kind = OpeningKind.Book, BookPath = from.Book.Path, BookPlies = from.Plies },
+        Opening.FromChess960 from => this with { Kind = OpeningKind.Chess960, Chess960Number = from.Number, DoubleChess960 = false },
+        Opening.FromDoubleChess960 => this with { Kind = OpeningKind.Chess960, DoubleChess960 = true },
         _ => this with { Kind = OpeningKind.Standard },
     };
 }
@@ -104,11 +125,15 @@ sealed class OpeningEditor : DraftEditor<OpeningDraft>
         return false;
     }
 
-    /// <exception cref="ArgumentOutOfRangeException">The draft's suite plies or book plies are zero or less.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">
+    /// The draft's suite plies or book plies are zero or less, or its Chess960 number is outside 0 to 959.
+    /// </exception>
     protected override void Check(OpeningDraft draft)
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(draft.SuitePlies ?? 1, nameof(draft));
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(draft.BookPlies ?? 1, nameof(draft));
+        ArgumentOutOfRangeException.ThrowIfNegative(draft.Chess960Number ?? 0, nameof(draft));
+        ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(draft.Chess960Number ?? 0, Chess960.Count, nameof(draft));
     }
 
     string SuitePath => Draft.SuitePath.Trim();
@@ -118,6 +143,8 @@ sealed class OpeningEditor : DraftEditor<OpeningDraft>
     (Opening? Opening, string? Problem) Choice => Draft.Kind switch
     {
         OpeningKind.Standard => (Opening.Standard, null),
+        OpeningKind.Chess960 when Draft.DoubleChess960 => (new Opening.FromDoubleChess960(), null),
+        OpeningKind.Chess960 => (new Opening.FromChess960(Draft.Chess960Number), null),
         OpeningKind.Position when string.IsNullOrWhiteSpace(Draft.Fen) => (null, "Enter a FEN to start from."),
         OpeningKind.Position when Fen.TryParse(Draft.Fen.Trim(), out var position) => (new Opening.FromPosition(position), null),
         OpeningKind.Position => (null, "This FEN isn't a position NeatChess can set up."),
