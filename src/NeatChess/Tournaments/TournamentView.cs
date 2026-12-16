@@ -16,28 +16,20 @@ sealed record ResultRow(string Number, string Round, string White, string Black,
 
 /// <summary>
 /// The model a tournament tab's panels read, as <see cref="GameViewer"/> is the model a game's panels read: the game each tile
-/// shows, the game open at full size with the switch that analyses it in place once it is over, the standings and the results as
-/// text, and every sentence the tab shows about its <see cref="TournamentRun"/>. The panels read only this. It can't change the
-/// run.
+/// shows, the <see cref="Stage"/> that holds the game open at full size, the standings and the results as text, and every sentence
+/// the tab shows about its <see cref="TournamentRun"/>. The panels read only this. It can't change the run.
 /// </summary>
 sealed class TournamentView : IAsyncDisposable
 {
     static readonly Confirmation EndTournament = new("End this tournament?", "End tournament");
 
-    readonly Action<Action<TimeSpan>> _nextFrame;
-    readonly EngineList _engines;
-    readonly AppSettings _settings;
-    readonly List<Task> _ending = [];
     ImmutableArray<TournamentGame> _lastGames = [];
-    (GameSlot Slot, AnalysisSwitch Analysis, ChessGame? Replay)? _opened;
 
-    /// <param name="nextFrame">Runs its argument on the window's next frame. The viewer of the game open at full size reads thinking through it.</param>
-    public TournamentView(TournamentRun run, Action<Action<TimeSpan>> nextFrame, EngineList engines, AppSettings settings)
+    public TournamentView(TournamentRun run, TabFrame frame)
     {
         Run = run;
-        _nextFrame = nextFrame;
-        _engines = engines;
-        _settings = settings;
+        Stage = new GameStage(frame);
+        Stage.Changed += Publish;
         run.Changed += OnRunChanged;
         OnRunChanged();
     }
@@ -57,17 +49,10 @@ sealed class TournamentView : IAsyncDisposable
     public ImmutableArray<LiveGame> Tiles { get; private set; } = [];
 
     /// <summary>
-    /// The viewer of the game open at full size, which reads its engines' thinking, or null while the grid shows. It keeps showing
-    /// its game after the game ends, while its lane plays the next one, until <see cref="ShowAll"/>. A game opened from its row
-    /// once its lane moved on is a replay between two people, which the view owns.
+    /// The game open at full size, which keeps showing after it ends, while its lane plays the next one, until All Games. A game
+    /// opened from its row once its lane moved on is a replay between two people, which the stage owns.
     /// </summary>
-    public GameViewer? Opened => _opened?.Analysis.Viewer;
-
-    /// <summary>
-    /// The switch of the analysis of the game open at full size, which analyses it in place once it is over, or null while the
-    /// grid shows. Its engine ends when the game closes.
-    /// </summary>
-    public AnalysisSwitch? Analysis => _opened?.Analysis;
+    public GameStage Stage { get; }
 
     /// <summary>One row for each entrant, best first, as <see cref="Standings"/> ranks them.</summary>
     public ImmutableArray<StandingRow> Standings { get; private set; } = [];
@@ -80,9 +65,6 @@ sealed class TournamentView : IAsyncDisposable
     /// games" or "Stopped, Komodo quit with exit code 3 in game 7, and crash recovery is off".
     /// </summary>
     public string Status { get; private set; } = "";
-
-    /// <summary>The game open at full size by its number and round, such as "Game 7 · Round 2", or null while the grid shows.</summary>
-    public string? OpenedHeading => _opened is (var slot, _, _) ? Heading(slot) : null;
 
     /// <summary>
     /// What the window says about the latest engine that failed while crash recovery let the tournament go on, such as "Komodo quit
@@ -98,7 +80,7 @@ sealed class TournamentView : IAsyncDisposable
     public static string Heading(GameSlot slot) => $"Game {slot.Number} · Round {slot.Round}";
 
     /// <summary>Opens <paramref name="live"/> at full size, in a viewer of its own that reads its engines' thinking.</summary>
-    public void Open(LiveGame live) => Show(live.Slot, live.Game, live.Seats, replay: null);
+    public void Open(LiveGame live) => Stage.Show(Heading(live.Slot), live.Game, live.Seats, owned: false);
 
     /// <summary>
     /// Opens game <paramref name="number"/> at full size from its row in the results: the game a lane holds, as its tile would, or
@@ -114,61 +96,17 @@ sealed class TournamentView : IAsyncDisposable
         }
 
         var replay = Run.Replay(number);
-        Show(Run.Games[number - 1].Slot, replay, new EngineSeats(replay), replay);
-    }
-
-    /// <summary>Closes the game open at full size, so the grid shows again. Does nothing while the grid shows.</summary>
-    public void ShowAll()
-    {
-        if (Close())
-        {
-            Publish();
-        }
+        Stage.Show(Heading(Run.Games[number - 1].Slot), replay, new EngineSeats(replay), owned: true);
     }
 
     /// <summary>
     /// Stops following the run, closes the open game, and waits until every analysis engine the view ran has quit, without needing
     /// the UI thread.
     /// </summary>
-    public async ValueTask DisposeAsync()
+    public ValueTask DisposeAsync()
     {
         Run.Changed -= OnRunChanged;
-        Close();
-        await Task.WhenAll(_ending).ConfigureAwait(false);
-    }
-
-    void Show(GameSlot slot, ChessGame game, EngineSeats seats, ChessGame? replay)
-    {
-        Close();
-        var viewer = new GameViewer(game, seats, _nextFrame, new Analyst());
-        var analysis = new AnalysisSwitch(viewer, _engines, _settings);
-        viewer.Changed += Publish;
-        analysis.ChoiceChanged += Publish;
-        _opened = (slot, analysis, replay);
-        Publish();
-    }
-
-    bool Close()
-    {
-        if (_opened is not (_, var analysis, var replay))
-        {
-            return false;
-        }
-
-        var viewer = analysis.Viewer;
-        viewer.Changed -= Publish;
-        analysis.ChoiceChanged -= Publish;
-        viewer.Dispose();
-        _ending.RemoveAll(static ending => ending.IsCompleted);
-        _ending.Add(analysis.DisposeAsync().AsTask());
-        if (replay is not null)
-        {
-            replay.Dispose();
-            _ = viewer.Seats.DisposeAsync();
-        }
-
-        _opened = null;
-        return true;
+        return Stage.DisposeAsync();
     }
 
     LiveGame? LaneOf(int number) => Run.Lanes.FirstOrDefault(lane => lane?.Slot.Number == number);

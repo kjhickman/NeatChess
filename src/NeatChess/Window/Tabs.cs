@@ -41,11 +41,14 @@ abstract class Tab : IAsyncDisposable
     /// </summary>
     public virtual Notice? Notice => null;
 
+    /// <summary>The game a list in this tab opened at full size, which All Games closes. Null in a tab without a list of games.</summary>
+    public virtual GameStage? Stage => null;
+
     /// <summary>
     /// The game the tab shows at full size, which the commands that view a game act on: navigation, Flip Board, Best-Move Arrows,
     /// both copies, and Engine Log. Null while the tab shows no single game.
     /// </summary>
-    public virtual GameViewer? Focus => null;
+    public virtual GameViewer? Focus => Stage?.Opened;
 
     /// <summary>The game the user plays in this tab, which the commands that change a game or its file act on. Null in a tab without one.</summary>
     public virtual GameDesk? Desk => null;
@@ -54,7 +57,7 @@ abstract class Tab : IAsyncDisposable
     /// The switch of the analysis of <see cref="Focus"/>, which Engine Analysis and Analysis Settings… act on. Null while the tab
     /// shows no single game.
     /// </summary>
-    public virtual AnalysisSwitch? Analysis => null;
+    public virtual AnalysisSwitch? Analysis => Stage?.Analysis;
 
     /// <summary>Drops a selection, a drag, or an open promotion picker on the tab's board, before any command runs.</summary>
     public virtual void CancelInput()
