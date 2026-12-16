@@ -151,4 +151,33 @@ public class Chess960CastlingTests
             await Assert.That(Fen.Format(board.Viewer.Shown.Position)).IsEqualTo(shown);
         }
     }
+
+    [Test]
+    public async Task KingOntoAnOffCornerRook_RingsItAndCastles()
+    {
+        const string OffCornerRooks = "2rkr3/pppppppp/8/8/8/8/PPPPPPPP/2RKR3 w ECec - 0 1";
+        using var board = await OpenOn(OffCornerRooks);
+        var start = board.Capture();
+
+        board.Click("d1");
+        var selected = board.Capture();
+        board.Drag("d1", "e1");
+        var afterWhite = board.Capture();
+        board.Play("d8c8");
+        var castled = board.Capture();
+
+        using (Assert.Multiple())
+        {
+            await Assert.That(selected.At("c1", -27, 0).Brightness).IsLessThan(start.At("c1", -27, 0).Brightness - RingDarkening);
+            await Assert.That(selected.At("e1", -27, 0).Brightness).IsLessThan(start.At("e1", -27, 0).Brightness - RingDarkening);
+            await Assert.That(selected.At("g1").Brightness).IsLessThan(start.At("g1").Brightness - RingDarkening);
+            await Assert.That(board.Moves.Rows).IsEquivalentTo(["1. O-O O-O-O"], CollectionOrdering.Matching);
+            await Assert.That(castled.Piece("g1")).IsEquivalentTo(start.Piece("d1"), CollectionOrdering.Matching);
+            await Assert.That(castled.Piece("f1")).IsEquivalentTo(start.Piece("e1"), CollectionOrdering.Matching);
+            await Assert.That(castled.Piece("c8")).IsEquivalentTo(start.Piece("d8"), CollectionOrdering.Matching);
+            await Assert.That(castled.Piece("d8")).IsEquivalentTo(start.Piece("c8"), CollectionOrdering.Matching);
+            await Assert.That(castled.Corner("d8")).IsNotEqualTo(afterWhite.Corner("d8"));
+            await Assert.That(castled.Corner("c8")).IsNotEqualTo(afterWhite.Corner("c8"));
+        }
+    }
 }

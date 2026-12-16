@@ -37,10 +37,11 @@ sealed class GameTags
 
     /// <summary>
     /// The tags a new game between <paramref name="players"/> starts with on <paramref name="now"/>'s date: an unknown event and
-    /// site, no round, each engine's name and "?" for a person, and the time control. The tag is TimeControl when both sides play
-    /// on the same control, and WhiteTimeControl and BlackTimeControl when they don't.
+    /// site, no round, each engine's name and "?" for a person, the time control, and Variant as Chess960 when
+    /// <paramref name="opening"/> is Chess960. The tag is TimeControl when both sides play on the same control, and
+    /// WhiteTimeControl and BlackTimeControl when they don't.
     /// </summary>
-    public static GameTags Fresh(Players players, DateTimeOffset now)
+    public static GameTags Fresh(Players players, DateTimeOffset now, Opening? opening = null)
     {
         var (white, black) = (TimeControlOf(players.Clock(PlayerColor.White)), TimeControlOf(players.Clock(PlayerColor.Black)));
         var tags = Empty
@@ -50,9 +51,10 @@ sealed class GameTags
             .With("Round", "-")
             .With("White", NameOf(players.White))
             .With("Black", NameOf(players.Black));
-        return white == black
+        tags = white == black
             ? tags.With("TimeControl", white)
             : tags.With("WhiteTimeControl", white).With("BlackTimeControl", black);
+        return opening is Opening.FromChess960 or Opening.FromDoubleChess960 ? tags.With("Variant", "Chess960") : tags;
     }
 
     /// <summary>

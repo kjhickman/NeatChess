@@ -169,4 +169,46 @@ public class Chess960EngineTests
             await Assert.That(seats.Trouble).IsNull();
         }
     }
+
+    [Test]
+    public async Task Ponder_A960CastleWithAnOffCornerRook_SendsAndReadsItAsTheKingTakingItsRook()
+    {
+        const string ForcedOffCornerCastle = "brk5/1p6/1K6/8/8/8/7P/3R4 w b - 0 1";
+        using var journal = new FakeEngine.Journal();
+        var feed = new EngineFeed();
+        await using var engine = await Engine.StartAsync(
+            FakeEngine.Launch("--log", journal.Path),
+            timeouts: FakeEngine.Timeouts,
+            ponder: true,
+            feed: feed);
+        var game = From(ForcedOffCornerCastle);
+        var first = await engine.SearchAsync(game.Plies, FakeEngine.Quick);
+        game.Play(first.Move.ToString());
+        var expected = game.FirstLegalLine(2);
+        var before = journal.Received.Length;
+        var pondering = FakeEngine.Thought(feed, depth: 2);
+
+        await engine.PonderAsync(FakeEngine.Quick);
+        await pondering;
+        var whilePondering = feed.Thinking!.ContinuationOf(game.Plies)!.Select(move => move.San).ToArray();
+        game.Play("c8b8");
+        var afterHit = feed.Thinking.ContinuationOf(game.Plies)!.Select(move => move.San).ToArray();
+        var reply = await engine.SearchAsync(game.Plies, FakeEngine.Quick);
+
+        using (Assert.Multiple())
+        {
+            await Assert.That(journal.Received[before..]).IsEquivalentTo(
+                [
+                    $"position fen {Fen.Format(game.Plies[0].Position)} moves {first.Move} c8b8",
+                    "isready",
+                    "go ponder movetime 50",
+                    "ponderhit",
+                ],
+                CollectionOrdering.Matching);
+            await Assert.That(expected[0]).IsEqualTo("O-O-O");
+            await Assert.That(whilePondering).IsEquivalentTo(expected, CollectionOrdering.Matching);
+            await Assert.That(afterHit).IsEquivalentTo(expected[1..], CollectionOrdering.Matching);
+            await Assert.That(game.Plies[^1].Position.GetLegalMoves()).Contains(reply.Move);
+        }
+    }
 }

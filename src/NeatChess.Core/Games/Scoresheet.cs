@@ -83,7 +83,7 @@ sealed class Scoresheet
             return true;
         }
 
-        if (promotion != PromotedPieceType.None)
+        if (promotion != PromotedPieceType.None || to == Square.None)
         {
             return false;
         }
