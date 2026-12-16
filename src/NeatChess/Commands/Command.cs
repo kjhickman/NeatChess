@@ -24,8 +24,8 @@ readonly record struct CommandContext(
 /// <summary>
 /// One user action. Every surface derives from <see cref="Commands.All"/>: the key handler, the native menu bar, the title bar's
 /// menu, the command palette, and every command button. A command acts on one receiver, which it finds in the active
-/// <see cref="Tab"/>: the tab's <see cref="Tab.Focus"/>, its <see cref="Tab.Desk"/>, its <see cref="Tab.Analysis"/>, the tab as a
-/// <see cref="TournamentTab"/>, or the tab itself. It <see cref="Reaches"/> a tab that has its receiver, and it <see cref="CanRun"/> when it reaches the tab and its
+/// <see cref="Tab"/>: the tab's <see cref="Tab.Focus"/>, its <see cref="Tab.Desk"/>, its <see cref="Tab.Analysis"/>, its
+/// <see cref="Tab.Stage"/>, the tab as a <see cref="TournamentTab"/>, or the tab itself. It <see cref="Reaches"/> a tab that has its receiver, and it <see cref="CanRun"/> when it reaches the tab and its
 /// own rule allows it now.
 /// </summary>
 /// <param name="Toggles">Whether the command turns something on and off, so its menu items show a check mark.</param>

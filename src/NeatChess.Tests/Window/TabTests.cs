@@ -12,8 +12,8 @@ public class TabTests
         "Edit: Copy Position (FEN), Copy Game (PGN), Paste Position or Game, Settings…",
         "Game: New Game…, Take Back, Game Tags…, Flip Board, Best-Move Arrows, Command Palette…, Engine Analysis, Analysis Settings…, Claim Draw, "
             + "Resign, Adjudicate Draw, Adjudicate Win for White, Adjudicate Win for Black, Engines…, Engine Log…",
-        "Tournament: New Tournament…, All Games, Stop Tournament",
-        "Window: Next Tab, Previous Tab, Close Tab",
+        "Tournament: New Tournament…, Stop Tournament",
+        "Window: All Games, Next Tab, Previous Tab, Close Tab",
     ];
 
     [Test]

@@ -72,8 +72,8 @@ static class Commands
             Always, Sync<GameViewer>(ShowEngineLog)),
         NewTournament = OnTab("New Tournament…", Shortcut.Chord(Key.T), Icon.Trophy, MenuSection.Tournament,
             Always, SetUpTournament),
-        AllGames = OnTournament("All Games", Shortcut.Exact(Key.Escape), Icon.ChevronLeft, MenuSection.Tournament,
-            tab => tab.View.Opened is not null, Sync<TournamentTab>(tab => tab.View.ShowAll())),
+        AllGames = OnStage("All Games", Shortcut.Exact(Key.Escape), Icon.ChevronLeft, MenuSection.Window,
+            stage => stage.Opened is not null, Sync<GameStage>(stage => stage.ShowAll())),
         StopTournament = OnTournament("Stop Tournament", Shortcut.None, null, MenuSection.Tournament,
             tab => tab.Run.IsRunning, Sync<TournamentTab>(tab => tab.Run.Stop())),
         OnTab("Next Tab", Shortcut.Exact(Key.Tab, KeyModifiers.Control), null, MenuSection.Window,
@@ -108,6 +108,10 @@ static class Commands
     static Command OnAnalysis(string title, Shortcut shortcut, Icon? icon, MenuSection menu,
         Func<AnalysisSwitch, bool> canRun, Func<CommandContext, AnalysisSwitch, Task> run, Func<AnalysisSwitch, bool>? isOn = null) =>
         Command.On(title, shortcut, icon, menu, tab => tab.Analysis, canRun, run, isOn);
+
+    static Command OnStage(string title, Shortcut shortcut, Icon? icon, MenuSection menu,
+        Func<GameStage, bool> canRun, Func<CommandContext, GameStage, Task> run) =>
+        Command.On(title, shortcut, icon, menu, tab => tab.Stage, canRun, run);
 
     static Command OnTournament(string title, Shortcut shortcut, Icon? icon, MenuSection menu,
         Func<TournamentTab, bool> canRun, Func<CommandContext, TournamentTab, Task> run) =>
