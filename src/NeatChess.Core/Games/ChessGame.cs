@@ -167,7 +167,7 @@ sealed class ChessGame : IDisposable
         _players = players;
         _opening = start.Opening;
         _adjudication = adjudication ?? Adjudication.None;
-        _tags = FreshTags();
+        _tags = FreshTags(start.Opening);
         Reset(sheet, declared: null, GameChange.Started);
     }
 
@@ -311,7 +311,7 @@ sealed class ChessGame : IDisposable
             GameChange.Declared,
             now);
 
-    GameTags FreshTags() => GameTags.Fresh(_players, _time.GetLocalNow());
+    GameTags FreshTags(Opening? opening = null) => GameTags.Fresh(_players, _time.GetLocalNow(), opening);
 
     [MemberNotNull(nameof(_sheet))]
     void Reset(Scoresheet sheet, GameResult? declared, GameChange change, GameTags? written = null)

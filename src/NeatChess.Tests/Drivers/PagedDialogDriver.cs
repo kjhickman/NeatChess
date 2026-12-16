@@ -2,6 +2,7 @@ using System.Globalization;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
+using Avalonia.VisualTree;
 
 namespace NeatChess.Tests;
 
@@ -101,6 +102,15 @@ abstract class PagedDialogDriver<TSelf>
     public string Text(string field) => FieldBox(field).Text ?? "";
 
     public string? Placeholder(string field) => FieldBox(field).PlaceholderText;
+
+    /// <summary>Whether <paramref name="field"/>'s placeholder fits inside its text box without clipping.</summary>
+    public bool PlaceholderFits(string field)
+    {
+        var box = FieldBox(field);
+        var scroller = box.GetVisualDescendants().OfType<ScrollViewer>().First();
+        var placeholder = scroller.GetVisualDescendants().OfType<TextBlock>().Single(text => text.Text == box.PlaceholderText);
+        return placeholder.DesiredSize.Width <= scroller.Viewport.Width;
+    }
 
     public void Start() => Ui.Click(Ui.Labelled<Button>("Start"));
 

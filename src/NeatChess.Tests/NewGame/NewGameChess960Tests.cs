@@ -34,13 +34,14 @@ public class NewGameChess960Tests
         using var board = BoardWindow.Open();
 
         var dialog = board.NewGame().Opening("Chess960");
-        var (placeholder, showsDouble, canStart) = (dialog.Placeholder(Number), dialog.Shows(Double), dialog.CanStart);
+        var (placeholder, placeholderFits, showsDouble, canStart) = (dialog.Placeholder(Number), dialog.PlaceholderFits(Number), dialog.Shows(Double), dialog.CanStart);
         dialog.Start();
         var (white, black) = BackRanks(board);
 
         using (Assert.Multiple())
         {
             await Assert.That(placeholder).IsEqualTo("Random");
+            await Assert.That(placeholderFits).IsTrue();
             await Assert.That(showsDouble).IsTrue();
             await Assert.That(canStart).IsTrue();
             await Assert.That(black.ToUpperInvariant()).IsEqualTo(white);

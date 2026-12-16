@@ -48,7 +48,7 @@ static class OpeningRows
         var kinds = bind.Pick(Form.Picker(OpeningLabel, label), () => OpeningEditor.Kinds, KindLabel, draft => draft.Kind, (draft, kind) => draft with { Kind = kind });
 
         var number = bind.OptionalNumber(
-            Form.Number(Chess960NumberLabel, 0, Chess960.Count - 1, 1, 64),
+            Form.Number(Chess960NumberLabel, 0, Chess960.Count - 1, 1, 80),
             draft => draft.Chess960Number,
             (draft, value) => draft with { Chess960Number = (int?)value });
         number.PlaceholderText = AnyNumber;
