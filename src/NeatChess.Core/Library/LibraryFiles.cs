@@ -3,8 +3,7 @@ using System.Collections.Immutable;
 sealed record LibraryFileList(ImmutableArray<string> Paths);
 
 /// <summary>
-/// The PGN files imported into the library, as full paths in import order, kept in a <see cref="SavedFile{T}"/>. Nothing removes
-/// a path.
+/// The PGN files imported into the library, as full paths in import order, kept in a <see cref="SavedFile{T}"/>.
 /// </summary>
 sealed class LibraryFiles(SavedFile<LibraryFileList> file) : SavedValue<LibraryFileList>(file)
 {
@@ -27,5 +26,16 @@ sealed class LibraryFiles(SavedFile<LibraryFileList> file) : SavedValue<LibraryF
         }
 
         return given;
+    }
+
+    /// <summary>Removes the full path of <paramref name="path"/> when listed, and saves once, or not at all when absent.</summary>
+    public void Remove(string path)
+    {
+        var full = System.IO.Path.GetFullPath(path);
+        var updated = Paths.Remove(full);
+        if (updated.Length != Paths.Length)
+        {
+            Commit(new(updated));
+        }
     }
 }

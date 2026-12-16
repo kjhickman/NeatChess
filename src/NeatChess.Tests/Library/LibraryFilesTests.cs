@@ -66,4 +66,26 @@ public class LibraryFilesTests
             await Assert.That(reloaded.Problem).IsEqualTo(SavedFileProblem.None);
         }
     }
+
+    [Test]
+    public async Task Remove_DropsListedPathAndSavesOnce_AndIgnoresAbsentPaths()
+    {
+        using var folder = new TestFolder();
+        var saved = Path.Combine(folder.Path, "library.json");
+        var (one, two) = (Path.Combine(folder.Path, "one.pgn"), Path.Combine(folder.Path, "two.pgn"));
+        var files = LibraryFiles.Load(saved);
+        files.Add([one, two]);
+        var saves = 0;
+        files.Changed += () => saves++;
+
+        files.Remove(Path.GetRelativePath(Environment.CurrentDirectory, one));
+        files.Remove(one);
+
+        using (Assert.Multiple())
+        {
+            await Assert.That(saves).IsEqualTo(1);
+            await Assert.That(files.Paths).IsEquivalentTo([two], CollectionOrdering.Matching);
+            await Assert.That(LibraryFiles.Load(saved).Paths).IsEquivalentTo([two], CollectionOrdering.Matching);
+        }
+    }
 }
