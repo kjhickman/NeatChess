@@ -120,6 +120,43 @@ abstract record Opening
         }
     }
 
+    /// <summary>
+    /// Every game starts with both back ranks in Chess960 arrangement <see cref="Number"/>, or, when it is null, in an arrangement
+    /// drawn for each game.
+    /// </summary>
+    public sealed record FromChess960 : Opening
+    {
+        /// <exception cref="ArgumentOutOfRangeException"><paramref name="number"/> is outside 0 to 959.</exception>
+        public FromChess960(int? number)
+        {
+            if (number is < 0 or >= Chess960.Count)
+            {
+                throw new ArgumentOutOfRangeException(nameof(number), number, null);
+            }
+
+            Number = number;
+        }
+
+        public int? Number { get; }
+
+        public override bool TryDraw(Random random, [NotNullWhen(true)] out GameStart? start, out FileProblem problem)
+        {
+            var number = Number ?? random.Next(Chess960.Count);
+            (start, problem) = (new GameStart(Chess960.Start(number, number), [], this), default);
+            return true;
+        }
+    }
+
+    /// <summary>Every game draws each side's Chess960 back rank on its own, as Double Chess960 does.</summary>
+    public sealed record FromDoubleChess960 : Opening
+    {
+        public override bool TryDraw(Random random, [NotNullWhen(true)] out GameStart? start, out FileProblem problem)
+        {
+            (start, problem) = (new GameStart(Chess960.Start(random.Next(Chess960.Count), random.Next(Chess960.Count)), [], this), default);
+            return true;
+        }
+    }
+
     sealed record StandardPosition : Opening
     {
         public override bool TryDraw(Random random, [NotNullWhen(true)] out GameStart? start, out FileProblem problem)
