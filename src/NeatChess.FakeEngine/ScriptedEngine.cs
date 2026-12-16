@@ -9,7 +9,7 @@ using ChessLite.Parsing;
 /// <remarks>
 /// It speaks UCI. Its flags script misbehavior:
 /// <c>--mute</c> never answers the handshake,
-/// <c>--exit-on-go CODE</c> exits with CODE when asked to search,
+/// <c>--exit-on-go CODE</c> writes <c>exiting with code CODE</c> to standard error and exits with CODE when asked to search,
 /// <c>--think MS</c> waits that long before moving unless told to stop,
 /// <c>--budget N</c> thinks for 1/N of its own time left instead, read from <c>wtime</c> or <c>btime</c> for the side it moves for,
 /// or for the whole <c>movetime</c> when one is sent, and as <c>--think</c> says when it is told no time,
@@ -361,6 +361,7 @@ public static class ScriptedEngine
 
                     break;
                 case ["go", ..] when script.ExitOnGo is { } exitCode:
+                    Console.Error.WriteLine($"exiting with code {exitCode}");
                     return exitCode;
                 case ["go", "infinite"]:
                     StartAnalysing();

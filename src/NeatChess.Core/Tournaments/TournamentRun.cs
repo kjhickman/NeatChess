@@ -1,6 +1,7 @@
 using System.Collections.Immutable;
 using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
+using ChessLite;
 
 /// <summary>Why a tournament ended.</summary>
 abstract record TournamentEnd
@@ -70,6 +71,13 @@ sealed class LiveGame
 /// <see cref="TournamentPlan.Wait"/>. So a lane never has more than two engine processes, and a quitting engine never competes
 /// with the next game. A game that is over as it starts, as in a position the tablebases hold, is recorded and appended at once
 /// and never gets engines. It still takes its lane for a turn of the thread, so a run of such games can be stopped.
+/// </para>
+/// <para>
+/// When an engine fails and forfeits a game, the run writes the game's engine logs, before it retires the engines, to a file
+/// beside the PGN file named after the game, such as <c>tourney-game-7.log</c> beside <c>tourney.pgn</c>. The other engine's log
+/// comes first and the failed engine's last, so the file ends with the last lines the failed engine wrote. It does so whether
+/// <see cref="TournamentPlan.RecoverCrashes"/> is on or off, and records the file on the game's <see cref="TournamentGame"/>
+/// only once it is written. A log that can't be written never stops the tournament.
 /// </para>
 /// <para>
 /// A game's end and an engine's failure are handled on a later turn of the thread, after every handler of the change that
@@ -280,6 +288,11 @@ sealed class TournamentRun : IAsyncDisposable
 
         var number = table.Live.Slot.Number;
         var wrote = RecordAndAppend(table.Live.Slot, table.Live.Game);
+        if (table.Live.Game.Result is { Reason: ResultReason.Forfeit, Trouble: { } failed })
+        {
+            SaveEngineLogs(table, failed.Side);
+        }
+
         Clear(table.Lane, Retire(table));
         if (!wrote)
         {
@@ -293,6 +306,28 @@ sealed class TournamentRun : IAsyncDisposable
         {
             Changed?.Invoke();
             Fill();
+        }
+    }
+
+    void SaveEngineLogs(Table table, PlayerColor failed)
+    {
+        var slot = table.Live.Slot;
+        PlayerColor[] lastIsFailed = [failed.Opponent(), failed];
+        var logs = new List<TitledLog>(2);
+        foreach (var side in lastIsFailed)
+        {
+            if (table.Live.Seats.Feed(side) is { } feed)
+            {
+                logs.Add(new($"{side} · {Plan.Entrants[side == PlayerColor.White ? slot.White : slot.Black].Entry.Name}", feed.Log));
+            }
+        }
+
+        var path = Path.Combine(
+            Path.GetDirectoryName(Plan.PgnPath) ?? "",
+            string.Create(CultureInfo.InvariantCulture, $"{Path.GetFileNameWithoutExtension(Plan.PgnPath)}-game-{slot.Number}.log"));
+        if (EngineLogFile.TryWrite(path, logs))
+        {
+            _games = _games.SetItem(slot.Number - 1, _games[slot.Number - 1] with { EngineLogPath = path });
         }
     }
 
