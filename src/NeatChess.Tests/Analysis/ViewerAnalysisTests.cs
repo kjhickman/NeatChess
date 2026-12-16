@@ -31,7 +31,7 @@ public class ViewerAnalysisTests
     }
 
     [Test]
-    public async Task Start_DismissesTheResult_AndStopLeavesItDismissed()
+    public async Task Start_LeavesTheResultShown()
     {
         await using var review = new Review(GameMoves.FoolsMate);
         var finished = review.Viewer.ShowsResult;
@@ -43,48 +43,64 @@ public class ViewerAnalysisTests
         using (Assert.Multiple())
         {
             await Assert.That(finished).IsTrue();
-            await Assert.That(analysing).IsEqualTo((false, AnalysisText.Checkmate));
-            await Assert.That((review.Viewer.ShowsResult, review.Viewer.Analysis)).IsEqualTo((false, null));
+            await Assert.That(analysing).IsEqualTo((true, AnalysisText.Checkmate));
+            await Assert.That((review.Viewer.ShowsResult, review.Viewer.Analysis)).IsEqualTo((true, null));
         }
     }
 
     [Test]
-    public async Task TakeBack_EndsTheAnalysisAndItsEngine()
+    public async Task EngineFails_UnderTheResult_LeavesItShown()
+    {
+        await using var review = new Review("e2e4");
+        review.Game.Resign();
+
+        review.Analyst.Start(FakeEntry("--exit-on-go", "3"), lines: 1);
+        await review.Until(() => review.Analyst.Failure is not null);
+
+        await Assert.That((review.Viewer.ShowsResult, review.Viewer.Analysis?.Problem)).IsEqualTo((true, "Fake quit with exit code 3"));
+    }
+
+    [Test]
+    public async Task TakeBack_MovesTheSameEngineToTheLastPositionLeft()
     {
         using var journal = new FakeEngine.Journal();
         await using var review = new Review(GameMoves.FoolsMate);
         review.Analyst.Start(FakeEntry("--log", journal.Path), lines: 1);
-        review.Viewer.View(3);
+        review.Viewer.View(2);
         await review.Analysed();
+        var engine = journal.ProcessId;
 
         review.Game.TakeBack();
-        await review.Analyst.Ended.WaitAsync(FakeEngine.Patience);
+        await review.Analysed();
 
         using (Assert.Multiple())
         {
-            await Assert.That((review.Viewer.Analysis, review.Analyst.IsOn)).IsEqualTo((null, false));
-            await Assert.That(journal.EngineIsRunning).IsFalse();
-            await Assert.That(journal.Commands("position").Length).IsEqualTo(1);
+            await Assert.That((review.Analyst.IsOn, journal.ProcessId, journal.EngineIsRunning)).IsEqualTo((true, engine, true));
+            await Assert.That(journal.Commands("position")).IsEquivalentTo(
+                ["position startpos moves f2f3 e7e5", "position startpos moves f2f3 e7e5 g2g4"],
+                CollectionOrdering.Matching);
         }
     }
 
     [Test]
-    public async Task Paste_EndsTheAnalysisAndItsEngine()
+    public async Task Paste_MovesTheSameEngineToThePastedPosition()
     {
         using var journal = new FakeEngine.Journal();
         await using var review = new Review(GameMoves.FoolsMate);
         review.Analyst.Start(FakeEntry("--log", journal.Path), lines: 1);
         review.Viewer.View(3);
         await review.Analysed();
+        var engine = journal.ProcessId;
 
         review.Game.TryLoad(KingsAndAPawn);
-        await review.Analyst.Ended.WaitAsync(FakeEngine.Patience);
+        await review.Analysed();
 
         using (Assert.Multiple())
         {
-            await Assert.That((review.Viewer.Analysis, review.Analyst.IsOn)).IsEqualTo((null, false));
-            await Assert.That(journal.EngineIsRunning).IsFalse();
-            await Assert.That(journal.Commands("position").Length).IsEqualTo(1);
+            await Assert.That((review.Analyst.IsOn, journal.ProcessId, journal.EngineIsRunning)).IsEqualTo((true, engine, true));
+            await Assert.That(journal.Commands("position")).IsEquivalentTo(
+                ["position startpos moves f2f3 e7e5 g2g4", $"position fen {KingsAndAPawn}"],
+                CollectionOrdering.Matching);
         }
     }
 

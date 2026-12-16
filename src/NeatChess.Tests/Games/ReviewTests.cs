@@ -17,7 +17,7 @@ public class ReviewTests
     ];
 
     [Test]
-    public async Task LastMove_StaysInView_AsTheAnalysisCardAppearsAndGrows()
+    public async Task LastMove_StaysInView_AsTheAnalysisCardGrows()
     {
         using var folder = new TestFolder();
         using var board = BoardWindow.Open(TestEngines.List(folder, ("Fake", FakeEngine.Launch("--analysis-options", "5"))));
@@ -34,7 +34,7 @@ public class ReviewTests
 
         using (Assert.Multiple())
         {
-            await Assert.That(inPlay).IsEqualTo((false, true));
+            await Assert.That(inPlay).IsEqualTo((true, true));
             await Assert.That(over).IsEqualTo((true, true));
             await Assert.That((board.Analysis.Lines.Length, board.Moves.Highlighted, board.Moves.IsVisible(LongGame.Length))).IsEqualTo((3, LongGame.Length, true));
         }

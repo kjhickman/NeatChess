@@ -50,6 +50,7 @@ public class CommandPaletteTests
             "Game Tags…",
             "Flip Board",
             "Best-Move Arrows",
+            "Analysis Settings…",
             "Resign",
             "Adjudicate Draw",
             "Adjudicate Win for White",

@@ -11,7 +11,7 @@ public class TournamentAnalysisTests
     static BoardWindow Open(TestFolder folder, FakeEngine.JournalFolder journals, FakeEngine.Journal analyst, AppSettings? settings = null)
     {
         string[] thinks = [.. journals.Flags, "--think", "60000"];
-        return BoardWindow.Open(
+        return BoardWindow.OpenHome(
             TestEngines.List(
                 folder,
                 ("Fake", FakeEngine.Launch("--log", analyst.Path)),
