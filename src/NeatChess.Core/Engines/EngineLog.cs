@@ -2,15 +2,29 @@ enum LineDirection : byte
 {
     ToEngine,
     FromEngine,
+    ErrorFromEngine,
 }
 
 /// <summary>One line exchanged with an engine, exactly as it was written, without its line ending.</summary>
-readonly record struct EngineLine(LineDirection Direction, string Text);
+readonly record struct EngineLine(LineDirection Direction, string Text)
+{
+    /// <summary>
+    /// The line as a log shows it: <c>&gt; </c> before a line NeatChess sent, <c>&lt; </c> before a line the engine wrote to
+    /// standard output, and <c>! </c> before a line it wrote to standard error.
+    /// </summary>
+    public string Marked => Direction switch
+    {
+        LineDirection.ToEngine => "> ",
+        LineDirection.FromEngine => "< ",
+        _ => "! ",
+    } + Text;
+}
 
 /// <summary>
-/// The lines exchanged with one engine, oldest first: every line NeatChess wrote to it and every line it wrote back, in the order
-/// NeatChess sent and received them. That is not always the order the engine saw. The two directions are separate pipes, so a
-/// line the engine wrote before it read one of NeatChess's can be logged after it. It holds the last <see cref="Capacity"/> lines,
+/// The lines exchanged with one engine, oldest first: every line NeatChess wrote to it and every line it wrote back to standard
+/// output or standard error, in the order NeatChess sent and received them. That is not always the order the engine saw. Each
+/// stream is a separate pipe, so a line the engine wrote before it read one of NeatChess's can be logged after it, and a line it
+/// wrote to standard error can be logged before one it wrote earlier to standard output. It holds the last <see cref="Capacity"/> lines,
 /// so a long game can't grow it without end.
 /// </summary>
 /// <remarks>
