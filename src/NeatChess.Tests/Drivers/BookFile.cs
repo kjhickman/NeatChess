@@ -1,5 +1,6 @@
 using System.Buffers.Binary;
 using ChessLite;
+using ChessLite.Movement;
 using ChessLite.Parsing;
 using ChessLite.Primitives;
 using ChessLite.State;
@@ -63,11 +64,12 @@ static class BookFile
         return bytes;
     }
 
-    static ushort Encode(string uci)
-    {
-        var from = (int)Enum.Parse<Square>(uci[..2]);
-        var to = (int)Enum.Parse<Square>(uci[2..4]);
-        var promotion = uci.Length > 4 ? "nbrq".IndexOf(uci[4]) + 1 : 0;
-        return (ushort)(to | from << 6 | promotion << 12);
-    }
+    static ushort Encode(string uci) =>
+        PolyglotBook.Encode(new Move(
+            Enum.Parse<Square>(uci[..2]),
+            Enum.Parse<Square>(uci[2..4]),
+            uci.Length > 4 ? (PromotedPieceType)("nbrq".IndexOf(uci[4]) + 2) : PromotedPieceType.None,
+            PieceType.None,
+            PieceType.None,
+            SpecialMoveType.None));
 }
