@@ -25,6 +25,7 @@ sealed class CommandSet
         ("Edit", [MenuSection.Clipboard, MenuSection.Settings]),
         ("Game", [MenuSection.Game, MenuSection.Board, MenuSection.Analysis, MenuSection.Result, MenuSection.Engines]),
         ("Tournament", [MenuSection.Tournament]),
+        ("Library", [MenuSection.Library]),
         ("Window", [MenuSection.Window]),
     ];
 
@@ -197,6 +198,11 @@ sealed class CommandSet
             return;
         }
 
+        if (!Palette.IsOpen && e.Source is TextBox && IsTextEditing(e))
+        {
+            return;
+        }
+
         foreach (var bound in _bound)
         {
             if ((!Palette.IsOpen || bound.Command == Commands.Palette) && bound.Command.Shortcut.Matches(e, _hotkeys) && bound.Reaches)
@@ -207,6 +213,11 @@ sealed class CommandSet
             }
         }
     }
+
+    bool IsTextEditing(KeyEventArgs e) =>
+        (e.Key != Key.Escape && e.KeyModifiers is KeyModifiers.None or KeyModifiers.Shift)
+        || _hotkeys.Paste.Any(gesture => gesture.Matches(e))
+        || _hotkeys.Undo.Any(gesture => gesture.Matches(e));
 
     async void Run(Command command)
     {

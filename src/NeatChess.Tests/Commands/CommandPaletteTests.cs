@@ -61,6 +61,7 @@ public class CommandPaletteTests
             "Engines…",
             "Engine Log…",
             "New Tournament…",
+            "Game Library",
             "Close Tab",
         ], CollectionOrdering.Matching);
     }
@@ -73,7 +74,7 @@ public class CommandPaletteTests
         board.Palette.Toggle();
 
         await Assert.That(board.Palette.Rows).IsEquivalentTo(
-            ["Open…", "New Game…", "Paste Position or Game", "Settings…", "Engines…", "New Tournament…"],
+            ["Open…", "New Game…", "Paste Position or Game", "Settings…", "Engines…", "New Tournament…", "Game Library"],
             CollectionOrdering.Matching);
     }
 

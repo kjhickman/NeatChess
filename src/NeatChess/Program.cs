@@ -30,7 +30,8 @@ sealed class App : Application
         {
             desktop.MainWindow = new ChessWindow(
                 EngineList.Load(Path.Combine(DataFolder, "engines.json")),
-                AppSettings.Load(Path.Combine(DataFolder, "settings.json")));
+                AppSettings.Load(Path.Combine(DataFolder, "settings.json")),
+                LibraryFiles.Load(Path.Combine(DataFolder, "library.json")));
         }
 
         base.OnFrameworkInitializationCompleted();

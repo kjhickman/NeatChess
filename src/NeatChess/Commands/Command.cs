@@ -1,7 +1,7 @@
 using Avalonia.Input.Platform;
 
 /// <summary>Where a command sits in the menus, which <see cref="CommandSet"/> lays out in the native menu bar and the title bar's menu alike.</summary>
-enum MenuSection : byte { None, File, Game, Board, Analysis, Result, Clipboard, Settings, Engines, Tournament, Window }
+enum MenuSection : byte { None, File, Game, Board, Analysis, Result, Clipboard, Settings, Engines, Tournament, Library, Window }
 
 /// <summary>
 /// What a command runs with besides its receiver. The receiver comes from the active tab when the command runs, so a command never
@@ -25,7 +25,7 @@ readonly record struct CommandContext(
 /// One user action. Every surface derives from <see cref="Commands.All"/>: the key handler, the native menu bar, the title bar's
 /// menu, the command palette, and every command button. A command acts on one receiver, which it finds in the active
 /// <see cref="Tab"/>: the tab's <see cref="Tab.Focus"/>, its <see cref="Tab.Desk"/>, its <see cref="Tab.Analysis"/>, its
-/// <see cref="Tab.Stage"/>, the tab as a <see cref="TournamentTab"/>, or the tab itself. It <see cref="Reaches"/> a tab that has its receiver, and it <see cref="CanRun"/> when it reaches the tab and its
+/// <see cref="Tab.Stage"/>, the tab as a <see cref="TournamentTab"/> or <see cref="LibraryTab"/>, or the tab itself. It <see cref="Reaches"/> a tab that has its receiver, and it <see cref="CanRun"/> when it reaches the tab and its
 /// own rule allows it now.
 /// </summary>
 /// <param name="Toggles">Whether the command turns something on and off, so its menu items show a check mark.</param>

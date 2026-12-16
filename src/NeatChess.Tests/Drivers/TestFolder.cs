@@ -11,6 +11,8 @@ sealed class TestFolder : IDisposable
 
     public string SettingsFile => System.IO.Path.Combine(Path, "settings.json");
 
+    public string LibraryFile => System.IO.Path.Combine(Path, "library.json");
+
     public string PgnFile => System.IO.Path.Combine(Path, "cup.pgn");
 
     public string Write(string name, string text)

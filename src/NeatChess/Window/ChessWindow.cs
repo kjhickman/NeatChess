@@ -31,6 +31,7 @@ sealed class ChessWindow : Window
     readonly Border _toast = new() { Name = "Toast", Classes = { NeatTheme.Toast }, IsHitTestVisible = false, IsVisible = false };
     readonly DispatcherTimer _toastTimer = new() { Interval = ToastLifetime };
     readonly Border _content = new() { Padding = new Thickness(NeatTheme.PanelGap, 0, NeatTheme.PanelGap, NeatTheme.PanelGap) };
+    readonly LibraryFiles _library;
     readonly TabFrame _frame;
     Tab _shown;
     Notice? _noticeShown;
@@ -53,12 +54,14 @@ sealed class ChessWindow : Window
     public ChessWindow(
         EngineList engines,
         AppSettings settings,
+        LibraryFiles library,
         TimeProvider? time = null,
         Random? random = null,
         IFileDialogs? files = null,
         IConfirmations? confirmations = null,
         TournamentFolder? tournaments = null)
     {
+        _library = library;
         var look = Appearance.Follow(settings);
         Title = "NeatChess";
         Width = 1000;
@@ -187,6 +190,20 @@ sealed class ChessWindow : Window
     {
         LastTournament = plan;
         Tabs.Open(new TournamentTab(plan, _frame));
+    }
+
+    internal Func<string, Stream>? OpenLibraryFile { get; init; }
+
+    /// <summary>Opens the game library in a <see cref="LibraryTab"/> at the end of the strip, or activates it when already open.</summary>
+    public void OpenLibrary()
+    {
+        if (Tabs.All.OfType<LibraryTab>().FirstOrDefault() is { } open)
+        {
+            Tabs.Activate(open);
+            return;
+        }
+
+        Tabs.Open(new LibraryTab(_library, _frame, OpenLibraryFile));
     }
 
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)

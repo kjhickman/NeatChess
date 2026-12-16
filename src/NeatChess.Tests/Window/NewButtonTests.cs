@@ -8,10 +8,10 @@ public class NewButtonTests
     const double DragRoom = 48;
     const double ButtonsApart = 16;
 
-    static readonly string[] Creators = ["New Game…", "New Tournament…"];
+    static readonly string[] Creators = ["New Game…", "New Tournament…", "Game Library"];
 
     [Test]
-    public async Task NewButton_ListsNewGameAndNewTournament_WithTheMenusKeys()
+    public async Task NewButton_ListsNewGameNewTournamentAndGameLibrary_WithTheMenusKeys()
     {
         using var board = BoardWindow.OpenHome();
 
