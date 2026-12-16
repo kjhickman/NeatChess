@@ -62,13 +62,15 @@ sealed class TournamentView : IAsyncDisposable
 
     /// <summary>
     /// The tournament's progress, such as "Round robin · 12 of 30 games · 4 running", or how it ended, such as "Finished · 30
-    /// games" or "Stopped, Komodo quit with exit code 3 in game 7, and crash recovery is off".
+    /// games" or "Stopped, Komodo quit with exit code 3 in game 7, and crash recovery is off. Its log is in tourney-game-7.log",
+    /// which names the log file only when the run wrote one.
     /// </summary>
     public string Status { get; private set; } = "";
 
     /// <summary>
     /// What the window says about the latest engine that failed while crash recovery let the tournament go on, such as "Komodo quit
-    /// with exit code 3 in game 7 and lost it.", or null before any did. It stays until the next failure, and the window shows each
+    /// with exit code 3 in game 7 and lost it. Its log is in tourney-game-7.log.", which names the log file only when the run wrote
+    /// one, or null before any did. It stays until the next failure, and the window shows each
     /// one once, so the games that start and end after it never bring its toast back.
     /// </summary>
     public Notice? Notice { get; private set; }
@@ -122,7 +124,8 @@ sealed class TournamentView : IAsyncDisposable
                 && Run.Plan.RecoverCrashes
                 && (index >= _lastGames.Length || _lastGames[index].Result is null))
             {
-                Notice = new Notice($"{Failure(games[index].Slot, trouble)} in game {games[index].Slot.Number} and lost it.");
+                var log = LogFile(games[index]) is { } file ? $" Its log is in {file}." : "";
+                Notice = new Notice($"{Failure(games[index].Slot, trouble)} in game {games[index].Slot.Number} and lost it.{log}");
             }
         }
 
@@ -146,7 +149,8 @@ sealed class TournamentView : IAsyncDisposable
             TournamentEnd.Completed => $"Finished · {Count(finished)}",
             TournamentEnd.StoppedByUser => $"Stopped after {progress}",
             TournamentEnd.EngineFailed { Game: var number, Trouble: var trouble } =>
-                $"Stopped, {Failure(Run.Games[number - 1].Slot, trouble)} in game {number}, and crash recovery is off",
+                $"Stopped, {Failure(Run.Games[number - 1].Slot, trouble)} in game {number}, and crash recovery is off"
+                    + (LogFile(Run.Games[number - 1]) is { } file ? $". Its log is in {file}" : ""),
             TournamentEnd.PgnNotWritten { Game: var number } =>
                 $"Stopped, NeatChess couldn't add game {number} to {Path.GetFileName(Run.Plan.PgnPath)}",
             TournamentEnd.OpeningNotDrawn => $"Stopped, NeatChess couldn't draw the next opening from {OpeningFileName(Run.Plan.Opening)}",
@@ -156,6 +160,8 @@ sealed class TournamentView : IAsyncDisposable
 
     string Failure(GameSlot slot, EngineTrouble trouble) =>
         GameViewer.Describe(EntrantName(trouble.Side == PlayerColor.White ? slot.White : slot.Black), trouble);
+
+    static string? LogFile(TournamentGame game) => game.EngineLogPath is { } path ? Path.GetFileName(path) : null;
 
     string EntrantName(int entrant) => Run.Plan.Entrants[entrant].Entry.Name;
 

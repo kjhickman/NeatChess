@@ -166,6 +166,50 @@ public class TournamentRunTests
     }
 
     [Test]
+    public async Task CrashRecoveryOn_EngineQuits_SavesEachForfeitedGamesEngineLogsBesideThePgn()
+    {
+        using var folder = new TestFolder();
+        using var journals = new FakeEngine.JournalFolder();
+        var plan = Plan(folder.PgnFile, [Crashing("Crashing", journals), Fake("Steady", journals.Flags)], gamesPerPairing: 2);
+
+        await using var run = Run(plan);
+        await Finished(run);
+        var written = TestFolder.ReadBack(plan.PgnPath);
+        var crashedInFirst = Sides(written[0]).White == "Crashing" ? PlayerColor.White : PlayerColor.Black;
+        var first = File.ReadAllLines(Path.Combine(folder.Path, "cup-game-1.log"));
+
+        using (Assert.Multiple())
+        {
+            await Assert.That((run.Games[0].EngineLogPath, run.Games[1].EngineLogPath))
+                .IsEqualTo(((string?)Path.Combine(folder.Path, "cup-game-1.log"), (string?)Path.Combine(folder.Path, "cup-game-2.log")));
+            await Assert.That(File.Exists(Path.Combine(folder.Path, "cup-game-2.log"))).IsTrue();
+            await Assert.That(first[0]).IsEqualTo($"{crashedInFirst.Opponent()} · Steady");
+            await Assert.That(first).Contains($"{crashedInFirst} · Crashing");
+            await Assert.That(first).Contains("> uci");
+            await Assert.That(first[^1]).IsEqualTo("! exiting with code 3");
+        }
+    }
+
+    [Test]
+    public async Task EngineLogThatCantBeWritten_RecordsNoLogFile_AndTheTournamentGoesOn()
+    {
+        using var folder = new TestFolder();
+        using var journals = new FakeEngine.JournalFolder();
+        Directory.CreateDirectory(Path.Combine(folder.Path, "cup-game-1.log"));
+        var plan = Plan(folder.PgnFile, [Crashing("Crashing", journals), Fake("Steady", journals.Flags)], gamesPerPairing: 2);
+
+        await using var run = Run(plan);
+        await Finished(run);
+
+        using (Assert.Multiple())
+        {
+            await Assert.That(run.End).IsEqualTo(new TournamentEnd.Completed());
+            await Assert.That((run.Games[0].EngineLogPath, run.Games[1].EngineLogPath))
+                .IsEqualTo(((string?)null, (string?)Path.Combine(folder.Path, "cup-game-2.log")));
+        }
+    }
+
+    [Test]
     public async Task CrashRecoveryOff_EngineQuitsWhenAskedToMove_EndsEngineFailedAfterThatGame()
     {
         using var folder = new TestFolder();
@@ -187,6 +231,7 @@ public class TournamentRunTests
             await Assert.That(run.End).IsEqualTo(new TournamentEnd.EngineFailed(1, trouble));
             await Assert.That(Results(run)).IsEquivalentTo(new GameResult?[] { GameResult.Forfeited(trouble) }, CollectionOrdering.Matching);
             await Assert.That(written.Select(Ending)).IsEquivalentTo([(crashed == PlayerColor.White ? "0-1" : "1-0", "abandoned")], CollectionOrdering.Matching);
+            await Assert.That(File.ReadAllLines(run.Games[0].EngineLogPath!)[^1]).IsEqualTo("! exiting with code 3");
             await Assert.That(journals.AnyRunning).IsFalse();
         }
     }

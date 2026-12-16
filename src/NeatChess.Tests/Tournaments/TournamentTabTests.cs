@@ -261,7 +261,7 @@ public class TournamentTabTests
         using (Assert.Multiple())
         {
             await Assert.That(running).IsTrue();
-            await Assert.That(notice).StartsWith("Victim quit").And.EndsWith(" in game 1 and lost it.");
+            await Assert.That(notice).StartsWith("Victim quit").And.EndsWith(" in game 1 and lost it. Its log is in cup-game-1.log.");
             await Assert.That(tab.Run.End).IsEqualTo(new TournamentEnd.Completed());
             await Assert.That(board.Tournament.Status).IsEqualTo("Finished · 3 games");
             await Assert.That(board.Tournament.Standings.Select(row => (row.Name, row.Points, row.Detail)))
@@ -274,6 +274,27 @@ public class TournamentTabTests
                     CollectionOrdering.Matching);
             await Assert.That(TestFolder.ReadBack(folder.PgnFile).Length).IsEqualTo(3);
             await Assert.That(journals.AnyRunning || victims.AnyRunning).IsFalse();
+        }
+    }
+
+    [Test]
+    public async Task CrashRecoveryOn_AnEngineQuitsMidGame_SavesItsLogBesideThePgn_AndTheNoticeNamesIt()
+    {
+        using var folder = new TestFolder();
+        var engines = TestEngines.Scripted(folder, ("Steady", []), ("Crashing", ["--stderr", "loading network", "--exit-on-go", "3"]));
+        using var board = BoardWindow.Open(engines);
+
+        Ready(board.NewTournament().Enter("Games per pairing", 1).Enter("Games at once", 1), folder.PgnFile, "Steady", "Crashing").Start();
+        var tab = board.Strip.Tournaments.Single();
+        await BoardWindow.Ended(tab);
+        var log = File.ReadAllLines(Path.Combine(folder.Path, "cup-game-1.log"));
+
+        using (Assert.Multiple())
+        {
+            await Assert.That(board.Notice).IsEqualTo("Crashing quit with exit code 3 in game 1 and lost it. Its log is in cup-game-1.log.");
+            await Assert.That(log).Contains("! loading network");
+            await Assert.That(log[^1]).IsEqualTo("! exiting with code 3");
+            await Assert.That(tab.Run.End).IsEqualTo(new TournamentEnd.Completed());
         }
     }
 
@@ -300,7 +321,7 @@ public class TournamentTabTests
     }
 
     [Test]
-    public async Task CrashRecoveryOff_AnEngineQuits_StopsTheTournamentAndSaysWhoInWhichGame()
+    public async Task CrashRecoveryOff_AnEngineQuits_StopsTheTournamentAndSaysWhoInWhichGameAndWhereItsLogIs()
     {
         using var folder = new TestFolder();
         var engines = TestEngines.Scripted(folder, ("Crashing", ["--exit-on-go", "3"]), ("Steady", []));
@@ -313,7 +334,9 @@ public class TournamentTabTests
         using (Assert.Multiple())
         {
             await Assert.That(tab.Run.End is TournamentEnd.EngineFailed).IsTrue();
-            await Assert.That(board.Tournament.Status).IsEqualTo("Stopped, Crashing quit with exit code 3 in game 1, and crash recovery is off");
+            await Assert.That(board.Tournament.Status)
+                .IsEqualTo("Stopped, Crashing quit with exit code 3 in game 1, and crash recovery is off. Its log is in cup-game-1.log");
+            await Assert.That(File.ReadAllLines(Path.Combine(folder.Path, "cup-game-1.log"))[^1]).IsEqualTo("! exiting with code 3");
             await Assert.That(board.Notice).IsNull();
         }
     }
