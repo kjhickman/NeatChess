@@ -48,6 +48,41 @@ static class PgnFile
     }
 
     /// <summary>
+    /// Writes each of <paramref name="games"/> to <paramref name="path"/>, in place of what it held, with a line break between
+    /// them. They go to a temporary file first, moved over the old one once the last is written, so the file holds either every
+    /// game or what it held before. False when it couldn't. An exception from <paramref name="games"/> passes through and leaves
+    /// the file as it was and no temporary file.
+    /// </summary>
+    public static bool TryWriteAll(string path, IEnumerable<PgnRecord> games)
+    {
+        var temporary = path + ".tmp";
+        try
+        {
+            using (var writer = new StreamWriter(temporary))
+            {
+                var separator = "";
+                foreach (var game in games)
+                {
+                    writer.Write(separator);
+                    writer.Write(Pgn.Format(game));
+                    separator = "\n";
+                }
+            }
+
+            File.Move(temporary, path, overwrite: true);
+            return true;
+        }
+        catch (Exception failure) when (failure is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
+        {
+            return false;
+        }
+        finally
+        {
+            Discard(temporary);
+        }
+    }
+
+    /// <summary>
     /// Adds <paramref name="pgn"/> to the end of the file at <paramref name="path"/>, after one blank line when the
     /// file holds anything, and creates the file and its folder when there are none. A path whose length is zero is never opened,
     /// because opening a pipe with no reader waits for one: a new file takes its place. False when it couldn't.
@@ -80,6 +115,17 @@ static class PgnFile
         catch (Exception failure) when (failure is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
         {
             return false;
+        }
+    }
+
+    static void Discard(string path)
+    {
+        try
+        {
+            File.Delete(path);
+        }
+        catch (Exception failure) when (failure is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
+        {
         }
     }
 }
