@@ -188,6 +188,8 @@ static class Uci
         int? mate = null;
         long? nodes = null;
         long? milliseconds = null;
+        int? hashFull = null;
+        long? tablebaseHits = null;
         var bound = ScoreBound.Exact;
         string[]? pv = null;
         while (words.Next() is { IsEmpty: false } word)
@@ -221,6 +223,12 @@ static class Uci
                 case "time":
                     milliseconds = Number(words.Next());
                     break;
+                case "hashfull":
+                    hashFull = (int?)Number(words.Next());
+                    break;
+                case "tbhits":
+                    tablebaseHits = Number(words.Next());
+                    break;
                 case "pv":
                     pv = words.TakeRest();
                     break;
@@ -235,7 +243,15 @@ static class Uci
             : null;
         info = depth is { } plies && score is { } scored && pv is not null
             ? new UciMessage.Info(
-                new Thinking(plies, scored, pv, milliseconds is { } time ? TimeSpan.FromMilliseconds(time) : null, nodes, selectiveDepth),
+                new Thinking(
+                    plies,
+                    scored,
+                    pv,
+                    milliseconds is { } time ? TimeSpan.FromMilliseconds(time) : null,
+                    nodes,
+                    selectiveDepth,
+                    hashFull,
+                    tablebaseHits),
                 multiPv ?? 1)
             : null;
         return info is not null;

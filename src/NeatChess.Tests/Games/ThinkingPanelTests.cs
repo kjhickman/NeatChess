@@ -33,6 +33,23 @@ public class ThinkingPanelTests
     }
 
     [Test]
+    public async Task Tables_ShowTheHashUseAndTablebaseHitsTheEngineReports_InFull()
+    {
+        using var folder = new TestFolder();
+        using var board = BoardWindow.AgainstBlack(folder, Thinker(1, "--hashfull", "500", "--tbhits", "12"));
+        board.Play("e2e4");
+
+        await board.Thought("Black", depth: 1);
+
+        using (Assert.Multiple())
+        {
+            await Assert.That(board.Sidebar.Thinking("Black")?.Tables).IsEqualTo("50% hash · 12 TB hits");
+            await Assert.That(board.Sidebar.Thinking("Black")?.Effort).IsEqualTo("1 nodes · 1k/s · 0.00s");
+            await Assert.That(board.Sidebar.ShowsWholeThinkingPart("Black", "Tables")).IsTrue();
+        }
+    }
+
+    [Test]
     public async Task PrincipalVariation_IsSanFromTheCurrentPosition()
     {
         using var folder = new TestFolder();

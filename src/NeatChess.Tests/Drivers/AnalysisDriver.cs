@@ -23,8 +23,14 @@ sealed class AnalysisDriver(Ui ui, Func<AnalysisSwitch> analysis, Func<AnalysisD
     /// <summary>The card's status line, or null while the card or the line is hidden, as beside a problem.</summary>
     public string? Status => Shown("AnalysisStatus");
 
+    /// <summary>The card's line for hash use and tablebase hits, or null while it is hidden, as when the engine reports neither.</summary>
+    public string? Tables => Shown("AnalysisTables");
+
     /// <summary>Whether the card's status line shows all of its text, with none trimmed away.</summary>
-    public bool ShowsWholeStatus => ui.Named<TextBlock>("AnalysisStatus").TextLayout.TextLines.All(line => !line.HasCollapsed);
+    public bool ShowsWholeStatus => ShowsWhole("AnalysisStatus");
+
+    /// <summary>Whether the card's line for hash use and tablebase hits shows all of its text, with none trimmed away.</summary>
+    public bool ShowsWholeTables => ShowsWhole("AnalysisTables");
 
     /// <summary>What the card says went wrong with the engine, or null while it says nothing did.</summary>
     public string? Problem => Shown("AnalysisProblem");
@@ -37,6 +43,8 @@ sealed class AnalysisDriver(Ui ui, Func<AnalysisSwitch> analysis, Func<AnalysisD
 
     /// <summary>The tip over the moves of the line ranked <paramref name="rank"/>, 1 for the best.</summary>
     public string? LineTip(int rank) => ToolTip.GetTip(Rows[rank - 1].Named<TextBlock>("Line")) as string;
+
+    bool ShowsWhole(string name) => ui.Named<TextBlock>(name).TextLayout.TextLines.All(line => !line.HasCollapsed);
 
     public EvalBar EvalBar => ui.Named<EvalBar>("EvalBar");
 

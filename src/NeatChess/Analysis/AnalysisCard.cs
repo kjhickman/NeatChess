@@ -5,7 +5,8 @@ using Avalonia.Media;
 
 /// <summary>
 /// The sidebar's card for the analysis of the position shown, with the switch that turns it on, the best line's score for White,
-/// and a row for each line. It shows while analysis is offered: in a game no engine plays, and once a game is over.
+/// the engine's status, the best line's hash use and tablebase hits under the header when the engine reports them, and a row for
+/// each line. It shows while analysis is offered: in a game no engine plays, and once a game is over.
 /// </summary>
 sealed class AnalysisCard : Border
 {
@@ -24,6 +25,7 @@ sealed class AnalysisCard : Border
 
     readonly TextBlock _engine = new() { Name = "AnalysisEngine", Classes = { NeatTheme.Caption }, TextTrimming = TextTrimming.CharacterEllipsis };
     readonly TextBlock _status = new() { Name = "AnalysisStatus", Classes = { NeatTheme.Caption }, TextTrimming = TextTrimming.CharacterEllipsis };
+    readonly TextBlock _tables = new() { Name = "AnalysisTables", Classes = { NeatTheme.Caption }, TextTrimming = TextTrimming.CharacterEllipsis };
     readonly TextBlock _problem = new() { Name = "AnalysisProblem", Classes = { NeatTheme.Problem }, TextWrapping = TextWrapping.Wrap };
     readonly TextBlock _hint = new() { Name = "AnalysisHint", Classes = { NeatTheme.Caption }, TextWrapping = TextWrapping.Wrap };
     readonly LineRow[] _rows = [.. Enumerable.Range(1, AnalysisText.MostLines).Select(rank => new LineRow(rank))];
@@ -45,7 +47,7 @@ sealed class AnalysisCard : Border
         Grid.SetColumn(gear, 3);
         header.Children.AddRange([_switch, _best, engine, gear]);
         var content = new StackPanel { Spacing = 4, Margin = new Thickness(10, 6, 4, 8) };
-        content.Children.AddRange([header, _problem, _hint, .. _rows]);
+        content.Children.AddRange([header, _tables, _problem, _hint, .. _rows]);
         Child = content;
 
         analysis.ChoiceChanged += Show;
@@ -67,6 +69,7 @@ sealed class AnalysisCard : Border
         (_best.Text, _best.IsVisible) = (analysis is { Lines: [var best, ..] } ? best.Score : null, _analysis.IsOn);
         (_engine.Text, _engine.IsVisible) = (_analysis.Engine, _analysis.Engine is not null);
         (_status.Text, _status.IsVisible) = (analysis?.Status, analysis is { Problem: null });
+        (_tables.Text, _tables.IsVisible) = analysis is { Lines: [{ Tables: not "" } first, ..] } ? (first.Tables, true) : (null, false);
         (_problem.Text, _problem.IsVisible) = (analysis?.Problem, analysis?.Problem is not null);
         (_hint.Text, _hint.IsVisible) = (_analysis.Hint, _analysis.Hint is not null);
         for (var rank = 0; rank < _rows.Length; rank++)

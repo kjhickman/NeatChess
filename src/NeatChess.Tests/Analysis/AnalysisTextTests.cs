@@ -16,8 +16,16 @@ public class AnalysisTextTests
         return game.TryLoad(fen) ? game.Plies[^1] : throw new ArgumentException($"{fen} is not a position.", nameof(fen));
     }
 
-    static Thinking Line(Score score, string variation, int depth = 12, int? selectiveDepth = null, long? nodes = null, double? seconds = null) =>
-        new(depth, score, variation.Split(' '), seconds is { } time ? TimeSpan.FromSeconds(time) : null, nodes, selectiveDepth);
+    static Thinking Line(
+        Score score,
+        string variation,
+        int depth = 12,
+        int? selectiveDepth = null,
+        long? nodes = null,
+        double? seconds = null,
+        int? hashFull = null,
+        long? tablebaseHits = null) =>
+        new(depth, score, variation.Split(' '), seconds is { } time ? TimeSpan.FromSeconds(time) : null, nodes, selectiveDepth, hashFull, tablebaseHits);
 
     static LiveThinking About(string fen, params Thinking[] ranked) => new([.. ranked], fen, [], is960: false);
 
@@ -59,6 +67,21 @@ public class AnalysisTextTests
             Line(Score.Centipawns(0), "e2e4", depth: 11));
 
         await Assert.That(Of(WhiteToMove, thinking).Status).IsEqualTo(status);
+    }
+
+    [Test]
+    [Arguments(500, 12L, "50% hash · 12 TB hits")]
+    [Arguments(null, null, "")]
+    public async Task Lines_EachCarryTheirOwnHashUseAndTablebaseHits_AndTheStatusNeither(int? hashFull, long? tablebaseHits, string tables)
+    {
+        var thinking = About(
+            WhiteToMove,
+            Line(Score.Centipawns(10), "e2e3", nodes: 1_200_000, seconds: 12.34, hashFull: hashFull, tablebaseHits: tablebaseHits),
+            Line(Score.Centipawns(0), "e2e4", depth: 11, hashFull: 900, tablebaseHits: 99));
+
+        var text = Of(WhiteToMove, thinking);
+
+        await Assert.That((text.Status, text.Lines[0].Tables, text.Lines[1].Tables)).IsEqualTo(("Depth 12 · 97.2k/s", tables, "90% hash · 99 TB hits"));
     }
 
     [Test]

@@ -5,8 +5,9 @@ namespace NeatChess.Tests;
 
 public class ThinkingTextTests
 {
-    static Thinking Report(Score score, int depth = 12, int? selectiveDepth = null, long? nodes = null, double? seconds = null) =>
-        new(depth, score, [], seconds is { } time ? TimeSpan.FromSeconds(time) : null, nodes, selectiveDepth);
+    static Thinking Report(
+        Score score, int depth = 12, int? selectiveDepth = null, long? nodes = null, double? seconds = null, int? hashFull = null, long? tablebaseHits = null) =>
+        new(depth, score, [], seconds is { } time ? TimeSpan.FromSeconds(time) : null, nodes, selectiveDepth, hashFull, tablebaseHits);
 
     static string ScoreOf(Score score, PlayerColor engine) => ThinkingText.Of(Report(score), engine, "").Score;
 
@@ -89,5 +90,18 @@ public class ThinkingTextTests
             await Assert.That(ThinkingText.Of(Report(Score.Centipawns(0), nodes: 4000), PlayerColor.White, "").Effort).IsEqualTo("4k nodes");
             await Assert.That(ThinkingText.Of(Report(Score.Centipawns(0), seconds: 2), PlayerColor.White, "").Effort).IsEqualTo("2.00s");
         }
+    }
+
+    [Test]
+    [Arguments(500, 12L, "50% hash · 12 TB hits")]
+    [Arguments(1, null, "0.1% hash")]
+    [Arguments(999, null, "99.9% hash")]
+    [Arguments(null, 1_234_567L, "1.23M TB hits")]
+    [Arguments(null, null, "")]
+    public async Task Tables_ShowWhatTheEngineReportedOfItsHashAndTablebases(int? hashFull, long? tablebaseHits, string shown)
+    {
+        var text = ThinkingText.Of(Report(Score.Centipawns(0), nodes: 4000, seconds: 2, hashFull: hashFull, tablebaseHits: tablebaseHits), PlayerColor.White, "");
+
+        await Assert.That((text.Tables, text.Effort)).IsEqualTo((shown, "4k nodes · 2k/s · 2.00s"));
     }
 }

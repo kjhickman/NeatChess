@@ -41,4 +41,14 @@ readonly record struct Score(ScoreKind Kind, int Value, ScoreBound Bound = Score
 /// <summary>
 /// One report of an engine's thinking. <see cref="Pv"/> holds the principal variation as the engine wrote it, in coordinates.
 /// </summary>
-sealed record Thinking(int Depth, Score Score, IReadOnlyList<string> Pv, TimeSpan? Time, long? Nodes, int? SelectiveDepth);
+/// <param name="HashFull">How full the engine's hash table is, in permille as UCI's <c>hashfull</c> sends it, or null when it didn't say.</param>
+/// <param name="TablebaseHits">How many positions the engine found in its endgame tablebases, as UCI's <c>tbhits</c> sends it, or null when it didn't say.</param>
+sealed record Thinking(
+    int Depth,
+    Score Score,
+    IReadOnlyList<string> Pv,
+    TimeSpan? Time,
+    long? Nodes,
+    int? SelectiveDepth,
+    int? HashFull = null,
+    long? TablebaseHits = null);
