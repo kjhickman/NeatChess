@@ -100,10 +100,10 @@ sealed class Board : Control
                 }
             }
 
-            if (shown.Move is { } last)
+            if (_viewer.ViewedLine is [.., var before, { Move: { } last }])
             {
                 context.FillRectangle(_palette.LastMove, map.CellOf(last.From));
-                context.FillRectangle(_palette.LastMove, map.CellOf(last.To));
+                context.FillRectangle(_palette.LastMove, map.CellOf(Castling.Tip(before.Position, last)));
             }
 
             if (shown.CheckedKing != Square.None)
@@ -118,7 +118,7 @@ sealed class Board : Control
             }
 
             DrawPieces(context, map, shown.Position, lifted: _hand?.Lifted ?? Square.None);
-            _arrows.Draw(context, map, whiteToMove: shown.Position.SideToMove == PlayerColor.White);
+            _arrows.Draw(context, map, shown.Position);
 
             if (_viewer.ShowsResult)
             {

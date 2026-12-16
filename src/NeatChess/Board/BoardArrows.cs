@@ -4,14 +4,16 @@ using Avalonia.Media.Immutable;
 using ChessLite;
 using ChessLite.Movement;
 using ChessLite.Primitives;
+using ChessLite.State;
 
 /// <summary>
 /// The arrows a board draws for its engines' thinking: the move the engine to move would play, in its side's ink, and the reply
 /// the waiting engine expects, in the other's. When both arrows join the same squares the waiting one is drawn wide underneath,
 /// and a waiting arrow shorter than the mover's is drawn on top. For an analysis it draws the first move of each line in the
 /// mover's ink: the best line as the mover's own arrow is drawn, and each lesser line faint underneath, unless it joins the
-/// squares of a better line, as an underpromotion does. It keeps the moves it last read from the viewer, so thinking that moved
-/// on without changing any of them asks for no redraw.
+/// squares of a better line, as an underpromotion does. A castle whose king moves one file or none points at the rook it castles
+/// with. It keeps the moves it last read from the viewer, so thinking that moved on without changing any of them asks for no
+/// redraw.
 /// </summary>
 sealed class BoardArrows
 {
@@ -46,51 +48,53 @@ sealed class BoardArrows
         return true;
     }
 
-    public void Draw(DrawingContext context, in BoardMap map, bool whiteToMove)
+    /// <param name="position">The position the board shows, where every move it draws is played from.</param>
+    public void Draw(DrawingContext context, in BoardMap map, Position position)
     {
-        var (expected, waiting, best, mover) = whiteToMove
+        var (expected, waiting, best, mover) = position.SideToMove == PlayerColor.White
             ? (_black, Ink.Black, _white, Ink.White)
             : (_white, Ink.White, _black, Ink.Black);
-        DrawLines(context, map, mover);
-        var sameSquares = best is { } chosen && expected?.From == chosen.From && expected?.To == chosen.To;
-        var expectedIsShorter = !sameSquares && expected is { } shorter && best is { } longer && Reach(shorter) < Reach(longer);
+        DrawLines(context, map, position, mover);
+        var sameSquares = best is { } chosen && expected is { } guessed && JoinTheSameSquares(position, guessed, chosen);
+        var expectedIsShorter = !sameSquares && expected is { } shorter && best is { } longer
+            && Reach(position, shorter) < Reach(position, longer);
         if (expected is { } under && !expectedIsShorter)
         {
-            DrawArrow(context, map, under, waiting, behindTheSameSquares: sameSquares);
+            DrawArrow(context, map, position, under, waiting, behindTheSameSquares: sameSquares);
         }
 
         if (best is { } move)
         {
-            DrawArrow(context, map, move, mover, behindTheSameSquares: false);
+            DrawArrow(context, map, position, move, mover, behindTheSameSquares: false);
         }
 
         if (expected is { } over && expectedIsShorter)
         {
-            DrawArrow(context, map, over, waiting, behindTheSameSquares: false);
+            DrawArrow(context, map, position, over, waiting, behindTheSameSquares: false);
         }
     }
 
-    void DrawLines(DrawingContext context, in BoardMap map, Ink mover)
+    void DrawLines(DrawingContext context, in BoardMap map, Position position, Ink mover)
     {
         for (var line = _lineCount - 1; line > 0; line--)
         {
-            if (!JoinsTheSquaresOfABetterLine(line))
+            if (!JoinsTheSquaresOfABetterLine(position, line))
             {
-                DrawArrow(context, map, _lines[line], mover, behindTheSameSquares: false, LesserLineOpacity);
+                DrawArrow(context, map, position, _lines[line], mover, behindTheSameSquares: false, LesserLineOpacity);
             }
         }
 
         if (_lineCount > 0)
         {
-            DrawArrow(context, map, _lines[0], mover, behindTheSameSquares: false);
+            DrawArrow(context, map, position, _lines[0], mover, behindTheSameSquares: false);
         }
     }
 
-    bool JoinsTheSquaresOfABetterLine(int line)
+    bool JoinsTheSquaresOfABetterLine(Position position, int line)
     {
         for (var better = 0; better < line; better++)
         {
-            if (_lines[better].From == _lines[line].From && _lines[better].To == _lines[line].To)
+            if (JoinTheSameSquares(position, _lines[better], _lines[line]))
             {
                 return true;
             }
@@ -99,10 +103,17 @@ sealed class BoardArrows
         return false;
     }
 
-    static void DrawArrow(DrawingContext context, in BoardMap map, Move move, Ink ink, bool behindTheSameSquares, double opacity = Opacity)
+    static void DrawArrow(
+        DrawingContext context,
+        in BoardMap map,
+        Position position,
+        Move move,
+        Ink ink,
+        bool behindTheSameSquares,
+        double opacity = Opacity)
     {
         var from = map.CellOf(move.From).Center;
-        var to = map.CellOf(move.To).Center;
+        var to = map.CellOf(Castling.Tip(position, move)).Center;
         var along = new Vector(to.X - from.X, to.Y - from.Y);
         var direction = along / along.Length;
         var (shaft, edge, growth, tip) = behindTheSameSquares
@@ -127,9 +138,13 @@ sealed class BoardArrows
         }
     }
 
-    static int Reach(Move move)
+    static bool JoinTheSameSquares(Position position, Move one, Move other) =>
+        one.From == other.From && Castling.Tip(position, one) == Castling.Tip(position, other);
+
+    static int Reach(Position position, Move move)
     {
-        var (files, ranks) = (move.To.GetFile() - move.From.GetFile(), move.To.GetRank() - move.From.GetRank());
+        var tip = Castling.Tip(position, move);
+        var (files, ranks) = (tip.GetFile() - move.From.GetFile(), tip.GetRank() - move.From.GetRank());
         return files * files + ranks * ranks;
     }
 
