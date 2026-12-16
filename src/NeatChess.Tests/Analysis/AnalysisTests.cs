@@ -60,6 +60,34 @@ public class AnalysisTests
     }
 
     [Test]
+    public async Task ClickOnTheGraph_AfterTheGame_MovesTheEngineToThatMove()
+    {
+        using var folder = new TestFolder();
+        using var board = BoardWindow.Open(TestEngines.List(folder, ("Fake", FakeEngine.Launch(FakeEngine.Reporting(2)))));
+        board.NewGame().Choose("Black", "Fake").Start();
+        foreach (var move in (string[])["e2e4", "d2d4"])
+        {
+            board.Play(move);
+            await board.EnginesSettled();
+        }
+
+        board.Menu.Choose("Resign");
+        board.Analysis.Start("Fake");
+        await board.Analysis.Thought();
+        var afterTheLastMove = board.Analysis.Lines[0];
+
+        board.Sidebar.ClickGraphPoint(0);
+        await board.Analysis.Thought();
+
+        using (Assert.Multiple())
+        {
+            await Assert.That(afterTheLastMove).Contains(" 3. ");
+            await Assert.That(board.Viewer.Viewed).IsEqualTo(2);
+            await Assert.That(board.Analysis.Lines[0]).Contains(" 2. ");
+        }
+    }
+
+    [Test]
     public async Task GearSave_WhileOn_StartsOverWithTheNewEngine()
     {
         using var folder = new TestFolder();
