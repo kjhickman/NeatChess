@@ -54,6 +54,9 @@ static class Uci
     /// <summary>The check option that tells an engine it analyses a position instead of playing a game.</summary>
     public const string AnalyseModeOption = "UCI_AnalyseMode";
 
+    /// <summary>The check option that tells an engine its castles are written as the king taking its own rook, as Chess960 needs.</summary>
+    public const string Chess960Option = "UCI_Chess960";
+
     const string EmptyText = "<empty>";
 
     static readonly string StandardFen = Fen.Format(new Game());
@@ -61,11 +64,14 @@ static class Uci
     /// <summary><paramref name="value"/> has passed <see cref="EngineOption.TryAccept"/>.</summary>
     public static string SetOption(EngineOption option, string value) => $"setoption name {option.Name} value {(value is "" ? EmptyText : value)}";
 
-    public static string Position(Position start, Move[] moves)
+    /// <summary>The line from <paramref name="start"/>, with each castle written as the king taking its own rook when <paramref name="chess960"/> is set.</summary>
+    public static string Position(Position start, Move[] moves, bool chess960)
     {
         var fen = Fen.Format(start);
         var position = fen == StandardFen ? "startpos" : $"fen {fen}";
-        return moves.Length == 0 ? $"position {position}" : $"position {position} moves {string.Join(' ', moves)}";
+        return moves.Length == 0
+            ? $"position {position}"
+            : $"position {position} moves {string.Join(' ', moves.Select(move => ChessLite.Parsing.Uci.Format(move, chess960)))}";
     }
 
     /// <summary>

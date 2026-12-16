@@ -39,7 +39,8 @@ using ChessLite.Parsing;
 /// time 1 pv MOVE</c>, where SCORE is 10 for each depth past 1.
 /// <c>go infinite</c> reports that thinking as soon as it starts, under <c>--hold</c> as <c>--report-at-start</c> does, and then
 /// thinks with no deadline: it answers <c>bestmove</c> only when told <c>stop</c>, and reports nothing more then.
-/// It declares Hash (spin), Ponder (check), Style (combo), Clear Hash (button), and Book (string).
+/// It declares Hash (spin), Ponder (check), Style (combo), Clear Hash (button), Book (string), and UCI_Chess960 (check).
+/// Told <c>setoption name UCI_Chess960 value true</c>, it reads and writes each castle as the king taking its own rook.
 /// Told <c>setoption name Ponder value true</c>, it answers <c>bestmove MOVE ponder GUESS</c>, where GUESS is the first legal move
 /// after MOVE, unless <c>--move</c> is set or no move follows MOVE. <c>go ponder</c> makes it ponder with no deadline, so it never
 /// moves on its own, and it reports <c>info depth 2 score cp 7 nodes 1 time 1 pv REPLY</c>, where REPLY is the first legal move in
@@ -142,6 +143,7 @@ public static class ScriptedEngine
         string? _heldMove;
         int _moves;
         bool _ponder;
+        bool _chess960;
         int? _multiPv;
         TimeSpan _ponderhitThinks;
 
@@ -267,7 +269,7 @@ public static class ScriptedEngine
             for (var next = move; next is not null && moves.Count < script.Variation; next = FirstLegalMove(line))
             {
                 moves.Add(next);
-                if (!line.TryParseUciMove(next, out var legal))
+                if (!line.TryParseUciMove(next, _chess960, out var legal))
                 {
                     break;
                 }
@@ -278,12 +280,12 @@ public static class ScriptedEngine
             return string.Join(' ', moves);
         }
 
-        static string? FirstLegalMove(Game game) => LegalMove(game, 0);
+        string? FirstLegalMove(Game game) => LegalMove(game, 0);
 
-        static string? LegalMove(Game game, int at)
+        string? LegalMove(Game game, int at)
         {
             var moves = game.GetLegalMoves();
-            return moves.Length > at ? moves[at].ToString() : null;
+            return moves.Length > at ? Uci.Format(moves[at], _chess960) : null;
         }
 
         int? Ranks => _multiPv is { } asked ? Math.Clamp(Game.GetLegalMoves().Length, 1, asked) : script.MultiPv;
@@ -313,6 +315,7 @@ public static class ScriptedEngine
                     Say("option name Style type combo default Normal var Solid var Normal var Risky");
                     Say("option name Clear Hash type button");
                     Say("option name Book type string default <empty>");
+                    Say("option name UCI_Chess960 type check default false");
                     if (script.AnalysisOptions is { } most)
                     {
                         Say($"option name MultiPV type spin default 1 min 1 max {most}");
@@ -323,6 +326,9 @@ public static class ScriptedEngine
                     break;
                 case ["setoption", "name", "Ponder", "value", var value] when bool.TryParse(value, out var on):
                     _ponder = on;
+                    break;
+                case ["setoption", "name", "UCI_Chess960", "value", var value] when bool.TryParse(value, out var on):
+                    _chess960 = on;
                     break;
                 case ["setoption", "name", "MultiPV", "value", var value] when script.AnalysisOptions is { } allowed && int.TryParse(value, out var lines):
                     _multiPv = Math.Clamp(lines, 1, allowed);
@@ -399,7 +405,7 @@ public static class ScriptedEngine
 
         string? Guess(string move)
         {
-            if (!_ponder || script.Move is not null || !Game.TryParseUciMove(move, out var played))
+            if (!_ponder || script.Move is not null || !Game.TryParseUciMove(move, _chess960, out var played))
             {
                 return null;
             }
@@ -429,7 +435,7 @@ public static class ScriptedEngine
 
             foreach (var text in moves < 0 ? [] : setup[(moves + 1)..])
             {
-                if (!Game.TryParseUciMove(text, out var move))
+                if (!Game.TryParseUciMove(text, _chess960, out var move))
                 {
                     return false;
                 }

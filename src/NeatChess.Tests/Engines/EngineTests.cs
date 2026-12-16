@@ -289,6 +289,7 @@ public class EngineTests
                 "ComboOption Style Normal",
                 "ButtonOption Clear Hash ",
                 "StringOption Book ",
+                "CheckOption UCI_Chess960 false",
             ]);
         }
     }

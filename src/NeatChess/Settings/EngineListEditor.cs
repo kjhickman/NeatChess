@@ -8,7 +8,7 @@ sealed class EngineListEditor : DraftEditor<EngineLaunch>, IDisposable
     [
         "Threads", "Hash", Uci.MultiPvOption, "Move Overhead",
         "SyzygyPath", "SyzygyProbeDepth", "Syzygy50MoveRule", "SyzygyProbeLimit", "EvalFile",
-        "UCI_Chess960", "UCI_LimitStrength", "UCI_Elo", "UCI_ShowWDL",
+        "UCI_LimitStrength", "UCI_Elo", "UCI_ShowWDL",
     ];
 
     readonly EngineList _engines;
@@ -49,11 +49,11 @@ sealed class EngineListEditor : DraftEditor<EngineLaunch>, IDisposable
     };
 
     /// <summary>
-    /// The options the option table shows: all but the engine's Ponder option, which each game sets. The common options come
-    /// first in one order for every engine, then the rest in the order the engine declared them.
+    /// The options the option table shows: all but the engine's Ponder and UCI_Chess960 options, which each game sets. The common
+    /// options come first in one order for every engine, then the rest in the order the engine declared them.
     /// </summary>
     public static IEnumerable<EngineOption> ShownOptions(EngineEntry entry) =>
-        entry.Options.Where(option => !option.Matches(Uci.PonderOption)).OrderBy(Place);
+        entry.Options.Where(option => !option.Matches(Uci.PonderOption) && !option.Matches(Uci.Chess960Option)).OrderBy(Place);
 
     static int Place(EngineOption option) => Array.FindIndex(LeadingOptions, option.Matches) is var at and >= 0 ? at : LeadingOptions.Length;
 

@@ -16,14 +16,14 @@ readonly record struct LineMove(Move Move, string San);
 sealed record LiveThinking
 {
     /// <exception cref="ArgumentException"><paramref name="ranked"/> holds no line.</exception>
-    public LiveThinking(ImmutableArray<Thinking> ranked, string startFen, IReadOnlyList<Move> moves)
+    public LiveThinking(ImmutableArray<Thinking> ranked, string startFen, IReadOnlyList<Move> moves, bool is960)
     {
         if (ranked.IsDefaultOrEmpty)
         {
             throw new ArgumentException("A report holds its best line at least.", nameof(ranked));
         }
 
-        (Ranked, StartFen, Moves) = (ranked, startFen, moves);
+        (Ranked, StartFen, Moves, Is960) = (ranked, startFen, moves, is960);
     }
 
     /// <summary>
@@ -39,6 +39,9 @@ sealed record LiveThinking
     public string StartFen { get; }
 
     public IReadOnlyList<Move> Moves { get; }
+
+    /// <summary>Whether the line castles by Chess960's rules, so its variations write each castle as the king taking its own rook.</summary>
+    public bool Is960 { get; }
 
     /// <summary>
     /// Whether this report is about the position at the end of <paramref name="line"/>: it starts from the same position and
@@ -60,7 +63,7 @@ sealed record LiveThinking
         var line = new Game(from, historyCapacity: pv.Count);
         foreach (var text in pv)
         {
-            if (!line.TryParseUciMove(text, out var move))
+            if (!line.TryParseUciMove(text, Is960, out var move))
             {
                 break;
             }

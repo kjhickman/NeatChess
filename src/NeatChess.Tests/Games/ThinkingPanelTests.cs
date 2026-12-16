@@ -214,7 +214,7 @@ public class ThinkingPanelTests
         var feed = board.Feed("Black");
         var deep = feed.Thinking!.Report with { Depth = 138, SelectiveDepth = 162, Nodes = 987_600_000, Time = TimeSpan.FromSeconds(7405) };
 
-        feed.Report(new LiveThinking([deep], feed.Thinking.StartFen, feed.Thinking.Moves));
+        feed.Report(new LiveThinking([deep], feed.Thinking.StartFen, feed.Thinking.Moves, feed.Thinking.Is960));
         Ui.RunFrame();
         var (depth, effort) = (board.Sidebar.ThinkingPartBounds("Black", "Depth"), board.Sidebar.ThinkingPartBounds("Black", "Effort"));
 
