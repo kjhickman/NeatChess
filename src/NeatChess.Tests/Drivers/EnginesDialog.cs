@@ -14,6 +14,15 @@ sealed class EnginesDialog : IDisposable
 
     public string[] EngineNames => [.. _ui.Named<ListBox>("Engines").GetRealizedContainers().Select(Ui.LabelOf)];
 
+    /// <summary>The names of the option rows, top to bottom.</summary>
+    public string[] Options =>
+        [.. _ui.Within(_ui.Named<ScrollViewer>("Options")).All<Control>()
+            .Where(control => control.IsEffectivelyVisible && Ui.LabelOf(control).StartsWith(OptionLabel, StringComparison.Ordinal))
+            .OrderBy(control => _ui.Bounds(control).Y)
+            .Select(control => Ui.LabelOf(control)[OptionLabel.Length..])];
+
+    const string OptionLabel = "Option ";
+
     public string? Problem => _ui.Named<TextBlock>("Problem") is { IsEffectivelyVisible: true } problem ? problem.Text : null;
 
     public static EnginesDialog Open(BoardWindow board)
