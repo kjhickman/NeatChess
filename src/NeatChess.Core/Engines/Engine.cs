@@ -54,11 +54,13 @@ sealed partial class Engine : IAsyncDisposable
     /// <paramref name="values"/> is dropped. With <paramref name="lines"/>, the engine is started to analyse, and this type owns
     /// its MultiPV and UCI_AnalyseMode options too: it sets MultiPV to <paramref name="lines"/>, moved into the range the engine
     /// declared, turns UCI_AnalyseMode on, each only when the engine declares it, and drops a MultiPV value in
-    /// <paramref name="values"/>. With <paramref name="feed"/>, every line exchanged with the engine goes to its log from the
-    /// first one, and each report of the engine's thinking becomes its <see cref="EngineFeed.Thinking"/>, while it searches and
-    /// while it ponders. The feed keeps no line ranked past the engine's MultiPV: the value sent, else the option's default, and 1
-    /// for an engine that declares no such option. On any failure, and when <paramref name="cancel"/> is cancelled, the process is
-    /// killed before the task ends.
+    /// <paramref name="values"/>. It owns UCI_Chess960 as well and drops a value for it: when the engine declares it, it is turned on
+    /// before each line that castles by Chess960's rules and off before each line that doesn't, and only when it would change. Moves
+    /// of such a line go both ways in Chess960 form, whether or not the engine declares the option. With <paramref name="feed"/>,
+    /// every line exchanged with the engine goes to its log from the first one, and each report of the engine's thinking becomes its
+    /// <see cref="EngineFeed.Thinking"/>, while it searches and while it ponders. The feed keeps no line ranked past the engine's
+    /// MultiPV: the value sent, else the option's default, and 1 for an engine that declares no such option. On any failure, and
+    /// when <paramref name="cancel"/> is cancelled, the process is killed before the task ends.
     /// </summary>
     /// <exception cref="EngineException">
     /// <see cref="EngineFailure.CouldNotStart"/>, <see cref="EngineFailure.NoHandshake"/>, <see cref="EngineFailure.NotReady"/>,
@@ -289,6 +291,8 @@ sealed partial class Engine : IAsyncDisposable
 
         public Move[] Moves => moves;
 
+        public bool Is960 { get; } = Chess960.Governs(start);
+
         public static Line Of(ReadOnlySpan<Ply> plies)
         {
             if (plies.IsEmpty)
@@ -313,6 +317,6 @@ sealed partial class Engine : IAsyncDisposable
 
         public bool Matches(Line other) => _startFen == other._startFen && moves.AsSpan().SequenceEqual(other.Moves);
 
-        public LiveThinking Thinking(ImmutableArray<Thinking> ranked) => new(ranked, _startFen, moves);
+        public LiveThinking Thinking(ImmutableArray<Thinking> ranked) => new(ranked, _startFen, moves, Is960);
     }
 }

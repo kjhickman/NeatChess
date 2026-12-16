@@ -75,7 +75,7 @@ public class ThinkingTextTests
     public async Task Numbered_CountsMovesFromThePositionTheLineStartsIn(string fen, string variation, string shown)
     {
         Fen.TryParse(fen, out var from);
-        var thinking = new LiveThinking([Report(Score.Centipawns(0)) with { Pv = variation.Split(' ') }], fen, []);
+        var thinking = new LiveThinking([Report(Score.Centipawns(0)) with { Pv = variation.Split(' ') }], fen, [], is960: false);
 
         await Assert.That(ThinkingText.Numbered(from!, thinking.Line(1, from!))).IsEqualTo(shown);
     }

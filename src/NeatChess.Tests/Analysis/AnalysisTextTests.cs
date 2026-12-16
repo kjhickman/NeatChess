@@ -19,7 +19,7 @@ public class AnalysisTextTests
     static Thinking Line(Score score, string variation, int depth = 12, int? selectiveDepth = null, long? nodes = null, double? seconds = null) =>
         new(depth, score, variation.Split(' '), seconds is { } time ? TimeSpan.FromSeconds(time) : null, nodes, selectiveDepth);
 
-    static LiveThinking About(string fen, params Thinking[] ranked) => new([.. ranked], fen, []);
+    static LiveThinking About(string fen, params Thinking[] ranked) => new([.. ranked], fen, [], is960: false);
 
     static AnalysisText Of(string fen, LiveThinking? thinking, double lastBar = 0) =>
         AnalysisText.Of("Fake", failure: null, thinking, Shown(fen), lastBar);

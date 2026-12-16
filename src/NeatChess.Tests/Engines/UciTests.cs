@@ -135,8 +135,8 @@ public class UciTests
 
         using (Assert.Multiple())
         {
-            await Assert.That(Uci.Position(start, [])).IsEqualTo("position startpos");
-            await Assert.That(Uci.Position(start, [.. game.GetMoveHistory()])).IsEqualTo("position startpos moves e2e4 e7e5");
+            await Assert.That(Uci.Position(start, [], chess960: false)).IsEqualTo("position startpos");
+            await Assert.That(Uci.Position(start, [.. game.GetMoveHistory()], chess960: false)).IsEqualTo("position startpos moves e2e4 e7e5");
         }
     }
 
@@ -148,7 +148,21 @@ public class UciTests
         var start = game.Position.Clone();
         game.MakeUciMove("e8d7");
 
-        await Assert.That(Uci.Position(start, [.. game.GetMoveHistory()])).IsEqualTo($"position fen {KingsAndPawn} moves e8d7");
+        await Assert.That(Uci.Position(start, [.. game.GetMoveHistory()], chess960: false)).IsEqualTo($"position fen {KingsAndPawn} moves e8d7");
+    }
+
+    [Test]
+    [Arguments(false, "e1g1 e8c8")]
+    [Arguments(true, "e1h1 e8a8")]
+    public async Task Position_WritesEachCastleInTheFormItIsAskedFor(bool chess960, string castles)
+    {
+        const string Rooks = "r3k2r/8/8/8/8/8/8/R3K2R w KQkq - 0 1";
+        var game = new Game(Fen.Parse(Rooks));
+        var start = game.Position.Clone();
+        game.MakeUciMove("e1g1");
+        game.MakeUciMove("e8c8");
+
+        await Assert.That(Uci.Position(start, [.. game.GetMoveHistory()], chess960)).IsEqualTo($"position fen {Rooks} moves {castles}");
     }
 
     [Test]

@@ -7,6 +7,8 @@ sealed partial class Engine
     sealed class UciConversation
     {
         readonly bool _ponders;
+        CheckOption? _chess960Option;
+        bool _chess960;
         Ponder? _ponder;
         volatile Watched? _watched;
 
@@ -61,6 +63,8 @@ sealed partial class Engine
             CancellationToken cancel)
         {
             var multiPv = declared.OfType<SpinOption>().FirstOrDefault(option => option.Matches(Uci.MultiPvOption));
+            _chess960Option = declared.OfType<CheckOption>().FirstOrDefault(option => option.Matches(Uci.Chess960Option));
+            _chess960 = _chess960Option?.Default ?? false;
             var owned = OwnOptions(values, lines, multiPv);
             var reported = multiPv?.Default ?? 1;
             foreach (var option in declared)
@@ -89,6 +93,7 @@ sealed partial class Engine
             }
 
             owned.Remove(Uci.PonderOption);
+            owned.Remove(Uci.Chess960Option);
             if (_ponders)
             {
                 owned[Uci.PonderOption] = "true";
@@ -117,7 +122,7 @@ sealed partial class Engine
             else
             {
                 await StopPonderingAsync().ConfigureAwait(false);
-                Process.Send(Uci.Position(request.Line.Start, request.Line.Moves));
+                SendPosition(request.Line);
                 await BarrierAsync().ConfigureAwait(false);
                 stop.ThrowIfCancellationRequested();
                 _watched = new Watched(request.Line, expectedReply: null, MultiPv);
@@ -125,7 +130,7 @@ sealed partial class Engine
             }
 
             var (best, final) = await BestMoveAsync(request.Limit, stop).ConfigureAwait(false);
-            if (!request.Searched.TryParseUciMove(best.Move, out var move))
+            if (!request.Searched.TryParseUciMove(best.Move, request.Line.Is960, out var move))
             {
                 throw new EngineException(EngineFailure.IllegalMove, engineText: best.Move);
             }
@@ -137,7 +142,7 @@ sealed partial class Engine
         public async Task AnalyzeAsync(Line line, CancellationToken stop)
         {
             await StopPonderingAsync().ConfigureAwait(false);
-            Process.Send(Uci.Position(line.Start, line.Moves));
+            SendPosition(line);
             await BarrierAsync().ConfigureAwait(false);
             if (stop.IsCancellationRequested)
             {
@@ -160,9 +165,9 @@ sealed partial class Engine
             }
 
             _ponder = null;
-            Process.Send(Uci.Position(guessed.Start, guessed.Moves));
+            SendPosition(guessed);
             await BarrierAsync().ConfigureAwait(false);
-            _watched = new Watched(guessed.WithoutLast, guessed.Moves[^1].ToString(), MultiPv);
+            _watched = new Watched(guessed.WithoutLast, ChessLite.Parsing.Uci.Format(guessed.Moves[^1], guessed.Is960), MultiPv);
             Process.Send(Uci.GoPonder(limit, guessed.SideToMove));
             _ponder = new Pondering(guessed);
         }
@@ -180,13 +185,24 @@ sealed partial class Engine
         static Guessed? Guess(SearchRequest request, Move move, string? reply)
         {
             var after = request.After(move);
-            if (reply is null || after.GetOutcome() is not null || !after.TryParseUciMove(reply, out var guess))
+            if (reply is null || after.GetOutcome() is not null || !after.TryParseUciMove(reply, request.Line.Is960, out var guess))
             {
                 return null;
             }
 
             after.MakeMove(guess);
             return after.GetOutcome() is null ? new Guessed(request.Line.Then(move, guess)) : null;
+        }
+
+        void SendPosition(Line line)
+        {
+            if (_chess960Option is { } option && line.Is960 != _chess960)
+            {
+                _chess960 = line.Is960;
+                Process.Send(Uci.SetOption(option, _chess960 ? "true" : "false"));
+            }
+
+            Process.Send(Uci.Position(line.Start, line.Moves, line.Is960));
         }
 
         async Task<(UciMessage.BestMove Best, Thinking? Final)> BestMoveAsync(SearchLimit limit, CancellationToken stop)

@@ -17,7 +17,8 @@ public class LiveThinkingTests
         new(
             [new Thinking(1, Score.Centipawns(0), pv, Time: null, Nodes: null, SelectiveDepth: null)],
             Fen.Format(game.Plies[0].Position),
-            [.. game.Plies[1..(ply + 1)].ToArray().Select(played => played.Move!.Value)]);
+            [.. game.Plies[1..(ply + 1)].ToArray().Select(played => played.Move!.Value)],
+            is960: false);
 
     static string[]? Sans(IReadOnlyList<LineMove>? line) => line?.Select(move => move.San).ToArray();
 
@@ -106,7 +107,7 @@ public class LiveThinkingTests
     [Test]
     public async Task Ranked_WithNoLine_IsRefused()
     {
-        await Assert.That(() => new LiveThinking(ImmutableArray<Thinking>.Empty, Fen.Format(new Game().Position), [])).Throws<ArgumentException>();
+        await Assert.That(() => new LiveThinking(ImmutableArray<Thinking>.Empty, Fen.Format(new Game().Position), [], is960: false)).Throws<ArgumentException>();
     }
 
     [Test]
@@ -142,7 +143,7 @@ public class LiveThinkingTests
     {
         var game = Played("e2e4");
         var best = ThinkingAt(game, 1, "e7e5", "g1f3");
-        var thinking = new LiveThinking([best.Report, best.Report with { Pv = ["d7d5", "e4d5"] }], best.StartFen, best.Moves);
+        var thinking = new LiveThinking([best.Report, best.Report with { Pv = ["d7d5", "e4d5"] }], best.StartFen, best.Moves, best.Is960);
 
         var lesser = thinking.Line(2, game.Plies[^1].Position);
 
