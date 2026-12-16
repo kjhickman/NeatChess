@@ -144,4 +144,5 @@ abstract class SavedValue<T>(SavedFile<T> file)
     RespectRequiredConstructorParameters = true)]
 [JsonSerializable(typeof(SettingsFile))]
 [JsonSerializable(typeof(EngineListFile))]
+[JsonSerializable(typeof(LibraryFileList))]
 sealed partial class SavedFileJson : JsonSerializerContext;
