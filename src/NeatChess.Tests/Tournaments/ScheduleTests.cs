@@ -22,13 +22,13 @@ public class ScheduleTests
     static GameSlot Started(Schedule schedule, params TournamentGame[] games) =>
         schedule.Next(games) is ScheduleStep.Start start ? start.Slot : throw new InvalidOperationException("No game can start.");
 
-    static TournamentGame Running(GameSlot slot) => new(slot, null);
+    static TournamentGame Running(GameSlot slot) => new(slot, StandardDraw, null);
 
-    static TournamentGame WonByWhite(GameSlot slot) => new(slot, WhiteWins);
+    static TournamentGame WonByWhite(GameSlot slot) => new(slot, StandardDraw, WhiteWins);
 
-    static TournamentGame WonByBlack(GameSlot slot) => new(slot, BlackWins);
+    static TournamentGame WonByBlack(GameSlot slot) => new(slot, StandardDraw, BlackWins);
 
-    static TournamentGame Draw(GameSlot slot) => new(slot, Drawn);
+    static TournamentGame Draw(GameSlot slot) => new(slot, StandardDraw, Drawn);
 
     static List<int[]> GamesEachHasPlayedAfterEachGame(IEnumerable<TournamentGame> games, int entrants)
     {

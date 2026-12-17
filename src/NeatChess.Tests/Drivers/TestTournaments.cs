@@ -9,6 +9,9 @@ static class TestTournaments
     public static readonly GameResult BlackWins = GameResult.Resigned(PlayerColor.White);
     public static readonly GameResult Drawn = GameResult.DrawAgreed;
 
+    /// <summary>The draw of a game that starts from the standard position, for a test that reads only slots and results.</summary>
+    public static readonly OpeningDraw StandardDraw = new(GameStart.Standard, BookSeed: 0);
+
     /// <summary>A plan for <paramref name="entrants"/> engines named A, B, C, and so on, in seed order. No test starts them.</summary>
     public static TournamentPlan Plan(
         TournamentFormat format,
@@ -44,7 +47,7 @@ static class TestTournaments
         ImmutableArray<TournamentGame> games = [];
         while (schedule.Next(games.AsSpan()) is ScheduleStep.Start { Slot: var slot })
         {
-            games = games.Add(new(slot, ending(slot)));
+            games = games.Add(new(slot, StandardDraw, ending(slot)));
         }
 
         return games;
