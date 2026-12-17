@@ -188,6 +188,7 @@ sealed class TournamentView : IAsyncDisposable
             TournamentEnd.PgnNotWritten { Game: var number } =>
                 $"Stopped, NeatChess couldn't add game {number} to {Path.GetFileName(Run.Plan.PgnPath)}",
             TournamentEnd.OpeningNotDrawn => $"Stopped, NeatChess couldn't draw the next opening from {OpeningFileName(Run.Plan.Opening)}",
+            TournamentEnd.FileNotSaved => $"Stopped, NeatChess couldn't save {Path.GetFileName(Run.File)}",
             var end => throw new InvalidOperationException($"No status for {end}."),
         };
     }

@@ -327,6 +327,7 @@ public class TournamentFileTests
     [Arguments("an engine failed")]
     [Arguments("the PGN was not written")]
     [Arguments("no opening was drawn")]
+    [Arguments("the file was not saved")]
     [Arguments("an SPRT accepted")]
     public async Task SavedThenRead_KeepsHowTheTournamentEnded(string name)
     {
@@ -339,6 +340,7 @@ public class TournamentFileTests
             "an engine failed" => new TournamentEnd.EngineFailed(2, BlackQuit),
             "the PGN was not written" => new TournamentEnd.PgnNotWritten(1),
             "no opening was drawn" => new TournamentEnd.OpeningNotDrawn(),
+            "the file was not saved" => new TournamentEnd.FileNotSaved(),
             _ => new TournamentEnd.SprtAccepted(SprtHypothesis.Elo1),
         };
 

@@ -32,6 +32,12 @@ abstract record TournamentEnd
     public sealed record OpeningNotDrawn : TournamentEnd;
 
     /// <summary>
+    /// The tournament file couldn't be written. Every result since the last save still counts in the standings, and its game
+    /// waits in the run for a save before it reaches <see cref="TournamentPlan.PgnPath"/>.
+    /// </summary>
+    public sealed record FileNotSaved : TournamentEnd;
+
+    /// <summary>
     /// The log-likelihood ratio of a <see cref="TournamentFormat.Sprt"/> reached a bound and the test accepted
     /// <see cref="Hypothesis"/>. It stands even if a game that was over when the tournament ended moves the ratio back.
     /// </summary>
@@ -62,9 +68,9 @@ sealed class LiveGame
 /// <summary>
 /// Plays a tournament. It starts the games its <see cref="Schedule"/> allows, up to <see cref="TournamentPlan.Concurrency"/> at
 /// once, each with its own <see cref="ChessGame"/> and its own <see cref="EngineSeats"/>, so each game has its own engine
-/// processes. It keeps the results table that the standings read, appends every finished game to the plan's PGN file, forfeits a
-/// game whose engine fails, and ends every engine it started. The games share nothing but the results table, and only the run
-/// writes it.
+/// processes. It keeps the results table that the standings read, saves it with the plan to the tournament file beside the plan's
+/// PGN file, appends every finished game to that PGN file, forfeits a game whose engine fails, and ends every engine it started.
+/// The games share nothing but the results table, and only the run writes it and the tournament file.
 /// </summary>
 /// <remarks>
 /// <para>
@@ -72,11 +78,17 @@ sealed class LiveGame
 /// every lane's rest, and every event runs on that thread. Its first games start in the constructor.
 /// </para>
 /// <para>
-/// Each lane plays one game at a time. When a lane's game ends, the run records the result, appends the game to the PGN file,
-/// and retires the game's engines. The lane is free only once those engines have quit and it has then rested for
+/// Each lane plays one game at a time. When a lane's game ends, the run records the result, saves, appends the game to the PGN
+/// file, and retires the game's engines. The lane is free only once those engines have quit and it has then rested for
 /// <see cref="TournamentPlan.Wait"/>. So a lane never has more than two engine processes, and a quitting engine never competes
 /// with the next game. A game that is over as it starts, as in a position the tablebases hold, is recorded and appended at once
 /// and never gets engines. It still takes its lane for a turn of the thread, so a run of such games can be stopped.
+/// </para>
+/// <para>
+/// The run saves the tournament file when a game starts, when a game ends, and when the run ends, so a crash loses no more than
+/// the games in play, and the file still holds each one's slot, opening, and book seed. A game reaches the PGN file only after a
+/// save that holds it, so the tournament file is never behind the PGN file, and a crash between the two writes leaves a result
+/// the PGN file lacks, never one it could get twice.
 /// </para>
 /// <para>
 /// When an engine fails and forfeits a game, the run writes the game's engine logs, before it retires the engines, to a file
@@ -86,9 +98,10 @@ sealed class LiveGame
 /// only once it is written. A log that can't be written never stops the tournament.
 /// </para>
 /// <para>
-/// A game's end ends the tournament when the game can't be appended to the PGN file, when it is the forfeit of an engine that
-/// failed while <see cref="TournamentPlan.RecoverCrashes"/> is off, or when an SPRT's test accepts a hypothesis after it, in that
-/// order. The games still running then stop as <see cref="Stop"/> stops them.
+/// A game's end ends the tournament when the tournament file can't be saved, when the game can't be appended to the PGN file,
+/// when it is the forfeit of an engine that failed while <see cref="TournamentPlan.RecoverCrashes"/> is off, or when an SPRT's
+/// test accepts a hypothesis after it, in that order. A game's start ends it when the tournament file can't be saved. The games
+/// still running then stop as <see cref="Stop"/> stops them.
 /// </para>
 /// <para>
 /// A game's end and an engine's failure are handled on a later turn of the thread, after every handler of the change that
@@ -106,8 +119,10 @@ sealed class TournamentRun : IAsyncDisposable
     readonly EngineTimeouts _timeouts;
     readonly SynchronizationContext _thread;
     readonly Schedule _schedule;
+    readonly TournamentFile _file;
     readonly LaneState[] _lanes;
     readonly List<Task> _ending = [];
+    readonly Queue<(int Number, string Pgn)> _unappended = new();
     readonly TaskCompletionSource _ended = new(TaskCreationOptions.RunContinuationsAsynchronously);
     ImmutableArray<TournamentGame> _games = [];
 
@@ -123,6 +138,7 @@ sealed class TournamentRun : IAsyncDisposable
         _random = random;
         _timeouts = timeouts ?? EngineTimeouts.Default;
         _schedule = Schedule.For(plan);
+        _file = new(TournamentFile.Beside(plan.PgnPath));
         _lanes = [.. Enumerable.Range(0, plan.Concurrency).Select(LaneState (_) => new LaneState.Open())];
         Lanes = [.. new LiveGame?[plan.Concurrency]];
         Standings = Standings.Of(plan, _schedule, []);
@@ -135,6 +151,9 @@ sealed class TournamentRun : IAsyncDisposable
     public event Action? Changed;
 
     public TournamentPlan Plan { get; }
+
+    /// <summary>The tournament file this run saves to, beside its PGN file.</summary>
+    public string File => _file.Path;
 
     /// <summary>
     /// The results table. It holds every game started, in number order, each with its result and its PGN once it has a result. A
@@ -262,15 +281,20 @@ sealed class TournamentRun : IAsyncDisposable
         _games = slot.Number > _games.Length ? _games.Add(entry) : _games.SetItem(slot.Number - 1, entry);
         if (game.IsOver)
         {
-            var wrote = RecordAndAppend(slot, game);
-            var end = EndAfter(slot.Number, wrote, game.Result);
+            Record(slot, game, logPath: null);
             game.Dispose();
             Clear(lane, Task.CompletedTask);
-            if (end is not null)
+            if ((Persist() ?? EndAfter(slot.Number, game.Result)) is { } end)
             {
                 Finish(end);
                 return;
             }
+        }
+        else if (!Save())
+        {
+            game.Dispose();
+            Finish(new TournamentEnd.FileNotSaved());
+            return;
         }
         else
         {
@@ -297,15 +321,10 @@ sealed class TournamentRun : IAsyncDisposable
             return;
         }
 
-        var number = table.Live.Slot.Number;
-        var wrote = RecordAndAppend(table.Live.Slot, table.Live.Game);
-        if (table.Live.Game.Result is { Reason: ResultReason.Forfeit, Trouble: { } failed })
-        {
-            SaveEngineLogs(table, failed.Side);
-        }
-
+        var (slot, game) = (table.Live.Slot, table.Live.Game);
+        Record(slot, game, game.Result is { Reason: ResultReason.Forfeit, Trouble: { } failed } ? SaveEngineLogs(table, failed.Side) : null);
         Clear(table.Lane, Retire(table));
-        if (EndAfter(number, wrote, table.Live.Game.Result) is { } end)
+        if ((Persist() ?? EndAfter(slot.Number, game.Result)) is { } end)
         {
             Finish(end);
         }
@@ -316,13 +335,12 @@ sealed class TournamentRun : IAsyncDisposable
         }
     }
 
-    TournamentEnd? EndAfter(int number, bool wrote, GameResult? result) =>
-        !wrote ? new TournamentEnd.PgnNotWritten(number)
-        : result is { Reason: ResultReason.Forfeit, Trouble: { } trouble } && !Plan.RecoverCrashes ? new TournamentEnd.EngineFailed(number, trouble)
+    TournamentEnd? EndAfter(int number, GameResult? result) =>
+        result is { Reason: ResultReason.Forfeit, Trouble: { } trouble } && !Plan.RecoverCrashes ? new TournamentEnd.EngineFailed(number, trouble)
         : Standings.Sprt?.Accepted is { } hypothesis ? new TournamentEnd.SprtAccepted(hypothesis)
         : null;
 
-    void SaveEngineLogs(Table table, PlayerColor failed)
+    string? SaveEngineLogs(Table table, PlayerColor failed)
     {
         var slot = table.Live.Slot;
         PlayerColor[] lastIsFailed = [failed.Opponent(), failed];
@@ -338,24 +356,46 @@ sealed class TournamentRun : IAsyncDisposable
         var path = Path.Combine(
             Path.GetDirectoryName(Plan.PgnPath) ?? "",
             string.Create(CultureInfo.InvariantCulture, $"{Path.GetFileNameWithoutExtension(Plan.PgnPath)}-game-{slot.Number}.log"));
-        if (EngineLogFile.TryWrite(path, logs))
-        {
-            _games = _games.SetItem(slot.Number - 1, _games[slot.Number - 1] with { EngineLogPath = path });
-        }
+        return EngineLogFile.TryWrite(path, logs) ? path : null;
     }
 
     bool IsPlaying(Table table) => _lanes[table.Lane] is LaneState.Playing playing && playing.Table == table;
 
-    bool RecordAndAppend(GameSlot slot, ChessGame game)
+    void Record(GameSlot slot, ChessGame game, string? logPath)
     {
         var pgn = game.Pgn;
         if (game.Result is { } result)
         {
-            _games = _games.SetItem(slot.Number - 1, _games[slot.Number - 1] with { Result = result, Pgn = pgn });
+            _games = _games.SetItem(slot.Number - 1, _games[slot.Number - 1] with { Result = result, Pgn = pgn, EngineLogPath = logPath });
             Standings = Standings.Of(Plan, _schedule, _games.AsSpan());
         }
 
-        return !(game.IsOver || Plan.SaveUnfinished) || PgnFile.TryAppend(Plan.PgnPath, pgn);
+        if (game.IsOver || Plan.SaveUnfinished)
+        {
+            _unappended.Enqueue((slot.Number, pgn));
+        }
+    }
+
+    TournamentEnd? Persist() =>
+        !Save() ? new TournamentEnd.FileNotSaved()
+        : Flush() is { } number ? new TournamentEnd.PgnNotWritten(number)
+        : null;
+
+    bool Save() => _file.TrySave(new(Plan, _games, End));
+
+    int? Flush()
+    {
+        while (_unappended.TryPeek(out var next))
+        {
+            if (!PgnFile.TryAppend(Plan.PgnPath, next.Pgn))
+            {
+                return next.Number;
+            }
+
+            _unappended.Dequeue();
+        }
+
+        return null;
     }
 
     Task Retire(Table table)
@@ -397,11 +437,20 @@ sealed class TournamentRun : IAsyncDisposable
         {
             if (_lanes[lane] is LaneState.Playing { Table: var table })
             {
-                RecordAndAppend(table.Live.Slot, table.Live.Game);
+                Record(table.Live.Slot, table.Live.Game, logPath: null);
                 Retire(table);
             }
 
             _lanes[lane] = new LaneState.Closed();
+        }
+
+        if (Save())
+        {
+            Flush();
+        }
+        else
+        {
+            End = new TournamentEnd.FileNotSaved();
         }
 
         Task.WhenAll(_ending).ContinueWith(_ => _ended.SetResult(), TaskScheduler.Default);

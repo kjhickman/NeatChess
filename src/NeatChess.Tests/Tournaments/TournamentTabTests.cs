@@ -440,13 +440,14 @@ public class TournamentTabTests
 
         board.NewTournament().Toggle("A", "B").Toggle("Move limit").Enter("Move limit moves", 1).Start();
         await BoardWindow.Ended(board.Strip.Tournaments.Single());
-        var saved = Directory.GetFiles(board.Tournaments.Path);
+        var pgn = Path.Combine(board.Tournaments.Path, "Round robin 2000-01-01 00-00.pgn");
 
         using (Assert.Multiple())
         {
             await Assert.That(board.Tournament.Status).IsEqualTo("Finished · 2 games");
-            await Assert.That(saved).IsEquivalentTo([Path.Combine(board.Tournaments.Path, "Round robin 2000-01-01 00-00.pgn")]);
-            await Assert.That(TestFolder.ReadBack(saved.Single()).Length).IsEqualTo(2);
+            await Assert.That(Directory.GetFiles(board.Tournaments.Path))
+                .IsEquivalentTo([pgn, Path.Combine(board.Tournaments.Path, "Round robin 2000-01-01 00-00.tournament.json")]);
+            await Assert.That(TestFolder.ReadBack(pgn).Length).IsEqualTo(2);
         }
     }
 
