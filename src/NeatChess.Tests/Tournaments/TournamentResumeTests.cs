@@ -44,7 +44,6 @@ public class TournamentResumeTests
 
     static TournamentRun Run(TournamentPlan plan) => new(plan, new FakeTimeProvider(), new Random(0), FakeEngine.Timeouts);
 
-    /// <summary>A run of <paramref name="plan"/> that stops itself as its game <paramref name="game"/> starts, so that game has no result.</summary>
     static async Task<TournamentRun> StoppedAsGameStarts(TournamentPlan plan, int game)
     {
         var run = Run(plan);
@@ -142,6 +141,36 @@ public class TournamentResumeTests
             await Assert.That(journals.Journals.Length).IsEqualTo(started);
             await Assert.That(File.ReadAllBytes(stopped.File)).IsEquivalentTo(tournament, CollectionOrdering.Matching);
             await Assert.That(File.ReadAllBytes(plan.PgnPath)).IsEquivalentTo(pgn, CollectionOrdering.Matching);
+        }
+    }
+
+    [Test]
+    public async Task ResumedInPlace_AGameThatPlaysAgainTakesTheLaneThatShowsIt_SoNoTwoLanesShowOneGame()
+    {
+        using var folder = new TestFolder();
+        var slow = Fake("Slow", FakeEngine.Thinks) with { Clock = AnHour };
+        var plan = Plan(folder.PgnFile, [Fake("A"), Fake("B"), slow], new TournamentFormat.Gauntlet { Seeds = 1 }, concurrency: 2);
+        await using var run = Run(plan);
+        run.Changed += StopAfterTheFirstResult;
+        await Finished(run);
+        run.Changed -= StopAfterTheFirstResult;
+        var stopped = Table(run).Select(game => game.Result is not null).ToArray();
+
+        run.Resume();
+        await FakeEngine.When(look => run.Changed += look, look => run.Changed -= look, () => run.Lanes.Any(lane => lane is { IsRunning: true }), FakeEngine.WholeGame);
+
+        using (Assert.Multiple())
+        {
+            await Assert.That(stopped).IsEquivalentTo([true, false], CollectionOrdering.Matching);
+            await Assert.That(run.Lanes.Select(lane => (lane!.Slot.Number, lane.IsRunning))).IsEquivalentTo([(1, false), (2, true)], CollectionOrdering.Matching);
+        }
+
+        void StopAfterTheFirstResult()
+        {
+            if (run.Games.Any(game => game.Result is not null))
+            {
+                run.Stop();
+            }
         }
     }
 

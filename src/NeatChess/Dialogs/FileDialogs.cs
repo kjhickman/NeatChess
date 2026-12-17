@@ -4,7 +4,8 @@ using Avalonia.Platform.Storage;
 /// <summary>The file pickers the app asks for a path, its commands and Browse… buttons alike. Each answers null when the user cancels.</summary>
 interface IFileDialogs
 {
-    Task<string?> OpenPgn(Window owner);
+    /// <summary>Picks a PGN file or a tournament file to open.</summary>
+    Task<string?> OpenGameOrTournament(Window owner);
 
     /// <summary>Picks one or more PGN files to import into the library, or none when the user cancels.</summary>
     Task<IReadOnlyList<string>> OpenPgns(Window owner);
@@ -38,11 +39,21 @@ sealed class FileDialogs : IFileDialogs
         Patterns = ["*.bin"],
     };
 
-    public async Task<string?> OpenPgn(Window owner) =>
+    static readonly FilePickerFileType Tournaments = new("Tournaments")
+    {
+        Patterns = ["*.json"],
+    };
+
+    static readonly FilePickerFileType GamesAndTournaments = new("Games and tournaments")
+    {
+        Patterns = ["*.pgn", "*.json"],
+    };
+
+    public async Task<string?> OpenGameOrTournament(Window owner) =>
         LocalPath(await owner.StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
         {
-            Title = "Open Game",
-            FileTypeFilter = [PgnGames],
+            Title = "Open",
+            FileTypeFilter = [GamesAndTournaments, PgnGames, Tournaments],
         }));
 
     public async Task<IReadOnlyList<string>> OpenPgns(Window owner) =>

@@ -200,7 +200,7 @@ public class TournamentTabTests
                     CollectionOrdering.Matching);
             await Assert.That(board.Tournament.ResultRows).IsEquivalentTo([$"1 1 Quick Brisk {Drawn}", "2 1 Slow Quick Unfinished"], CollectionOrdering.Matching);
             await Assert.That(board.Tournament.Status).IsEqualTo("Stopped after 1 of 3 games");
-            await Assert.That(board.Menu.IsButtonEnabled("Stop Tournament")).IsFalse();
+            await Assert.That((board.Menu.ShowsButton("Stop Tournament"), board.Tournament.ResumeOffered)).IsEqualTo((false, true));
         }
     }
 

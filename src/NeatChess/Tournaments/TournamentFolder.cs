@@ -20,13 +20,14 @@ sealed class TournamentFolder(string path, TimeProvider time)
 
     /// <summary>
     /// A path in this folder that no file has, such as "Round robin 2026-12-13 14-05.pgn" for <paramref name="name"/> Round robin,
-    /// with " (2)" and up after the minute while the name is taken.
+    /// with " (2)" and up after the minute while the name is taken, by a PGN file or by the tournament file a PGN file of that
+    /// name would save beside it.
     /// </summary>
     public string NewFile(string name)
     {
         var stem = FileName($"{name} {time.GetLocalNow().ToString("yyyy-MM-dd HH-mm", CultureInfo.InvariantCulture)}");
         var file = System.IO.Path.Combine(Path, $"{stem}.pgn");
-        for (var copy = 2; File.Exists(file); copy++)
+        for (var copy = 2; File.Exists(file) || File.Exists(TournamentFile.Beside(file)); copy++)
         {
             file = System.IO.Path.Combine(Path, $"{stem} ({copy}).pgn");
         }

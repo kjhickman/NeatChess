@@ -10,8 +10,8 @@ using static TableCells;
 /// The standings in a tournament tab's side column, with the sidebar's look, under the tournament's name and its
 /// <see cref="TournamentView.Status"/>: a line for each entrant, ranked as <see cref="Standings"/> ranks them, with its rank, name,
 /// and points, under its name its games, score, and Elo with its margin, after a knockout entrant's round, and under that its wins,
-/// draws, losses, and likelihood of superiority once it has played. An SPRT's test follows them. Stop Tournament sits below. It reads
-/// only the <see cref="TournamentView"/>.
+/// draws, losses, and likelihood of superiority once it has played. An SPRT's test follows them. Stop Tournament sits below, and
+/// Resume Tournament takes its place while the tournament can resume. It reads only the <see cref="TournamentView"/>.
 /// </summary>
 sealed class StandingsPanel : Border
 {
@@ -19,6 +19,8 @@ sealed class StandingsPanel : Border
     readonly TextBlock _status = new() { Name = "TournamentStatus", Classes = { NeatTheme.Caption }, TextWrapping = TextWrapping.Wrap };
     readonly StandingLine[] _lines;
     readonly SprtBlock? _sprt;
+    readonly Button _stop;
+    readonly Button _resume;
 
     public StandingsPanel(TournamentView view, CommandSet commands)
     {
@@ -43,16 +45,16 @@ sealed class StandingsPanel : Border
         var title = new StackPanel { Spacing = 2, Margin = new Thickness(6, 2, 6, 6) };
         title.Children.AddRange([new TextBlock { Text = view.Run.Plan.Name, Classes = { NeatTheme.Title }, TextTrimming = TextTrimming.CharacterEllipsis }, _status]);
         var heading = new TextBlock { Text = "Standings", Classes = { NeatTheme.Section }, Margin = new Thickness(6, 4, 0, 0) };
-        var stop = commands.Button(Commands.StopTournament, "Stop Tournament");
-        stop.Classes.Add(NeatTheme.Secondary);
-        stop.HorizontalAlignment = HorizontalAlignment.Stretch;
-        stop.HorizontalContentAlignment = HorizontalAlignment.Center;
+        _stop = Wide(commands.Button(Commands.StopTournament, "Stop Tournament"));
+        _resume = Wide(commands.Button(Commands.ResumeTournament, "Resume Tournament"));
+        var action = new Panel();
+        action.Children.AddRange([_stop, _resume]);
 
         var layout = new DockPanel { VerticalSpacing = 10 };
         DockPanel.SetDock(title, Dock.Top);
         DockPanel.SetDock(heading, Dock.Top);
-        DockPanel.SetDock(stop, Dock.Bottom);
-        layout.Children.AddRange([title, heading, stop, new ScrollViewer { Content = cards, VerticalAlignment = VerticalAlignment.Top }]);
+        DockPanel.SetDock(action, Dock.Bottom);
+        layout.Children.AddRange([title, heading, action, new ScrollViewer { Content = cards, VerticalAlignment = VerticalAlignment.Top }]);
         Child = layout;
 
         view.Changed += Refresh;
@@ -61,9 +63,18 @@ sealed class StandingsPanel : Border
 
     protected override Type StyleKeyOverride => typeof(Border);
 
+    static Button Wide(Button button)
+    {
+        button.Classes.Add(NeatTheme.Secondary);
+        button.HorizontalAlignment = HorizontalAlignment.Stretch;
+        button.HorizontalContentAlignment = HorizontalAlignment.Center;
+        return button;
+    }
+
     void Refresh()
     {
         _status.Text = _view.Status;
+        (_stop.IsVisible, _resume.IsVisible) = (!_view.Run.CanResume, _view.Run.CanResume);
         var rows = _view.Standings;
         for (var place = 0; place < _lines.Length; place++)
         {

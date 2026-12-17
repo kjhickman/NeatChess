@@ -17,6 +17,7 @@ static class Commands
     public static readonly Command Last;
     public static readonly Command AllGames;
     public static readonly Command StopTournament;
+    public static readonly Command ResumeTournament;
     public static readonly Command GameLibrary;
     public static readonly Command ImportGames;
     public static readonly Command ExportGames;
@@ -80,6 +81,8 @@ static class Commands
             stage => stage.Opened is not null, Sync<GameStage>(stage => stage.ShowAll())),
         StopTournament = OnTournament("Stop Tournament", Shortcut.None, null, MenuSection.Tournament,
             tab => tab.Run.IsRunning, Sync<TournamentTab>(tab => tab.Run.Stop())),
+        ResumeTournament = OnTournament("Resume Tournament", Shortcut.None, null, MenuSection.Tournament,
+            tab => tab.Run.CanResume, Sync<TournamentTab>(tab => tab.Run.Resume())),
         GameLibrary = OnTab("Game Library", Shortcut.Chord(Key.L, KeyModifiers.Shift), Icon.BookOpen, MenuSection.Library,
             Always, Sync<Tab>((context, _) => context.Window.ToggleLibrary()), isOn: tab => tab is LibraryTab),
         ImportGames = OnLibrary("Import PGN…", Shortcut.None, Icon.Plus, MenuSection.Library,
@@ -181,7 +184,7 @@ static class Commands
 
     static async Task OpenFile(CommandContext context, Tab _)
     {
-        if (await context.Files.OpenPgn(context.Window) is { } path)
+        if (await context.Files.OpenGameOrTournament(context.Window) is { } path)
         {
             context.Window.OpenFile(path);
         }

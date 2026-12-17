@@ -46,7 +46,7 @@ sealed class FilePicks : IFileDialogs
     /// <summary>Answers the next Browse… for a folder, such as a tablebase folder, with <paramref name="path"/>.</summary>
     public FilePicks PickingFolder(string path) => Queue(_folders, path);
 
-    public Task<string?> OpenPgn(Window owner) => Task.FromResult(_opens.TryDequeue(out var path) ? path : null);
+    public Task<string?> OpenGameOrTournament(Window owner) => Task.FromResult(_opens.TryDequeue(out var path) ? path : null);
 
     public Task<IReadOnlyList<string>> OpenPgns(Window owner) =>
         Task.FromResult<IReadOnlyList<string>>(_imports.TryDequeue(out var paths) ? paths : []);

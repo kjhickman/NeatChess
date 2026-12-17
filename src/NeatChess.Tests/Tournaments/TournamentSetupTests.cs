@@ -123,6 +123,20 @@ public class TournamentSetupTests
     }
 
     [Test]
+    [Arguments("Blitz 2026-12-13 14-05.pgn")]
+    [Arguments("Blitz 2026-12-13 14-05.tournament.json")]
+    public async Task NoPgnFile_WhereAGameFileOrATournamentFileHasTheName_SavesToTheNextName(string taken)
+    {
+        using var folder = new TestFolder();
+        var time = new FakeTimeProvider(new DateTimeOffset(2026, 12, 13, 14, 5, 30, TimeSpan.Zero));
+        var tournaments = new TournamentFolder(Path.Combine(folder.Path, "Tournaments"), time);
+        Directory.CreateDirectory(tournaments.Path);
+        File.WriteAllText(Path.Combine(tournaments.Path, taken), "");
+
+        await Assert.That(tournaments.NewFile("Blitz")).IsEqualTo(Path.Combine(tournaments.Path, "Blitz 2026-12-13 14-05 (2).pgn"));
+    }
+
+    [Test]
     public async Task Blocker_IsTheFirstProblemInPageOrder_WithItsPage()
     {
         using var folder = new TestFolder();

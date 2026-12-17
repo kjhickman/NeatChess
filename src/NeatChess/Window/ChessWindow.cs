@@ -147,12 +147,20 @@ sealed class ChessWindow : Window
     }
 
     /// <summary>
-    /// Opens the first game of the PGN file at <paramref name="path"/> that reads, between two people, in a new
-    /// <see cref="GameTab"/> at the end of the strip, and makes it active. A file that opens no game opens no tab, and the window
-    /// says why.
+    /// Opens the file at <paramref name="path"/> in a tab at the end of the strip and makes it active. A tournament file, which
+    /// <see cref="TournamentFile.Holds"/> tells by its name, opens its tournament as it stopped, in a <see cref="TournamentTab"/>
+    /// that offers Resume, or shows the tab that already holds that file. Any other file opens as a PGN file: the first of its
+    /// games that reads, between two people, in a new <see cref="GameTab"/>. A file that opens nothing opens no tab and changes
+    /// nothing, and the window says why.
     /// </summary>
     public void OpenFile(string path)
     {
+        if (TournamentFile.Holds(path))
+        {
+            OpenTournamentFile(path);
+            return;
+        }
+
         if (!PgnFile.TryRead(path, out var file, out var problem))
         {
             ShowToast(GameDesk.CantOpen(path, problem));
@@ -189,7 +197,23 @@ sealed class ChessWindow : Window
     public void OpenTournament(TournamentPlan plan)
     {
         LastTournament = plan;
-        Tabs.Open(new TournamentTab(plan, _frame));
+        Tabs.Open(new TournamentTab(new TournamentRun(plan, _frame.Time, _frame.Random), _frame));
+    }
+
+    void OpenTournamentFile(string path)
+    {
+        if (Tabs.All.OfType<TournamentTab>().FirstOrDefault(tab => TournamentFile.Same(tab.Run.File, path)) is { } open)
+        {
+            Tabs.Activate(open);
+        }
+        else if (TournamentRun.TryOpen(path, _frame.Time, _frame.Random, timeouts: null, out var run, out var problem))
+        {
+            Tabs.Open(new TournamentTab(run, _frame));
+        }
+        else
+        {
+            ShowToast(TournamentView.CantOpen(path, problem));
+        }
     }
 
     internal Func<string, Stream>? OpenLibraryFile { get; init; }

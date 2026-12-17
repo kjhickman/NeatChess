@@ -22,8 +22,9 @@ sealed record CrosstableRow(string Rank, string Name, ImmutableArray<string> Cel
 sealed record SprtRow(string Llr, string Detail);
 
 /// <summary>
-/// One line of the results list, as text: the game's number, its round, its players, and its result or "Playing". It
-/// <see cref="Opens"/> its game through <see cref="TournamentView.Open(int)"/> while a lane holds the game or once it has a result.
+/// One line of the results list, as text: the game's number, its round, its players, and its result, "Playing" while a lane
+/// plays it, or "Unfinished" for a game that stopped with no result. It <see cref="Opens"/> its game through
+/// <see cref="TournamentView.Open(int)"/> while a lane holds the game or once it has a result.
 /// </summary>
 sealed record ResultRow(string Number, string Round, string White, string Black, string Result, bool Opens);
 
@@ -36,11 +37,12 @@ sealed class TournamentView : IAsyncDisposable
 {
     static readonly Confirmation EndTournament = new("End this tournament?", "End tournament");
 
-    ImmutableArray<TournamentGame> _lastGames = [];
+    ImmutableArray<TournamentGame> _lastGames;
 
     public TournamentView(TournamentRun run, TabFrame frame)
     {
         Run = run;
+        _lastGames = run.Games;
         Stage = new GameStage(frame);
         Stage.Changed += Publish;
         run.Changed += OnRunChanged;
@@ -85,7 +87,8 @@ sealed class TournamentView : IAsyncDisposable
     /// <summary>
     /// The tournament's progress, such as "Round robin · 12 of 30 games · 4 running", or how it ended, such as "Finished · 30
     /// games", "SPRT accepted elo1 after 412 games", or "Stopped, Komodo quit with exit code 3 in game 7, and crash recovery is off.
-    /// Its log is in tourney-game-7.log", which names the log file only when the run wrote one.
+    /// Its log is in tourney-game-7.log", which names the log file only when the run wrote one. A tournament its file shows was
+    /// cut short reads "Interrupted after 12 of 30 games", and a Resume an engine refused names the engine and its command.
     /// </summary>
     public string Status { get; private set; } = "";
 
@@ -97,8 +100,23 @@ sealed class TournamentView : IAsyncDisposable
     /// </summary>
     public Notice? Notice { get; private set; }
 
-    /// <summary>What to ask before the tournament is stopped for good: null once it has ended, however it ended.</summary>
+    /// <summary>What to ask before the tab closes and stops the tournament: null once it has stopped, however it stopped.</summary>
     public Confirmation? EndConfirmation => Run.IsRunning ? EndTournament : null;
+
+    /// <summary>Why the tournament file at <paramref name="path"/> opened no tab.</summary>
+    public static string CantOpen(string path, TournamentFileProblem problem) => problem switch
+    {
+        TournamentFileProblem.Unusable { Problem: FileProblem.Missing } => $"There's no file at {path}.",
+        TournamentFileProblem.Unusable { Problem: FileProblem.Unreadable } => $"NeatChess couldn't read {Path.GetFileName(path)}.",
+        TournamentFileProblem.Unusable => $"{Path.GetFileName(path)} holds no tournament NeatChess can open.",
+        TournamentFileProblem.OpeningFile { Path: var file, Problem: FileProblem.Missing } =>
+            $"{Path.GetFileName(path)} draws its openings from {file}, which isn't there anymore.",
+        TournamentFileProblem.OpeningFile { Path: var file } =>
+            $"{Path.GetFileName(path)} draws its openings from {file}, which NeatChess couldn't read.",
+        TournamentFileProblem.Tablebases { Folder: var folder } =>
+            $"{Path.GetFileName(path)} adjudicates with the tablebases in {folder}, which holds none now.",
+        _ => throw new InvalidOperationException($"No sentence for {problem}."),
+    };
 
     /// <summary>A game by its number and round, such as "Game 7 · Round 2", as its tile and the game open at full size name it.</summary>
     public static string Heading(GameSlot slot) => $"Game {slot.Number} · Round {slot.Round}";
@@ -279,7 +297,7 @@ sealed class TournamentView : IAsyncDisposable
         EntrantName(game.Slot.Black),
         game.Result switch
         {
-            null => Run.IsRunning ? "Playing" : "Unfinished",
+            null => LaneOf(game.Slot.Number) is { IsRunning: true } ? "Playing" : "Unfinished",
             { Winner: PlayerColor.White } => "1-0",
             { Winner: PlayerColor.Black } => "0-1",
             _ => "½-½",

@@ -9,6 +9,12 @@ sealed class TournamentDriver(Ui ui)
     /// <summary>The line under the tournament's name in the active tab's standings panel, such as "Round robin · 0 of 6 games · 4 running".</summary>
     public string? Status => ui.Named<TextBlock>("TournamentStatus").Text;
 
+    /// <summary>Whether the standings panel shows Resume Tournament, in Stop Tournament's place, and it can be clicked.</summary>
+    public bool ResumeOffered => ui.Shows<Button>("Resume Tournament") && ui.Showing<Button>("Resume Tournament").IsEffectivelyEnabled;
+
+    /// <summary>Clicks Resume Tournament in the standings panel.</summary>
+    public void Resume() => ui.Click(ui.Showing<Button>("Resume Tournament"));
+
     /// <summary>The number and round the sidebar names beside the way back to all games, such as "Game 2 · Round 1".</summary>
     public string? OpenedGame => ui.Named<TextBlock>("OpenedGame").Text;
 
