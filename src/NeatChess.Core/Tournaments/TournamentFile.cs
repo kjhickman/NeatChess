@@ -178,7 +178,7 @@ sealed partial class TournamentFile(string path)
             System.IO.Path.Combine(folder, Named(shape.PgnFile)));
         var encounters = Schedule.For(plan).Encounters.Length;
         ImmutableArray<TournamentGame> games = [.. shape.Games.Select((game, index) => Game(Some(game), index + 1, plan, encounters, folder))];
-        return new(plan, games, shape.End is { } end ? End(end, games.Length) : null);
+        return new(plan, games, shape.End is { } end ? End(end, plan.Entrants.Length, games.Length) : null);
     }
 
     static EnginePlayer Entrant(EntrantShape? shape)
@@ -265,7 +265,7 @@ sealed partial class TournamentFile(string path)
             game.EngineLog is { } log ? System.IO.Path.Combine(folder, Named(log)) : null);
     }
 
-    static TournamentEnd End(EndShape end, int games) => end.Kind switch
+    static TournamentEnd End(EndShape end, int entrants, int games) => end.Kind switch
     {
         "completed" => new TournamentEnd.Completed(),
         "stoppedByUser" => new TournamentEnd.StoppedByUser(),
@@ -273,6 +273,8 @@ sealed partial class TournamentFile(string path)
         "pgnNotWritten" => new TournamentEnd.PgnNotWritten(Number(end.Game, games)),
         "openingNotDrawn" => new TournamentEnd.OpeningNotDrawn(),
         "fileNotSaved" => new TournamentEnd.FileNotSaved(),
+        "engineNotStarted" when Some(end.Entrant) is var entrant && (uint)entrant < (uint)entrants =>
+            new TournamentEnd.EngineNotStarted(entrant, Defined(Some(end.Failure)), end.ExitCode),
         "sprtAccepted" => new TournamentEnd.SprtAccepted(Defined(Some(end.Hypothesis))),
         _ => throw new JsonException(),
     };
@@ -317,7 +319,7 @@ sealed partial class TournamentFile(string path)
             plan.RecoverCrashes,
             plan.SaveUnfinished,
             [.. record.Games.Select(Write)],
-            record.End is { } end ? Write(end) : null);
+            Write(record.End));
     }
 
     static EntrantShape Write(EnginePlayer entrant) =>
@@ -378,14 +380,16 @@ sealed partial class TournamentFile(string path)
             System.IO.Path.GetFileName(game.EngineLogPath));
     }
 
-    static EndShape Write(TournamentEnd end) => end switch
+    static EndShape? Write(TournamentEnd? end) => end switch
     {
+        null or TournamentEnd.Interrupted => null,
         TournamentEnd.Completed => new("completed"),
         TournamentEnd.StoppedByUser => new("stoppedByUser"),
         TournamentEnd.EngineFailed failed => new("engineFailed", failed.Game, Write(failed.Trouble)),
         TournamentEnd.PgnNotWritten unwritten => new("pgnNotWritten", unwritten.Game),
         TournamentEnd.OpeningNotDrawn => new("openingNotDrawn"),
         TournamentEnd.FileNotSaved => new("fileNotSaved"),
+        TournamentEnd.EngineNotStarted refused => new("engineNotStarted", Entrant: refused.Entrant, Failure: refused.Failure, ExitCode: refused.ExitCode),
         TournamentEnd.SprtAccepted accepted => new("sprtAccepted", Hypothesis: accepted.Hypothesis),
         _ => throw new ArgumentOutOfRangeException(nameof(end), end, null),
     };
@@ -474,5 +478,12 @@ sealed partial class TournamentFile(string path)
 
     sealed record TroubleShape(PlayerColor Side, EngineFailure Failure, int? ExitCode = null, string? EngineText = null);
 
-    sealed record EndShape(string Kind, int? Game = null, TroubleShape? Trouble = null, SprtHypothesis? Hypothesis = null);
+    sealed record EndShape(
+        string Kind,
+        int? Game = null,
+        TroubleShape? Trouble = null,
+        SprtHypothesis? Hypothesis = null,
+        int? Entrant = null,
+        EngineFailure? Failure = null,
+        int? ExitCode = null);
 }

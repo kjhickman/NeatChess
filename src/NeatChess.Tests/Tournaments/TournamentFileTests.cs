@@ -328,6 +328,8 @@ public class TournamentFileTests
     [Arguments("the PGN was not written")]
     [Arguments("no opening was drawn")]
     [Arguments("the file was not saved")]
+    [Arguments("an engine did not start")]
+    [Arguments("an engine quit as it started")]
     [Arguments("an SPRT accepted")]
     public async Task SavedThenRead_KeepsHowTheTournamentEnded(string name)
     {
@@ -341,12 +343,24 @@ public class TournamentFileTests
             "the PGN was not written" => new TournamentEnd.PgnNotWritten(1),
             "no opening was drawn" => new TournamentEnd.OpeningNotDrawn(),
             "the file was not saved" => new TournamentEnd.FileNotSaved(),
+            "an engine did not start" => new TournamentEnd.EngineNotStarted(2, EngineFailure.CouldNotStart, null),
+            "an engine quit as it started" => new TournamentEnd.EngineNotStarted(0, EngineFailure.Exited, 3),
             _ => new TournamentEnd.SprtAccepted(SprtHypothesis.Elo1),
         };
 
         var read = Read(Save(Record(Plan(folder), end)));
 
         await Assert.That(read.End).IsEqualTo(end);
+    }
+
+    [Test]
+    public async Task Interrupted_IsSavedAsNoEnd_BecauseOnlyAFileWithNoEndIsInterrupted()
+    {
+        using var folder = new TestFolder();
+
+        var read = Read(Save(Record(Plan(folder), new TournamentEnd.Interrupted())));
+
+        await Assert.That(read.End).IsNull();
     }
 
     [Test]
@@ -410,6 +424,7 @@ public class TournamentFileTests
     [Arguments("a value for an option the engine lacks")]
     [Arguments("a PGN file in another folder")]
     [Arguments("an end in a game never started")]
+    [Arguments("an end naming no entrant")]
     public async Task FileThatHoldsNoTournament_IsUnusable_AndStaysAsItWas(string holds)
     {
         using var folder = new TestFolder();
@@ -515,6 +530,9 @@ public class TournamentFileTests
                 break;
             case "an end in a game never started":
                 file["end"] = new JsonObject { ["kind"] = "pgnNotWritten", ["game"] = 4 };
+                break;
+            case "an end naming no entrant":
+                file["end"] = new JsonObject { ["kind"] = "engineNotStarted", ["entrant"] = 3, ["failure"] = "CouldNotStart" };
                 break;
             default:
                 throw new ArgumentOutOfRangeException(nameof(how), how, null);

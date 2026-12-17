@@ -475,7 +475,7 @@ public class TournamentRunTests
         var plan = Plan(folder.PgnFile, [Fake("A"), Fake("B")], gamesPerPairing: 2, wait: Rest);
 
         await using var run = Run(plan, time);
-        await time.LaneRests.WaitAsync(FakeEngine.WholeGame);
+        await time.Rest(1).WaitAsync(FakeEngine.WholeGame);
         time.Pass(Rest - TimeSpan.FromMilliseconds(1));
         var (startedBefore, finishedBefore) = (run.Games.Length, run.Games.Count(game => game.Result is not null));
         time.Pass(TimeSpan.FromMilliseconds(1));
@@ -489,6 +489,28 @@ public class TournamentRunTests
             await Assert.That(run.End).IsEqualTo(new TournamentEnd.Completed());
             await Assert.That(time.Rests).IsEqualTo(1);
         }
+    }
+
+    [Test]
+    public async Task Rest_LeftOverFromBeforeAStop_OpensNoLaneInTheNextSitting()
+    {
+        using var folder = new TestFolder();
+        var time = new RestWatch(Rest);
+        var plan = Plan(folder.PgnFile, [Fake("A"), Fake("B")], gamesPerPairing: 4, wait: Rest);
+        await using var run = Run(plan, time);
+        await time.Rest(1).WaitAsync(FakeEngine.WholeGame);
+        run.Stop();
+        await Finished(run);
+        time.Pass(TimeSpan.FromSeconds(2));
+
+        run.Resume();
+        await time.Rest(2).WaitAsync(FakeEngine.WholeGame);
+        time.Pass(Rest - TimeSpan.FromSeconds(2));
+        var startedAsTheOldRestEnds = run.Games.Length;
+        time.Pass(TimeSpan.FromSeconds(2));
+        var startedAsTheNewRestEnds = run.Games.Length;
+
+        await Assert.That((startedAsTheOldRestEnds, startedAsTheNewRestEnds)).IsEqualTo((2, 3));
     }
 
     [Test]
@@ -948,22 +970,32 @@ public class TournamentRunTests
 
     sealed class RestWatch(TimeSpan wait) : FakeTimeProvider
     {
-        readonly TaskCompletionSource _laneRests = new(TaskCreationOptions.RunContinuationsAsynchronously);
-
-        public Task LaneRests => _laneRests.Task;
+        readonly List<TaskCompletionSource> _begun = [];
 
         public int Rests { get; private set; }
+
+        /// <summary>Completes once a lane has begun the rest numbered <paramref name="number"/>, from 1 in the order they begin.</summary>
+        public Task Rest(int number) => Begun(number).Task;
 
         public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period)
         {
             var timer = base.CreateTimer(callback, state, dueTime, period);
             if (dueTime == wait)
             {
-                Rests++;
-                _laneRests.TrySetResult();
+                Begun(++Rests).TrySetResult();
             }
 
             return timer;
+        }
+
+        TaskCompletionSource Begun(int number)
+        {
+            while (_begun.Count < number)
+            {
+                _begun.Add(new(TaskCreationOptions.RunContinuationsAsynchronously));
+            }
+
+            return _begun[number - 1];
         }
     }
 }
