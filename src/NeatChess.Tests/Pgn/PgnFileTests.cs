@@ -26,7 +26,7 @@ public class PgnFileTests
         """;
 
     [Test]
-    public async Task Save_ThenOpen_RestoresTheMovesTagsAndResult()
+    public async Task Save_ThenOpen_RestoresTheMovesTagsAndResult_AndNamesTheOpening()
     {
         using var folder = new TestFolder();
         var path = Path.Combine(folder.Path, "game.pgn");
@@ -34,7 +34,8 @@ public class PgnFileTests
         using var board = BoardWindow.Open(files: files);
         board.Play("e2e4", "e7e5", "g1f3");
         board.Menu.Choose("Resign");
-        var (rows, tags) = (board.Moves.Rows, board.Viewer.Game.Tags.Pairs.ToArray());
+        var rows = board.Moves.Rows;
+        KeyValuePair<string, string>[] tags = [.. board.Viewer.Game.Tags.Pairs, new("ECO", "C40"), new("Opening", "King's Knight Opening")];
 
         board.Menu.Choose("Save");
         var saved = board.Notice;

@@ -32,6 +32,8 @@ public class PgnTagTests
 
     static KeyValuePair<string, string>[] Pairs(ChessGame game) => [.. game.Tags.Pairs];
 
+    static KeyValuePair<string, string>[] OpeningTags(string pgn) => [.. Pgn.Parse(pgn).Headers.Where(tag => tag.Key is "ECO" or "Opening")];
+
     [Test]
     public async Task NewGame_TwoEngines_NamesBothEnginesAndTheirTimeControl()
     {
@@ -240,6 +242,35 @@ public class PgnTagTests
             await Assert.That(game.Pgn).Contains("[White \"Ann\"]");
             await Assert.That(game.Pgn).Contains("[Opening \"King's Pawn\"]");
         }
+    }
+
+    [Test]
+    public async Task Pgn_AfterANamedPosition_NamesItsOpening()
+    {
+        var game = Players.TwoPeople.Seated(_time);
+
+        game.Play("d2d4", "d7d5", "c2c4");
+
+        KeyValuePair<string, string>[] named = [new("ECO", "D06"), new("Opening", "Queen's Gambit")];
+        await Assert.That(OpeningTags(game.Pgn)).IsEquivalentTo(named, CollectionOrdering.Matching);
+    }
+
+    [Test]
+    public async Task Pgn_WithNoNamedPosition_NamesNoOpening() =>
+        await Assert.That(OpeningTags(Players.TwoPeople.Seated(_time).Pgn)).IsEmpty();
+
+    [Test]
+    [Arguments("ECO", "A00")]
+    [Arguments("Opening", "Something Else")]
+    public async Task Pgn_OfAGameWithItsOwnEcoOrOpening_KeepsItAndAddsNeither(string name, string value)
+    {
+        var game = Players.TwoPeople.Seated(_time);
+        game.TryLoad($"[{name} \"{value}\"]\n\n1. d4 d5 *");
+
+        game.Play("c2c4");
+
+        KeyValuePair<string, string>[] own = [new(name, value)];
+        await Assert.That(OpeningTags(game.Pgn)).IsEquivalentTo(own, CollectionOrdering.Matching);
     }
 
     [Test]

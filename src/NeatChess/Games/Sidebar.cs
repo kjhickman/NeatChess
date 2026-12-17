@@ -25,6 +25,15 @@ sealed class Sidebar : Border
     readonly MoveList _moves;
     readonly EvaluationGraph _evaluation;
     bool _hasEvaluation;
+    readonly TextBlock _opening = new()
+    {
+        Name = "Opening",
+        Classes = { NeatTheme.Caption },
+        Margin = new Thickness(6, 0, 0, 0),
+        TextWrapping = TextWrapping.Wrap,
+        MaxLines = 2,
+        TextTrimming = TextTrimming.CharacterEllipsis,
+    };
     readonly TextBlock _comment = new()
     {
         Name = "MoveComment",
@@ -83,7 +92,8 @@ sealed class Sidebar : Border
         }
 
         var navigation = new Border { Classes = { NeatTheme.Segmented }, Child = steps };
-        var moves = new TextBlock { Text = "Moves", Classes = { NeatTheme.Section }, Margin = new Thickness(6, 4, 0, 0) };
+        var moves = new StackPanel { Spacing = 2 };
+        moves.Children.AddRange([new TextBlock { Text = "Moves", Classes = { NeatTheme.Section }, Margin = new Thickness(6, 4, 0, 0) }, _opening]);
         _layout = new DockPanel { VerticalSpacing = Gap };
         if (heading is not null)
         {
@@ -203,6 +213,10 @@ sealed class Sidebar : Border
         var comment = _viewer.ShownComment;
         _comment.IsVisible = comment is not null;
         _comment.Text = comment;
+        var opening = _viewer.ShownOpening;
+        _opening.IsVisible = opening is not null;
+        _opening.Text = opening;
+        ToolTip.SetTip(_opening, opening);
         ShowThinking();
 
         var reason = _viewer.DrawClaimReason;

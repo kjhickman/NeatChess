@@ -97,3 +97,14 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+
+Opening names
+
+The ECO codes and opening names come from the lichess-org/chess-openings
+data set (https://github.com/lichess-org/chess-openings). The files a.tsv
+to e.tsv in src/NeatChess.Core/Openings/chess-openings are unmodified
+copies of that repository's files at commit
+48a8c0e733facfdc9a3723fe882e51ec28014074. As a collection of facts the data
+set is in the public domain, and its curators release it under the CC0 1.0
+Universal Public Domain Dedication
+(https://creativecommons.org/publicdomain/zero/1.0/).

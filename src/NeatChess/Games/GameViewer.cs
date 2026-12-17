@@ -104,6 +104,12 @@ sealed class GameViewer : IDisposable
     /// </summary>
     public string? ShownComment => Shown.Origin is { } origin ? MoveComment.Write(origin, Shown.Spent) : null;
 
+    /// <summary>
+    /// The ECO code and name of the opening of the position the board shows, such as "D06 Queen's Gambit": that of the latest
+    /// position up to it that has a name, or null when none has.
+    /// </summary>
+    public string? ShownOpening => OpeningNames.Of(ViewedLine) is { } opening ? $"{opening.Eco} {opening.Name}" : null;
+
     public PlayerColor Bottom { get; private set; }
 
     public int Viewed => _pinned ?? Game.PlyCount;

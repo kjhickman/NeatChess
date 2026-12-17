@@ -120,6 +120,14 @@ sealed class GameTags
         return new(IndexOf(name) is var at and >= 0 ? Pairs.SetItem(at, tag) : Pairs.Add(tag));
     }
 
+    /// <summary>
+    /// These tags with ECO and Opening set to <paramref name="opening"/>'s code and full name, as Lichess writes them. They stay as
+    /// they are when they hold either tag already, so a game's own ECO or Opening is never replaced, and when
+    /// <paramref name="opening"/> is null.
+    /// </summary>
+    public GameTags Named(OpeningName? opening) =>
+        opening is { } named && this["ECO"] is null && this["Opening"] is null ? With("ECO", named.Eco).With("Opening", named.Name) : this;
+
     /// <summary>These tags with Termination set to say how <paramref name="result"/> ended the game.</summary>
     public GameTags Terminated(GameResult? result) => With("Termination", TerminationOf(result));
 

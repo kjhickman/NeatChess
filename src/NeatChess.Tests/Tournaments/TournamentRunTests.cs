@@ -647,7 +647,7 @@ public class TournamentRunTests
             await Assert.That(replay.Plies.ToArray().Select(ply => ply.Move)).IsEquivalentTo(played.Plies.ToArray().Select(ply => ply.Move), CollectionOrdering.Matching);
             await Assert.That(replay.Plies.ToArray().Select(ply => ply.Origin?.GetType()))
                 .IsEquivalentTo([null, typeof(MoveOrigin.ByEngine), typeof(MoveOrigin.ByEngine)], CollectionOrdering.Matching);
-            await Assert.That(replay.Tags.Pairs.ToArray()).IsEquivalentTo(played.Tags.Pairs.ToArray());
+            await Assert.That(replay.Tags.Pairs.ToArray()).IsEquivalentTo(played.Tags.Named(OpeningNames.Of(played.Plies)).Pairs.ToArray());
             await Assert.That(replay.Players).IsEqualTo(Players.TwoPeople);
             await Assert.That(replay.Clocks.Remaining(PlayerColor.White)).IsNull();
         }

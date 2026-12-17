@@ -4,7 +4,10 @@ using Avalonia.Media;
 
 namespace NeatChess.Tests;
 
-/// <summary>The game sidebar: each player's row, the thinking panel, the trouble, claim, and review cards, the viewed move's comment, and the evaluation graph.</summary>
+/// <summary>
+/// The game sidebar: each player's row, the thinking panel, the trouble, claim, and review cards, the opening, the viewed move's
+/// comment, and the evaluation graph.
+/// </summary>
 sealed class SidebarDriver(Ui ui, Func<GameViewer> viewer)
 {
     /// <summary>
@@ -20,6 +23,11 @@ sealed class SidebarDriver(Ui ui, Func<GameViewer> viewer)
 
     /// <summary>The comment the sidebar shows for the viewed move, or null while it shows none.</summary>
     public string? MoveComment => ui.Named<TextBlock>("MoveComment") is { IsEffectivelyVisible: true } line ? line.Text : null;
+
+    /// <summary>The opening the sidebar names above the moves, or null while it names none.</summary>
+    public string? Opening => ui.Named<TextBlock>("Opening") is { IsEffectivelyVisible: true } line ? line.Text : null;
+
+    public string? OpeningTip => ToolTip.GetTip(ui.Named<TextBlock>("Opening")) as string;
 
     public bool ReviewBarVisible => ui.Named<Control>("Review").IsEffectivelyVisible;
 

@@ -104,10 +104,11 @@ sealed class ChessGame : IDisposable
     public bool CanClaimDraw => AvailableClaim != DrawClaim.None;
 
     /// <summary>
-    /// The game as PGN: its <see cref="Tags"/>, the tags ChessLite writes from the game, the moves, each with the comment
-    /// <see cref="MoveComment.Write"/> gives it, and the result.
+    /// The game as PGN: its <see cref="Tags"/>, with the ECO and Opening of the opening its moves reached when the tags have
+    /// neither, the tags ChessLite writes from the game, the moves, each with the comment <see cref="MoveComment.Write"/> gives
+    /// it, and the result.
     /// </summary>
-    public string Pgn => _sheet.ToPgn(_result, _tags);
+    public string Pgn => _sheet.ToPgn(_result, _tags.Named(OpeningNames.Of(Plies)));
 
     /// <summary>Takes a person's turn. Fails when the game is over or an engine is to move, so board input can't move for an engine.</summary>
     public bool TryTakeTurn(out Turn turn)

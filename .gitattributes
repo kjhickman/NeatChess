@@ -1,1 +1,2 @@
 src/NeatChess/pieces/** -text
+src/NeatChess.Core/Openings/chess-openings/** -text

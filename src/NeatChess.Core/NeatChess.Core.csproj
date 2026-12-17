@@ -11,6 +11,7 @@
     <PackageReference Include="ChessLite" Version="1.0.0-alpha.21" />
     <InternalsVisibleTo Include="NeatChess" />
     <InternalsVisibleTo Include="NeatChess.Tests" />
+    <EmbeddedResource Include="Openings/chess-openings/*.tsv" LogicalName="chess-openings/%(Filename)%(Extension)" />
   </ItemGroup>
 
 </Project>
