@@ -134,6 +134,30 @@ public class TournamentRunTests
     }
 
     [Test]
+    public async Task EntrantsWithTheirOwnOptionValues_EachEngineIsToldThemEvenAtTheDefault_AndTheSavedListKeepsItsOwn()
+    {
+        using var folder = new TestFolder();
+        using var journals = new FakeEngine.JournalFolder();
+        var engines = await TestEngines.Probed(folder, ["A", "B"], journals.Flags);
+        var hash = engines.Entries[0].Options.Single(option => option.Matches("Hash"));
+        engines.Put(engines.Entries[0].WithValue(hash, "64"));
+        var plan = Plan(
+            folder.PgnFile,
+            [.. engines.Entries.Select(entry => new EnginePlayer(entry, Ponders: false, AnHour) { Options = OptionOverrides.None.With(hash, "16") })]);
+
+        await using var run = Run(plan);
+        await Finished(run);
+
+        using (Assert.Multiple())
+        {
+            await Assert.That(journals.Journals.Select(journal => string.Join(" | ", journal.Commands("setoption name Hash"))))
+                .IsEquivalentTo(["setoption name Hash value 16", "setoption name Hash value 16"]);
+            await Assert.That(EngineList.Load(folder.EnginesFile).Entries.Select(entry => (entry.Name, entry.ValueOf(hash))))
+                .IsEquivalentTo([("A", "64"), ("B", "16")], CollectionOrdering.Matching);
+        }
+    }
+
+    [Test]
     public async Task Concurrency_Four_RunsFourGamesAtOnceEachWithItsOwnEngines()
     {
         using var folder = new TestFolder();

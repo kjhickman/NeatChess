@@ -65,6 +65,9 @@ sealed class NewTournamentDialog : PagedDialogDriver<NewTournamentDialog>
 
     public NewTournamentDialog PickFormat(string format) => Pick(TournamentSetup.FormatLabel, format);
 
+    /// <summary>Shows the option values of <paramref name="engine"/>, which plays, on the Engines page.</summary>
+    public NewTournamentDialog OptionsFor(string engine) => Pick(TournamentSetup.OptionsLabel, engine);
+
     /// <summary>The kind shown by the time editor.</summary>
     public string? TimeKind => Ui.Labelled<ComboBox>("Time").SelectedItem as string;
 

@@ -21,6 +21,12 @@ sealed record EnginePlayer(EngineEntry Entry, bool Ponders, TimeControl.Limited 
 {
     public static readonly TimeSpan DefaultMargin = TimeSpan.FromMilliseconds(100);
 
+    /// <summary>Option values this player's engine plays with over <see cref="Entry"/>'s saved ones, such as a tournament's own.</summary>
+    public OptionOverrides Options { get; init; } = OptionOverrides.None;
+
+    /// <summary>The option values the engine starts with: <see cref="Entry"/>'s saved ones, with <see cref="Options"/> over them.</summary>
+    public IReadOnlyDictionary<string, string> EffectiveOptions => Options.AppliedTo(Entry);
+
     /// <summary>The most plies the engine may search, or null for no bound.</summary>
     /// <exception cref="ArgumentOutOfRangeException">Zero or less.</exception>
     public int? Depth

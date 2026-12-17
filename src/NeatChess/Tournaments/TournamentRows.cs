@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Layout;
@@ -23,7 +24,10 @@ static class TournamentRows
     const string PgnFileLabel = "PGN file";
     const string EachEngine = "Each engine";
 
-    /// <summary>Every saved engine in the order the user arranged, each with a check box and buttons that move it, then the engines' problem.</summary>
+    /// <summary>
+    /// Every saved engine in the order the user arranged, each with a check box and buttons that move it, then the engines' problem,
+    /// then the option values for this tournament alone of the engine <see cref="TournamentSetup.OptionsEngine"/> names.
+    /// </summary>
     public static StackPanel Entrants(TournamentSetup setup)
     {
         var bind = new DraftBinder<TournamentDraft>(setup);
@@ -72,7 +76,7 @@ static class TournamentRows
         });
         bind.Follow();
         var page = new StackPanel();
-        page.Children.AddRange([detail, list, problem]);
+        page.Children.AddRange([detail, list, problem, Options(setup)]);
         return page;
     }
 
@@ -225,6 +229,75 @@ static class TournamentRows
 
         bind.Follow();
         return FormRows.Of(new(label, row), new(null, detail), new(null, recover), new(null, saveUnfinished));
+    }
+
+    static StackPanel Options(TournamentSetup setup)
+    {
+        var bind = new DraftBinder<TournamentDraft>(setup);
+        var label = Form.Label(TournamentSetup.OptionsLabel, above: 0);
+        label.MinWidth = OptionTable.LabelWidth;
+        var picker = Form.Picker(TournamentSetup.OptionsLabel, label);
+        ImmutableArray<EngineEntry> offered = [];
+        picker.SelectionChanged += (_, _) =>
+        {
+            if (picker.SelectedIndex >= 0)
+            {
+                bind.Guard(() => setup.ShowOptions(offered[picker.SelectedIndex].Id));
+            }
+        };
+
+        var choice = new StackPanel { Orientation = Orientation.Horizontal, Spacing = OptionTable.Gap };
+        choice.Children.AddRange([label, picker]);
+        var host = Form.Below(new Decorator());
+        var everyEngine = new List<(EngineOption Option, Button Button)>();
+        OptionTable? table = null;
+        var options = new StackPanel { Margin = new Thickness(0, Form.SectionGap, 0, 0) };
+        options.Children.AddRange([choice, host]);
+
+        bind.Show(_ =>
+        {
+            var playing = setup.Entrants;
+            if (!offered.SequenceEqual(playing))
+            {
+                offered = playing;
+                picker.ItemsSource = offered.Select(engine => engine.Name).ToArray();
+            }
+
+            var shown = setup.OptionsEngine;
+            picker.SelectedIndex = shown is null ? -1 : offered.IndexOf(shown);
+            if (shown is null)
+            {
+                table = null;
+            }
+            else if (table is null || !table.Shows(shown))
+            {
+                everyEngine.Clear();
+                table = new OptionTable(
+                    shown,
+                    option => setup.ValueOf(shown.Id, option),
+                    (option, text) => bind.Guard(() => setup.SetValue(shown.Id, option, text)),
+                    option =>
+                    {
+                        var button = Form.ToolButton(global::Icon.Users, $"Set {option.Name} for every engine", () => setup.SetForEveryEngine(shown.Id, option));
+                        everyEngine.Add((option, button));
+                        return button;
+                    });
+            }
+            else
+            {
+                table.Show();
+            }
+
+            host.Child = table;
+            foreach (var (option, button) in everyEngine)
+            {
+                button.IsVisible = setup.IsShared(option);
+            }
+
+            options.IsVisible = playing.Any(engine => OptionTable.Shown(engine).Any());
+        });
+        bind.Follow();
+        return options;
     }
 
     static FormRows Each<TEditor, TDraft>(

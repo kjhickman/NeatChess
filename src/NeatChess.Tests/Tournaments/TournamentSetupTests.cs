@@ -32,6 +32,14 @@ public class TournamentSetupTests
     static TournamentPlan Begin(TournamentSetup setup) =>
         setup.TryBegin(out var plan) ? plan : throw new InvalidOperationException("The setup can't start.");
 
+    static EngineOption Declared(EngineList engines, string option) => engines.Entries[0].Options.Single(declared => declared.Matches(option));
+
+    static void Save(EngineList engines, string engine, Func<EngineEntry, EngineEntry> edit) =>
+        engines.Put(edit(engines.Entries.Single(entry => entry.Name == engine)));
+
+    static (string Name, string? Hash)[] Hashes(TournamentPlan plan) =>
+        [.. plan.Entrants.Select(player => (player.Entry.Name, player.EffectiveOptions.GetValueOrDefault("Hash")))];
+
     static void SetClock(ClockEditor clock, TimeControl.Limited control) => clock.Edit(clock.Draft.Showing(control));
 
     static void SetWholeGame(ClockEditor clock, int minutes) =>
@@ -487,6 +495,119 @@ public class TournamentSetupTests
                     CollectionOrdering.Matching);
             await Assert.That((again.Tuning.Own, again.Clock.Own)).IsEqualTo((true, false));
             await Assert.That(Begin(again).Entrants).IsEquivalentTo(plan.Entrants, CollectionOrdering.Matching);
+        }
+    }
+
+    [Test]
+    public async Task OptionsEngine_IsThePickedEngineWhileItPlays_ElseTheFirstThatPlays()
+    {
+        using var folder = new TestFolder();
+        var setup = Ready(TestEngines.Named(folder, "A", "B", "C"));
+        var none = setup.OptionsEngine;
+        setup.Include(Id(setup, "A"), plays: true);
+        setup.Include(Id(setup, "B"), plays: true);
+        var first = setup.OptionsEngine?.Name;
+
+        setup.ShowOptions(Id(setup, "B"));
+        var picked = setup.OptionsEngine?.Name;
+        setup.Include(Id(setup, "B"), plays: false);
+        var fallen = setup.OptionsEngine?.Name;
+        setup.Include(Id(setup, "B"), plays: true);
+
+        await Assert.That((none, first, picked, fallen, setup.OptionsEngine?.Name)).IsEqualTo(((EngineEntry?)null, "A", "B", "A", "B"));
+    }
+
+    [Test]
+    public async Task SetValue_SetsThatEngineAlone_AndTextTheOptionRejectsChangesNothingButShowsAgain()
+    {
+        using var folder = new TestFolder();
+        var engines = await TestEngines.Probed(folder, ["A", "B"]);
+        var hash = Declared(engines, "Hash");
+        var setup = Ready(engines, "A", "B");
+        var changes = 0;
+        setup.Changed += () => changes++;
+
+        setup.SetValue(Id(setup, "A"), hash, "64");
+        setup.SetValue(Id(setup, "A"), hash, "2048");
+        setup.SetValue(Id(setup, "A"), hash, "lots");
+
+        using (Assert.Multiple())
+        {
+            await Assert.That((setup.ValueOf(Id(setup, "A"), hash), setup.ValueOf(Id(setup, "B"), hash))).IsEqualTo(("64", "16"));
+            await Assert.That(changes).IsEqualTo(3);
+            await Assert.That(Hashes(Begin(setup))).IsEquivalentTo([("A", "64"), ("B", (string?)null)], CollectionOrdering.Matching);
+        }
+    }
+
+    [Test]
+    public async Task SetValue_TheSavedValueTypedBack_TakesTheTournamentValueAway_AndTheDefaultStays()
+    {
+        using var folder = new TestFolder();
+        var engines = await TestEngines.Probed(folder, ["A", "B"]);
+        var hash = Declared(engines, "Hash");
+        Save(engines, "A", entry => entry.WithValue(hash, "64"));
+        var setup = Ready(engines, "A", "B");
+
+        setup.SetValue(Id(setup, "A"), hash, "16");
+        var atTheDefault = Hashes(Begin(setup))[0];
+        setup.SetValue(Id(setup, "A"), hash, "64");
+
+        using (Assert.Multiple())
+        {
+            await Assert.That(atTheDefault).IsEqualTo(("A", (string?)"16"));
+            await Assert.That(setup.Roster.Select(listed => listed.Options)).IsEquivalentTo([OptionOverrides.None, OptionOverrides.None]);
+            await Assert.That(Hashes(Begin(setup))).IsEquivalentTo([("A", (string?)"64"), ("B", null)], CollectionOrdering.Matching);
+        }
+    }
+
+    [Test]
+    public async Task SetForEveryEngine_GivesTheValueToEachEngineThatPlaysAndDeclaresIt_AndNeverWritesTheSavedList()
+    {
+        using var folder = new TestFolder();
+        var engines = await TestEngines.Probed(folder, ["A", "B", "C"]);
+        engines.Put(TestEngines.Entry("D", FakeEngine.Launch()));
+        var hash = Declared(engines, "Hash");
+        Save(engines, "A", entry => entry.WithValue(hash, "64"));
+        var saved = engines.Entries;
+        var setup = Ready(engines, "A", "B", "D");
+        setup.SetValue(Id(setup, "A"), hash, "16");
+        var changes = 0;
+        setup.Changed += () => changes++;
+
+        setup.SetForEveryEngine(Id(setup, "A"), hash);
+
+        using (Assert.Multiple())
+        {
+            await Assert.That(changes).IsEqualTo(1);
+            await Assert.That(Hashes(Begin(setup))).IsEquivalentTo([("A", (string?)"16"), ("B", "16"), ("D", null)], CollectionOrdering.Matching);
+            await Assert.That(setup.Roster.Single(listed => listed.Engine.Name == "C").Options).IsEqualTo(OptionOverrides.None);
+            await Assert.That(engines.Entries).IsEquivalentTo(saved, CollectionOrdering.Matching);
+            await Assert.That(EngineList.Load(folder.EnginesFile).Entries.Select(entry => (entry.Name, entry.Overrides.GetValueOrDefault("Hash"))))
+                .IsEquivalentTo([("A", (string?)"64"), ("B", null), ("C", null), ("D", null)], CollectionOrdering.Matching);
+        }
+    }
+
+    [Test]
+    public async Task Rerun_KeepsTheTournamentsOptionValues_AndTakesSettingsEditsToTheOptionsItLeftAlone()
+    {
+        using var folder = new TestFolder();
+        var engines = await TestEngines.Probed(folder, ["A", "B"]);
+        var hash = Declared(engines, "Hash");
+        var style = Declared(engines, "Style");
+        var setup = Ready(engines, "A", "B");
+        setup.SetValue(Id(setup, "A"), hash, "256");
+        setup.SetForEveryEngine(Id(setup, "A"), hash);
+        var previous = Begin(setup);
+        var unedited = Begin(new TournamentSetup(engines, Tournaments, previous));
+
+        Save(engines, "A", entry => entry.WithValue(hash, "512").WithValue(style, "Risky"));
+        var again = Begin(new TournamentSetup(engines, Tournaments, previous));
+
+        using (Assert.Multiple())
+        {
+            await Assert.That(unedited.Entrants).IsEquivalentTo(previous.Entrants, CollectionOrdering.Matching);
+            await Assert.That(again.Entrants.Select(player => (player.Entry.Name, player.EffectiveOptions["Hash"], player.EffectiveOptions.GetValueOrDefault("Style"))))
+                .IsEquivalentTo([("A", "256", (string?)"Risky"), ("B", "256", null)], CollectionOrdering.Matching);
         }
     }
 
