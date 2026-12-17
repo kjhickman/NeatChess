@@ -21,6 +21,7 @@ static class TournamentRows
     const string RecoverCrashesLabel = "Restart crashed engines";
     const string SaveUnfinishedLabel = "Save unfinished games";
     const string PgnFileLabel = "PGN file";
+    const string EachEngine = "Each engine";
 
     /// <summary>Every saved engine in the order the user arranged, each with a check box and buttons that move it, then the engines' problem.</summary>
     public static StackPanel Entrants(TournamentSetup setup)
@@ -179,6 +180,22 @@ static class TournamentRows
     }
 
     /// <summary>
+    /// The time editor, or each playing engine's own under its name in seed order, with the check box that splits and joins them,
+    /// and the time problem. Then the editor of every engine's pondering and limits.
+    /// </summary>
+    public static FormRows Time(TournamentSetup setup)
+    {
+        var bind = new DraftBinder<TournamentDraft>(setup);
+        var problem = Form.Problem("TimeProblem");
+        bind.Show(_ => Form.ShowProblem(problem, setup.TimeProblem));
+        bind.Follow();
+        return FormRows.Join(
+            Each(setup, setup.Clock, TournamentSetup.OwnTimesLabel, (clock, engine) => ClockRows.For(clock, TimeName(engine), above: 0)),
+            FormRows.Of(new FormRow(null, problem)),
+            TuningRows.For(setup.Tuning, EachEngine));
+    }
+
+    /// <summary>
     /// The PGN file with Browse…, where the games go while it is blank, and what happens to crashed engines and unfinished games.
     /// </summary>
     /// <param name="files">Answers the PGN file's Browse… button, suggesting the file the setup names.</param>
@@ -209,4 +226,53 @@ static class TournamentRows
         bind.Follow();
         return FormRows.Of(new(label, row), new(null, detail), new(null, recover), new(null, saveUnfinished));
     }
+
+    static FormRows Each<TEditor, TDraft>(
+        TournamentSetup setup,
+        EngineEditors<TEditor, TDraft> editors,
+        string ownLabel,
+        Func<TEditor, EngineEntry?, FormRows> rows)
+        where TEditor : DraftEditor<TDraft>
+    {
+        var bind = new DraftBinder<TournamentDraft>(setup);
+        var shared = rows(editors.Shared, null).ShownWhile(setup, () => !editors.Own);
+        var own = new Grid();
+        var blocks = new Dictionary<Guid, (StackPanel Block, TextBlock Name)>();
+        foreach (var engine in setup.Roster.Select(listed => listed.Engine))
+        {
+            var name = Form.Label(engine.Name, above: 0);
+            var block = new StackPanel();
+            block.Children.AddRange([name, Form.Below(rows(editors.Of(engine.Id), engine).Fields())]);
+            own.RowDefinitions.Add(new RowDefinition(GridLength.Auto));
+            own.Children.Add(block);
+            blocks[engine.Id] = (block, name);
+        }
+
+        var split = Form.Check(ownLabel, ownLabel);
+        split.Margin = new Thickness(0, 8, 0, 0);
+        split.IsCheckedChanged += (_, _) => bind.Guard(() => editors.SetOwn(split.IsChecked == true));
+
+        bind.Show(_ =>
+        {
+            var roster = setup.Roster;
+            var above = 0.0;
+            for (var place = 0; place < roster.Length; place++)
+            {
+                var (block, name) = blocks[roster[place].Engine.Id];
+                Grid.SetRow(block, place);
+                block.IsVisible = editors.Own && roster[place].Plays;
+                if (block.IsVisible)
+                {
+                    name.Margin = new Thickness(0, above, 0, 0);
+                    above = Form.SideGap;
+                }
+            }
+
+            split.IsChecked = editors.Own;
+        });
+        bind.Follow();
+        return FormRows.Join(shared, FormRows.Of(new FormRow(null, own), new FormRow(null, split)));
+    }
+
+    static string TimeName(EngineEntry? engine) => engine is null ? GameSetup.EditorLabel(null) : $"{engine.Name}'s time";
 }
