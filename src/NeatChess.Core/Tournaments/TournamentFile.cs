@@ -37,7 +37,7 @@ abstract record TournamentFileProblem
 /// <summary>
 /// A tournament's file, named after its PGN file and beside it, such as <c>Gauntlet 2026-12-14 10-30.tournament.json</c>. It
 /// holds one <see cref="TournamentRecord"/>, written whole through a temporary file moved over the old one, so a crash leaves the
-/// previous one. Nothing here throws for I/O.
+/// previous one. Only the run that plays the tournament writes it. Nothing here throws for I/O.
 /// </summary>
 /// <remarks>
 /// The file names the PGN file and each game's engine log by name alone, because both are beside it, and every other file by its
@@ -272,6 +272,7 @@ sealed partial class TournamentFile(string path)
         "engineFailed" => new TournamentEnd.EngineFailed(Number(end.Game, games), Trouble(Some(end.Trouble))),
         "pgnNotWritten" => new TournamentEnd.PgnNotWritten(Number(end.Game, games)),
         "openingNotDrawn" => new TournamentEnd.OpeningNotDrawn(),
+        "fileNotSaved" => new TournamentEnd.FileNotSaved(),
         "sprtAccepted" => new TournamentEnd.SprtAccepted(Defined(Some(end.Hypothesis))),
         _ => throw new JsonException(),
     };
@@ -384,6 +385,7 @@ sealed partial class TournamentFile(string path)
         TournamentEnd.EngineFailed failed => new("engineFailed", failed.Game, Write(failed.Trouble)),
         TournamentEnd.PgnNotWritten unwritten => new("pgnNotWritten", unwritten.Game),
         TournamentEnd.OpeningNotDrawn => new("openingNotDrawn"),
+        TournamentEnd.FileNotSaved => new("fileNotSaved"),
         TournamentEnd.SprtAccepted accepted => new("sprtAccepted", Hypothesis: accepted.Hypothesis),
         _ => throw new ArgumentOutOfRangeException(nameof(end), end, null),
     };

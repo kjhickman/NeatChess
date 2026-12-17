@@ -73,6 +73,11 @@ public class TournamentRunTests
 
     static GameResult?[] Results(TournamentRun run) => [.. run.Games.Select(game => game.Result)];
 
+    static TournamentRecord Saved(TournamentRun run) =>
+        TournamentFile.TryRead(run.File, out var record, out var problem)
+            ? record
+            : throw new InvalidOperationException($"{run.File} gave {problem}.");
+
     static Task Finished(TournamentRun run) => run.Ended.WaitAsync(FakeEngine.WholeGame);
 
     static Task Until(TournamentRun run, Func<bool> seen) =>
@@ -719,12 +724,14 @@ public class TournamentRunTests
     public async Task PgnFileCannotBeWritten_EndsPgnNotWritten_AndTheGameStillCounts(bool overAsItStarts)
     {
         using var folder = new TestFolder();
+        Directory.CreateDirectory(folder.PgnFile);
         var plan = overAsItStarts
-            ? Plan(folder.Path, [Fake("A"), Fake("B")], gamesPerPairing: 2, opening: Suite(folder, WhiteQueenWins), adjudication: ByTablebase())
-            : Plan(folder.Path, [Fake("A"), Fake("B")], gamesPerPairing: 2);
+            ? Plan(folder.PgnFile, [Fake("A"), Fake("B")], gamesPerPairing: 2, opening: Suite(folder, WhiteQueenWins), adjudication: ByTablebase())
+            : Plan(folder.PgnFile, [Fake("A"), Fake("B")], gamesPerPairing: 2);
 
         await using var run = Run(plan);
         await Finished(run);
+        var saved = Saved(run);
 
         using (Assert.Multiple())
         {
@@ -732,6 +739,101 @@ public class TournamentRunTests
             await Assert.That(run.Games.Count(game => game.Result is not null)).IsEqualTo(1);
             await Assert.That(run.Games.Length).IsEqualTo(1);
             await Assert.That(run.Standings.Ranked.Select(row => row.Record.Games)).IsEquivalentTo([1, 1], CollectionOrdering.Matching);
+            await Assert.That((saved.End, saved.Games.Single().Result)).IsEqualTo((run.End, run.Games[0].Result));
+        }
+    }
+
+    [Test]
+    public async Task GameStarts_TheTournamentFileHoldsItsSlotOpeningAndSeed_BeforeItHasAResult()
+    {
+        using var folder = new TestFolder();
+        var plan = Plan(folder.PgnFile, [Fake("A"), Fake("B")], gamesPerPairing: 2, opening: Suite(folder, AfterE4, AfterD4));
+
+        await using var run = Run(plan);
+        var saved = Saved(run);
+        var started = saved.Games.Single();
+
+        using (Assert.Multiple())
+        {
+            await Assert.That(run.File).IsEqualTo(Path.Combine(folder.Path, "cup.tournament.json"));
+            await Assert.That(saved.End).IsNull();
+            await Assert.That((started.Slot, started.Result, started.Draw.BookSeed)).IsEqualTo((run.Games[0].Slot, null, run.Games[0].Draw.BookSeed));
+            await Assert.That((Fen.Format(started.Draw.Start.Initial), ((Opening.FromSuite)started.Draw.Start.Opening).Next)).IsEqualTo((AfterE4, 1));
+            await Assert.That(File.Exists(plan.PgnPath)).IsFalse();
+        }
+    }
+
+    [Test]
+    public async Task EachChange_TheTournamentFileHoldsEveryResultThePgnFileHolds_AndAtTheEndTheyAgree()
+    {
+        using var folder = new TestFolder();
+        var plan = Plan(folder.PgnFile, [Fake("A"), Fake("B"), Fake("C")], gamesPerPairing: 2, concurrency: 2);
+        var behind = 0;
+
+        await using var run = Run(plan);
+        run.Changed += () => behind += TestFolder.ReadBack(plan.PgnPath).Length > Saved(run).Games.Count(game => game.Result is not null) ? 1 : 0;
+        await Finished(run);
+        var saved = Saved(run);
+
+        using (Assert.Multiple())
+        {
+            await Assert.That(behind).IsEqualTo(0);
+            await Assert.That(saved.End).IsEqualTo(new TournamentEnd.Completed());
+            await Assert.That(saved.Games.Select(game => (game.Slot, game.Result, game.Pgn)))
+                .IsEquivalentTo(run.Games.Select(game => (game.Slot, game.Result, game.Pgn)), CollectionOrdering.Matching);
+            await Assert.That(TestFolder.ReadBack(plan.PgnPath).Length).IsEqualTo(6);
+        }
+    }
+
+    [Test]
+    public async Task Stop_SavesTheEnd_AndEachGameStartedWithItsResultOrNone()
+    {
+        using var folder = new TestFolder();
+        using var journals = new FakeEngine.JournalFolder();
+        var plan = Plan(folder.PgnFile, [Fake("Quick", journals.Flags), Fake("Brisk", journals.Flags), Slow("Slow", journals)], new TournamentFormat.Pyramid());
+        await using var run = Run(plan);
+        await Until(run, () => run.Games.Length == 2);
+
+        run.Stop();
+        await Finished(run);
+        var saved = Saved(run);
+
+        using (Assert.Multiple())
+        {
+            await Assert.That(saved.End).IsEqualTo(new TournamentEnd.StoppedByUser());
+            await Assert.That(saved.Games.Select(game => (game.Slot, game.Result)))
+                .IsEquivalentTo([(run.Games[0].Slot, GameResult.MoveLimitReached), (run.Games[1].Slot, (GameResult?)null)], CollectionOrdering.Matching);
+        }
+    }
+
+    [Test]
+    [Arguments("as a game starts")]
+    [Arguments("as a game ends")]
+    public async Task TournamentFileCannotBeSaved_EndsFileNotSaved_AndNoGameReachesThePgnFile(string when)
+    {
+        using var folder = new TestFolder();
+        var plan = Plan(folder.PgnFile, [Fake("A"), Fake("B")], gamesPerPairing: 2);
+        if (when == "as a game starts")
+        {
+            Directory.CreateDirectory(TournamentFile.Beside(plan.PgnPath));
+        }
+
+        await using var run = Run(plan);
+        if (when == "as a game ends")
+        {
+            File.Delete(run.File);
+            Directory.CreateDirectory(run.File);
+        }
+
+        await Finished(run);
+        var (result, counted) = when == "as a game starts" ? (null, 0) : (GameResult.MoveLimitReached, 1);
+
+        using (Assert.Multiple())
+        {
+            await Assert.That(run.End).IsEqualTo(new TournamentEnd.FileNotSaved());
+            await Assert.That(Results(run)).IsEquivalentTo(new[] { result }, CollectionOrdering.Matching);
+            await Assert.That(run.Standings.Ranked.Select(row => row.Record.Games)).IsEquivalentTo([counted, counted], CollectionOrdering.Matching);
+            await Assert.That(File.Exists(plan.PgnPath)).IsFalse();
         }
     }
 
