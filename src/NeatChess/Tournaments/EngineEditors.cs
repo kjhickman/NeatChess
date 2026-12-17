@@ -1,9 +1,9 @@
 using System.Collections.Immutable;
 
 /// <summary>
-/// One part of how each engine plays in New Tournament, such as its time: one shared editor that sets every engine, or, while
-/// <see cref="Own"/>, one editor for each saved engine. Each saved engine keeps its own editor whether or not it plays, so ticking it
-/// again finds what it had.
+/// One part of how each engine plays in New Tournament, such as its time, or its pondering and limits: one shared editor that sets
+/// every engine, or, while <see cref="Own"/>, one editor for each saved engine. Each saved engine keeps its own editor whether or
+/// not it plays, so ticking it again finds what it had.
 /// </summary>
 sealed class EngineEditors<TEditor, TDraft> : IEditor
     where TEditor : DraftEditor<TDraft>

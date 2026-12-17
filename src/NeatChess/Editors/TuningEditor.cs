@@ -5,16 +5,23 @@
 sealed record TuningDraft(bool Ponders, int? Depth, long? Nodes, TimeSpan Margin)
 {
     public static readonly TuningDraft Fresh = new(Ponders: false, Depth: null, Nodes: null, EnginePlayer.DefaultMargin);
+
+    public static TuningDraft Of(EnginePlayer engine) => new(engine.Ponders, engine.Depth, engine.Nodes, engine.Margin);
 }
 
 /// <summary>
-/// An engine's pondering and limits, as a setup dialog edits them. It starts without pondering or limits. The setup that owns it puts
-/// them on its engines through <see cref="On"/>.
+/// An engine's pondering and limits, as a setup dialog edits them. The setup that owns it puts them on its engines through
+/// <see cref="On"/>.
 /// </summary>
-sealed class TuningEditor() : DraftEditor<TuningDraft>(TuningDraft.Fresh)
+sealed class TuningEditor(TuningDraft draft) : DraftEditor<TuningDraft>(draft)
 {
+    public TuningEditor()
+        : this(TuningDraft.Fresh)
+    {
+    }
+
     /// <summary>Shows <paramref name="engine"/>'s pondering and limits.</summary>
-    public void Show(EnginePlayer engine) => Publish(new TuningDraft(engine.Ponders, engine.Depth, engine.Nodes, engine.Margin));
+    public void Show(EnginePlayer engine) => Publish(TuningDraft.Of(engine));
 
     /// <summary><paramref name="engine"/> with this editor's pondering and limits.</summary>
     public EnginePlayer On(EnginePlayer engine) =>

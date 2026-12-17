@@ -181,7 +181,7 @@ static class TournamentRows
 
     /// <summary>
     /// The time editor, or each playing engine's own under its name in seed order, with the check box that splits and joins them,
-    /// and the time problem. Then the editor of every engine's pondering and limits.
+    /// and the time problem. Then the pondering and limits editor, or each playing engine's own, with its check box.
     /// </summary>
     public static FormRows Time(TournamentSetup setup)
     {
@@ -190,9 +190,9 @@ static class TournamentRows
         bind.Show(_ => Form.ShowProblem(problem, setup.TimeProblem));
         bind.Follow();
         return FormRows.Join(
-            Each(setup, setup.Clock, TournamentSetup.OwnTimesLabel, (clock, engine) => ClockRows.For(clock, TimeName(engine), above: 0)),
+            Each(setup, setup.Clock, TournamentSetup.OwnTimesLabel, above: 0, (clock, engine) => ClockRows.For(clock, TimeName(engine), above: 0)),
             FormRows.Of(new FormRow(null, problem)),
-            TuningRows.For(setup.Tuning, EachEngine));
+            Each(setup, setup.Tuning, TournamentSetup.OwnTuningLabel, Form.SideGap, (tuning, engine) => TuningRows.For(tuning, engine?.Name ?? EachEngine)));
     }
 
     /// <summary>
@@ -231,6 +231,7 @@ static class TournamentRows
         TournamentSetup setup,
         EngineEditors<TEditor, TDraft> editors,
         string ownLabel,
+        double above,
         Func<TEditor, EngineEntry?, FormRows> rows)
         where TEditor : DraftEditor<TDraft>
     {
@@ -255,7 +256,7 @@ static class TournamentRows
         bind.Show(_ =>
         {
             var roster = setup.Roster;
-            var above = 0.0;
+            var gap = above;
             for (var place = 0; place < roster.Length; place++)
             {
                 var (block, name) = blocks[roster[place].Engine.Id];
@@ -263,8 +264,8 @@ static class TournamentRows
                 block.IsVisible = editors.Own && roster[place].Plays;
                 if (block.IsVisible)
                 {
-                    name.Margin = new Thickness(0, above, 0, 0);
-                    above = Form.SideGap;
+                    name.Margin = new Thickness(0, gap, 0, 0);
+                    gap = Form.SideGap;
                 }
             }
 
