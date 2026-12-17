@@ -115,6 +115,27 @@ sealed class EngineListEditor : DraftEditor<EngineLaunch>, IDisposable
         }
     }
 
+    public bool CanDuplicate => Selected is not null && !IsProbing;
+
+    /// <summary>
+    /// Adds a copy of the selected engine right after it, with its command, arguments, folder, options, and option values, and
+    /// selects the copy. The copy is named after the engine, followed by the first number from 2 that no saved engine's name has,
+    /// such as "Stockfish 2". It starts nothing, and changing either engine's values leaves the other's alone.
+    /// </summary>
+    public void Duplicate()
+    {
+        if (IsProbing || Selected is not { } entry)
+        {
+            return;
+        }
+
+        var copy = entry with { Id = Guid.NewGuid(), Name = CopyName(entry.Name, _engines.Entries.Select(saved => saved.Name)) };
+        _selected = copy.Id;
+        Draft = copy.Launch;
+        _failure = null;
+        _engines.Insert(copy, entry.Id);
+    }
+
     public void Remove()
     {
         if (Selected is not { } entry)
@@ -178,6 +199,12 @@ sealed class EngineListEditor : DraftEditor<EngineLaunch>, IDisposable
             EngineFailure.DidNotStop or EngineFailure.IllegalMove => $"{engine} didn't start properly.",
             var other => throw new InvalidOperationException($"No sentence for {other}."),
         };
+    }
+
+    static string CopyName(string name, IEnumerable<string> taken)
+    {
+        var names = taken.ToHashSet(StringComparer.OrdinalIgnoreCase);
+        return Enumerable.Range(2, int.MaxValue - 2).Select(number => $"{name} {number}").First(copy => !names.Contains(copy));
     }
 
     static string EngineName(EngineLaunch launch) => Path.GetFileName(launch.Command.Trim());

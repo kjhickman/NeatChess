@@ -1,3 +1,5 @@
+using TUnit.Assertions.Enums;
+
 namespace NeatChess.Tests;
 
 public class EngineListTests
@@ -85,6 +87,35 @@ public class EngineListTests
             await Assert.That(list.Entries).IsEquivalentTo([entry]);
             await Assert.That(list.Problem).IsEqualTo(SavedFileProblem.NotSaved);
         }
+    }
+
+    [Test]
+    public async Task Insert_AfterASavedEntry_SavesItRightAfterThatEntry()
+    {
+        using var folder = new TestFolder();
+        var list = EngineList.Load(folder.EnginesFile);
+        var first = Entry("First");
+        list.Put(first);
+        list.Put(Entry("Last"));
+
+        list.Insert(Entry("Copy"), first.Id);
+
+        await Assert.That(EngineList.Load(folder.EnginesFile).Entries.Select(entry => entry.Name))
+            .IsEquivalentTo(["First", "Copy", "Last"], CollectionOrdering.Matching);
+    }
+
+    [Test]
+    public async Task Insert_AfterNoSavedEntry_SavesItLast()
+    {
+        using var folder = new TestFolder();
+        var list = EngineList.Load(folder.EnginesFile);
+        list.Put(Entry("First"));
+        list.Put(Entry("Last"));
+
+        list.Insert(Entry("Copy"), Guid.NewGuid());
+
+        await Assert.That(EngineList.Load(folder.EnginesFile).Entries.Select(entry => entry.Name))
+            .IsEquivalentTo(["First", "Last", "Copy"], CollectionOrdering.Matching);
     }
 
     [Test]

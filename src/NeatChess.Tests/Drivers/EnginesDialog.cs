@@ -43,6 +43,8 @@ sealed class EnginesDialog : IDisposable
 
     public void ClickButton(string name) => _ui.Click(_ui.Labelled<Button>(name));
 
+    public void Select(string engine) => _ui.Click(_ui.Labelled<ListBoxItem>(engine));
+
     public async Task Settled()
     {
         await _window.Settings.Engines.Idle.WaitAsync(FakeEngine.Patience);

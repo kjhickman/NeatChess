@@ -53,8 +53,8 @@ src/NeatChess/Theme/Icons.cs holds the path data of square-pen,
 chevrons-left, chevron-left, chevron-right, chevrons-right, handshake,
 history, plus, minus, check, search, x, chevron-up, chevron-down, menu,
 trophy, settings, cpu, sliders-horizontal, timer, book-open, scale,
-file-output, triangle-alert, palette, and users. Lucide is under the ISC
-license, reproduced below.
+file-output, triangle-alert, palette, users, and copy. Lucide is under
+the ISC license, reproduced below.
 
 ISC License
 

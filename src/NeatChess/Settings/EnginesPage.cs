@@ -8,9 +8,9 @@ using Avalonia.Layout;
 using Avalonia.Media;
 
 /// <summary>
-/// The Engines page of Settings: the engine list with its add and remove buttons, the launch form, and the option table of the
-/// selected engine, over an <see cref="EngineListEditor"/>. The list and the option table each scroll on their own, so the page
-/// fills its dialog.
+/// The Engines page of Settings: the engine list with its add, remove, and duplicate buttons, the launch form, and the option table
+/// of the selected engine, over an <see cref="EngineListEditor"/>. The list and the option table each scroll on their own, so the
+/// page fills its dialog.
 /// </summary>
 sealed class EnginesPage : DockPanel
 {
@@ -20,6 +20,7 @@ sealed class EnginesPage : DockPanel
 
     readonly ListBox _list = new() { Name = "Engines", ItemTemplate = new FuncDataTemplate<EngineEntry>((entry, _) => Listing(entry)) };
     readonly Button _remove = Form.ToolButton(global::Icon.Minus, "Remove Engine");
+    readonly Button _duplicate = Form.ToolButton(global::Icon.Copy, "Duplicate Engine");
     readonly Control _nameRow;
     readonly TextBox _name = Form.TextField("Name");
     readonly TextBox _command = Form.TextField("Command");
@@ -49,8 +50,9 @@ sealed class EnginesPage : DockPanel
             _command.Focus();
         });
         _remove.Click += (_, _) => editor.Remove();
+        _duplicate.Click += (_, _) => editor.Duplicate();
         var tools = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(8) };
-        tools.Children.AddRange([add, _remove]);
+        tools.Children.AddRange([add, _remove, _duplicate]);
         var roster = new DockPanel();
         DockPanel.SetDock(tools, Dock.Bottom);
         roster.Children.AddRange([tools, _list]);
@@ -109,6 +111,7 @@ sealed class EnginesPage : DockPanel
 
         _list.SelectedItem = selected;
         _remove.IsEnabled = selected is not null;
+        _duplicate.IsEnabled = Editor.CanDuplicate;
         _nameRow.IsVisible = selected is not null;
         Form.ShowText(_name, selected?.Name);
         _commit.Content = Editor.CommitTitle;
