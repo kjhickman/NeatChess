@@ -125,7 +125,7 @@ public class TournamentTabTests
         const string Detail = "Steady vs Crashing · elo0 0 · elo1 300 normalized Elo";
 
         var dialog = board.NewTournament()
-            .PickFormat("SPRT").Enter("Rounds", 10).Enter("Elo 1", 300).Enter("Alpha", 0.1m).Enter("Beta", 0.1m)
+            .PickFormat("SPRT").Enter("SPRT rounds", 10).Enter("Elo 1", 300).Enter("Alpha", 0.1m).Enter("Beta", 0.1m)
             .Enter("Games at once", 1);
         Ready(dialog, folder.PgnFile, "Steady", "Crashing").Start();
         var tab = board.Strip.Tournaments.Single();
@@ -158,7 +158,7 @@ public class TournamentTabTests
         var engines = TestEngines.Scripted(folder, ("A", []), ("B", []));
         using var board = BoardWindow.Open(engines);
 
-        Ready(board.NewTournament().PickFormat("SPRT"), folder.PgnFile, "A", "B").Start();
+        Ready(board.NewTournament().PickFormat("SPRT").Enter("SPRT rounds", 1), folder.PgnFile, "A", "B").Start();
         var tab = board.Strip.Tournaments.Single();
         await BoardWindow.Ended(tab);
 

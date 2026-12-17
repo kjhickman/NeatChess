@@ -12,6 +12,7 @@ static class TournamentRows
     const string NameLabel = "Name";
     const string RoundsLabel = "Rounds";
     const string SeedsLabel = "Seeds";
+    const string SprtRoundsLabel = "SPRT rounds";
     const string Elo0Label = "Elo 0";
     const string Elo1Label = "Elo 1";
     const string AlphaLabel = "Alpha";
@@ -96,9 +97,11 @@ static class TournamentRows
 
         var rounds = bind.Number(Form.Number(RoundsLabel, 1, 999, 1, 64), draft => draft.Rounds, (draft, value) => draft with { Rounds = (int)value });
         var seeds = bind.Number(Form.Number(SeedsLabel, 1, 999, 1, 64), draft => draft.Seeds, (draft, value) => draft with { Seeds = (int)value });
+        var sprtRounds = bind.Number(Form.Number(SprtRoundsLabel, 1, 99_999, 1, 64), draft => draft.SprtRounds, (draft, value) => draft with { SprtRounds = (int)value });
         var roundsGroup = Form.Group(Form.Unit(RoundsLabel), rounds);
+        var sprtRoundsGroup = Form.Group(Form.Unit(RoundsLabel), sprtRounds);
         var seedsGroup = Form.Group(Form.Unit(SeedsLabel), seeds);
-        var options = Form.Below(Form.Row(roundsGroup, seedsGroup));
+        var options = Form.Below(Form.Row(roundsGroup, sprtRoundsGroup, seedsGroup));
 
         var elo = (decimal)SprtTest.MaxElo;
         var elo0 = bind.Number(Form.Number(Elo0Label, -elo, elo, 0.5m, 64), draft => draft.SprtElo0, (draft, value) => draft with { SprtElo0 = value });
@@ -116,7 +119,8 @@ static class TournamentRows
         {
             name.PlaceholderText = TournamentSetup.FormatName(draft.Format);
             options.IsVisible = draft.HasRounds || draft.HasSeeds;
-            roundsGroup.IsVisible = draft.HasRounds;
+            roundsGroup.IsVisible = draft.HasRounds && !draft.IsSprt;
+            sprtRoundsGroup.IsVisible = draft.IsSprt;
             seedsGroup.IsVisible = draft.HasSeeds;
             hypotheses.IsVisible = draft.IsSprt;
             errors.IsVisible = draft.IsSprt;

@@ -16,13 +16,15 @@ enum FormatKind : byte
 /// What the New Tournament dialog shows besides its engines and its editors: every field any format uses, so a field keeps its
 /// value while the user tries other formats, as <see cref="ClockDraft"/> does. <see cref="Name"/> and <see cref="PgnPath"/> are
 /// the text the user typed or browsed to. A blank name stands for the format's name, and a blank PGN file for a new file in the
-/// <see cref="TournamentFolder"/>. The SPRT fields are an <see cref="SprtTest"/>'s, in normalized Elo.
+/// <see cref="TournamentFolder"/>. The SPRT fields are an <see cref="SprtTest"/>'s, in normalized Elo, and its rounds, which start
+/// high because a test needs many games to reach a bound.
 /// </summary>
 sealed record TournamentDraft(
     string Name,
     FormatKind Format,
     int Rounds,
     int Seeds,
+    int SprtRounds,
     decimal SprtElo0,
     decimal SprtElo1,
     decimal SprtAlpha,
@@ -41,6 +43,7 @@ sealed record TournamentDraft(
         FormatKind.RoundRobin,
         Rounds: 1,
         Seeds: 1,
+        SprtRounds: 1000,
         SprtElo0: 0,
         SprtElo1: 5,
         SprtAlpha: 0.05m,
@@ -69,7 +72,7 @@ sealed record TournamentDraft(
         FormatKind.Knockout => new TournamentFormat.Knockout(),
         FormatKind.Pyramid => new TournamentFormat.Pyramid { Rounds = Rounds },
         FormatKind.Sprt when SprtElo1 > SprtElo0 =>
-            new TournamentFormat.Sprt(new SprtTest((double)SprtElo0, (double)SprtElo1, (double)SprtAlpha, (double)SprtBeta)) { Rounds = Rounds },
+            new TournamentFormat.Sprt(new SprtTest((double)SprtElo0, (double)SprtElo1, (double)SprtAlpha, (double)SprtBeta)) { Rounds = SprtRounds },
         FormatKind.Sprt => null,
         _ => throw new ArgumentOutOfRangeException(nameof(Format), Format, null),
     };
@@ -87,7 +90,7 @@ sealed record TournamentDraft(
             TournamentFormat.Pyramid format => this with { Rounds = format.Rounds },
             TournamentFormat.Sprt { Test: var test } format => this with
             {
-                Rounds = format.Rounds,
+                SprtRounds = format.Rounds,
                 SprtElo0 = ShortestDecimal(test.Elo0),
                 SprtElo1 = ShortestDecimal(test.Elo1),
                 SprtAlpha = ShortestDecimal(test.Alpha),
@@ -349,6 +352,7 @@ sealed class TournamentSetup : DraftEditor<TournamentDraft>, ISetup<TournamentPa
     protected override void Check(TournamentDraft draft)
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(draft.Rounds, 1);
+        ArgumentOutOfRangeException.ThrowIfLessThan(draft.SprtRounds, 1);
         ArgumentOutOfRangeException.ThrowIfLessThan(draft.Seeds, 1);
         ArgumentOutOfRangeException.ThrowIfLessThan(draft.GamesPerPairing, 1);
         ArgumentOutOfRangeException.ThrowIfLessThan(draft.OpeningRepeats, 1);
