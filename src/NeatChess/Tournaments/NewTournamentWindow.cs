@@ -3,8 +3,9 @@ using Avalonia.Controls;
 /// <summary>
 /// The New Tournament dialog, a <see cref="PagedDialog{TPage}"/> over a <see cref="TournamentSetup"/>. Engines lists every saved
 /// engine with a check box and buttons that move it up or down the list. Format holds the tournament's name, the format with its
-/// rounds and seeds, and the games and the schedule. Time holds the time editor with every engine's pondering and limits, Opening
-/// and Adjudication their editors, and Output the PGN file with Browse… and what happens to crashes and unfinished games.
+/// rounds, seeds, or SPRT test, and the games and the schedule. Time holds the time editor with every engine's pondering and
+/// limits, Opening and Adjudication their editors, and Output the PGN file with Browse… and what happens to crashes and unfinished
+/// games.
 /// Each editor's rows class builds its rows as New Game shows them, <see cref="TournamentRows"/> builds the rest, and a page titled
 /// for an editor shows its fields without its label. The footer names the first problem that keeps Start off, after the title of its page, and a click on it goes
 /// to that page. Cancel and Start sit at its right. Start closes with the <see cref="TournamentPlan"/> from

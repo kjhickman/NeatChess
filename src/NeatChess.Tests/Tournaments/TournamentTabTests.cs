@@ -116,6 +116,61 @@ public class TournamentTabTests
     }
 
     [Test]
+    public async Task Sprt_TwoEngines_EndsOnceTheLlrCrossesABound_AndSaysWhichHypothesisItAccepted()
+    {
+        using var folder = new TestFolder();
+        using var journals = new FakeEngine.JournalFolder();
+        var engines = TestEngines.Scripted(folder, ("Steady", journals.Flags), ("Crashing", [.. journals.Flags, "--exit-on-go", "3"]));
+        using var board = BoardWindow.Open(engines);
+        const string Detail = "Steady vs Crashing · elo0 0 · elo1 300 normalized Elo";
+
+        var dialog = board.NewTournament()
+            .PickFormat("SPRT").Enter("Rounds", 10).Enter("Elo 1", 300).Enter("Alpha", 0.1m).Enter("Beta", 0.1m)
+            .Enter("Games at once", 1);
+        Ready(dialog, folder.PgnFile, "Steady", "Crashing").Start();
+        var tab = board.Strip.Tournaments.Single();
+        var (status, sprt) = (board.Tournament.Status, board.Tournament.Sprt);
+        await BoardWindow.Ended(tab);
+
+        using (Assert.Multiple())
+        {
+            await Assert.That(status).IsEqualTo("SPRT · 0 of 20 games · 1 running");
+            await Assert.That(sprt).IsEqualTo(("LLR 0.00 (−2.20, 2.20)", Detail));
+            await Assert.That(tab.Run.End).IsEqualTo(new TournamentEnd.SprtAccepted(SprtHypothesis.Elo1));
+            await Assert.That(board.Tournament.Status).IsEqualTo("SPRT accepted elo1 after 5 games");
+            await Assert.That(board.Tournament.Sprt).IsEqualTo(("LLR 2.51 (−2.20, 2.20)", Detail));
+            await Assert.That(board.Tournament.Standings).IsEquivalentTo(
+                [
+                    new StandingRow("1", "Steady", "5", "5 games · 100.0% · Elo —", "+5 =0 −0 · LOS 98.7%"),
+                    new StandingRow("2", "Crashing", "0", "5 games · 0.0% · Elo —", "+0 =0 −5 · LOS 1.3%"),
+                ],
+                CollectionOrdering.Matching);
+            await Assert.That(board.Tournament.Crosstable.IsShown).IsFalse();
+            await Assert.That(TestFolder.ReadBack(folder.PgnFile).Length).IsEqualTo(5);
+            await Assert.That(journals.AnyRunning).IsFalse();
+        }
+    }
+
+    [Test]
+    public async Task Sprt_RoundsRunOutFirst_SaysItReachedNeitherBound()
+    {
+        using var folder = new TestFolder();
+        var engines = TestEngines.Scripted(folder, ("A", []), ("B", []));
+        using var board = BoardWindow.Open(engines);
+
+        Ready(board.NewTournament().PickFormat("SPRT"), folder.PgnFile, "A", "B").Start();
+        var tab = board.Strip.Tournaments.Single();
+        await BoardWindow.Ended(tab);
+
+        using (Assert.Multiple())
+        {
+            await Assert.That(tab.Run.End).IsEqualTo(new TournamentEnd.Completed());
+            await Assert.That(board.Tournament.Status).IsEqualTo("Finished · 2 games, and the SPRT reached neither bound");
+            await Assert.That(board.Tournament.Sprt).IsEqualTo(("LLR 0.00 (−2.94, 2.94)", "A vs B · elo0 0 · elo1 5 normalized Elo"));
+        }
+    }
+
+    [Test]
     public async Task StopTournament_EndsEveryEngine_KeepsTheFinishedGames_AndSaysItStopped()
     {
         using var folder = new TestFolder();

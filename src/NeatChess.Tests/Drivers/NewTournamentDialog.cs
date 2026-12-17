@@ -25,14 +25,19 @@ sealed class NewTournamentDialog : PagedDialogDriver<NewTournamentDialog>
     /// <summary>Whether the page the dialog shows fits it whole, so it has nothing to scroll.</summary>
     public bool PageFits => Nav.CurrentFits;
 
-    public string? EntrantsProblem => Problem("EntrantsProblem");
+    public string? EntrantsProblem => TextShown("EntrantsProblem");
+
+    public string? FormatProblem => TextShown("FormatProblem");
+
+    /// <summary>The sentence on the Format page that names the engine an SPRT tests, or null while it is hidden.</summary>
+    public string? SprtNote => TextShown("SprtNote");
 
     /// <summary>The sentence under the PGN file that says where the games go while it is blank.</summary>
     public string? PgnDetail => Ui.Named<TextBlock>("PgnDetail").Text;
 
-    public string? TimeProblem => Problem("TimeProblem");
+    public string? TimeProblem => TextShown("TimeProblem");
 
-    public string? AdjudicationProblem => Problem("AdjudicationProblem");
+    public string? AdjudicationProblem => TextShown("AdjudicationProblem");
 
     /// <summary>Every engine's check box label, top to bottom.</summary>
     public string[] Engines => [.. EngineBoxes.Select(Ui.LabelOf)];
@@ -98,8 +103,7 @@ sealed class NewTournamentDialog : PagedDialogDriver<NewTournamentDialog>
 
     IEnumerable<CheckBox> EngineBoxes => Ui.Named<Grid>("Entrants").Children.OfType<CheckBox>().OrderBy(Grid.GetRow);
 
-    /// <summary>A problem as its page shows it, whichever page the dialog shows.</summary>
-    string? Problem(string name) => Ui.Named<TextBlock>(name) is { IsVisible: true } problem ? problem.Text : null;
+    string? TextShown(string name) => Ui.Named<TextBlock>(name) is { IsVisible: true } line ? line.Text : null;
 
     string[] Offered(string label) => Ui.Offered(Shown(Ui.Labelled<ComboBox>(label)));
 

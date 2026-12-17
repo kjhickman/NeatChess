@@ -16,6 +16,12 @@ sealed record StandingRow(string Rank, string Name, string Points, string Detail
 sealed record CrosstableRow(string Rank, string Name, ImmutableArray<string> Cells, string Points);
 
 /// <summary>
+/// An SPRT's test as text: its log-likelihood ratio between its bounds, such as "LLR 0.20 (−2.94, 2.94)", and which engine it tests
+/// against which with its hypotheses, such as "Dev vs Base · elo0 0 · elo1 5 normalized Elo".
+/// </summary>
+sealed record SprtRow(string Llr, string Detail);
+
+/// <summary>
 /// One line of the results list, as text: the game's number, its round, its players, and its result or "Playing". It
 /// <see cref="Opens"/> its game through <see cref="TournamentView.Open(int)"/> while a lane holds the game or once it has a result.
 /// </summary>
@@ -70,13 +76,16 @@ sealed class TournamentView : IAsyncDisposable
     /// </summary>
     public ImmutableArray<CrosstableRow> Crosstable { get; private set; } = [];
 
+    /// <summary>The test of an SPRT as text, or null in any other format.</summary>
+    public SprtRow? Sprt { get; private set; }
+
     /// <summary>One row for each game started, in number order.</summary>
     public ImmutableArray<ResultRow> Results { get; private set; } = [];
 
     /// <summary>
     /// The tournament's progress, such as "Round robin · 12 of 30 games · 4 running", or how it ended, such as "Finished · 30
-    /// games" or "Stopped, Komodo quit with exit code 3 in game 7, and crash recovery is off. Its log is in tourney-game-7.log",
-    /// which names the log file only when the run wrote one.
+    /// games", "SPRT accepted elo1 after 412 games", or "Stopped, Komodo quit with exit code 3 in game 7, and crash recovery is off.
+    /// Its log is in tourney-game-7.log", which names the log file only when the run wrote one.
     /// </summary>
     public string Status { get; private set; } = "";
 
@@ -154,6 +163,7 @@ sealed class TournamentView : IAsyncDisposable
         var ranked = Run.Standings.Ranked;
         Standings = [.. ranked.Select((standing, place) => Row(standing, place + 1))];
         Crosstable = ranked.Length < 3 ? [] : [.. ranked.Select((standing, place) => CrossRow(standing, place + 1, ranked))];
+        Sprt = Run.Standings.Sprt is { } reading ? Row(reading) : null;
         Results = [.. games.Select(Row)];
         Status = Progress();
         Publish();
@@ -168,7 +178,9 @@ sealed class TournamentView : IAsyncDisposable
         {
             null when Run.Total is null => $"{FormatName(Run.Plan.Format)} · {progress} played · {running} running",
             null => $"{FormatName(Run.Plan.Format)} · {progress} · {running} running",
+            TournamentEnd.Completed when Run.Plan.Format is TournamentFormat.Sprt => $"Finished · {Count(finished)}, and the SPRT reached neither bound",
             TournamentEnd.Completed => $"Finished · {Count(finished)}",
+            TournamentEnd.SprtAccepted { Hypothesis: var hypothesis } => $"SPRT accepted {Hypothesis(hypothesis)} after {Count(finished)}",
             TournamentEnd.StoppedByUser => $"Stopped after {progress}",
             TournamentEnd.EngineFailed { Game: var number, Trouble: var trouble } =>
                 $"Stopped, {Failure(Run.Games[number - 1].Slot, trouble)} in game {number}, and crash recovery is off"
@@ -199,6 +211,20 @@ sealed class TournamentView : IAsyncDisposable
         standing.Name,
         [.. ranked.Select(column => Run.Standings.Against(standing.Entrant, column.Entrant) is { Games: > 0 } met ? $"{HalfPoints(met)}/{met.Games}" : "")],
         HalfPoints(standing.Record));
+
+    SprtRow Row(SprtReading reading) => new(
+        $"LLR {Signed(reading.Llr, "0.00")} ({Signed(reading.Test.Lower, "0.00")}, {Signed(reading.Test.Upper, "0.00")})",
+        $"{EntrantName(0)} vs {EntrantName(1)} · elo0 {Signed(reading.Test.Elo0, "0.##")} · elo1 {Signed(reading.Test.Elo1, "0.##")} normalized Elo");
+
+    static string Signed(double value, string digits) =>
+        value.ToString($"{digits};−{digits};{digits}", CultureInfo.InvariantCulture);
+
+    static string Hypothesis(SprtHypothesis hypothesis) => hypothesis switch
+    {
+        SprtHypothesis.Elo0 => "elo0",
+        SprtHypothesis.Elo1 => "elo1",
+        _ => throw new ArgumentOutOfRangeException(nameof(hypothesis), hypothesis, null),
+    };
 
     static string HalfPoints(Wdl record) => (record.Wins + record.Draws / 2, record.Draws % 2) switch
     {

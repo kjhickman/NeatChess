@@ -25,6 +25,10 @@ sealed class TournamentDriver(Ui ui)
 
     public CrosstableDriver Crosstable => new(ui);
 
+    /// <summary>An SPRT's test under the standings, as its ratio line and its detail line, or null in any other format.</summary>
+    public (string? Llr, string? Detail)? Sprt =>
+        ui.All<TextBlock>().SingleOrDefault(text => text.Name == "SprtLlr") is { } llr ? (llr.Text, ui.Text("SprtDetail")) : null;
+
     /// <summary>Each line of the active tab's results list, in game order, as its number, round, White, Black, and result.</summary>
     public string[] ResultRows =>
         [.. Lines("Game ").Select(line => string.Join(' ', ((string[])["Number", "Round", "White", "Black", "Result"]).Select(line.Text)))];
