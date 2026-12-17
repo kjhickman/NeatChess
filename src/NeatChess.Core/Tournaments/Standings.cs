@@ -91,9 +91,15 @@ sealed class Standings
 {
     readonly ImmutableArray<Wdl> _table;
 
-    Standings(ImmutableArray<Standing> ranked, ImmutableArray<Wdl> table) => (Ranked, _table) = (ranked, table);
+    Standings(ImmutableArray<Standing> ranked, ImmutableArray<Wdl> table, SprtReading? sprt) => (Ranked, _table, Sprt) = (ranked, table, sprt);
 
     public ImmutableArray<Standing> Ranked { get; }
+
+    /// <summary>
+    /// The test of a <see cref="TournamentFormat.Sprt"/> after the first entrant's record against the second, or null in any other
+    /// format.
+    /// </summary>
+    public SprtReading? Sprt { get; }
 
     /// <summary>
     /// The record of <paramref name="entrant"/> against <paramref name="opponent"/>, each its place in
@@ -161,6 +167,7 @@ sealed class Standings
                 .ThenBy(standing => standing.Record.Games)
                 .ThenBy(standing => standing.Entrant),
         ];
-        return new(ranked, [.. table]);
+        var sprt = plan.Format is TournamentFormat.Sprt { Test: var test } ? test.Read(table[0 * count + 1]) : (SprtReading?)null;
+        return new(ranked, [.. table], sprt);
     }
 }

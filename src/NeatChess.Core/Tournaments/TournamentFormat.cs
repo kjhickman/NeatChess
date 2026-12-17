@@ -2,7 +2,7 @@ using System.Collections.Immutable;
 
 /// <summary>
 /// How the entrants of a tournament meet. Each format lists its own encounters, and <see cref="Schedule"/> plays every format's
-/// encounters the same way, so no other code asks which format it has.
+/// encounters the same way, so the schedule never asks which format it has.
 /// </summary>
 abstract record TournamentFormat
 {
@@ -111,6 +111,20 @@ abstract record TournamentFormat
                     yield return (earlier, later);
                 }
             }
+        }
+    }
+
+    /// <summary>
+    /// Two entrants that meet once in each round, as in a round robin of two, until <see cref="Test"/> accepts a hypothesis about
+    /// the first entrant, the engine under test, against the second. The rounds cap the games when it accepts neither.
+    /// </summary>
+    public sealed record Sprt(SprtTest Test) : Repeating
+    {
+        internal override bool CanSeat(int entrants) => entrants == 2;
+
+        private protected override IEnumerable<(int One, int Other)> Pairs(int entrants)
+        {
+            yield return (0, 1);
         }
     }
 

@@ -137,6 +137,21 @@ public class StandingsTests
     }
 
     [Test]
+    public async Task Sprt_ReadsTheFirstEntrantsRecordAgainstTheSecond_AndOtherFormatsHaveNone()
+    {
+        var plan = Plan(new TournamentFormat.Sprt(new SprtTest(0, 5, 0.05, 0.05)), entrants: 2, gamesPerPairing: 60);
+
+        var sprt = After(plan, slot => slot.Number <= 20 ? WonBy(0, slot) : slot.Number <= 50 ? Drawn : WonBy(1, slot)).Sprt;
+
+        using (Assert.Multiple())
+        {
+            await Assert.That(sprt!.Value.Llr).IsEqualTo(0.197392).Within(1e-6);
+            await Assert.That(sprt.Value.Accepted).IsNull();
+            await Assert.That(After(Plan(RoundRobin, entrants: 2), _ => Drawn).Sprt).IsNull();
+        }
+    }
+
+    [Test]
     public async Task Standings_FinishedGames_GiveEachEntrantItsRecordPointsAndScore()
     {
         var standings = After(Plan(RoundRobin, entrants: 3, gamesPerPairing: 2), slot => Pair(slot) switch
