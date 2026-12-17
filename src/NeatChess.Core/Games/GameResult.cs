@@ -103,6 +103,35 @@ sealed record GameResult
     public static GameResult Forfeited(EngineTrouble trouble) =>
         new(trouble.Side.Opponent(), ResultReason.Forfeit) { Trouble = trouble };
 
+    /// <summary>
+    /// The result a tournament file stored. <paramref name="trouble"/> is set exactly for a forfeit, whose winner is the opponent of
+    /// the side in trouble. A reason the rules always draw has no winner, and one that always decides has one.
+    /// </summary>
+    /// <exception cref="ArgumentException">The three don't make a result the factories above can give.</exception>
+    public static GameResult Restore(PlayerColor? winner, ResultReason reason, EngineTrouble? trouble)
+    {
+        bool? decides = reason switch
+        {
+            ResultReason.Checkmate or ResultReason.Resignation or ResultReason.ResignAdjudication or ResultReason.Forfeit => true,
+            ResultReason.Stalemate or ResultReason.InsufficientMaterial or ResultReason.FivefoldRepetition
+                or ResultReason.SeventyFiveMoveRule or ResultReason.ThreefoldClaim or ResultReason.FiftyMoveClaim
+                or ResultReason.Agreement or ResultReason.DrawAdjudication or ResultReason.MoveLimit => false,
+            ResultReason.OutOfTime or ResultReason.TablebaseAdjudication or ResultReason.Adjudicated => null,
+            _ => throw new ArgumentOutOfRangeException(nameof(reason), reason, null),
+        };
+        if (winner is not (null or PlayerColor.White or PlayerColor.Black) || decides == (winner is null))
+        {
+            throw new ArgumentException($"{reason} can't have this winner.", nameof(winner));
+        }
+
+        if ((trouble is null) == (reason is ResultReason.Forfeit) || (trouble is not null && trouble.Side.Opponent() != winner))
+        {
+            throw new ArgumentException($"{reason} can't have this trouble.", nameof(trouble));
+        }
+
+        return new(winner, reason) { Trouble = trouble };
+    }
+
     public static GameResult? FromPgn(PgnResult result) => result switch
     {
         PgnResult.WhiteWins => Resigned(PlayerColor.Black),
