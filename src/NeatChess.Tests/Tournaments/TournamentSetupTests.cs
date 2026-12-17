@@ -57,7 +57,7 @@ public class TournamentSetupTests
             PgnPath = " cup.pgn ",
         });
         setup.Clock.Shared.Edit(setup.Clock.Shared.Draft with { Kind = ClockKind.WholeGame, Minutes = 3, Seconds = 0, Increment = 2 });
-        setup.Tuning.Edit(new TuningDraft(Ponders: true, Depth: 12, Nodes: 50_000, TimeSpan.FromMilliseconds(250)));
+        setup.Tuning.Shared.Edit(new TuningDraft(Ponders: true, Depth: 12, Nodes: 50_000, TimeSpan.FromMilliseconds(250)));
         setup.Opening.Edit(setup.Opening.Draft with { Kind = OpeningKind.Position, Fen = Italian });
         setup.Adjudication.Edit(setup.Adjudication.Draft with { Limits = true, MoveLimit = 150 });
         return setup;
@@ -460,6 +460,33 @@ public class TournamentSetupTests
             await Assert.That(again.Clock.Own).IsFalse();
             await Assert.That((again.Clock.Shared.Control, again.Clock.Of(Id(again, "D")).Control))
                 .IsEqualTo(((TimeControl?)FortyPlusFourTenths, (TimeControl?)FortyPlusFourTenths));
+        }
+    }
+
+    [Test]
+    public async Task OwnTuning_EachEnginePlaysWithItsOwnPonderingAndLimits_AndARerunKeepsThem()
+    {
+        using var folder = new TestFolder();
+        var engines = TestEngines.Named(folder, "A", "B", "C");
+        var setup = Ready(engines, "A", "B");
+        setup.Tuning.SetOwn(true);
+        setup.Tuning.Of(Id(setup, "A")).Edit(new TuningDraft(Ponders: true, Depth: 12, Nodes: null, TimeSpan.FromMilliseconds(250)));
+        setup.Tuning.Of(Id(setup, "B")).Edit(new TuningDraft(Ponders: false, Depth: null, Nodes: 50_000, EnginePlayer.DefaultMargin));
+        var plan = Begin(setup);
+
+        var again = new TournamentSetup(engines, Tournaments, plan);
+
+        using (Assert.Multiple())
+        {
+            await Assert.That(plan.Entrants.Select(player => (player.Entry.Name, player.Ponders, player.Depth, player.Nodes, player.Margin)))
+                .IsEquivalentTo(
+                    [
+                        ("A", true, (int?)12, (long?)null, TimeSpan.FromMilliseconds(250)),
+                        ("B", false, null, 50_000, EnginePlayer.DefaultMargin),
+                    ],
+                    CollectionOrdering.Matching);
+            await Assert.That((again.Tuning.Own, again.Clock.Own)).IsEqualTo((true, false));
+            await Assert.That(Begin(again).Entrants).IsEquivalentTo(plan.Entrants, CollectionOrdering.Matching);
         }
     }
 

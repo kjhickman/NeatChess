@@ -414,6 +414,34 @@ public class NewTournamentDialogTests
     }
 
     [Test]
+    public async Task OwnTuning_GivesEachPlayingEngineItsOwnPonderingAndLimits_AndARerunShowsThem()
+    {
+        using var folder = new TestFolder();
+        var engines = TestEngines.Named(folder, "Dev", "Base");
+        using var board = BoardWindow.Open(engines);
+        var plan = await Started(Open(board, engines)
+            .Toggle("Dev", "Base")
+            .Toggle(TournamentSetup.OwnTuningLabel)
+            .Toggle("Dev thinks on the opponent's time").Enter("Dev nodes", 50_000)
+            .Enter("Base depth", 12)
+            .TypePath("PGN file", folder.PgnFile));
+
+        var rerun = Open(board, engines, plan);
+        var shown = (rerun.IsChecked(TournamentSetup.OwnTuningLabel), rerun.IsChecked(TournamentSetup.OwnTimesLabel), rerun.IsChecked("Dev thinks on the opponent's time"));
+        var limits = (rerun.Text("Dev nodes"), rerun.Text("Base depth"));
+        var again = await Started(rerun);
+
+        using (Assert.Multiple())
+        {
+            await Assert.That(plan.Entrants.Select(player => (player.Entry.Name, player.Ponders, player.Depth, player.Nodes)))
+                .IsEquivalentTo([("Dev", true, (int?)null, (long?)50_000), ("Base", false, 12, null)], CollectionOrdering.Matching);
+            await Assert.That(shown).IsEqualTo((true, false, true));
+            await Assert.That(limits).IsEqualTo(("50000", "12"));
+            await Assert.That(again.Entrants).IsEquivalentTo(plan.Entrants, CollectionOrdering.Matching);
+        }
+    }
+
+    [Test]
     public async Task Adjudication_TablebaseFolderMissing_KeepsStartOffAndSaysWhy()
     {
         using var folder = new TestFolder();

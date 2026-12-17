@@ -145,16 +145,18 @@ sealed record RosterEntry(EngineEntry Engine, bool Plays);
 /// <summary>
 /// The New Tournament dialog's model, as <see cref="GameSetup"/> is New Game's: the page the dialog shows, every saved engine in
 /// the order the user arranged, each with whether it plays, the format and the schedule in a <see cref="TournamentDraft"/>, the
-/// PGN file or the <see cref="TournamentFolder"/> that names one, the time every engine plays on or each engine's own, one editor
-/// of every engine's pondering and limits, the opening and adjudication editors that New Game uses, and every sentence the dialog
-/// shows about them. Each problem that keeps Start off belongs to the page that shows it. It never starts anything. Start hands
-/// back the plan from <see cref="TryBegin"/>.
+/// PGN file or the <see cref="TournamentFolder"/> that names one, the time and the pondering and limits every engine plays with or
+/// each engine's own, the opening and adjudication editors that New Game uses, and every sentence the dialog shows about them. Each
+/// problem that keeps Start off belongs to the page that shows it. It never starts anything. Start hands back the plan from
+/// <see cref="TryBegin"/>.
 /// </summary>
 sealed class TournamentSetup : DraftEditor<TournamentDraft>, ISetup<TournamentPage>
 {
     public const string FormatLabel = "Format";
 
     public const string OwnTimesLabel = "Give each engine its own time";
+
+    public const string OwnTuningLabel = "Give each engine its own pondering and limits";
 
     /// <summary>The smallest alpha or beta an SPRT offers.</summary>
     public const decimal LeastSprtError = 0.001m;
@@ -166,11 +168,12 @@ sealed class TournamentSetup : DraftEditor<TournamentDraft>, ISetup<TournamentPa
 
     /// <summary>
     /// Starts on <paramref name="previous"/>, so a tournament runs again with every choice it made, its suite and its cursor, its
-    /// book, its tablebases, and each engine's clock included, or on <see cref="TournamentDraft.Fresh"/> and
+    /// book, its tablebases, and each engine's clock, pondering, and limits included, or on <see cref="TournamentDraft.Fresh"/> and
     /// <see cref="GameSetup.EnginePace"/> with no engine playing. The previous entrants come first, in seed order and playing, as the
     /// list saves them now, so edits made since apply. An entrant that left the list is dropped. Every other saved engine follows in
-    /// list order, not playing, on the first entrant's clock. The time editors start split when the entrants played on different
-    /// clocks. A previous PGN file in <paramref name="folder"/> shows blank, so the tournament saves to a new file again.
+    /// list order, not playing, with the first entrant's clock, pondering, and limits. The time editors, and the pondering and limits
+    /// editors, start split when the entrants played with different ones. A previous PGN file in <paramref name="folder"/> shows
+    /// blank, so the tournament saves to a new file again.
     /// </summary>
     /// <param name="folder">Where the games go while the PGN file is blank.</param>
     public TournamentSetup(EngineList engines, TournamentFolder folder, TournamentPlan? previous = null)
@@ -196,11 +199,7 @@ sealed class TournamentSetup : DraftEditor<TournamentDraft>, ISetup<TournamentPa
             player => ClockDraft.Fresh.Showing(player.Clock),
             ClockDraft.Fresh.Showing(GameSetup.EnginePace),
             draft => new ClockEditor(draft, ClockEditor.LimitedKinds));
-        if (previous is not null)
-        {
-            Tuning.Show(previous.Entrants[0]);
-        }
-
+        Tuning = Editors(kept, TuningDraft.Of, TuningDraft.Fresh, draft => new TuningEditor(draft));
         Opening = new OpeningEditor(previous?.Opening ?? global::Opening.Standard);
         Adjudication = new AdjudicationEditor(previous?.Adjudication ?? global::Adjudication.None);
         Clock.Changed += RaiseChanged;
@@ -222,8 +221,7 @@ sealed class TournamentSetup : DraftEditor<TournamentDraft>, ISetup<TournamentPa
 
     public EngineEditors<ClockEditor, ClockDraft> Clock { get; }
 
-    /// <summary>Every engine's pondering and limits.</summary>
-    public TuningEditor Tuning { get; } = new();
+    public EngineEditors<TuningEditor, TuningDraft> Tuning { get; }
 
     public OpeningEditor Opening { get; }
 
@@ -325,8 +323,8 @@ sealed class TournamentSetup : DraftEditor<TournamentDraft>, ISetup<TournamentPa
 
     /// <summary>
     /// Reads a suite, book, or tablebase path waiting to be read, and a suite whose file changed since it was read, as New Game's
-    /// Start does, then builds the plan: each engine that plays, in seed order, on the clock that sets it, with the shared pondering
-    /// and limits, saving to the PGN file or, while it is blank, to a new file in the <see cref="TournamentFolder"/>. False, with a
+    /// Start does, then builds the plan: each engine that plays, in seed order, on the clock and with the pondering and limits that
+    /// set it, saving to the PGN file or, while it is blank, to a new file in the <see cref="TournamentFolder"/>. False, with a
     /// problem naming why, when it can't start, and the dialog stays open.
     /// </summary>
     public bool TryBegin([NotNullWhen(true)] out TournamentPlan? plan)
@@ -376,7 +374,9 @@ sealed class TournamentSetup : DraftEditor<TournamentDraft>, ISetup<TournamentPa
     }
 
     EnginePlayer? Seated(EngineEntry engine) =>
-        Clock.For(engine.Id).Control is TimeControl.Limited clock ? Tuning.On(new EnginePlayer(engine, Ponders: false, clock)) : null;
+        Clock.For(engine.Id).Control is TimeControl.Limited clock
+            ? Tuning.For(engine.Id).On(new EnginePlayer(engine, Ponders: false, clock))
+            : null;
 
     EngineEditors<TEditor, TDraft> Editors<TEditor, TDraft>(
         ImmutableArray<EnginePlayer> previous,
