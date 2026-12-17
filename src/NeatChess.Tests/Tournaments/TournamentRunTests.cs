@@ -157,7 +157,7 @@ public class TournamentRunTests
                 .IsEquivalentTo(
                     Enumerable.Repeat(((ResultReason?)ResultReason.Forfeit, (EngineFailure?)EngineFailure.Exited, (int?)3), 2),
                     CollectionOrdering.Matching);
-            await Assert.That(run.Standings.Ranked.Select(row => (row.Name, row.Wins, row.Losses)))
+            await Assert.That(run.Standings.Ranked.Select(row => (row.Name, row.Record.Wins, row.Record.Losses)))
                 .IsEquivalentTo([("Steady", 2, 0), ("Crashing", 0, 2)], CollectionOrdering.Matching);
             await Assert.That(TestFolder.ReadBack(plan.PgnPath).Select(game => game.Headers["Termination"]))
                 .IsEquivalentTo(["abandoned", "abandoned"], CollectionOrdering.Matching);
@@ -274,7 +274,7 @@ public class TournamentRunTests
         using (Assert.Multiple())
         {
             await Assert.That(run.Games[0].Result?.Trouble?.Failure).IsEqualTo(EngineFailure.CouldNotStart);
-            await Assert.That(run.Standings.Ranked.Select(row => (row.Name, row.Wins, row.Losses)))
+            await Assert.That(run.Standings.Ranked.Select(row => (row.Name, row.Record.Wins, row.Record.Losses)))
                 .IsEquivalentTo([("Steady", 1, 0), ("Missing", 0, 1)], CollectionOrdering.Matching);
             await Assert.That(written.Select(game => (game.Headers["Termination"], game.Mainline.Count)))
                 .IsEquivalentTo([("abandoned", 0)], CollectionOrdering.Matching);
@@ -311,7 +311,7 @@ public class TournamentRunTests
             await Assert.That(Results(run)).IsEquivalentTo(new[] { GameResult.MoveLimitReached, null }, CollectionOrdering.Matching);
             await Assert.That(run.Lanes[0]?.IsRunning).IsFalse();
             await Assert.That(written.Select(Ending)).IsEquivalentTo(expected, CollectionOrdering.Matching);
-            await Assert.That(run.Standings.Ranked.Select(row => (row.Name, row.Games)))
+            await Assert.That(run.Standings.Ranked.Select(row => (row.Name, row.Record.Games)))
                 .IsEquivalentTo([("Quick", 1), ("Brisk", 1), ("Slow", 0)], CollectionOrdering.Matching);
             await Assert.That(journals.AnyRunning).IsFalse();
             await Assert.That((changes, TestFolder.ReadBack(plan.PgnPath).Length)).IsEqualTo((0, written.Length));
@@ -546,7 +546,7 @@ public class TournamentRunTests
                 .IsEquivalentTo(Enumerable.Repeat<GameResult?>(GameResult.ByTablebase(PlayerColor.White), 2), CollectionOrdering.Matching);
             await Assert.That(TestFolder.ReadBack(plan.PgnPath).Select(game => (Sides(game), Ending(game))))
                 .IsEquivalentTo([(("A", "B"), ("1-0", "adjudication")), (("B", "A"), ("1-0", "adjudication"))], CollectionOrdering.Matching);
-            await Assert.That(run.Standings.Ranked.Select(row => (row.Wins, row.Losses))).IsEquivalentTo([(1, 1), (1, 1)], CollectionOrdering.Matching);
+            await Assert.That(run.Standings.Ranked.Select(row => (row.Record.Wins, row.Record.Losses))).IsEquivalentTo([(1, 1), (1, 1)], CollectionOrdering.Matching);
             await Assert.That(run.Lanes.ToArray()).IsEquivalentTo(new LiveGame?[] { null }, CollectionOrdering.Matching);
             await Assert.That(journals.Journals.Length).IsEqualTo(0);
         }
@@ -658,7 +658,7 @@ public class TournamentRunTests
             await Assert.That(firstRound).IsEquivalentTo([("D", "E")]).Or.IsEquivalentTo([("E", "D")]);
             await Assert.That(run.Standings.Ranked.Select(row => row.EliminatedInRound))
                 .IsEquivalentTo(new int?[] { null, 3, 2, 2, 1 }, CollectionOrdering.Matching);
-            await Assert.That((run.Standings.Ranked[0].Name, run.Standings.Ranked[0].Wins)).IsEqualTo(("Steady", 2));
+            await Assert.That((run.Standings.Ranked[0].Name, run.Standings.Ranked[0].Record.Wins)).IsEqualTo(("Steady", 2));
             await Assert.That(journals.AnyRunning).IsFalse();
         }
     }
@@ -681,7 +681,7 @@ public class TournamentRunTests
             await Assert.That(run.End).IsEqualTo(new TournamentEnd.PgnNotWritten(1));
             await Assert.That(run.Games.Count(game => game.Result is not null)).IsEqualTo(1);
             await Assert.That(run.Games.Length).IsEqualTo(1);
-            await Assert.That(run.Standings.Ranked.Select(row => row.Games)).IsEquivalentTo([1, 1], CollectionOrdering.Matching);
+            await Assert.That(run.Standings.Ranked.Select(row => row.Record.Games)).IsEquivalentTo([1, 1], CollectionOrdering.Matching);
         }
     }
 

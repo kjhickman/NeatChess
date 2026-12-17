@@ -9,8 +9,9 @@ using static TableCells;
 /// <summary>
 /// The standings in a tournament tab's side column, with the sidebar's look, under the tournament's name and its
 /// <see cref="TournamentView.Status"/>: a line for each entrant, ranked as <see cref="Standings"/> ranks them, with its rank, name,
-/// and points, and under its name its games, score, and Elo with its margin, after a knockout entrant's round. Stop Tournament sits
-/// below them. It reads only the <see cref="TournamentView"/>.
+/// and points, under its name its games, score, and Elo with its margin, after a knockout entrant's round, and under that its wins,
+/// draws, losses, and likelihood of superiority once it has played. Stop Tournament sits below them. It reads only the
+/// <see cref="TournamentView"/>.
 /// </summary>
 sealed class StandingsPanel : Border
 {
@@ -69,22 +70,27 @@ sealed class StandingsPanel : Border
         readonly TextBlock _engine = Cell("Engine", NeatTheme.Emphasis);
         readonly TextBlock _points = Cell("Points", NeatTheme.Figure);
         readonly TextBlock _detail = Cell("Detail", NeatTheme.Caption);
+        readonly TextBlock _record = Cell("Record", NeatTheme.Caption);
         StandingRow? _shown;
 
         public StandingLine(int place)
         {
             Name = $"Standing {place}";
             ColumnDefinitions = Columns();
-            RowDefinitions = new RowDefinitions("Auto,Auto");
+            RowDefinitions = new RowDefinitions("Auto,Auto,Auto");
             ColumnSpacing = 8;
             _engine.TextTrimming = TextTrimming.CharacterEllipsis;
             _detail.TextTrimming = TextTrimming.CharacterEllipsis;
+            _record.TextTrimming = TextTrimming.CharacterEllipsis;
             SetColumn(_engine, 1);
             SetColumn(_points, 2);
             SetColumn(_detail, 1);
             SetColumnSpan(_detail, 2);
             SetRow(_detail, 1);
-            Children.AddRange([_rank, _engine, _points, _detail]);
+            SetColumn(_record, 1);
+            SetColumnSpan(_record, 2);
+            SetRow(_record, 2);
+            Children.AddRange([_rank, _engine, _points, _detail, _record]);
         }
 
         public static Grid Heading() => TableCells.Heading(Columns(), 8, ["#", "Engine", "Points"], left: [1]);
@@ -94,7 +100,8 @@ sealed class StandingsPanel : Border
             if (row != _shown)
             {
                 _shown = row;
-                (_rank.Text, _engine.Text, _points.Text, _detail.Text) = (row.Rank, row.Name, row.Points, row.Detail);
+                (_rank.Text, _engine.Text, _points.Text, _detail.Text, _record.Text) = (row.Rank, row.Name, row.Points, row.Detail, row.Record);
+                _record.IsVisible = row.Record.Length > 0;
             }
         }
 

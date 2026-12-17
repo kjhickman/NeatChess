@@ -29,7 +29,7 @@ public class StandingsTests
     [Arguments(31, 0, 4, 355.72, 299.43)]
     public async Task Elo_OfARecord_IsTheDifferenceAndMarginWorkedOutByHand(int wins, int draws, int losses, double difference, double margin)
     {
-        var elo = AfterAMatch(wins, draws, losses)[0].Elo;
+        var elo = AfterAMatch(wins, draws, losses)[0].Record.Elo;
 
         using (Assert.Multiple())
         {
@@ -41,7 +41,7 @@ public class StandingsTests
     [Test]
     public async Task Elo_AllDraws_IsZeroPlusOrMinusZero()
     {
-        var elo = AfterAMatch(wins: 0, draws: 10, losses: 0)[0].Elo;
+        var elo = AfterAMatch(wins: 0, draws: 10, losses: 0)[0].Record.Elo;
 
         using (Assert.Multiple())
         {
@@ -59,10 +59,10 @@ public class StandingsTests
 
         using (Assert.Multiple())
         {
-            await Assert.That(standings[0].Elo!.Value.Difference).IsEqualTo(difference).Within(Tolerance);
-            await Assert.That(standings[1].Elo!.Value.Difference).IsEqualTo(-difference).Within(Tolerance);
-            await Assert.That(standings[0].Elo!.Value.Margin).IsNull();
-            await Assert.That(standings[1].Elo!.Value.Margin).IsNull();
+            await Assert.That(standings[0].Record.Elo!.Value.Difference).IsEqualTo(difference).Within(Tolerance);
+            await Assert.That(standings[1].Record.Elo!.Value.Difference).IsEqualTo(-difference).Within(Tolerance);
+            await Assert.That(standings[0].Record.Elo!.Value.Margin).IsNull();
+            await Assert.That(standings[1].Record.Elo!.Value.Margin).IsNull();
         }
     }
 
@@ -75,8 +75,64 @@ public class StandingsTests
 
         using (Assert.Multiple())
         {
-            await Assert.That(standings[0].Elo).IsNull();
-            await Assert.That(standings[1].Elo).IsNull();
+            await Assert.That(standings[0].Record.Elo).IsNull();
+            await Assert.That(standings[1].Record.Elo).IsNull();
+        }
+    }
+
+    [Test]
+    public async Task Los_TwentyWinsThirtyDrawsTenLosses_IsNinetySixPointSixPercent_AndTheLoserHasTheRest()
+    {
+        var standings = AfterAMatch(wins: 20, draws: 30, losses: 10);
+
+        using (Assert.Multiple())
+        {
+            await Assert.That(standings[0].Record.Los!.Value).IsEqualTo(0.966).Within(0.0005);
+            await Assert.That(standings[1].Record.Los!.Value).IsEqualTo(0.034).Within(0.0005);
+        }
+    }
+
+    [Test]
+    public async Task Los_AllDraws_HasNone()
+    {
+        var standings = AfterAMatch(wins: 0, draws: 10, losses: 0);
+
+        await Assert.That(standings.Select(standing => standing.Record.Los)).IsEquivalentTo(new double?[2], CollectionOrdering.Matching);
+    }
+
+    [Test]
+    public async Task Against_RoundRobin_IsEachPairsRecordFromBothSides_AndEachRowAddsUpToItsStanding()
+    {
+        var standings = After(Plan(RoundRobin, entrants: 3, gamesPerPairing: 2), slot => Pair(slot) switch
+        {
+            (0, 1) => WonBy(0, slot),
+            (0, 2) => Drawn,
+            _ => slot.White == 2 ? WhiteWins : Drawn,
+        });
+        int[] entrants = [0, 1, 2];
+        var table = entrants.Select(entrant => entrants.Select(opponent => standings.Against(entrant, opponent)).ToArray()).ToArray();
+        Wdl none = default;
+
+        using (Assert.Multiple())
+        {
+            await Assert.That(table[0]).IsEquivalentTo([none, new Wdl(2, 0, 0), new Wdl(0, 2, 0)], CollectionOrdering.Matching);
+            await Assert.That(table[1]).IsEquivalentTo([new Wdl(0, 0, 2), none, new Wdl(0, 1, 1)], CollectionOrdering.Matching);
+            await Assert.That(table[2]).IsEquivalentTo([new Wdl(0, 2, 0), new Wdl(1, 1, 0), none], CollectionOrdering.Matching);
+            await Assert.That(entrants.All(entrant => entrants.All(opponent => table[entrant][opponent] == table[opponent][entrant].Reversed()))).IsTrue();
+            await Assert.That(standings.Ranked.Select(standing => (table[standing.Entrant].Sum(cell => cell.Points), table[standing.Entrant].Aggregate((sum, cell) => sum + cell))))
+                .IsEquivalentTo(standings.Ranked.Select(standing => (standing.Record.Points, standing.Record)), CollectionOrdering.Matching);
+        }
+    }
+
+    [Test]
+    public async Task Against_EntrantsThatNeverMet_HasNoGames()
+    {
+        var standings = After(Plan(new TournamentFormat.Gauntlet(), entrants: 3), _ => Drawn);
+
+        using (Assert.Multiple())
+        {
+            await Assert.That((standings.Against(1, 2), standings.Against(2, 1), standings.Against(0, 0))).IsEqualTo((default(Wdl), default(Wdl), default(Wdl)));
+            await Assert.That((standings.Against(0, 1), standings.Against(0, 2))).IsEqualTo((new Wdl(0, 1, 0), new Wdl(0, 1, 0)));
         }
     }
 
@@ -92,9 +148,9 @@ public class StandingsTests
 
         using (Assert.Multiple())
         {
-            await Assert.That(standings.Ranked.Select(row => (row.Name, row.Wins, row.Draws, row.Losses, row.Games, row.Points, row.Score)))
+            await Assert.That(standings.Ranked.Select(row => (row.Name, row.Record, row.Record.Games, row.Record.Points, row.Record.Score)))
                 .IsEquivalentTo(
-                    [("A", 2, 2, 0, 4, 3.0, (double?)0.75), ("C", 1, 3, 0, 4, 2.5, 0.625), ("B", 0, 1, 3, 4, 0.5, 0.125)],
+                    [("A", new Wdl(2, 2, 0), 4, 3.0, (double?)0.75), ("C", new Wdl(1, 3, 0), 4, 2.5, 0.625), ("B", new Wdl(0, 1, 3), 4, 0.5, 0.125)],
                     CollectionOrdering.Matching);
             await Assert.That(standings.Ranked.Select(row => row.Entrant)).IsEquivalentTo([0, 2, 1], CollectionOrdering.Matching);
             await Assert.That(standings.Ranked.Select(row => row.EliminatedInRound)).IsEquivalentTo(new int?[3], CollectionOrdering.Matching);
@@ -111,8 +167,8 @@ public class StandingsTests
 
         using (Assert.Multiple())
         {
-            await Assert.That(oneFinished.Ranked.Select(row => (row.Games, row.Points))).IsEquivalentTo([(1, 1.0), (1, 0.0)], CollectionOrdering.Matching);
-            await Assert.That(noneFinished.Ranked.Select(row => (row.Games, row.Score, row.Elo)))
+            await Assert.That(oneFinished.Ranked.Select(row => (row.Record.Games, row.Record.Points))).IsEquivalentTo([(1, 1.0), (1, 0.0)], CollectionOrdering.Matching);
+            await Assert.That(noneFinished.Ranked.Select(row => (row.Record.Games, row.Record.Score, row.Record.Elo)))
                 .IsEquivalentTo([(0, (double?)null, (EloEstimate?)null), (0, null, null)], CollectionOrdering.Matching);
         }
     }
@@ -141,8 +197,8 @@ public class StandingsTests
 
         var standings = Standings.Of(plan, schedule, [game]);
 
-        await Assert.That(standings.Ranked.Select(row => (row.Entrant, row.Wins, row.Draws, row.Losses)))
-            .IsEquivalentTo([(game.Slot.White, 1, 0, 0), (game.Slot.Black, 0, 0, 1)], CollectionOrdering.Matching);
+        await Assert.That(standings.Ranked.Select(row => (row.Entrant, row.Record)))
+            .IsEquivalentTo([(game.Slot.White, new Wdl(1, 0, 0)), (game.Slot.Black, new Wdl(0, 0, 1))], CollectionOrdering.Matching);
     }
 
     [Test]
@@ -155,7 +211,7 @@ public class StandingsTests
             _ => null,
         });
 
-        await Assert.That(standings.Ranked.Select(row => (row.Name, row.Points, row.Games)))
+        await Assert.That(standings.Ranked.Select(row => (row.Name, row.Record.Points, row.Record.Games)))
             .IsEquivalentTo([("B", 1.0, 1), ("A", 1.0, 2), ("D", 0.0, 0), ("E", 0.0, 0), ("C", 0.0, 1)], CollectionOrdering.Matching);
     }
 
@@ -170,7 +226,7 @@ public class StandingsTests
             _ => WonBy(2, slot),
         });
 
-        await Assert.That(standings.Ranked.Select(row => (row.Name, row.EliminatedInRound, row.Points)))
+        await Assert.That(standings.Ranked.Select(row => (row.Name, row.EliminatedInRound, row.Record.Points)))
             .IsEquivalentTo([("C", (int?)null, 4.0), ("D", 2, 1.0), ("B", 1, 2.0), ("A", 1, 0.0)], CollectionOrdering.Matching);
     }
 }
