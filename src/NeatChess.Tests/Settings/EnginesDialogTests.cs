@@ -65,6 +65,47 @@ public class EnginesDialogTests
     }
 
     [Test]
+    public async Task Duplicate_SelectedEngine_AddsACopyRightAfterItWhoseValuesAreItsOwn()
+    {
+        using var folder = new TestFolder();
+        var fake = FakeEngine.Launch();
+        using var board = BoardWindow.Open(EngineList.Load(folder.EnginesFile));
+        using var dialog = EnginesDialog.Open(board);
+        dialog.Type("Working folder", fake.WorkingDirectory);
+        await Add(dialog, fake);
+        dialog.Type("Option Hash", "64");
+
+        dialog.ClickButton("Duplicate Engine");
+        dialog.Type("Option Hash", "128");
+
+        var saved = EngineList.Load(folder.EnginesFile).Entries;
+        using (Assert.Multiple())
+        {
+            await Assert.That(dialog.EngineNames).IsEquivalentTo(["Fake", "Fake 2"], CollectionOrdering.Matching);
+            await Assert.That(saved.Select(entry => entry.Launch)).IsEquivalentTo([fake, fake]);
+            await Assert.That(saved.Select(entry => entry.Overrides["Hash"])).IsEquivalentTo(["64", "128"], CollectionOrdering.Matching);
+        }
+    }
+
+    [Test]
+    public async Task Duplicate_NumberTakenInAnyCase_NamesTheCopyWithTheNextFreeOne()
+    {
+        using var folder = new TestFolder();
+        var fake = FakeEngine.Launch();
+        using var board = BoardWindow.Open(EngineList.Load(folder.EnginesFile));
+        using var dialog = EnginesDialog.Open(board);
+        await Add(dialog, fake);
+        dialog.ClickButton("Add Engine");
+        await Add(dialog, fake);
+        dialog.Type("Name", "fake 2");
+        dialog.Select("Fake");
+
+        dialog.ClickButton("Duplicate Engine");
+
+        await Assert.That(dialog.EngineNames).IsEquivalentTo(["Fake", "Fake 3", "fake 2"], CollectionOrdering.Matching);
+    }
+
+    [Test]
     public async Task Options_LeavePonderToTheGame()
     {
         using var folder = new TestFolder();
