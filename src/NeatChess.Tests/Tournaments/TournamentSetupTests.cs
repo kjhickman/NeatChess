@@ -221,7 +221,7 @@ public class TournamentSetupTests
                 new TournamentFormat.Gauntlet { Rounds = 2, Seeds = 1 },
                 new TournamentFormat.Knockout(),
                 new TournamentFormat.Pyramid { Rounds = 2 },
-                new TournamentFormat.Sprt(new SprtTest(0, 5, 0.05, 0.05)) { Rounds = 2 },
+                new TournamentFormat.Sprt(new SprtTest(0, 5, 0.05, 0.05)) { Rounds = 1000 },
             ],
             CollectionOrdering.Matching);
     }
@@ -267,7 +267,7 @@ public class TournamentSetupTests
         using var folder = new TestFolder();
         var engines = TestEngines.Named(folder, "A", "B");
         var setup = Ready(engines, "A", "B");
-        setup.Edit(setup.Draft with { Format = FormatKind.Sprt, Rounds = 50, SprtElo0 = -2.5m, SprtElo1 = 2.5m, SprtAlpha = 0.1m, SprtBeta = 0.2m });
+        setup.Edit(setup.Draft with { Format = FormatKind.Sprt, SprtRounds = 50, SprtElo0 = -2.5m, SprtElo1 = 2.5m, SprtAlpha = 0.1m, SprtBeta = 0.2m });
         var previous = Begin(setup);
 
         var again = new TournamentSetup(engines, Tournaments, previous);
