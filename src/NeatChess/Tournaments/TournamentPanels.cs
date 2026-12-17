@@ -186,8 +186,8 @@ sealed class GameGrid : UniformGrid, IDisposable
 
 /// <summary>
 /// A line for each game the tournament started, in number order: its number, round, White, Black, and result, or "Playing" while it
-/// runs. It sits under the <see cref="GameGrid"/> in a tournament tab's main column, which scrolls them both, and reads only the
-/// <see cref="TournamentView"/>.
+/// runs. It sits under the <see cref="GameGrid"/> and the <see cref="CrosstablePanel"/> in a tournament tab's main column, which
+/// scrolls them all, and reads only the <see cref="TournamentView"/>.
 /// </summary>
 sealed class ResultsList : Border
 {
