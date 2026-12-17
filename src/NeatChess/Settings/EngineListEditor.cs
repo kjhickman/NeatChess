@@ -4,13 +4,6 @@ sealed class EngineListEditor : DraftEditor<EngineLaunch>, IDisposable
 {
     static readonly EngineLaunch Blank = new("", "", "");
 
-    static readonly string[] LeadingOptions =
-    [
-        "Threads", "Hash", Uci.MultiPvOption, "Move Overhead",
-        "SyzygyPath", "SyzygyProbeDepth", "Syzygy50MoveRule", "SyzygyProbeLimit", "EvalFile",
-        "UCI_LimitStrength", "UCI_Elo", "UCI_ShowWDL",
-    ];
-
     readonly EngineList _engines;
     Guid? _selected;
     string? _failure;
@@ -47,15 +40,6 @@ sealed class EngineListEditor : DraftEditor<EngineLaunch>, IDisposable
         SavedFileProblem.NotSaved => "NeatChess couldn't save the engine list. Your changes last until NeatChess quits.",
         var problem => throw new InvalidOperationException($"No sentence for {problem}."),
     };
-
-    /// <summary>
-    /// The options the option table shows: all but the engine's Ponder and UCI_Chess960 options, which each game sets. The common
-    /// options come first in one order for every engine, then the rest in the order the engine declared them.
-    /// </summary>
-    public static IEnumerable<EngineOption> ShownOptions(EngineEntry entry) =>
-        entry.Options.Where(option => !option.Matches(Uci.PonderOption) && !option.Matches(Uci.Chess960Option)).OrderBy(Place);
-
-    static int Place(EngineOption option) => Array.FindIndex(LeadingOptions, option.Matches) is var at and >= 0 ? at : LeadingOptions.Length;
 
     public void Select(Guid? id)
     {
@@ -96,6 +80,8 @@ sealed class EngineListEditor : DraftEditor<EngineLaunch>, IDisposable
             RaiseChanged();
         }
     }
+
+    public string ValueOf(EngineOption option) => Selected?.ValueOf(option) ?? "";
 
     public void SetValue(EngineOption option, string text)
     {
