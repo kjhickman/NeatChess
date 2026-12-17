@@ -974,7 +974,6 @@ public class TournamentRunTests
 
         public int Rests { get; private set; }
 
-        /// <summary>Completes once a lane has begun the rest numbered <paramref name="number"/>, from 1 in the order they begin.</summary>
         public Task Rest(int number) => Begun(number).Task;
 
         public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period)

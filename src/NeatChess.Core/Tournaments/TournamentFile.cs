@@ -55,6 +55,19 @@ sealed partial class TournamentFile(string path)
         System.IO.Path.Combine(System.IO.Path.GetDirectoryName(pgnPath) ?? "", System.IO.Path.GetFileNameWithoutExtension(pgnPath) + Suffix);
 
     /// <summary>
+    /// Whether <paramref name="path"/> names a tournament file. Any JSON file does, so one renamed without the whole
+    /// <see cref="Suffix"/> still opens as a tournament.
+    /// </summary>
+    public static bool Holds(string path) => path.EndsWith(".json", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>Whether two paths name the same tournament file.</summary>
+    public static bool Same(string one, string other) =>
+        string.Equals(
+            System.IO.Path.GetFullPath(one),
+            System.IO.Path.GetFullPath(other),
+            OperatingSystem.IsLinux() ? StringComparison.Ordinal : StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>
     /// Reads the tournament at <paramref name="path"/>, reading again the suite, book, or tablebase folder its plan names. Leaves
     /// a file it can't read as it is.
     /// </summary>

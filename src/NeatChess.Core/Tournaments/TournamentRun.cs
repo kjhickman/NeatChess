@@ -102,7 +102,8 @@ sealed class LiveGame
 /// <para>
 /// A run plays in sittings. The first lasts until the tournament ends, and each <see cref="Resume"/> of one that stopped short
 /// starts another, in the same run with the same results table. A game with no result when a sitting starts plays again in its
-/// own slot, from its own opening with its own book seed, before any game the schedule gives next.
+/// own slot, from its own opening with its own book seed, before any game the schedule gives next. It takes the lane that still
+/// shows it, so no two lanes show one game.
 /// </para>
 /// <para>
 /// Each lane plays one game at a time. When a lane's game ends, the run records the result, saves, appends the game to the PGN
@@ -356,7 +357,7 @@ sealed class TournamentRun : IAsyncDisposable
                     return;
                 }
 
-                Start(lane, unplayed);
+                Start(LaneThatShows(unplayed.Slot.Number) ?? lane, unplayed);
                 continue;
             }
 
@@ -500,6 +501,19 @@ sealed class TournamentRun : IAsyncDisposable
     }
 
     bool IsPlaying(Table table) => _lanes[table.Lane] is LaneState.Playing playing && playing.Table == table;
+
+    int? LaneThatShows(int number)
+    {
+        for (var lane = 0; lane < _lanes.Length; lane++)
+        {
+            if (_lanes[lane] is LaneState.Open && Lanes[lane]?.Slot.Number == number)
+            {
+                return lane;
+            }
+        }
+
+        return null;
+    }
 
     bool IsPlaying(int number) => _lanes.Any(state => state is LaneState.Playing { Table.Live.Slot.Number: var playing } && playing == number);
 

@@ -2,22 +2,23 @@ using Avalonia;
 using Avalonia.Controls;
 
 /// <summary>
-/// A tab that runs one tournament. It owns the <see cref="TournamentRun"/>, so it owns every game and engine the run starts, and the
+/// A tab that holds one tournament. It owns the <see cref="TournamentRun"/>, so it owns every game and engine the run starts, and the
 /// <see cref="TournamentView"/> its panels read. It lays them out in the window's two columns, each its own panel, as the game tab
 /// does. While no game is open, the main panel scrolls the <see cref="GameGrid"/> with the <see cref="CrosstablePanel"/> and the
 /// <see cref="ResultsList"/> under it, and the side column holds the <see cref="StandingsPanel"/>. A game opened from its tile takes
 /// both columns as the view's <see cref="GameStage"/> until All Games brings the grid back. The tab holds no game the user plays, so
-/// no command that changes a game reaches it. Its games go on while another tab is active, and closing it stops the tournament.
+/// no command that changes a game reaches it. Its games go on while another tab is active, and closing it stops the tournament,
+/// which its file keeps for a later Resume.
 /// </summary>
 sealed class TournamentTab : Tab
 {
     readonly StageContent _content;
     readonly GameGrid _grid;
 
-    /// <summary>Starts a run of <paramref name="plan"/> on the UI thread with the frame's time and chance. Its first games start at once.</summary>
-    public TournamentTab(TournamentPlan plan, TabFrame frame)
+    /// <summary>Shows <paramref name="run"/>, which plays on or has stopped, and owns it from here on.</summary>
+    public TournamentTab(TournamentRun run, TabFrame frame)
     {
-        Run = new TournamentRun(plan, frame.Time, frame.Random);
+        Run = run;
         View = new TournamentView(Run, frame);
         _grid = new GameGrid(View);
         var games = new StackPanel { Spacing = 24, Margin = new Thickness(16) };
