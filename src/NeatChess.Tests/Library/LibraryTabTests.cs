@@ -38,23 +38,53 @@ public class LibraryTabTests
     }
 
     [Test]
-    public async Task OpenLibrary_FromHomeAndCreators_OpensOneTabAndActivatesItWhenReopened()
+    public async Task Library_ShowsFromHomeOffTheStrip_WithTheBookPressed()
     {
         using var board = BoardWindow.OpenHome();
 
         board.Menu.ClickButton("Game library");
-        var firstHeaders = board.Strip.Headers;
-        board.Strip.Open(new TestTab("Other"));
-        board.Menu.ChooseNew("Game Library");
 
         using (Assert.Multiple())
         {
-            await Assert.That(firstHeaders).IsEquivalentTo(["Library"], CollectionOrdering.Matching);
-            await Assert.That(board.Strip.Headers).IsEquivalentTo(["Library", "Other"], CollectionOrdering.Matching);
             await Assert.That(board.Strip.Active).IsEqualTo("Library");
+            await Assert.That(board.Strip.Headers).IsEmpty();
+            await Assert.That(board.Strip.ShowsHome).IsFalse();
+            await Assert.That(board.Menu.TitleBarPressed("Game Library")).IsTrue();
+            await Assert.That(board.Menu.IsChecked("Game Library")).IsTrue();
+            await Assert.That(board.Menu.CanChoose("Close Tab")).IsFalse();
             await Assert.That(board.Library.EmptyMessage).IsEqualTo("Import a PGN file to browse its games.");
             await Assert.That(board.Menu.IsButtonEnabled("Export filtered games…")).IsFalse();
             await Assert.That(board.Menu.IsButtonEnabled("Build Polyglot book…")).IsFalse();
+        }
+    }
+
+    [Test]
+    public async Task Book_ShowsTheLibraryOverATab_AndAgainBringsBackThatTab_KeepingTheSameLibrary()
+    {
+        using var board = BoardWindow.OpenHome();
+        board.Menu.ClickButton("Game library");
+        var library = board.Library.View;
+        board.Strip.Open(new TestTab("First"));
+        board.Strip.Open(new TestTab("Second"));
+        board.Strip.SwitchTo("First");
+        var pressedOverFirst = board.Menu.TitleBarPressed("Game Library");
+
+        board.Menu.ClickTitleBar("Game Library");
+        var shown = (board.Strip.Active, Pressed: board.Menu.TitleBarPressed("Game Library"));
+        var headersWhileShown = board.Strip.Headers;
+        board.Strip.CloseActive();
+        var afterTheCloseKey = board.Strip.Active;
+        board.Menu.ClickTitleBar("Game Library");
+
+        using (Assert.Multiple())
+        {
+            await Assert.That(pressedOverFirst).IsFalse();
+            await Assert.That(shown).IsEqualTo(("Library", true));
+            await Assert.That(headersWhileShown).IsEquivalentTo(["First", "Second"], CollectionOrdering.Matching);
+            await Assert.That(afterTheCloseKey).IsEqualTo("Library");
+            await Assert.That(board.Strip.Active).IsEqualTo("First");
+            await Assert.That(board.Menu.TitleBarPressed("Game Library")).IsFalse();
+            await Assert.That(board.Library.View).IsSameReferenceAs(library);
         }
     }
 
@@ -81,13 +111,13 @@ public class LibraryTabTests
                 board.Library.ProgressVisible,
                 board.Library.ProgressValue,
                 board.Library.ImportStatus,
-                Pending: !board.Strip.Library!.View.Library.Settled.IsCompleted);
+                Pending: !board.Library.View.Library.Settled.IsCompleted);
 
             board.Library.FilterPlayer("Player 9999");
             board.Palette.Toggle();
             var paletteOpenedMidImport = board.Palette.IsOpen;
             board.Escape();
-            var stillPendingAfterUiAction = !board.Strip.Library!.View.Library.Settled.IsCompleted;
+            var stillPendingAfterUiAction = !board.Library.View.Library.Settled.IsCompleted;
             var filterMidImport = board.Library.PlayerFilter;
 
             resume.Set();
@@ -182,11 +212,10 @@ public class LibraryTabTests
     }
 
     [Test]
-    public async Task OpenGame_ShowsBoardMovesEvaluationCommentsGraphAndAnalysis_AndAllGamesReturnsToList()
+    public async Task OpenGame_OpensItInAGameTabWithMovesCommentsGraphAndAnalysis_AndTheBookReturnsToTheFilteredList()
     {
         using var folder = new TestFolder();
-        using var journals = new FakeEngine.JournalFolder();
-        var engines = TestEngines.List(folder, ("Analyst", FakeEngine.Launch([.. journals.Flags, .. FakeEngine.Reporting(1)])));
+        var engines = TestEngines.List(folder, ("Analyst", FakeEngine.Launch(FakeEngine.Reporting(1))));
         var pgn = folder.Write("collection.pgn", SampleCollection);
         using var board = BoardWindow.OpenHome(engines, files: new FilePicks().Importing(pgn));
         board.Menu.ClickButton("Game library");
@@ -195,15 +224,14 @@ public class LibraryTabTests
         board.Library.FilterPlayer("Alice");
 
         board.Library.OpenGame(0);
-        var tab = board.Strip.Library!;
         var opened = (
-            board.Library.OpenedGame,
+            board.Strip.Active,
+            Pressed: board.Menu.TitleBarPressed("Game Library"),
             White: board.Sidebar.PlayerName("White"),
             Black: board.Sidebar.PlayerName("Black"),
-            Moves: board.Moves.Rows,
             GraphVisible: board.Sidebar.GraphVisible,
-            GraphPlies: board.Sidebar.GraphPlies,
             LastComment: board.Sidebar.MoveComment);
+        var (headers, moves, graphPlies) = (board.Strip.Headers, board.Moves.Rows, board.Sidebar.GraphPlies);
 
         board.Type(Key.Left);
         var ply3Comment = board.Sidebar.MoveComment;
@@ -216,23 +244,21 @@ public class LibraryTabTests
         await board.Analysis.Thought(1);
         var analysisOn = board.Analysis.IsOn;
 
-        board.Escape();
-        await tab.View.Stage.DisposeAsync();
+        board.Menu.ClickTitleBar("Game Library");
+        var backInTheLibrary = (board.Strip.Active, board.Library.PlayerFilter, board.Library.GameCount);
+        board.Library.OpenGame(1);
 
         using (Assert.Multiple())
         {
-            await Assert.That(opened.OpenedGame).IsEqualTo("Game 1 · Spring Open");
-            await Assert.That((opened.White, opened.Black)).IsEqualTo(("Alice", "Bob"));
-            await Assert.That(opened.Moves).IsEquivalentTo(["1. e4 e5", "2. Nf3 Nc6"], CollectionOrdering.Matching);
-            await Assert.That(opened.GraphVisible).IsTrue();
-            await Assert.That(opened.GraphPlies).IsEquivalentTo([1, 2, 3], CollectionOrdering.Matching);
-            await Assert.That(opened.LastComment).IsNull();
+            await Assert.That(opened).IsEqualTo(("Alice vs Bob", false, "Alice", "Bob", true, (string?)null));
+            await Assert.That(headers).IsEquivalentTo(["Alice vs Bob"], CollectionOrdering.Matching);
+            await Assert.That(moves).IsEquivalentTo(["1. e4 e5", "2. Nf3 Nc6"], CollectionOrdering.Matching);
+            await Assert.That(graphPlies).IsEquivalentTo([1, 2, 3], CollectionOrdering.Matching);
             await Assert.That((ply3Comment, ply2Comment, ply1Comment)).IsEqualTo(("+0.45/20 1.5s", "-0.10/16 0.8s", "+0.25/18 1.2s"));
             await Assert.That(analysisOn).IsTrue();
-            await Assert.That(tab.Focus).IsNull();
-            await Assert.That(board.Library.PlayerFilter).IsEqualTo("Alice");
-            await Assert.That(board.Library.GameCount).IsEqualTo(2);
-            await Assert.That(journals.AnyRunning).IsFalse();
+            await Assert.That(backInTheLibrary).IsEqualTo(("Library", "Alice", 2));
+            await Assert.That(board.Strip.Headers).IsEquivalentTo(["Alice vs Bob", "Cara vs Alice"], CollectionOrdering.Matching);
+            await Assert.That(board.Strip.Active).IsEqualTo("Cara vs Alice");
         }
     }
 
@@ -378,14 +404,15 @@ public class LibraryTabTests
         await board.Library.Settled();
 
         board.Library.OpenGame(0);
-        var afterBroken = (board.Notice, board.Strip.Library!.Focus);
+        var afterBroken = (board.Notice, board.Strip.Active);
+        var headersAfterBroken = board.Strip.Headers;
         board.Library.OpenGame(1);
 
         using (Assert.Multiple())
         {
-            await Assert.That(afterBroken.Notice).IsEqualTo("NeatChess couldn't read game 1 of mixed.pgn.");
-            await Assert.That(afterBroken.Focus).IsNull();
-            await Assert.That(board.Library.OpenedGame).IsEqualTo("Game 2 · Playable");
+            await Assert.That(afterBroken).IsEqualTo(("NeatChess couldn't read game 1 of mixed.pgn.", "Library"));
+            await Assert.That(headersAfterBroken).IsEmpty();
+            await Assert.That(board.Strip.Active).IsEqualTo("W2 vs B2");
             await Assert.That(board.Moves.Rows).IsEquivalentTo(["1. e4 e5"], CollectionOrdering.Matching);
         }
     }
@@ -448,7 +475,7 @@ public class LibraryTabTests
     {
         using var board = BoardWindow.OpenHome();
         board.Menu.ClickButton("Game library");
-        var view = board.Strip.Library!.View;
+        var view = board.Library.View;
 
         await view.DisposeAsync();
         await view.DisposeAsync();

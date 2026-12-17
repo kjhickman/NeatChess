@@ -10,8 +10,8 @@ using Avalonia.VisualTree;
 using ChessLite.Parsing;
 
 /// <summary>
-/// The main panel of a library tab: the filter bar, the column headings, the virtualized list of matching games, and the progress
-/// bar while files are importing. Clicking a game row or pressing Enter on it opens the game in the tab's stage.
+/// The main panel of the library: the filter bar, the column headings, the virtualized list of matching games, and the progress
+/// bar while files are importing. Clicking a game row or pressing Enter on it opens the game in a game tab of its own.
 /// </summary>
 sealed class LibraryGamesPanel : Border
 {
@@ -229,7 +229,7 @@ sealed class LibraryGamesPanel : Border
 }
 
 /// <summary>
-/// The side column of a library tab: the title and game count, the list of imported files with missing or unreadable status and a
+/// The side column of the library: the title and game count, the list of imported files with missing or unreadable status and a
 /// remove button on each, and the command buttons for importing, exporting, and building a Polyglot book.
 /// </summary>
 sealed class LibraryFilesPanel : Border

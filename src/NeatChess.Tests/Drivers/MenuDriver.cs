@@ -1,5 +1,6 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.VisualTree;
 
@@ -60,6 +61,9 @@ sealed class MenuDriver(Ui ui)
 
     /// <summary>Where the title bar's button named <paramref name="name"/>, such as "New", lies in the window.</summary>
     public Rect TitleBarBounds(string name) => ui.Bounds(TitleBarButton(name));
+
+    /// <summary>Whether the title bar's toggle named <paramref name="name"/>, such as "Game Library", shows pressed.</summary>
+    public bool TitleBarPressed(string name) => TitleBarButton(name) is ToggleButton { IsChecked: true };
 
     public void ClickButton(string name) => ui.Click(OutsideTheTitleBar(name));
 

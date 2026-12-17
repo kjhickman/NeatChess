@@ -81,7 +81,7 @@ static class Commands
         StopTournament = OnTournament("Stop Tournament", Shortcut.None, null, MenuSection.Tournament,
             tab => tab.Run.IsRunning, Sync<TournamentTab>(tab => tab.Run.Stop())),
         GameLibrary = OnTab("Game Library", Shortcut.Chord(Key.L, KeyModifiers.Shift), Icon.BookOpen, MenuSection.Library,
-            Always, Sync<Tab>((context, _) => context.Window.OpenLibrary())),
+            Always, Sync<Tab>((context, _) => context.Window.ToggleLibrary()), isOn: tab => tab is LibraryTab),
         ImportGames = OnLibrary("Import PGN…", Shortcut.None, Icon.Plus, MenuSection.Library,
             Always, ImportPgnFiles),
         ExportGames = OnLibrary("Export Filtered Games…", Shortcut.None, Icon.FileOutput, MenuSection.Library,
@@ -93,7 +93,7 @@ static class Commands
         OnTab("Previous Tab", Shortcut.Exact(Key.Tab, KeyModifiers.Control | KeyModifiers.Shift), null, MenuSection.Window,
             Always, StepTabs(-1), inPalette: false),
         OnTab("Close Tab", Shortcut.Chord(Key.W), null, MenuSection.Window,
-            tab => tab is not HomeTab, Close),
+            tab => tab is not (HomeTab or LibraryTab), Close),
         First = OnFocus("First Move", Shortcut.Exact(Key.Home), Icon.ChevronsLeft, MenuSection.None,
             viewer => viewer.Viewed > 0, Sync<GameViewer>(viewer => viewer.View(0))),
         Previous = OnFocus("Previous Move", Shortcut.Exact(Key.Left), Icon.ChevronLeft, MenuSection.None,
@@ -107,7 +107,7 @@ static class Commands
     ];
 
     /// <summary>The commands that open something new in a tab of its own, which the title bar's New button lists, in its order.</summary>
-    public static readonly Command[] Creators = [NewGame, NewTournament, GameLibrary];
+    public static readonly Command[] Creators = [NewGame, NewTournament];
 
     static Command OnFocus(string title, Shortcut shortcut, Icon? icon, MenuSection menu,
         Func<GameViewer, bool> canRun, Func<CommandContext, GameViewer, Task> run, Func<GameViewer, bool>? isOn = null) =>
@@ -134,8 +134,8 @@ static class Commands
         Command.On(title, shortcut, icon, menu, tab => tab as LibraryTab, canRun, run);
 
     static Command OnTab(string title, Shortcut shortcut, Icon? icon, MenuSection menu,
-        Func<Tab, bool> canRun, Func<CommandContext, Tab, Task> run, bool inPalette = true) =>
-        Command.On(title, shortcut, icon, menu, tab => tab, canRun, run, inPalette: inPalette);
+        Func<Tab, bool> canRun, Func<CommandContext, Tab, Task> run, Func<Tab, bool>? isOn = null, bool inPalette = true) =>
+        Command.On(title, shortcut, icon, menu, tab => tab, canRun, run, isOn, inPalette);
 
     static bool Always<T>(T _) => true;
 

@@ -13,8 +13,8 @@ sealed record TabFrame(
 
 /// <summary>
 /// One tab of a <see cref="ChessWindow"/>. Its kind decides what it owns and how it lays that out: <see cref="GameTab"/> owns one
-/// of the user's games, <see cref="TournamentTab"/> owns a tournament, and <see cref="HomeTab"/> owns nothing. The window, the tab
-/// strip, and the commands see only this type.
+/// of the user's games, <see cref="TournamentTab"/> owns a tournament, <see cref="LibraryTab"/> owns the game library, a page
+/// never in the strip, and <see cref="HomeTab"/> owns nothing. The window, the tab strip, and the commands see only this type.
 /// </summary>
 /// <remarks>
 /// A tab keeps running while another tab is active: its games go on, its clocks run, and its engines think. Only its content leaves
@@ -71,8 +71,9 @@ abstract class Tab : IAsyncDisposable
 
 /// <summary>
 /// The window's tabs, in strip order, and which one is active. The tab strip, the commands, and the window read it and ask it to
-/// change. While no tab is open, the active tab is <see cref="Home"/>, which is never in the strip. A tab closed here is gone from
-/// the list at once, and everything it owns ends in the background, so closing a tab never blocks the UI thread.
+/// change. While no tab is open, the active tab is <see cref="Home"/>, which is never in the strip. A page such as the library is
+/// never in the strip either: <see cref="Toggle"/> shows it over the strip and brings back the tab it covered. A tab closed here
+/// is gone from the list at once, and everything it owns ends in the background, so closing a tab never blocks the UI thread.
 /// <see cref="DisposeAsync"/> waits for those too.
 /// </summary>
 sealed class TabList : IAsyncDisposable
@@ -80,6 +81,7 @@ sealed class TabList : IAsyncDisposable
     readonly List<Task> _ending = [];
     Tab? _home;
     Tab? _active;
+    Tab? _covered;
 
     /// <summary>Raised when a tab opens or closes, another tab becomes active, or the active tab raises its own Changed.</summary>
     public event Action? Changed;
@@ -126,15 +128,34 @@ sealed class TabList : IAsyncDisposable
     }
 
     /// <summary>
+    /// Shows <paramref name="page"/>, a tab that is never in the strip, in place of the active tab. When it already shows, shows the
+    /// tab it covered again, or the tab to that one's left once it closed, or <see cref="Home"/> once the strip is empty.
+    /// </summary>
+    public void Toggle(Tab page)
+    {
+        if (page != Active)
+        {
+            _covered = Active;
+            Activate(page);
+        }
+        else
+        {
+            Activate(_covered ?? Home);
+        }
+    }
+
+    /// <summary>
     /// Activates the tab <paramref name="steps"/> after the active one, wrapping at either end: 1 for Next Tab, -1 for Previous Tab.
-    /// Does nothing while the strip is empty.
+    /// From a page, which is in no place in the strip, Next Tab goes to the first tab and Previous Tab to the last. Does nothing
+    /// while the strip is empty.
     /// </summary>
     public void Step(int steps)
     {
         var count = All.Length;
         if (count > 0)
         {
-            Activate(All[((All.IndexOf(Active) + steps) % count + count) % count]);
+            var from = All.IndexOf(Active) is var index and >= 0 ? index : steps > 0 ? -1 : count;
+            Activate(All[((from + steps) % count + count) % count]);
         }
     }
 
@@ -152,9 +173,15 @@ sealed class TabList : IAsyncDisposable
         }
 
         All = All.RemoveAt(index);
+        var left = All.IsEmpty ? Home : All[Math.Max(0, index - 1)];
         if (tab == _active)
         {
-            Follow(All.IsEmpty ? Home : All[Math.Max(0, index - 1)]);
+            Follow(left);
+        }
+
+        if (tab == _covered)
+        {
+            _covered = left;
         }
 
         _ending.RemoveAll(ending => ending.IsCompleted);

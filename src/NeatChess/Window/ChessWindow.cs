@@ -8,10 +8,10 @@ using Avalonia.Media;
 using Avalonia.Threading;
 
 /// <summary>
-/// The app's window: the title bar with the menu, Settings, the <see cref="TabStrip"/>, and the New button right after the strip's
-/// last tab, the active tab's content under it, the toast, and the command palette over everything. It shows whatever its
-/// <see cref="TabList"/>'s active tab is. It opens on its <see cref="HomeTab"/> with no other tab, and shows it again whenever the
-/// last tab closes.
+/// The app's window: the title bar with the menu, Settings, the Game Library's book, the <see cref="TabStrip"/>, and the New button
+/// right after the strip's last tab, the active tab's content under it, the toast, and the command palette over everything. It
+/// shows whatever its <see cref="TabList"/>'s active tab is. It opens on its <see cref="HomeTab"/> with no other tab, and shows it
+/// again whenever the last tab closes. The book shows the <see cref="LibraryTab"/> over the strip, pressed while it shows.
 /// </summary>
 /// <remarks>
 /// The strip and the New button share the title bar's room but a drag room at its right. The button sits right after the strip,
@@ -109,7 +109,7 @@ sealed class ChessWindow : Window
         Closed += (_, _) =>
         {
             _toastTimer.Stop();
-            Tabs.DisposeAsync().AsTask().Wait();
+            Task.WhenAll(Tabs.DisposeAsync().AsTask(), Library?.DisposeAsync().AsTask() ?? Task.CompletedTask).Wait();
             look.Dispose();
         };
 
@@ -194,16 +194,17 @@ sealed class ChessWindow : Window
 
     internal Func<string, Stream>? OpenLibraryFile { get; init; }
 
-    /// <summary>Opens the game library in a <see cref="LibraryTab"/> at the end of the strip, or activates it when already open.</summary>
-    public void OpenLibrary()
-    {
-        if (Tabs.All.OfType<LibraryTab>().FirstOrDefault() is { } open)
-        {
-            Tabs.Activate(open);
-            return;
-        }
+    /// <summary>The game library, which the window builds the first time it shows and keeps until it closes, or null before.</summary>
+    public LibraryTab? Library { get; private set; }
 
-        Tabs.Open(new LibraryTab(_library, _frame, OpenLibraryFile));
+    /// <summary>
+    /// Shows the game library in place of the active tab, building it the first time, or, while it shows, shows the tab it covered.
+    /// It never joins the strip.
+    /// </summary>
+    public void ToggleLibrary()
+    {
+        Library ??= new LibraryTab(_library, _frame, game => Tabs.Open(new GameTab(_frame, game)), OpenLibraryFile);
+        Tabs.Toggle(Library);
     }
 
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
@@ -215,7 +216,7 @@ sealed class ChessWindow : Window
         }
     }
 
-    static Button InTitleBar(Button button)
+    static T InTitleBar<T>(T button) where T : Button
     {
         button.Classes.Add(NeatTheme.Tool);
         WindowDecorationProperties.SetElementRole(button, WindowDecorationsElementRole.User);
@@ -227,6 +228,7 @@ sealed class ChessWindow : Window
         var menu = InTitleBar(commands.MenuButton);
         menu.Bind(IsVisibleProperty, this.GetObservable(NativeMenu.IsNativeMenuExportedProperty, exported => !exported));
         var settings = InTitleBar(commands.IconButton(Commands.Settings));
+        var library = InTitleBar(commands.IconToggle(Commands.GameLibrary));
         var create = InTitleBar(commands.NewButton);
         var strip = new TabStrip(Tabs, commands.Close);
         Tabs.Changed += () => strip.Margin = Tabs.All.IsEmpty ? default : StripMargin;
@@ -237,7 +239,8 @@ sealed class ChessWindow : Window
         var row = new DockPanel { HorizontalSpacing = 2, VerticalAlignment = VerticalAlignment.Center };
         DockPanel.SetDock(menu, Dock.Left);
         DockPanel.SetDock(settings, Dock.Left);
-        row.Children.AddRange([menu, settings, tabs]);
+        DockPanel.SetDock(library, Dock.Left);
+        row.Children.AddRange([menu, settings, library, tabs]);
         var bar = new Border { Name = "TitleBar", Classes = { NeatTheme.TitleBar }, Background = Brushes.Transparent, Padding = inset, Child = row };
         WindowDecorationProperties.SetElementRole(bar, WindowDecorationsElementRole.TitleBar);
         return bar;

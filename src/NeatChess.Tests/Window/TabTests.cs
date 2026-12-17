@@ -327,6 +327,78 @@ public class TabTests
     }
 
     [Test]
+    public async Task TabList_TogglePage_ShowsItOffTheStrip_AndAgainShowsTheTabItCovered()
+    {
+        var (home, first, second, page) = (new TestTab("Home"), new TestTab("First"), new TestTab("Second"), new TestTab("Page"));
+        var tabs = new TabList { Home = home };
+        tabs.Toggle(page);
+        var overHome = tabs.Active;
+        tabs.Toggle(page);
+        var backHome = tabs.Active;
+        tabs.Open(first);
+        tabs.Open(second);
+        tabs.Activate(first);
+
+        tabs.Toggle(page);
+        var overFirst = tabs.Active;
+        tabs.Toggle(page);
+
+        using (Assert.Multiple())
+        {
+            await Assert.That(overHome).IsSameReferenceAs(page);
+            await Assert.That(backHome).IsSameReferenceAs(home);
+            await Assert.That(overFirst).IsSameReferenceAs(page);
+            await Assert.That(tabs.Active).IsSameReferenceAs(first);
+            await Assert.That(tabs.All.Select(tab => tab.Header)).IsEquivalentTo(["First", "Second"], CollectionOrdering.Matching);
+        }
+    }
+
+    [Test]
+    public async Task TabList_TogglePage_AfterTheCoveredTabClosed_ShowsTheTabToItsLeft_OrHomeOnceTheStripIsEmpty()
+    {
+        var (home, first, second, page) = (new TestTab("Home"), new TestTab("First"), new TestTab("Second"), new TestTab("Page"));
+        var tabs = new TabList { Home = home };
+        tabs.Open(first);
+        tabs.Open(second);
+
+        tabs.Toggle(page);
+        tabs.Close(second);
+        tabs.Toggle(page);
+        var afterClosingSecond = tabs.Active;
+        tabs.Toggle(page);
+        tabs.Close(first);
+        tabs.Toggle(page);
+
+        using (Assert.Multiple())
+        {
+            await Assert.That(afterClosingSecond).IsSameReferenceAs(first);
+            await Assert.That(tabs.Active).IsSameReferenceAs(home);
+        }
+    }
+
+    [Test]
+    public async Task TabList_StepFromAPage_GoesToTheFirstOrLastTab()
+    {
+        var (first, second, third, page) = (new TestTab("First"), new TestTab("Second"), new TestTab("Third"), new TestTab("Page"));
+        var tabs = new TabList { Home = new TestTab("Home") };
+        tabs.Open(first);
+        tabs.Open(second);
+        tabs.Open(third);
+
+        tabs.Toggle(page);
+        tabs.Step(1);
+        var next = tabs.Active;
+        tabs.Toggle(page);
+        tabs.Step(-1);
+
+        using (Assert.Multiple())
+        {
+            await Assert.That(next).IsSameReferenceAs(first);
+            await Assert.That(tabs.Active).IsSameReferenceAs(third);
+        }
+    }
+
+    [Test]
     public async Task TabList_DisposeAsync_EndsEveryOpenTabAndWaitsForEachClosedOne()
     {
         var ending = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);

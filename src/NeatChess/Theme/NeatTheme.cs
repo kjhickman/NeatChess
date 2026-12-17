@@ -381,15 +381,21 @@ static class NeatTheme
         Style(x => x.OfType<Border>().Class(Segmented), [.. Framed(CardBrush, 19), (Border.PaddingProperty, new Thickness(3))]),
         Style(x => x.OfType<MenuFlyoutPresenter>().Descendant().OfType<Separator>(), (Layoutable.MarginProperty, new Thickness(10, 1))),
         Style(
-            x => x.OfType<Button>().Class(Tool),
+            x => Selectors.Or(x.OfType<Button>().Class(Tool), x.OfType<ToggleButton>().Class(Tool)),
             [(Layoutable.WidthProperty, 38.0), .. IconOnly]),
         Style(
             x => x.OfType<Button>().Class(Nav),
             [(Layoutable.HorizontalAlignmentProperty, HorizontalAlignment.Stretch), .. IconOnly]),
-        Style(x => Selectors.Or(x.OfType<Button>().Class(Tool).Class(":disabled"), x.OfType<Button>().Class(Nav).Class(":disabled")), (Visual.OpacityProperty, 0.3)),
+        Style(
+            x => Selectors.Or(
+                x.OfType<Button>().Class(Tool).Class(":disabled"),
+                x.OfType<ToggleButton>().Class(Tool).Class(":disabled"),
+                x.OfType<Button>().Class(Nav).Class(":disabled")),
+            (Visual.OpacityProperty, 0.3)),
         Style(
             x => Selectors.Or(
                 x.OfType<Button>().Class(Tool).Class(":disabled").Presenter(),
+                x.OfType<ToggleButton>().Class(Tool).Class(":disabled").Presenter(),
                 x.OfType<Button>().Class(Nav).Class(":disabled").Presenter()),
             Bare(PrimaryText)),
         Style(
@@ -494,10 +500,13 @@ static class NeatTheme
             (Visual.OpacityProperty, 1.0),
             (InputElement.IsHitTestVisibleProperty, true)),
         Style(
-            x => x.OfType<Border>().Class(TitleBar).Descendant().OfType<Button>().Class(Tool),
+            x => Selectors.Or(
+                x.OfType<Border>().Class(TitleBar).Descendant().OfType<Button>().Class(Tool),
+                x.OfType<Border>().Class(TitleBar).Descendant().OfType<ToggleButton>().Class(Tool)),
             (Layoutable.WidthProperty, 34.0),
             (TemplatedControl.CornerRadiusProperty, new CornerRadius(8)),
             (TemplatedControl.ForegroundProperty, Dynamic(SecondaryText))),
+        Style(x => x.OfType<ToggleButton>().Class(Tool).Class(":checked").Presenter(), CheckedChip),
     ];
 
     static Style[] Typography() =>

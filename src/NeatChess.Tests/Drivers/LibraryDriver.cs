@@ -4,14 +4,14 @@ using Avalonia.Threading;
 
 namespace NeatChess.Tests;
 
-/// <summary>The active library tab: its filter bar, virtualized game list, import progress bar, file list, and actions.</summary>
+/// <summary>The game library's page: its filter bar, virtualized game list, import progress bar, file list, and actions.</summary>
 sealed class LibraryDriver(Ui ui, Func<LibraryTab> tab)
 {
+    public LibraryView View => tab().View;
+
     public string? Status => ui.Named<TextBlock>("LibraryStatus").Text;
 
     public string? EmptyMessage => ui.Named<TextBlock>("LibraryEmpty") is { IsEffectivelyVisible: true } text ? text.Text : null;
-
-    public string? OpenedGame => ui.Named<TextBlock>("OpenedGame").Text;
 
     public bool ProgressVisible => ui.Named<Control>("ImportProgress").IsEffectivelyVisible;
 
@@ -99,7 +99,7 @@ sealed class LibraryDriver(Ui ui, Func<LibraryTab> tab)
         ui.Click(container);
     }
 
-    /// <summary>Waits until every import, export, and book build in the library tab finishes, then flushes the next frame.</summary>
+    /// <summary>Waits until every import, export, and book build in the library finishes, then flushes the next frame.</summary>
     public async Task Settled(TimeSpan? patience = null)
     {
         await tab().View.SettledAsync().WaitAsync(patience ?? FakeEngine.WholeGame);

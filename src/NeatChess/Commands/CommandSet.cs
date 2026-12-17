@@ -2,6 +2,7 @@ using System.Windows.Input;
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Input.Platform;
 using Avalonia.Interactivity;
@@ -71,6 +72,19 @@ sealed class CommandSet
     public Button Button(Command command, string label) => CommandButton(Find(command), label);
 
     /// <summary>
+    /// An icon button that runs <paramref name="command"/>, one that turns something on and off, and shows pressed while it is on.
+    /// The set keeps its IsChecked for the window's life, as it keeps a menu item's check mark, so a click never presses it ahead
+    /// of its command.
+    /// </summary>
+    public ToggleButton IconToggle(Command command)
+    {
+        var bound = Find(command);
+        var toggle = Described(new CommandToggle { Command = bound, Content = IconOf(command) }, bound, command.Title);
+        ShowCheckMark(bound, on => toggle.IsChecked = on);
+        return toggle;
+    }
+
+    /// <summary>
     /// A switch that runs <paramref name="command"/>. Unlike a menu item's check mark, which the set keeps for the window's life,
     /// its IsChecked is kept by the view that shows it, so a view that goes away leaves nothing behind.
     /// </summary>
@@ -108,12 +122,17 @@ sealed class CommandSet
     static Button CommandButton(Bound bound, string? label)
     {
         var command = bound.Command;
-        var content = label is null
-            ? command.Icon is { } icon ? Icons.Create(icon) : command.Title
-            : (object)Icons.WithLabel(command.Icon, label);
-        var button = new Button { Command = bound, Content = content };
-        AutomationProperties.SetName(button, label ?? command.Title);
-        ToolTip.SetTip(button, bound.Gesture is { } gesture ? $"{command.Title} ({gesture.ToString("p", null)})" : command.Title);
+        var content = label is null ? IconOf(command) : Icons.WithLabel(command.Icon, label);
+        return Described(new Button { Command = bound, Content = content }, bound, label ?? command.Title);
+    }
+
+    static object IconOf(Command command) => command.Icon is { } icon ? Icons.Create(icon) : command.Title;
+
+    static T Described<T>(T button, Bound bound, string name) where T : Button
+    {
+        var title = bound.Command.Title;
+        AutomationProperties.SetName(button, name);
+        ToolTip.SetTip(button, bound.Gesture is { } gesture ? $"{title} ({gesture.ToString("p", null)})" : title);
         return button;
     }
 
@@ -253,5 +272,14 @@ sealed class CommandSet
         public bool CanExecute(object? parameter) => Command.CanRun(_tabs.Active);
 
         public void Execute(object? parameter) => _owner.Run(Command);
+    }
+
+    sealed class CommandToggle : ToggleButton
+    {
+        protected override Type StyleKeyOverride => typeof(ToggleButton);
+
+        protected override void Toggle()
+        {
+        }
     }
 }

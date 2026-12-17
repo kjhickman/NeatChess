@@ -5,13 +5,14 @@ using ChessLite.Parsing;
 sealed record LibraryFileRow(string Path, string Name, string Detail, bool HasProblem);
 
 /// <summary>
-/// The model a library tab's panels read: the imported files and their states, the filtered games, the active import's progress
-/// read at most once a frame through a <see cref="FrameGate"/>, the <see cref="Stage"/> that holds the game open at full size,
-/// and every sentence the tab shows.
+/// The model the library's panels read: the imported files and their states, the filtered games, the active import's progress
+/// read at most once a frame through a <see cref="FrameGate"/>, and every sentence the library shows. It opens each game the user
+/// picks in a game tab of its own.
 /// </summary>
 sealed class LibraryView : IAsyncDisposable
 {
     readonly TabFrame _frame;
+    readonly Action<ChessGame> _open;
     readonly FrameGate _gate;
     readonly CancellationTokenSource _disposing = new();
     ImmutableArray<LibraryFile> _lastFiles;
@@ -20,23 +21,21 @@ sealed class LibraryView : IAsyncDisposable
     int _busy;
     int _disposed;
 
-    public LibraryView(GameLibrary library, TabFrame frame)
+    /// <param name="open">Opens a game read from the library, between two people, in a game tab of its own.</param>
+    public LibraryView(GameLibrary library, TabFrame frame, Action<ChessGame> open)
     {
         Library = library;
         _frame = frame;
-        Stage = new GameStage(frame);
-        Stage.Changed += Publish;
+        _open = open;
         _gate = new FrameGate(frame.NextFrame, OnLibraryChanged);
         library.ChangedOnAnyThread += _gate.Request;
         Apply(library.Snapshot);
     }
 
-    /// <summary>Raised on the UI thread when the files, filter, matches, import progress, opened game, or notice changed.</summary>
+    /// <summary>Raised on the UI thread when the files, filter, matches, import progress, or notice changed.</summary>
     public event Action? Changed;
 
     public GameLibrary Library { get; }
-
-    public GameStage Stage { get; }
 
     public GameFilter Filter { get; private set; } = GameFilter.All;
 
@@ -89,11 +88,6 @@ sealed class LibraryView : IAsyncDisposable
 
     public static string DisplayTag(string value) => string.IsNullOrWhiteSpace(value) ? "—" : value;
 
-    public static string Heading(LibraryGame game) =>
-        !string.IsNullOrWhiteSpace(game.Event) && game.Event != "?"
-            ? $"Game {game.Index + 1} · {game.Event}"
-            : $"Game {game.Index + 1} · {Path.GetFileName(game.Path)}";
-
     public void Import(IEnumerable<string> paths)
     {
         Library.Import(paths);
@@ -134,7 +128,8 @@ sealed class LibraryView : IAsyncDisposable
         var loaded = new ChessGame(_frame.Time);
         loaded.Load(record);
         Notice = null;
-        Stage.Show(Heading(game), loaded, new EngineSeats(loaded), owned: true);
+        Changed?.Invoke();
+        _open(loaded);
     }
 
     public Task ExportAsync(string path)
@@ -172,7 +167,7 @@ sealed class LibraryView : IAsyncDisposable
         var work = _work;
         try
         {
-            await Task.WhenAll(Stage.DisposeAsync().AsTask(), Library.DisposeAsync().AsTask(), work).ConfigureAwait(false);
+            await Task.WhenAll(Library.DisposeAsync().AsTask(), work).ConfigureAwait(false);
         }
         catch (OperationCanceledException)
         {
@@ -275,12 +270,6 @@ sealed class LibraryView : IAsyncDisposable
                 : TotalGames == 0
                     ? "No games in the imported files."
                     : "No games match these filters.";
-    }
-
-    void Publish()
-    {
-        Notice = null;
-        Changed?.Invoke();
     }
 
     static LibraryFileRow FileRow(LibraryFile file)

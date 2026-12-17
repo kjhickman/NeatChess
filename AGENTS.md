@@ -11,6 +11,7 @@ src/
 │   ├── Engines/            # UCI engine processes, the UCI parser, the saved engine list, and Analyst, which thinks on a line
 │   ├── Openings/           # How a game opens: positions, opening suites, and Polyglot books
 │   ├── Pgn/                # PGN files, tags, and move comments
+│   ├── Library/            # The game library: its saved file list, GameLibrary, which scans PGN headers in the background, and the GameFilter of its games
 │   ├── Tournaments/        # Tournament plans, formats, schedule, standings, and the run that plays them
 │   └── Settings/           # The saved settings file, and SavedFile, which saves it and the engine list
 ├── NeatChess/              # The Avalonia app
@@ -21,6 +22,7 @@ src/
 │   ├── Board/              # Board with BoardMap, BoardHand, BoardArrows, PromotionPicker, BoardPalette; PieceArt.cs is generated
 │   ├── NewGame/            # The New Game dialog and its model
 │   ├── Tournaments/        # A tournament tab and the New Tournament dialog
+│   ├── Library/            # LibraryTab, the page the title bar's book shows over the strip, with LibraryView, its model, and its panels
 │   ├── Settings/           # The Settings dialog and its Appearance and Engines pages
 │   ├── Editors/            # The setup editors and their rows, bound by DraftBinder and built from the Form kit
 │   ├── Dialogs/            # The confirmation dialog, the file pickers, and the paged dialog layout
@@ -43,6 +45,7 @@ src/
 - Engines write on their own threads, hundreds of lines a second. Core keeps the latest values and raises a plain event. The app reads them through a `FrameGate` at most once a frame, and never posts to the UI thread for each line.
 - The `Analyst` of a game shown at full size, in a game tab or opened in a tournament tab, analyses the position the board shows beside the game, never through it: analysis raises no `ChessGame.Changed` and writes no ply. It is offered while no engine plays the game and once the game is over. `GameViewer` keeps the analyst on `ViewedLine`, the line of moves to the position it shows, never a ply number, through every step and game change, and reads it through the same `FrameGate` as the players' engines. A report shows only while `LiveThinking.IsAbout` that line, so nothing clears an engine's feed. `AnalysisText` is the one place that turns a report into what the card, the eval bar, and the arrows show. `AnalysisSwitch` is the one place that turns an analyst on and off: by the user's hand, by itself when a position it offers opens to view while the settings remember it on, and off when a game change takes the offer away. It starts `AnalysisChoice.Remembered`, the one rule for which engine and how many lines, and saves whether the user left it on, so the next position it offers starts by itself.
 - A tournament keeps each finished game as the PGN it appended, beside its exact `GameResult`, and never keeps the `ChessGame`. `TournamentRun.Replay` rebuilds one between two people, through the `ChessGame.Load` that takes the result, so a replay starts no engine and runs no clock. `TournamentView` gives the game it opens an analyst and an `AnalysisSwitch`, and ends that analyst when the game closes.
+- The game library is a page, never a tab in the strip. The window builds one `LibraryTab` the first time the book beside Settings shows it, and keeps it, with its scan, filters, and any import, until the window closes. `TabList.Toggle` shows it over the active tab and brings that tab back, and each game it opens goes to a `GameTab` of its own.
 - Every user action is one entry in `Commands.All`, on the receiver it acts on. Never wire a key, a menu item, or a button to a game, viewer, or desk method by hand. A dialog's buttons act on the dialog's model.
 - Text the user reads lives in the app's models, such as `GameViewer`, `GameDesk`, and the dialog models, or in the view that shows it.
 - Views add `NeatTheme` class constants and never name a theme color, type size, or resource key. A control that draws itself takes the theme's colors through its `Look` property, which a `NeatTheme` style binds, and keeps every other color, and every brush it derives, next to its drawing code.

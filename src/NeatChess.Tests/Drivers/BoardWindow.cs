@@ -43,11 +43,7 @@ sealed class BoardWindow : IDisposable
         Palette = new PaletteDriver(_ui);
         Strip = new StripDriver(_ui, window.Tabs);
         Tournament = new TournamentDriver(_ui);
-        Library = new LibraryDriver(
-            _ui,
-            () => window.Tabs.Active as LibraryTab
-                ?? window.Tabs.All.OfType<LibraryTab>().FirstOrDefault()
-                ?? throw new InvalidOperationException("No library tab is open."));
+        Library = new LibraryDriver(_ui, () => window.Library ?? throw new InvalidOperationException("The library hasn't shown yet."));
         Look = new LookDriver(_ui);
     }
 

@@ -8,10 +8,10 @@ public class NewButtonTests
     const double DragRoom = 48;
     const double ButtonsApart = 16;
 
-    static readonly string[] Creators = ["New Game…", "New Tournament…", "Game Library"];
+    static readonly string[] Creators = ["New Game…", "New Tournament…"];
 
     [Test]
-    public async Task NewButton_ListsNewGameNewTournamentAndGameLibrary_WithTheMenusKeys()
+    public async Task NewButton_ListsNewGameAndNewTournament_WithTheMenusKeys()
     {
         using var board = BoardWindow.OpenHome();
 
@@ -75,18 +75,20 @@ public class NewButtonTests
     }
 
     [Test]
-    public async Task NewButton_OnHome_SitsRightAfterTheGear()
+    public async Task NewButton_OnHome_SitsRightAfterTheBookBesideTheGear()
     {
         using var board = BoardWindow.OpenHome();
         var betweenTools = board.Menu.TitleBarBounds("Settings…").Left - board.Menu.TitleBarBounds("Menu").Right;
-        var onStart = board.Menu.TitleBarBounds("New").Left - board.Menu.TitleBarBounds("Settings…").Right;
+        var bookAfterGear = board.Menu.TitleBarBounds("Game Library").Left - board.Menu.TitleBarBounds("Settings…").Right;
+        var onStart = board.Menu.TitleBarBounds("New").Left - board.Menu.TitleBarBounds("Game Library").Right;
 
         board.Strip.Open(new TestTab("Round robin"));
         board.Strip.CloseActive();
-        var afterClosing = board.Menu.TitleBarBounds("New").Left - board.Menu.TitleBarBounds("Settings…").Right;
+        var afterClosing = board.Menu.TitleBarBounds("New").Left - board.Menu.TitleBarBounds("Game Library").Right;
 
         using (Assert.Multiple())
         {
+            await Assert.That(bookAfterGear).IsEqualTo(betweenTools);
             await Assert.That(onStart).IsEqualTo(betweenTools);
             await Assert.That(afterClosing).IsEqualTo(betweenTools);
         }
