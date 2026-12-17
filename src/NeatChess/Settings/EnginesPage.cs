@@ -1,5 +1,4 @@
 using System.Collections.Immutable;
-using System.Globalization;
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
@@ -14,8 +13,8 @@ using Avalonia.Media;
 /// </summary>
 sealed class EnginesPage : DockPanel
 {
-    public const double LabelWidth = 104;
-    public const double Gap = 12;
+    const double LabelWidth = OptionTable.LabelWidth;
+    const double Gap = OptionTable.Gap;
     const double RosterWidth = 190;
 
     readonly ListBox _list = new() { Name = "Engines", ItemTemplate = new FuncDataTemplate<EngineEntry>((entry, _) => Listing(entry)) };
@@ -137,11 +136,11 @@ sealed class EnginesPage : DockPanel
         }
         else if (_table is null || !_table.Shows(entry))
         {
-            _table = new OptionTable(Editor, entry, _bind);
+            _table = new OptionTable(entry, Editor.ValueOf, (option, text) => _bind.Guard(() => Editor.SetValue(option, text)));
         }
         else
         {
-            _table.Show(entry);
+            _table.Show();
         }
 
         _options.Content = _table;
@@ -166,104 +165,5 @@ sealed class EnginesPage : DockPanel
         SetDock(button, Dock.Right);
         row.Children.AddRange([button, field]);
         return row;
-    }
-}
-
-/// <summary>
-/// The option table of one engine. Its page builds and shows it only while the page's binder shows, so the binder's guard keeps a
-/// show from setting an option.
-/// </summary>
-sealed class OptionTable : Grid
-{
-    readonly EngineEntry _entry;
-    readonly List<Action<EngineEntry>> _rows = [];
-
-    public OptionTable(EngineListEditor editor, EngineEntry entry, DraftBinder<EngineLaunch> bind)
-    {
-        _entry = entry;
-        ColumnDefinitions = [new ColumnDefinition { Width = GridLength.Auto, MinWidth = EnginesPage.LabelWidth }, new ColumnDefinition(GridLength.Star)];
-        ColumnSpacing = EnginesPage.Gap;
-        RowSpacing = 8;
-        Margin = new Thickness(0, 0, 16, 0);
-        foreach (var option in EngineListEditor.ShownOptions(entry))
-        {
-            if (OptionEditor(editor, bind, option) is not { } row)
-            {
-                continue;
-            }
-
-            var (control, show) = row;
-
-            AutomationProperties.SetName(control, $"Option {option.Name}");
-            var label = new TextBlock { Text = option.Name, Classes = { NeatTheme.Caption }, VerticalAlignment = VerticalAlignment.Center };
-            SetRow(label, RowDefinitions.Count);
-            SetRow(control, RowDefinitions.Count);
-            SetColumn(control, 1);
-            RowDefinitions.Add(new RowDefinition(GridLength.Auto));
-            Children.AddRange([label, control]);
-            _rows.Add(show);
-        }
-
-        Show(entry);
-    }
-
-    public bool HasRows => _rows.Count > 0;
-
-    public bool Shows(EngineEntry entry) => entry.Id == _entry.Id && ReferenceEquals(entry.Options, _entry.Options);
-
-    public void Show(EngineEntry entry)
-    {
-        foreach (var show in _rows)
-        {
-            show(entry);
-        }
-    }
-
-    static (Control Control, Action<EngineEntry> Show)? OptionEditor(EngineListEditor editor, DraftBinder<EngineLaunch> bind, EngineOption option)
-    {
-        switch (option)
-        {
-            case CheckOption check:
-            {
-                var box = new CheckBox();
-                box.IsCheckedChanged += (_, _) => Set(check, box.IsChecked == true ? "true" : "false");
-                return (box, entry => box.IsChecked = entry.ValueOf(check) == "true");
-            }
-
-            case SpinOption spin:
-            {
-                var number = new NumericUpDown
-                {
-                    Minimum = spin.Min,
-                    Maximum = spin.Max,
-                    Increment = 1,
-                    FormatString = "0",
-                    ParsingNumberStyle = NumberStyles.Integer,
-                    MinWidth = 150,
-                    HorizontalAlignment = HorizontalAlignment.Left,
-                };
-                number.ValueChanged += (_, e) => Set(spin, e.NewValue is { } value ? decimal.Truncate(value).ToString(CultureInfo.InvariantCulture) : "");
-                return (number, entry => number.Value = decimal.TryParse(entry.ValueOf(spin), NumberStyles.Integer, CultureInfo.InvariantCulture, out var value) ? value : null);
-            }
-
-            case ComboOption combo:
-            {
-                var choices = new ComboBox { ItemsSource = combo.Choices, MinWidth = 150 };
-                choices.SelectionChanged += (_, _) => Set(combo, choices.SelectedItem as string ?? "");
-                return (choices, entry => choices.SelectedItem = entry.ValueOf(combo));
-            }
-
-            case StringOption text:
-            {
-                var box = new TextBox();
-                Form.OnCommit(box, () => Set(text, box.Text ?? ""));
-                return (box, entry => Form.ShowText(box, entry.ValueOf(text)));
-            }
-
-            default:
-                return null;
-        }
-
-        void Set(EngineOption changed, string value) => bind.Guard(() => editor.SetValue(changed, value));
     }
 }
