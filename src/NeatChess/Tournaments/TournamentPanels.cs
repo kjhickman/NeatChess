@@ -10,14 +10,15 @@ using static TableCells;
 /// The standings in a tournament tab's side column, with the sidebar's look, under the tournament's name and its
 /// <see cref="TournamentView.Status"/>: a line for each entrant, ranked as <see cref="Standings"/> ranks them, with its rank, name,
 /// and points, under its name its games, score, and Elo with its margin, after a knockout entrant's round, and under that its wins,
-/// draws, losses, and likelihood of superiority once it has played. Stop Tournament sits below them. It reads only the
-/// <see cref="TournamentView"/>.
+/// draws, losses, and likelihood of superiority once it has played. An SPRT's test follows them. Stop Tournament sits below. It reads
+/// only the <see cref="TournamentView"/>.
 /// </summary>
 sealed class StandingsPanel : Border
 {
     readonly TournamentView _view;
     readonly TextBlock _status = new() { Name = "TournamentStatus", Classes = { NeatTheme.Caption }, TextWrapping = TextWrapping.Wrap };
     readonly StandingLine[] _lines;
+    readonly SprtBlock? _sprt;
 
     public StandingsPanel(TournamentView view, CommandSet commands)
     {
@@ -31,7 +32,13 @@ sealed class StandingsPanel : Border
         Grid.SetIsSharedSizeScope(table, true);
         table.Children.Add(StandingLine.Heading());
         table.Children.AddRange(_lines);
-        var card = new Border { Classes = { NeatTheme.Card }, Padding = new Thickness(14, 12), Child = table };
+        var cards = new StackPanel { Spacing = 10 };
+        cards.Children.Add(new Border { Classes = { NeatTheme.Card }, Padding = new Thickness(14, 12), Child = table });
+        if (view.Sprt is not null)
+        {
+            _sprt = new SprtBlock();
+            cards.Children.AddRange([new TextBlock { Text = "SPRT", Classes = { NeatTheme.Section }, Margin = new Thickness(6, 4, 0, 0) }, _sprt]);
+        }
 
         var title = new StackPanel { Spacing = 2, Margin = new Thickness(6, 2, 6, 6) };
         title.Children.AddRange([new TextBlock { Text = view.Run.Plan.Name, Classes = { NeatTheme.Title }, TextTrimming = TextTrimming.CharacterEllipsis }, _status]);
@@ -45,7 +52,7 @@ sealed class StandingsPanel : Border
         DockPanel.SetDock(title, Dock.Top);
         DockPanel.SetDock(heading, Dock.Top);
         DockPanel.SetDock(stop, Dock.Bottom);
-        layout.Children.AddRange([title, heading, stop, new ScrollViewer { Content = card, VerticalAlignment = VerticalAlignment.Top }]);
+        layout.Children.AddRange([title, heading, stop, new ScrollViewer { Content = cards, VerticalAlignment = VerticalAlignment.Top }]);
         Child = layout;
 
         view.Changed += Refresh;
@@ -62,6 +69,30 @@ sealed class StandingsPanel : Border
         {
             _lines[place].Show(rows[place]);
         }
+
+        if (_sprt is not null && _view.Sprt is { } sprt)
+        {
+            _sprt.Show(sprt);
+        }
+    }
+
+    sealed class SprtBlock : Border
+    {
+        readonly TextBlock _llr = new() { Name = "SprtLlr", Classes = { NeatTheme.Emphasis } };
+        readonly TextBlock _detail = new() { Name = "SprtDetail", Classes = { NeatTheme.Caption }, TextWrapping = TextWrapping.Wrap };
+
+        public SprtBlock()
+        {
+            Classes.Add(NeatTheme.Card);
+            Padding = new Thickness(14, 12);
+            var lines = new StackPanel { Spacing = 2 };
+            lines.Children.AddRange([_llr, _detail]);
+            Child = lines;
+        }
+
+        protected override Type StyleKeyOverride => typeof(Border);
+
+        public void Show(SprtRow row) => (_llr.Text, _detail.Text) = (row.Llr, row.Detail);
     }
 
     sealed class StandingLine : Grid

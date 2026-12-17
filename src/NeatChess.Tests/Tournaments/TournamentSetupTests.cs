@@ -206,7 +206,7 @@ public class TournamentSetupTests
     public async Task Format_EachKind_SetsTheFormatWithTheFieldsItUses()
     {
         using var folder = new TestFolder();
-        var setup = Ready(TestEngines.Named(folder, "A", "B", "C"), "A", "B", "C");
+        var setup = Ready(TestEngines.Named(folder, "A", "B"), "A", "B");
         setup.Edit(setup.Draft with { Rounds = 2, Seeds = 1 });
 
         var built = TournamentSetup.Formats.Select(format =>
@@ -221,8 +221,80 @@ public class TournamentSetupTests
                 new TournamentFormat.Gauntlet { Rounds = 2, Seeds = 1 },
                 new TournamentFormat.Knockout(),
                 new TournamentFormat.Pyramid { Rounds = 2 },
+                new TournamentFormat.Sprt(new SprtTest(0, 5, 0.05, 0.05)) { Rounds = 2 },
             ],
             CollectionOrdering.Matching);
+    }
+
+    [Test]
+    public async Task Sprt_OtherThanTwoEngines_KeepsStartOffOnTheEnginesPage()
+    {
+        using var folder = new TestFolder();
+        var setup = Ready(TestEngines.Named(folder, "A", "B", "C"), "A", "B", "C");
+
+        setup.Edit(setup.Draft with { Format = FormatKind.Sprt });
+        var three = (setup.Blocker, setup.TryBegin(out _), setup.SprtNote);
+        setup.Include(Id(setup, "C"), plays: false);
+
+        using (Assert.Multiple())
+        {
+            await Assert.That(three).IsEqualTo(((TournamentPage.Engines, "An SPRT needs exactly two engines."), false, (string?)null));
+            await Assert.That(setup.EntrantsProblem).IsNull();
+            await Assert.That(setup.SprtNote).IsEqualTo("Tests A against B. The rounds still cap it.");
+            await Assert.That(Begin(setup).Format is TournamentFormat.Sprt).IsTrue();
+        }
+    }
+
+    [Test]
+    public async Task Sprt_Elo1NotAboveElo0_KeepsStartOffOnTheFormatPage()
+    {
+        using var folder = new TestFolder();
+        var setup = Ready(TestEngines.Named(folder, "A", "B"), "A", "B");
+
+        setup.Edit(setup.Draft with { Format = FormatKind.Sprt, SprtElo0 = 5, SprtElo1 = 5 });
+
+        using (Assert.Multiple())
+        {
+            await Assert.That(setup.FormatProblem).IsEqualTo("Set Elo 1 above Elo 0.");
+            await Assert.That(setup.Blocker).IsEqualTo((TournamentPage.Format, "Set Elo 1 above Elo 0."));
+            await Assert.That(setup.TryBegin(out _)).IsFalse();
+        }
+    }
+
+    [Test]
+    public async Task Rerun_FromAnSprt_KeepsItsTest()
+    {
+        using var folder = new TestFolder();
+        var engines = TestEngines.Named(folder, "A", "B");
+        var setup = Ready(engines, "A", "B");
+        setup.Edit(setup.Draft with { Format = FormatKind.Sprt, Rounds = 50, SprtElo0 = -2.5m, SprtElo1 = 2.5m, SprtAlpha = 0.1m, SprtBeta = 0.2m });
+        var previous = Begin(setup);
+
+        var again = new TournamentSetup(engines, Tournaments, previous);
+
+        using (Assert.Multiple())
+        {
+            await Assert.That(previous.Format).IsEqualTo(new TournamentFormat.Sprt(new SprtTest(-2.5, 2.5, 0.1, 0.2)) { Rounds = 50 });
+            await Assert.That((again.Draft.Format, again.Draft.SprtElo0, again.Draft.SprtElo1, again.Draft.SprtAlpha, again.Draft.SprtBeta))
+                .IsEqualTo((FormatKind.Sprt, -2.5m, 2.5m, 0.1m, 0.2m));
+            await Assert.That(Begin(again).Format).IsEqualTo(previous.Format);
+        }
+    }
+
+    [Test]
+    public async Task Edit_SprtValuesTheFormNeverOffers_Throws()
+    {
+        using var folder = new TestFolder();
+        var setup = new TournamentSetup(TestEngines.Named(folder, "A", "B"), Tournaments);
+
+        using (Assert.Multiple())
+        {
+            await Assert.That(() => setup.Edit(setup.Draft with { SprtElo0 = -300.5m })).Throws<ArgumentOutOfRangeException>();
+            await Assert.That(() => setup.Edit(setup.Draft with { SprtElo1 = 301 })).Throws<ArgumentOutOfRangeException>();
+            await Assert.That(() => setup.Edit(setup.Draft with { SprtAlpha = 0 })).Throws<ArgumentOutOfRangeException>();
+            await Assert.That(() => setup.Edit(setup.Draft with { SprtBeta = 0.5m })).Throws<ArgumentOutOfRangeException>();
+            await Assert.That(setup.Draft).IsEqualTo(TournamentDraft.Fresh);
+        }
     }
 
     [Test]

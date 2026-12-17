@@ -12,6 +12,10 @@ static class TournamentRows
     const string NameLabel = "Name";
     const string RoundsLabel = "Rounds";
     const string SeedsLabel = "Seeds";
+    const string Elo0Label = "Elo 0";
+    const string Elo1Label = "Elo 1";
+    const string AlphaLabel = "Alpha";
+    const string BetaLabel = "Beta";
     const string SwapColorsLabel = "Swap colors within a pairing";
     const string RecoverCrashesLabel = "Restart crashed engines";
     const string SaveUnfinishedLabel = "Save unfinished games";
@@ -70,7 +74,10 @@ static class TournamentRows
         return page;
     }
 
-    /// <summary>The tournament's name, which shows the format's name while blank, then the format with its rounds and seeds.</summary>
+    /// <summary>
+    /// The tournament's name, which shows the format's name while blank, then the format with its rounds and seeds, and an SPRT's
+    /// hypotheses and error rates with the engine it tests and the format's problem.
+    /// </summary>
     public static FormRows NameAndFormat(TournamentSetup setup)
     {
         var bind = new DraftBinder<TournamentDraft>(setup);
@@ -93,15 +100,38 @@ static class TournamentRows
         var seedsGroup = Form.Group(Form.Unit(SeedsLabel), seeds);
         var options = Form.Below(Form.Row(roundsGroup, seedsGroup));
 
+        var elo = (decimal)SprtTest.MaxElo;
+        var elo0 = bind.Number(Form.Number(Elo0Label, -elo, elo, 0.5m, 64), draft => draft.SprtElo0, (draft, value) => draft with { SprtElo0 = value });
+        var elo1 = bind.Number(Form.Number(Elo1Label, -elo, elo, 0.5m, 64), draft => draft.SprtElo1, (draft, value) => draft with { SprtElo1 = value });
+        var hypotheses = Form.Below(Form.Row(Form.Group(Form.Unit(Elo0Label), elo0), Form.Group(Form.Unit(Elo1Label), elo1, Form.Unit("normalized Elo"))));
+        var least = TournamentSetup.LeastSprtError;
+        var most = TournamentSetup.MostSprtError;
+        var alpha = bind.Number(Form.Number(AlphaLabel, least, most, 0.01m, 64), draft => draft.SprtAlpha, (draft, value) => draft with { SprtAlpha = value });
+        var beta = bind.Number(Form.Number(BetaLabel, least, most, 0.01m, 64), draft => draft.SprtBeta, (draft, value) => draft with { SprtBeta = value });
+        var errors = Form.Below(Form.Row(Form.Group(Form.Unit(AlphaLabel), alpha), Form.Group(Form.Unit(BetaLabel), beta)));
+        var note = Form.Below(Form.Note("SprtNote", setup.SprtNote));
+        var problem = Form.Problem("FormatProblem");
+
         bind.Show(draft =>
         {
             name.PlaceholderText = TournamentSetup.FormatName(draft.Format);
             options.IsVisible = draft.HasRounds || draft.HasSeeds;
             roundsGroup.IsVisible = draft.HasRounds;
             seedsGroup.IsVisible = draft.HasSeeds;
+            hypotheses.IsVisible = draft.IsSprt;
+            errors.IsVisible = draft.IsSprt;
+            (note.Text, note.IsVisible) = (setup.SprtNote, setup.SprtNote is not null);
+            Form.ShowProblem(problem, setup.FormatProblem);
         });
         bind.Follow();
-        return FormRows.Of(new(nameLabel, name), new(formatLabel, formats), new(null, options));
+        return FormRows.Of(
+            new(nameLabel, name),
+            new(formatLabel, formats),
+            new(null, options),
+            new(null, hypotheses),
+            new(null, errors),
+            new(null, note),
+            new(null, problem));
     }
 
     /// <summary>The games each pairing plays and the games played at once, whether colors swap within a pairing, and the wait between games.</summary>

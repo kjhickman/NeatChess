@@ -1,5 +1,6 @@
 using System.Collections.Immutable;
 using System.Diagnostics.CodeAnalysis;
+using System.Globalization;
 
 /// <summary>The formats the format picker offers, in the order it lists them.</summary>
 enum FormatKind : byte
@@ -8,19 +9,24 @@ enum FormatKind : byte
     Gauntlet,
     Knockout,
     Pyramid,
+    Sprt,
 }
 
 /// <summary>
 /// What the New Tournament dialog shows besides its engines and its editors: every field any format uses, so a field keeps its
 /// value while the user tries other formats, as <see cref="ClockDraft"/> does. <see cref="Name"/> and <see cref="PgnPath"/> are
 /// the text the user typed or browsed to. A blank name stands for the format's name, and a blank PGN file for a new file in the
-/// <see cref="TournamentFolder"/>.
+/// <see cref="TournamentFolder"/>. The SPRT fields are an <see cref="SprtTest"/>'s, in normalized Elo.
 /// </summary>
 sealed record TournamentDraft(
     string Name,
     FormatKind Format,
     int Rounds,
     int Seeds,
+    decimal SprtElo0,
+    decimal SprtElo1,
+    decimal SprtAlpha,
+    decimal SprtBeta,
     int GamesPerPairing,
     bool SwapColors,
     int OpeningRepeats,
@@ -35,6 +41,10 @@ sealed record TournamentDraft(
         FormatKind.RoundRobin,
         Rounds: 1,
         Seeds: 1,
+        SprtElo0: 0,
+        SprtElo1: 5,
+        SprtAlpha: 0.05m,
+        SprtBeta: 0.05m,
         GamesPerPairing: 2,
         SwapColors: true,
         OpeningRepeats: 2,
@@ -49,12 +59,18 @@ sealed record TournamentDraft(
 
     public bool HasSeeds => Format == FormatKind.Gauntlet;
 
-    public TournamentFormat Pairings => Format switch
+    public bool IsSprt => Format == FormatKind.Sprt;
+
+    /// <summary>The format the draft sets, or null for an SPRT whose Elo 1 isn't above its Elo 0.</summary>
+    public TournamentFormat? Pairings => Format switch
     {
         FormatKind.RoundRobin => new TournamentFormat.RoundRobin { Rounds = Rounds },
         FormatKind.Gauntlet => new TournamentFormat.Gauntlet { Rounds = Rounds, Seeds = Seeds },
         FormatKind.Knockout => new TournamentFormat.Knockout(),
         FormatKind.Pyramid => new TournamentFormat.Pyramid { Rounds = Rounds },
+        FormatKind.Sprt when SprtElo1 > SprtElo0 =>
+            new TournamentFormat.Sprt(new SprtTest((double)SprtElo0, (double)SprtElo1, (double)SprtAlpha, (double)SprtBeta)) { Rounds = Rounds },
+        FormatKind.Sprt => null,
         _ => throw new ArgumentOutOfRangeException(nameof(Format), Format, null),
     };
 
@@ -69,6 +85,14 @@ sealed record TournamentDraft(
             TournamentFormat.RoundRobin format => this with { Rounds = format.Rounds },
             TournamentFormat.Gauntlet format => this with { Rounds = format.Rounds, Seeds = format.Seeds },
             TournamentFormat.Pyramid format => this with { Rounds = format.Rounds },
+            TournamentFormat.Sprt { Test: var test } format => this with
+            {
+                Rounds = format.Rounds,
+                SprtElo0 = ShortestDecimal(test.Elo0),
+                SprtElo1 = ShortestDecimal(test.Elo1),
+                SprtAlpha = ShortestDecimal(test.Alpha),
+                SprtBeta = ShortestDecimal(test.Beta),
+            },
             _ => this,
         };
         var kind = KindOf(plan.Format);
@@ -93,8 +117,12 @@ sealed record TournamentDraft(
         TournamentFormat.Gauntlet => FormatKind.Gauntlet,
         TournamentFormat.Knockout => FormatKind.Knockout,
         TournamentFormat.Pyramid => FormatKind.Pyramid,
+        TournamentFormat.Sprt => FormatKind.Sprt,
         _ => throw new ArgumentOutOfRangeException(nameof(format), format, null),
     };
+
+    static decimal ShortestDecimal(double value) =>
+        decimal.Parse(value.ToString(CultureInfo.InvariantCulture), NumberStyles.Float, CultureInfo.InvariantCulture);
 }
 
 /// <summary>The pages of the New Tournament dialog, in the order its nav lists them.</summary>
@@ -122,6 +150,12 @@ sealed record RosterEntry(EngineEntry Engine, bool Plays);
 sealed class TournamentSetup : DraftEditor<TournamentDraft>, ISetup<TournamentPage>
 {
     public const string FormatLabel = "Format";
+
+    /// <summary>The smallest alpha or beta an SPRT offers.</summary>
+    public const decimal LeastSprtError = 0.001m;
+
+    /// <summary>The largest alpha or beta an SPRT offers, so the two always add up to less than 1.</summary>
+    public const decimal MostSprtError = 0.499m;
 
     readonly TournamentFolder _folder;
 
@@ -196,18 +230,31 @@ sealed class TournamentSetup : DraftEditor<TournamentDraft>, ISetup<TournamentPa
     /// <summary>Where the games go while the PGN file is blank.</summary>
     public string PgnDetail => $"Leave it blank to save the games to a new file in {_folder.Path}.";
 
-    /// <summary>Why the engines can't make the tournament: fewer than two play, or a gauntlet's seeds leave no engine to meet.</summary>
+    /// <summary>
+    /// Why the engines can't make the tournament: fewer than two play, a gauntlet's seeds leave no engine to meet, or an SPRT has
+    /// other than two.
+    /// </summary>
     public string? EntrantsProblem => Entrants.Length switch
     {
         _ when Roster.Length < 2 => "Add at least two engines with Engines… to hold a tournament.",
         < 2 => "Choose at least two engines.",
-        var playing when !Draft.Pairings.CanSeat(playing) => "A gauntlet needs an engine besides its seeds.",
+        var playing when Draft.Pairings?.CanSeat(playing) == false =>
+            Draft.IsSprt ? "An SPRT needs exactly two engines." : "A gauntlet needs an engine besides its seeds.",
         _ => null,
     };
+
+    /// <summary>Why the format's fields can't make the format: an SPRT's Elo 1 isn't above its Elo 0.</summary>
+    public string? FormatProblem => Draft.Pairings is null ? "Set Elo 1 above Elo 0." : null;
+
+    /// <summary>Which engine an SPRT tests against which, once two play, such as "Tests Dev against Base. The rounds still cap it."</summary>
+    public string? SprtNote => Draft.IsSprt && Entrants is [var tested, var other]
+        ? $"Tests {tested.Name} against {other.Name}. The rounds still cap it."
+        : null;
 
     /// <summary>The first problem that keeps Start off, in the order of the pages, with the page that shows it, or null when none does.</summary>
     public (TournamentPage Page, string Problem)? Blocker =>
         EntrantsProblem is { } entrants ? (TournamentPage.Engines, entrants)
+        : FormatProblem is { } format ? (TournamentPage.Format, format)
         : Clock.Problem is { } time ? (TournamentPage.Time, time)
         : Opening.Problem is { } opening ? (TournamentPage.Opening, opening)
         : Adjudication.Problem is { } adjudication ? (TournamentPage.Adjudication, adjudication)
@@ -227,6 +274,7 @@ sealed class TournamentSetup : DraftEditor<TournamentDraft>, ISetup<TournamentPa
         FormatKind.Gauntlet => "Gauntlet",
         FormatKind.Knockout => "Knockout",
         FormatKind.Pyramid => "Pyramid",
+        FormatKind.Sprt => "SPRT",
         _ => throw new ArgumentOutOfRangeException(nameof(format), format, null),
     };
 
@@ -274,11 +322,11 @@ sealed class TournamentSetup : DraftEditor<TournamentDraft>, ISetup<TournamentPa
     {
         Opening.ReadFile();
         Adjudication.ReadFolder();
-        plan = CanStart && Opening.Chosen is { } opening && Clock.Control is TimeControl.Limited clock
+        plan = CanStart && Draft.Pairings is { } format && Opening.Chosen is { } opening && Clock.Control is TimeControl.Limited clock
             ? new TournamentPlan(
                 Name,
                 [.. Entrants.Select(engine => Tuning.On(new EnginePlayer(engine, Ponders: false, clock)))],
-                Draft.Pairings,
+                format,
                 Draft.GamesPerPairing,
                 Draft.SwapColors,
                 opening,
@@ -294,7 +342,9 @@ sealed class TournamentSetup : DraftEditor<TournamentDraft>, ISetup<TournamentPa
     }
 
     /// <exception cref="ArgumentOutOfRangeException">
-    /// The draft's rounds, seeds, games per pairing, games per opening, or games at once are zero or less, or its wait is below zero.
+    /// The draft's rounds, seeds, games per pairing, games per opening, or games at once are zero or less, its wait is below zero, an
+    /// SPRT Elo is beyond ±<see cref="SprtTest.MaxElo"/>, or an SPRT alpha or beta is outside <see cref="LeastSprtError"/> to
+    /// <see cref="MostSprtError"/>.
     /// </exception>
     protected override void Check(TournamentDraft draft)
     {
@@ -304,6 +354,12 @@ sealed class TournamentSetup : DraftEditor<TournamentDraft>, ISetup<TournamentPa
         ArgumentOutOfRangeException.ThrowIfLessThan(draft.OpeningRepeats, 1);
         ArgumentOutOfRangeException.ThrowIfLessThan(draft.Concurrency, 1);
         ArgumentOutOfRangeException.ThrowIfLessThan(draft.Wait, TimeSpan.Zero);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(Math.Abs(draft.SprtElo0), (decimal)SprtTest.MaxElo);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(Math.Abs(draft.SprtElo1), (decimal)SprtTest.MaxElo);
+        ArgumentOutOfRangeException.ThrowIfLessThan(draft.SprtAlpha, LeastSprtError);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(draft.SprtAlpha, MostSprtError);
+        ArgumentOutOfRangeException.ThrowIfLessThan(draft.SprtBeta, LeastSprtError);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(draft.SprtBeta, MostSprtError);
     }
 
     int IndexOf(Guid engine)

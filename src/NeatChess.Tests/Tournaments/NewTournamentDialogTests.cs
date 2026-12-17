@@ -35,7 +35,7 @@ public class NewTournamentDialogTests
         {
             await Assert.That(dialog.Engines).IsEquivalentTo(["Stockfish", "Komodo", "Ethereal"], CollectionOrdering.Matching);
             await Assert.That(dialog.Playing).IsEmpty();
-            await Assert.That(dialog.Formats).IsEquivalentTo(["Round robin", "Gauntlet", "Knockout", "Pyramid"], CollectionOrdering.Matching);
+            await Assert.That(dialog.Formats).IsEquivalentTo(["Round robin", "Gauntlet", "Knockout", "Pyramid", "SPRT"], CollectionOrdering.Matching);
             await Assert.That(dialog.Format).IsEqualTo("Round robin");
             await Assert.That((dialog.Text("Name"), dialog.Placeholder("Name"))).IsEqualTo(("", "Round robin"));
             await Assert.That(dialog.Text("Rounds")).IsEqualTo("1");
@@ -181,11 +181,12 @@ public class NewTournamentDialogTests
     }
 
     [Test]
-    [Arguments("Round robin", true, false)]
-    [Arguments("Gauntlet", true, true)]
-    [Arguments("Knockout", false, false)]
-    [Arguments("Pyramid", true, false)]
-    public async Task Format_ShowsRoundsAndSeedsOnlyWhereItUsesThem(string format, bool rounds, bool seeds)
+    [Arguments("Round robin", true, false, false)]
+    [Arguments("Gauntlet", true, true, false)]
+    [Arguments("Knockout", false, false, false)]
+    [Arguments("Pyramid", true, false, false)]
+    [Arguments("SPRT", true, false, true)]
+    public async Task Format_ShowsRoundsSeedsAndTheSprtsFieldsOnlyWhereItUsesThem(string format, bool rounds, bool seeds, bool sprt)
     {
         using var folder = new TestFolder();
         var engines = TestEngines.Named(folder, "A", "B", "C");
@@ -197,7 +198,71 @@ public class NewTournamentDialogTests
         {
             await Assert.That(dialog.Shows("Rounds")).IsEqualTo(rounds);
             await Assert.That(dialog.Shows("Seeds")).IsEqualTo(seeds);
+            await Assert.That(((string[])["Elo 0", "Elo 1", "Alpha", "Beta"]).Select(dialog.Shows)).IsEquivalentTo([sprt, sprt, sprt, sprt], CollectionOrdering.Matching);
             await Assert.That(dialog.Placeholder("Name")).IsEqualTo(format);
+        }
+    }
+
+    [Test]
+    public async Task Sprt_StartsAtZeroAgainstFiveAtFivePercent_NamesTheTestedEngine_AndFitsAtSevenSixtyByFiveTwenty()
+    {
+        using var folder = new TestFolder();
+        var engines = TestEngines.Named(folder, "Dev", "Base");
+        using var board = BoardWindow.Open(engines);
+        var dialog = Open(board, engines).Toggle("Dev", "Base").PickFormat("SPRT");
+        var fresh = (dialog.Text("Elo 0"), dialog.Text("Elo 1"), dialog.Text("Alpha"), dialog.Text("Beta"));
+
+        dialog.Enter("Elo 1", 0);
+
+        using (Assert.Multiple())
+        {
+            await Assert.That(fresh).IsEqualTo(("0", "5", "0.05", "0.05"));
+            await Assert.That(dialog.SprtNote).IsEqualTo("Tests Dev against Base. The rounds still cap it.");
+            await Assert.That(dialog.FormatProblem).IsEqualTo("Set Elo 1 above Elo 0.");
+            await Assert.That(dialog.Blocker).IsEqualTo("Format: Set Elo 1 above Elo 0.");
+            await Assert.That(dialog.CanStart).IsFalse();
+            await Assert.That(dialog.Go("Format").PageFits).IsTrue();
+        }
+    }
+
+    [Test]
+    public async Task Sprt_ThreeEngines_KeepsStartOffAndSaysWhy()
+    {
+        using var folder = new TestFolder();
+        var engines = TestEngines.Named(folder, "A", "B", "C");
+        using var board = BoardWindow.Open(engines);
+        var dialog = Open(board, engines).Toggle("A", "B", "C").PickFormat("SPRT").TypePath("PGN file", folder.PgnFile);
+        var blocked = (dialog.EntrantsProblem, dialog.SprtNote, dialog.CanStart);
+
+        var plan = await Started(dialog.Toggle("C"));
+
+        using (Assert.Multiple())
+        {
+            await Assert.That(blocked).IsEqualTo(("An SPRT needs exactly two engines.", (string?)null, false));
+            await Assert.That(plan.Format).IsEqualTo(new TournamentFormat.Sprt(new SprtTest(0, 5, 0.05, 0.05)));
+        }
+    }
+
+    [Test]
+    public async Task Sprt_EnteredValues_SetThePlansTest_AndARerunShowsThem()
+    {
+        using var folder = new TestFolder();
+        var engines = TestEngines.Named(folder, "A", "B");
+        using var board = BoardWindow.Open(engines);
+        var plan = await Started(Open(board, engines)
+            .Toggle("A", "B")
+            .PickFormat("SPRT").Enter("Rounds", 50).Enter("Elo 0", -2.5m).Enter("Elo 1", 2.5m).Enter("Alpha", 0.1m).Enter("Beta", 0.2m)
+            .TypePath("PGN file", folder.PgnFile));
+
+        var rerun = Open(board, engines, plan);
+        var shown = (rerun.Format, rerun.Text("Rounds"), rerun.Text("Elo 0"), rerun.Text("Elo 1"), rerun.Text("Alpha"), rerun.Text("Beta"));
+        var again = await Started(rerun);
+
+        using (Assert.Multiple())
+        {
+            await Assert.That(plan.Format).IsEqualTo(new TournamentFormat.Sprt(new SprtTest(-2.5, 2.5, 0.1, 0.2)) { Rounds = 50 });
+            await Assert.That(shown).IsEqualTo(("SPRT", "50", "-2.5", "2.5", "0.1", "0.2"));
+            await Assert.That(again.Format).IsEqualTo(plan.Format);
         }
     }
 
