@@ -30,6 +30,12 @@ abstract record TournamentEnd
 
     /// <summary>The next game's opening couldn't be drawn, as when the suite's file changed or went away.</summary>
     public sealed record OpeningNotDrawn : TournamentEnd;
+
+    /// <summary>
+    /// The log-likelihood ratio of a <see cref="TournamentFormat.Sprt"/> reached a bound and the test accepted
+    /// <see cref="Hypothesis"/>. It stands even if a game that was over when the tournament ended moves the ratio back.
+    /// </summary>
+    public sealed record SprtAccepted(SprtHypothesis Hypothesis) : TournamentEnd;
 }
 
 /// <summary>
@@ -78,6 +84,11 @@ sealed class LiveGame
 /// comes first and the failed engine's last, so the file ends with the last lines the failed engine wrote. It does so whether
 /// <see cref="TournamentPlan.RecoverCrashes"/> is on or off, and records the file on the game's <see cref="TournamentGame"/>
 /// only once it is written. A log that can't be written never stops the tournament.
+/// </para>
+/// <para>
+/// A game's end ends the tournament when the game can't be appended to the PGN file, when it is the forfeit of an engine that
+/// failed while <see cref="TournamentPlan.RecoverCrashes"/> is off, or when an SPRT's test accepts a hypothesis after it, in that
+/// order. The games still running then stop as <see cref="Stop"/> stops them.
 /// </para>
 /// <para>
 /// A game's end and an engine's failure are handled on a later turn of the thread, after every handler of the change that
@@ -253,11 +264,12 @@ sealed class TournamentRun : IAsyncDisposable
         if (game.IsOver)
         {
             var wrote = RecordAndAppend(slot, game);
+            var end = EndAfter(slot.Number, wrote, game.Result);
             game.Dispose();
             Clear(lane, Task.CompletedTask);
-            if (!wrote)
+            if (end is not null)
             {
-                Finish(new TournamentEnd.PgnNotWritten(slot.Number));
+                Finish(end);
                 return;
             }
         }
@@ -294,13 +306,9 @@ sealed class TournamentRun : IAsyncDisposable
         }
 
         Clear(table.Lane, Retire(table));
-        if (!wrote)
+        if (EndAfter(number, wrote, table.Live.Game.Result) is { } end)
         {
-            Finish(new TournamentEnd.PgnNotWritten(number));
-        }
-        else if (table.Live.Game.Result is { Reason: ResultReason.Forfeit, Trouble: { } trouble } && !Plan.RecoverCrashes)
-        {
-            Finish(new TournamentEnd.EngineFailed(number, trouble));
+            Finish(end);
         }
         else
         {
@@ -308,6 +316,12 @@ sealed class TournamentRun : IAsyncDisposable
             Fill();
         }
     }
+
+    TournamentEnd? EndAfter(int number, bool wrote, GameResult? result) =>
+        !wrote ? new TournamentEnd.PgnNotWritten(number)
+        : result is { Reason: ResultReason.Forfeit, Trouble: { } trouble } && !Plan.RecoverCrashes ? new TournamentEnd.EngineFailed(number, trouble)
+        : Standings.Sprt?.Accepted is { } hypothesis ? new TournamentEnd.SprtAccepted(hypothesis)
+        : null;
 
     void SaveEngineLogs(Table table, PlayerColor failed)
     {

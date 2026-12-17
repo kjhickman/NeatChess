@@ -704,6 +704,96 @@ public class TournamentRunTests
         }
     }
 
+    static TournamentFormat Sprt(double errors = 0.1, int rounds = 10) =>
+        new TournamentFormat.Sprt(new SprtTest(0, 300, errors, errors)) { Rounds = rounds };
+
+    [Test]
+    public async Task Sprt_TestedEngineWinsFiveStraight_EndsAcceptingElo1AfterTheFifth()
+    {
+        using var folder = new TestFolder();
+        using var journals = new FakeEngine.JournalFolder();
+        var plan = Plan(folder.PgnFile, [Fake("Steady", journals.Flags), Crashing("Crashing", journals)], Sprt(), gamesPerPairing: 2);
+
+        await using var run = Run(plan);
+        await Finished(run);
+
+        using (Assert.Multiple())
+        {
+            await Assert.That(run.End).IsEqualTo(new TournamentEnd.SprtAccepted(SprtHypothesis.Elo1));
+            await Assert.That(run.Total).IsEqualTo(20);
+            await Assert.That(run.Standings.Against(0, 1)).IsEqualTo(new Wdl(5, 0, 0));
+            await Assert.That(run.Standings.Sprt!.Value.Llr).IsEqualTo(2.513775).Within(1e-6);
+            await Assert.That(run.Games.Length).IsEqualTo(5);
+            await Assert.That(TestFolder.ReadBack(plan.PgnPath).Length).IsEqualTo(5);
+            await Assert.That(journals.AnyRunning).IsFalse();
+        }
+    }
+
+    [Test]
+    [Arguments("losses", 3)]
+    [Arguments("draws", 4)]
+    public async Task Sprt_TestedEngineLosesOrDrawsStraight_EndsAcceptingElo0(string how, int games)
+    {
+        using var folder = new TestFolder();
+        using var journals = new FakeEngine.JournalFolder();
+        var tested = how == "losses" ? Crashing("Tested", journals) : Fake("Tested", journals.Flags);
+        var plan = Plan(folder.PgnFile, [tested, Fake("Other", journals.Flags)], Sprt(), gamesPerPairing: 2);
+
+        await using var run = Run(plan);
+        await Finished(run);
+
+        using (Assert.Multiple())
+        {
+            await Assert.That(run.End).IsEqualTo(new TournamentEnd.SprtAccepted(SprtHypothesis.Elo0));
+            await Assert.That(run.Games.Length).IsEqualTo(games);
+            await Assert.That(run.Standings.Against(0, 1)).IsEqualTo(how == "losses" ? new Wdl(0, 0, games) : new Wdl(0, games, 0));
+            await Assert.That(journals.AnyRunning).IsFalse();
+        }
+    }
+
+    [Test]
+    public async Task Sprt_RoundsRunOutBeforeABound_EndsCompleted()
+    {
+        using var folder = new TestFolder();
+        var plan = Plan(folder.PgnFile, [Fake("A"), Fake("B")], Sprt(rounds: 1), gamesPerPairing: 2);
+
+        await using var run = Run(plan);
+        await Finished(run);
+
+        using (Assert.Multiple())
+        {
+            await Assert.That(run.End).IsEqualTo(new TournamentEnd.Completed());
+            await Assert.That(run.Games.Length).IsEqualTo(2);
+            await Assert.That(run.Standings.Sprt?.Accepted).IsNull();
+        }
+    }
+
+    [Test]
+    [Arguments(true)]
+    [Arguments(false)]
+    public async Task Sprt_ForfeitThatReachesABound_EndsEngineFailedWhileCrashRecoveryIsOff(bool recoverCrashes)
+    {
+        using var folder = new TestFolder();
+        using var journals = new FakeEngine.JournalFolder();
+        var plan = Plan(
+            folder.PgnFile,
+            [Fake("Steady", journals.Flags), Crashing("Crashing", journals)],
+            Sprt(errors: 0.4),
+            gamesPerPairing: 2,
+            recoverCrashes: recoverCrashes);
+
+        await using var run = Run(plan);
+        await Finished(run);
+
+        using (Assert.Multiple())
+        {
+            await Assert.That(run.Standings.Sprt?.Accepted).IsEqualTo(SprtHypothesis.Elo1);
+            await Assert.That(run.Games.Length).IsEqualTo(1);
+            await Assert.That(recoverCrashes ? run.End is TournamentEnd.SprtAccepted { Hypothesis: SprtHypothesis.Elo1 } : run.End is TournamentEnd.EngineFailed { Game: 1 })
+                .IsTrue();
+        }
+    }
+
     sealed class RestWatch(TimeSpan wait) : FakeTimeProvider
     {
         readonly TaskCompletionSource _laneRests = new(TaskCreationOptions.RunContinuationsAsynchronously);
