@@ -12,9 +12,16 @@ sealed class TournamentDriver(Ui ui)
     /// <summary>The number and round the sidebar names beside the way back to all games, such as "Game 2 · Round 1".</summary>
     public string? OpenedGame => ui.Named<TextBlock>("OpenedGame").Text;
 
-    /// <summary>Each line of the active tab's standings panel, best first, as it reads.</summary>
+    /// <summary>Each line of the active tab's standings panel, best first, as it reads. A hidden record line reads blank.</summary>
     public StandingRow[] Standings =>
-        [.. Lines("Standing ").Select(line => new StandingRow(line.Text("Rank"), line.Text("Engine"), line.Text("Points"), line.Text("Detail")))];
+    [
+        .. Lines("Standing ").Select(line => new StandingRow(
+            line.Text("Rank"),
+            line.Text("Engine"),
+            line.Text("Points"),
+            line.Text("Detail"),
+            line.Named<TextBlock>("Record") is { IsVisible: true } record ? record.Text ?? "" : "")),
+    ];
 
     /// <summary>Each line of the active tab's results list, in game order, as its number, round, White, Black, and result.</summary>
     public string[] ResultRows =>

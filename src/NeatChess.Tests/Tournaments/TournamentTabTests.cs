@@ -38,6 +38,17 @@ public class TournamentTabTests
     }
 
     [Test]
+    public async Task Record_TwentyWinsThirtyDrawsTenLosses_ReadsTheCountsAndALosOfNinetySixPointSixPercent()
+    {
+        using (Assert.Multiple())
+        {
+            await Assert.That(TournamentView.Record(new Wdl(20, 30, 10))).IsEqualTo("+20 =30 −10 · LOS 96.6%");
+            await Assert.That(TournamentView.Record(new Wdl(0, 4, 0))).IsEqualTo("+0 =4 −0 · LOS —");
+            await Assert.That(TournamentView.Record(default)).IsEqualTo("");
+        }
+    }
+
+    [Test]
     public async Task NewTournament_Start_OpensAnActiveTabThatPlaysThePlan()
     {
         using var folder = new TestFolder();
@@ -85,9 +96,9 @@ public class TournamentTabTests
                 .IsEquivalentTo([("Steady", 2, 2, 0), ("Even", 2, 2, 0), ("Crashing", 0, 0, 4)], CollectionOrdering.Matching);
             await Assert.That(board.Tournament.Standings).IsEquivalentTo(
                 [
-                    new StandingRow("1", "Steady", "3", "4 games · 75.0% · Elo +191 ± 458"),
-                    new StandingRow("2", "Even", "3", "4 games · 75.0% · Elo +191 ± 458"),
-                    new StandingRow("3", "Crashing", "0", "4 games · 0.0% · Elo —"),
+                    new StandingRow("1", "Steady", "3", "4 games · 75.0% · Elo +191 ± 458", "+2 =2 −0 · LOS 92.1%"),
+                    new StandingRow("2", "Even", "3", "4 games · 75.0% · Elo +191 ± 458", "+2 =2 −0 · LOS 92.1%"),
+                    new StandingRow("3", "Crashing", "0", "4 games · 0.0% · Elo —", "+0 =0 −4 · LOS 2.3%"),
                 ],
                 CollectionOrdering.Matching);
             await Assert.That(board.Tournament.ResultRows.Length).IsEqualTo(6);
@@ -121,8 +132,10 @@ public class TournamentTabTests
             await Assert.That(journals.AnyRunning).IsFalse();
             await Assert.That(TestFolder.ReadBack(folder.PgnFile).Select(game => (game.Headers["White"], game.Headers["Black"], game.Headers["Result"])))
                 .IsEquivalentTo([("Quick", "Brisk", "1/2-1/2")], CollectionOrdering.Matching);
-            await Assert.That(board.Tournament.Standings.Select(row => (row.Name, row.Points, row.Detail.Split(" · ")[0])))
-                .IsEquivalentTo([("Quick", "0.5", "1 game"), ("Brisk", "0.5", "1 game"), ("Slow", "0", "No games yet")], CollectionOrdering.Matching);
+            await Assert.That(board.Tournament.Standings.Select(row => (row.Name, row.Points, row.Detail.Split(" · ")[0], row.Record)))
+                .IsEquivalentTo(
+                    [("Quick", "0.5", "1 game", "+0 =1 −0 · LOS —"), ("Brisk", "0.5", "1 game", "+0 =1 −0 · LOS —"), ("Slow", "0", "No games yet", "")],
+                    CollectionOrdering.Matching);
             await Assert.That(board.Tournament.ResultRows).IsEquivalentTo([$"1 1 Quick Brisk {Drawn}", "2 1 Slow Quick Unfinished"], CollectionOrdering.Matching);
             await Assert.That(board.Tournament.Status).IsEqualTo("Stopped after 1 of 3 games");
             await Assert.That(board.Menu.IsButtonEnabled("Stop Tournament")).IsFalse();
@@ -312,8 +325,8 @@ public class TournamentTabTests
         {
             await Assert.That(board.Tournament.Standings).IsEquivalentTo(
                 [
-                    new StandingRow("1", "Steady", "2", "Winner · 2 games · 100.0% · Elo —"),
-                    new StandingRow("2", "Crashing", "0", "Out in round 1 · 2 games · 0.0% · Elo —"),
+                    new StandingRow("1", "Steady", "2", "Winner · 2 games · 100.0% · Elo —", "+2 =0 −0 · LOS 92.1%"),
+                    new StandingRow("2", "Crashing", "0", "Out in round 1 · 2 games · 0.0% · Elo —", "+0 =0 −2 · LOS 7.9%"),
                 ],
                 CollectionOrdering.Matching);
             await Assert.That(board.Tournament.Status).IsEqualTo("Finished · 2 games");

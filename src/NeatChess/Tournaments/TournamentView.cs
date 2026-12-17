@@ -4,9 +4,10 @@ using ChessLite;
 
 /// <summary>
 /// One entrant in the standings panel, as text. <see cref="Detail"/> is the line under its name: how far a knockout entrant got,
-/// then its games, its score, and its Elo with the margin, such as "6 games · 66.7% · Elo +120 ± 162".
+/// then its games, its score, and its Elo with the margin, such as "6 games · 66.7% · Elo +120 ± 162". <see cref="Record"/> is the
+/// line under that, as <see cref="TournamentView.Record"/> writes it.
 /// </summary>
-sealed record StandingRow(string Rank, string Name, string Points, string Detail);
+sealed record StandingRow(string Rank, string Name, string Points, string Detail, string Record);
 
 /// <summary>
 /// One line of the results list, as text: the game's number, its round, its players, and its result or "Playing". It
@@ -80,6 +81,13 @@ sealed class TournamentView : IAsyncDisposable
 
     /// <summary>A game by its number and round, such as "Game 7 · Round 2", as its tile and the game open at full size name it.</summary>
     public static string Heading(GameSlot slot) => $"Game {slot.Number} · Round {slot.Round}";
+
+    /// <summary>
+    /// A record's wins, draws, and losses with its likelihood of superiority, such as "+20 =30 −10 · LOS 96.6%", or "LOS —" with no
+    /// win and no loss. Blank with no games.
+    /// </summary>
+    public static string Record(Wdl record) =>
+        record.Games == 0 ? "" : $"+{record.Wins} ={record.Draws} −{record.Losses} · LOS {Los(record.Los)}";
 
     /// <summary>Opens <paramref name="live"/> at full size, in a viewer of its own that reads its engines' thinking.</summary>
     public void Open(LiveGame live) => Stage.Show(Heading(live.Slot), live.Game, live.Seats, owned: false);
@@ -168,13 +176,14 @@ sealed class TournamentView : IAsyncDisposable
     StandingRow Row(Standing standing, int rank) => new(
         rank.ToString(CultureInfo.InvariantCulture),
         standing.Name,
-        string.Create(CultureInfo.InvariantCulture, $"{standing.Points:0.#}"),
-        Detail(standing));
+        string.Create(CultureInfo.InvariantCulture, $"{standing.Record.Points:0.#}"),
+        Detail(standing),
+        Record(standing.Record));
 
     string Detail(Standing standing)
     {
-        var record = standing.Score is { } score
-            ? string.Create(CultureInfo.InvariantCulture, $"{Count(standing.Games)} · {score:0.0%} · Elo {Elo(standing.Elo)}")
+        var record = standing.Record.Score is { } score
+            ? string.Create(CultureInfo.InvariantCulture, $"{Count(standing.Record.Games)} · {score:0.0%} · Elo {Elo(standing.Record.Elo)}")
             : null;
         return (Run.Plan.Format is TournamentFormat.Knockout, record) switch
         {
@@ -225,6 +234,8 @@ sealed class TournamentView : IAsyncDisposable
         elo is { } estimate
             ? string.Create(CultureInfo.InvariantCulture, $"{estimate.Difference:+0;-0;0} ± {(estimate.Margin is { } margin ? margin.ToString("0", CultureInfo.InvariantCulture) : "∞")}")
             : "—";
+
+    static string Los(double? los) => los is { } share ? share.ToString("0.0%", CultureInfo.InvariantCulture) : "—";
 
     static string FormatName(TournamentFormat format) => TournamentSetup.FormatName(TournamentDraft.KindOf(format));
 
