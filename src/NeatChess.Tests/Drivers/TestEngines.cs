@@ -18,6 +18,22 @@ static class TestEngines
     public static EngineList Named(TestFolder folder, params string[] names) =>
         List(folder, [.. names.Select(name => (name, FakeEngine.Launch()))]);
 
+    /// <summary>
+    /// A list of engines named <paramref name="names"/>, each running the fake with <paramref name="script"/> and declaring the
+    /// options a probe of the fake returns: Hash, Ponder, Style, Clear Hash, Book, and UCI_Chess960.
+    /// </summary>
+    public static async Task<EngineList> Probed(TestFolder folder, string[] names, params string[] script)
+    {
+        var options = (await Engine.ProbeAsync(FakeEngine.Launch(), FakeEngine.Timeouts)).Options;
+        var list = EngineList.Load(folder.EnginesFile);
+        foreach (var name in names)
+        {
+            list.Put(Entry(name, FakeEngine.Launch(script)) with { Options = options });
+        }
+
+        return list;
+    }
+
     public static EngineList Scripted(TestFolder folder, params (string Name, string[] Script)[] engines) =>
         List(folder, [.. engines.Select(engine => (engine.Name, FakeEngine.Launch(engine.Script)))]);
 

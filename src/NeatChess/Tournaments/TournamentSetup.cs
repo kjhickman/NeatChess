@@ -139,15 +139,19 @@ enum TournamentPage : byte
     Output,
 }
 
-/// <summary>One saved engine as the engine list shows it, and whether it plays in the tournament.</summary>
-sealed record RosterEntry(EngineEntry Engine, bool Plays);
+/// <summary>
+/// One saved engine as the engine list shows it, whether it plays in the tournament, and the option values the tournament gives it
+/// over its saved ones, which never reach the list.
+/// </summary>
+sealed record RosterEntry(EngineEntry Engine, bool Plays, OptionOverrides Options);
 
 /// <summary>
 /// The New Tournament dialog's model, as <see cref="GameSetup"/> is New Game's: the page the dialog shows, every saved engine in
-/// the order the user arranged, each with whether it plays, the format and the schedule in a <see cref="TournamentDraft"/>, the
-/// PGN file or the <see cref="TournamentFolder"/> that names one, the time and the pondering and limits every engine plays with or
-/// each engine's own, the opening and adjudication editors that New Game uses, and every sentence the dialog shows about them. Each
-/// problem that keeps Start off belongs to the page that shows it. It never starts anything. Start hands back the plan from
+/// the order the user arranged, each with whether it plays and its option values for this tournament alone, the engine whose
+/// values the Engines page shows, the format and the schedule in a <see cref="TournamentDraft"/>, the PGN file or the
+/// <see cref="TournamentFolder"/> that names one, the time and the pondering and limits every engine plays with or each engine's
+/// own, the opening and adjudication editors that New Game uses, and every sentence the dialog shows about them. Each problem that
+/// keeps Start off belongs to the page that shows it. It never starts anything. Start hands back the plan from
 /// <see cref="TryBegin"/>.
 /// </summary>
 sealed class TournamentSetup : DraftEditor<TournamentDraft>, ISetup<TournamentPage>
@@ -158,6 +162,8 @@ sealed class TournamentSetup : DraftEditor<TournamentDraft>, ISetup<TournamentPa
 
     public const string OwnTuningLabel = "Give each engine its own pondering and limits";
 
+    public const string OptionsLabel = "Options for";
+
     /// <summary>The smallest alpha or beta an SPRT offers.</summary>
     public const decimal LeastSprtError = 0.001m;
 
@@ -165,12 +171,14 @@ sealed class TournamentSetup : DraftEditor<TournamentDraft>, ISetup<TournamentPa
     public const decimal MostSprtError = 0.499m;
 
     readonly TournamentFolder _folder;
+    Guid? _optionsShown;
 
     /// <summary>
     /// Starts on <paramref name="previous"/>, so a tournament runs again with every choice it made, its suite and its cursor, its
-    /// book, its tablebases, and each engine's clock, pondering, and limits included, or on <see cref="TournamentDraft.Fresh"/> and
-    /// <see cref="GameSetup.EnginePace"/> with no engine playing. The previous entrants come first, in seed order and playing, as the
-    /// list saves them now, so edits made since apply. An entrant that left the list is dropped. Every other saved engine follows in
+    /// book, its tablebases, and each engine's clock, pondering, limits, and option values included, or on
+    /// <see cref="TournamentDraft.Fresh"/> and <see cref="GameSetup.EnginePace"/> with no engine playing. The previous entrants come
+    /// first, in seed order and playing, as the list saves them now, so edits made since apply, each with the option values the
+    /// tournament gave it that its options still accept. An entrant that left the list is dropped. Every other saved engine follows in
     /// list order, not playing, with the first entrant's clock, pondering, and limits. The time editors, and the pondering and limits
     /// editors, start split when the entrants played with different ones. A previous PGN file in <paramref name="folder"/> shows
     /// blank, so the tournament saves to a new file again.
@@ -184,10 +192,14 @@ sealed class TournamentSetup : DraftEditor<TournamentDraft>, ISetup<TournamentPa
             [.. (previous?.Entrants ?? []).Where(player => engines.Entries.Any(entry => entry.Id == player.Entry.Id))];
         Roster =
         [
-            .. kept.Select(player => new RosterEntry(engines.Entries.First(entry => entry.Id == player.Entry.Id), Plays: true)),
+            .. kept.Select(player =>
+            {
+                var saved = engines.Entries.First(entry => entry.Id == player.Entry.Id);
+                return new RosterEntry(saved, Plays: true, player.Options.KeepingValid(saved));
+            }),
             .. engines.Entries
                 .Where(entry => !kept.Any(player => player.Entry.Id == entry.Id))
-                .Select(entry => new RosterEntry(entry, Plays: false)),
+                .Select(entry => new RosterEntry(entry, Plays: false, OptionOverrides.None)),
         ];
         if (folder.Holds(Draft.PgnPath))
         {
@@ -218,6 +230,13 @@ sealed class TournamentSetup : DraftEditor<TournamentDraft>, ISetup<TournamentPa
 
     /// <summary>The engines that play, in seed order: the order of <see cref="Roster"/>.</summary>
     public ImmutableArray<EngineEntry> Entrants => [.. Roster.Where(listed => listed.Plays).Select(listed => listed.Engine)];
+
+    /// <summary>
+    /// The engine whose option values the Engines page shows: the one <see cref="ShowOptions"/> chose while it plays, else the first
+    /// that plays, or null while none does.
+    /// </summary>
+    public EngineEntry? OptionsEngine =>
+        (Roster.FirstOrDefault(listed => listed.Plays && listed.Engine.Id == _optionsShown) ?? Roster.FirstOrDefault(listed => listed.Plays))?.Engine;
 
     public EngineEditors<ClockEditor, ClockDraft> Clock { get; }
 
@@ -321,17 +340,79 @@ sealed class TournamentSetup : DraftEditor<TournamentDraft>, ISetup<TournamentPa
         }
     }
 
+    /// <summary>Shows <paramref name="engine"/>'s option values on the Engines page while it plays.</summary>
+    public void ShowOptions(Guid engine)
+    {
+        if (_optionsShown != engine)
+        {
+            _optionsShown = engine;
+            RaiseChanged();
+        }
+    }
+
+    /// <summary>The value <paramref name="engine"/> plays <paramref name="option"/> with in this tournament.</summary>
+    /// <exception cref="ArgumentException">No saved engine has the id <paramref name="engine"/>.</exception>
+    public string ValueOf(Guid engine, EngineOption option)
+    {
+        var listed = Roster[IndexOf(engine)];
+        return listed.Options.ValueOf(listed.Engine, option);
+    }
+
+    /// <summary>
+    /// Sets <paramref name="option"/> on <paramref name="engine"/> for this tournament alone, as the option accepts
+    /// <paramref name="text"/>. The engine's saved value takes the tournament's value away, so the engine plays it as the list saves
+    /// it. Text the option rejects changes nothing, and <see cref="DraftEditor{TDraft}.Changed"/> still follows, so the table shows
+    /// the value again.
+    /// </summary>
+    /// <exception cref="ArgumentException">No saved engine has the id <paramref name="engine"/>.</exception>
+    public void SetValue(Guid engine, EngineOption option, string text)
+    {
+        var index = IndexOf(engine);
+        var listed = Roster[index];
+        if (option.TryAccept(text, out var value))
+        {
+            var options = value == listed.Engine.ValueOf(option) ? listed.Options.Without(option) : listed.Options.With(option, value);
+            Roster = Roster.SetItem(index, listed with { Options = options });
+        }
+
+        RaiseChanged();
+    }
+
+    /// <summary>
+    /// Gives every engine that plays and declares an option of <paramref name="option"/>'s name the value <paramref name="from"/>
+    /// plays it with, as the tournament's own, even where it is the engine's saved value or its default, so each engine is told it. An
+    /// engine whose option rejects the value keeps its own.
+    /// </summary>
+    /// <exception cref="ArgumentException">No saved engine has the id <paramref name="from"/>.</exception>
+    public void SetForEveryEngine(Guid from, EngineOption option)
+    {
+        var value = ValueOf(from, option);
+        Roster =
+        [
+            .. Roster.Select(listed => listed.Plays && Declared(listed.Engine, option) is { } own
+                ? listed with { Options = listed.Options.With(own, value) }
+                : listed),
+        ];
+        RaiseChanged();
+    }
+
+    /// <summary>
+    /// Whether two or more engines that play declare an option of <paramref name="option"/>'s name, so setting it for every engine
+    /// reaches another.
+    /// </summary>
+    public bool IsShared(EngineOption option) => Entrants.Count(engine => Declared(engine, option) is not null) > 1;
+
     /// <summary>
     /// Reads a suite, book, or tablebase path waiting to be read, and a suite whose file changed since it was read, as New Game's
-    /// Start does, then builds the plan: each engine that plays, in seed order, on the clock and with the pondering and limits that
-    /// set it, saving to the PGN file or, while it is blank, to a new file in the <see cref="TournamentFolder"/>. False, with a
-    /// problem naming why, when it can't start, and the dialog stays open.
+    /// Start does, then builds the plan: each engine that plays, in seed order, with its option values, on the clock and with the
+    /// pondering and limits that set it, saving to the PGN file or, while it is blank, to a new file in the
+    /// <see cref="TournamentFolder"/>. False, with a problem naming why, when it can't start, and the dialog stays open.
     /// </summary>
     public bool TryBegin([NotNullWhen(true)] out TournamentPlan? plan)
     {
         Opening.ReadFile();
         Adjudication.ReadFolder();
-        EnginePlayer?[] seated = [.. Entrants.Select(Seated)];
+        EnginePlayer?[] seated = [.. Roster.Where(listed => listed.Plays).Select(Seated)];
         plan = CanStart && Draft.Pairings is { } format && Opening.Chosen is { } opening && !seated.Contains(null)
             ? new TournamentPlan(
                 Name,
@@ -373,9 +454,12 @@ sealed class TournamentSetup : DraftEditor<TournamentDraft>, ISetup<TournamentPa
         ArgumentOutOfRangeException.ThrowIfGreaterThan(draft.SprtBeta, MostSprtError);
     }
 
-    EnginePlayer? Seated(EngineEntry engine) =>
-        Clock.For(engine.Id).Control is TimeControl.Limited clock
-            ? Tuning.For(engine.Id).On(new EnginePlayer(engine, Ponders: false, clock))
+    static EngineOption? Declared(EngineEntry engine, EngineOption option) =>
+        engine.Options.FirstOrDefault(declared => declared.Matches(option.Name));
+
+    EnginePlayer? Seated(RosterEntry listed) =>
+        Clock.For(listed.Engine.Id).Control is TimeControl.Limited clock
+            ? Tuning.For(listed.Engine.Id).On(new EnginePlayer(listed.Engine, Ponders: false, clock) { Options = listed.Options })
             : null;
 
     EngineEditors<TEditor, TDraft> Editors<TEditor, TDraft>(

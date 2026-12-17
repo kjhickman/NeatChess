@@ -442,6 +442,53 @@ public class NewTournamentDialogTests
     }
 
     [Test]
+    public async Task Options_SetForEveryEngine_GivesEachEngineThatPlaysTheValueForThisTournament_AndLeavesSettings()
+    {
+        using var folder = new TestFolder();
+        var engines = await TestEngines.Probed(folder, ["Stockfish", "Komodo", "Ethereal"]);
+        var hash = engines.Entries[0].Options.Single(option => option.Matches("Hash"));
+        engines.Put(engines.Entries[0].WithValue(hash, "64"));
+        engines.Put(engines.Entries[1].WithValue(hash, "32"));
+        using var board = BoardWindow.Open(engines);
+        var dialog = Open(board, engines).Toggle("Stockfish", "Komodo");
+        var first = dialog.Text("Option Hash");
+
+        dialog.OptionsFor("Komodo").Enter("Option Hash", 16).Click("Set Hash for every engine");
+        var stockfish = dialog.OptionsFor("Stockfish").Text("Option Hash");
+        var plan = await Started(dialog.TypePath("PGN file", folder.PgnFile));
+
+        using (Assert.Multiple())
+        {
+            await Assert.That((first, stockfish)).IsEqualTo(("64", "16"));
+            await Assert.That(plan.Entrants.Select(player => (player.Entry.Name, player.Options.ValueOf(player.Entry, hash), player.EffectiveOptions["Hash"])))
+                .IsEquivalentTo([("Stockfish", "16", "16"), ("Komodo", "16", "16")], CollectionOrdering.Matching);
+            await Assert.That(EngineList.Load(folder.EnginesFile).Entries.Select(entry => (entry.Name, entry.ValueOf(hash))))
+                .IsEquivalentTo([("Stockfish", "64"), ("Komodo", "32"), ("Ethereal", "16")], CollectionOrdering.Matching);
+        }
+    }
+
+    [Test]
+    public async Task Options_ShowWhileAnEngineThatPlaysHasThem_EachEngineButtonWhileTwoDo_AndTheFreshPageFits()
+    {
+        using var folder = new TestFolder();
+        var engines = await TestEngines.Probed(folder, ["Stockfish", "Komodo"]);
+        using var board = BoardWindow.Open(engines);
+        var dialog = Open(board, engines);
+        var fresh = (dialog.PageFits, dialog.Shows(TournamentSetup.OptionsLabel));
+
+        dialog.Toggle("Stockfish");
+        var one = (dialog.Shows(TournamentSetup.OptionsLabel), dialog.Shows("Option Hash"), dialog.Shows("Set Hash for every engine"));
+        dialog.Toggle("Komodo");
+
+        using (Assert.Multiple())
+        {
+            await Assert.That(fresh).IsEqualTo((true, false));
+            await Assert.That(one).IsEqualTo((true, true, false));
+            await Assert.That(dialog.Shows("Set Hash for every engine")).IsTrue();
+        }
+    }
+
+    [Test]
     public async Task Adjudication_TablebaseFolderMissing_KeepsStartOffAndSaysWhy()
     {
         using var folder = new TestFolder();
