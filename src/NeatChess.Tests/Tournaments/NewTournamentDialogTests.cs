@@ -361,6 +361,59 @@ public class NewTournamentDialogTests
     }
 
     [Test]
+    public async Task OwnTimes_GivesEachPlayingEngineAClockInSeedOrder_AndEachPlaysOnItsOwn()
+    {
+        using var folder = new TestFolder();
+        var engines = TestEngines.Named(folder, "Stockfish", "Komodo", "Ethereal");
+        using var board = BoardWindow.Open(engines);
+        var dialog = Open(board, engines)
+            .Toggle("Stockfish", "Komodo").MoveUp("Komodo")
+            .Toggle(TournamentSetup.OwnTimesLabel)
+            .Time("Stockfish's time", "Whole game").Enter("Stockfish's time minutes", 10).Enter("Stockfish's time increment", 0.1m)
+            .Time("Komodo's time", "Whole game").Enter("Komodo's time minutes", 40).Enter("Komodo's time increment", 0.4m)
+            .TypePath("PGN file", folder.PgnFile);
+        var pickers = dialog.Go("Time").Pickers;
+
+        var plan = await Started(dialog);
+
+        using (Assert.Multiple())
+        {
+            await Assert.That(pickers).IsEquivalentTo(["Komodo's time", "Stockfish's time"], CollectionOrdering.Matching);
+            await Assert.That(plan.Entrants.Select(player => (player.Entry.Name, player.Clock))).IsEquivalentTo(
+                [
+                    ("Komodo", (TimeControl.Limited)new TimeControl.Periods(TimeSpan.FromMinutes(40), TimeSpan.FromMilliseconds(400))),
+                    ("Stockfish", new TimeControl.Periods(TimeSpan.FromMinutes(10), TimeSpan.FromMilliseconds(100))),
+                ],
+                CollectionOrdering.Matching);
+        }
+    }
+
+    [Test]
+    public async Task OwnTimes_SwitchedOff_EveryEnginePlaysOnTheFirstOnesClock_AndThePageFits()
+    {
+        using var folder = new TestFolder();
+        var engines = TestEngines.Named(folder, "A", "B", "C");
+        using var board = BoardWindow.Open(engines);
+        var dialog = Open(board, engines)
+            .Toggle("A", "B", "C")
+            .Toggle(TournamentSetup.OwnTimesLabel)
+            .Time("A's time", "Hourglass").Enter("A's time minutes", 3)
+            .Toggle(TournamentSetup.OwnTimesLabel)
+            .TypePath("PGN file", folder.PgnFile);
+        var pickers = dialog.Go("Time").Pickers;
+        var shown = (dialog.PageFits, dialog.TimeKind, dialog.Text("Time minutes"));
+
+        var plan = await Started(dialog);
+
+        using (Assert.Multiple())
+        {
+            await Assert.That(pickers).IsEquivalentTo(["Time"], CollectionOrdering.Matching);
+            await Assert.That(shown).IsEqualTo((true, "Hourglass", "3"));
+            await Assert.That(plan.Entrants.All(player => player.Clock == new TimeControl.Hourglass(TimeSpan.FromMinutes(3)))).IsTrue();
+        }
+    }
+
+    [Test]
     public async Task Adjudication_TablebaseFolderMissing_KeepsStartOffAndSaysWhy()
     {
         using var folder = new TestFolder();

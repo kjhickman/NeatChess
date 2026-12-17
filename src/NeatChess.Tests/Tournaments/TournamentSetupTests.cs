@@ -9,6 +9,10 @@ public class TournamentSetupTests
 {
     const string Italian = "r1bqkbnr/pppp1ppp/2n5/4p3/2B1P3/5N2/PPPP1PPP/RNBQK2R b KQkq - 3 3";
 
+    static readonly TimeControl.Limited TenPlusATenth = new TimeControl.Periods(TimeSpan.FromMinutes(10), TimeSpan.FromMilliseconds(100));
+
+    static readonly TimeControl.Limited FortyPlusFourTenths = new TimeControl.Periods(TimeSpan.FromMinutes(40), TimeSpan.FromMilliseconds(400));
+
     static TournamentFolder Tournaments => new(BoardWindow.ThrowawayFile("Tournaments"), new FakeTimeProvider());
 
     static Guid Id(TournamentSetup setup, string name) => setup.Roster.Single(listed => listed.Engine.Name == name).Engine.Id;
@@ -27,6 +31,11 @@ public class TournamentSetupTests
 
     static TournamentPlan Begin(TournamentSetup setup) =>
         setup.TryBegin(out var plan) ? plan : throw new InvalidOperationException("The setup can't start.");
+
+    static void SetClock(ClockEditor clock, TimeControl.Limited control) => clock.Edit(clock.Draft.Showing(control));
+
+    static void SetWholeGame(ClockEditor clock, int minutes) =>
+        clock.Edit(clock.Draft with { Kind = ClockKind.WholeGame, Minutes = minutes, Seconds = 0 });
 
     static TournamentSetup Tuned(EngineList engines)
     {
@@ -47,7 +56,7 @@ public class TournamentSetupTests
             SaveUnfinished = false,
             PgnPath = " cup.pgn ",
         });
-        setup.Clock.Edit(setup.Clock.Draft with { Kind = ClockKind.WholeGame, Minutes = 3, Seconds = 0, Increment = 2 });
+        setup.Clock.Shared.Edit(setup.Clock.Shared.Draft with { Kind = ClockKind.WholeGame, Minutes = 3, Seconds = 0, Increment = 2 });
         setup.Tuning.Edit(new TuningDraft(Ponders: true, Depth: 12, Nodes: 50_000, TimeSpan.FromMilliseconds(250)));
         setup.Opening.Edit(setup.Opening.Draft with { Kind = OpeningKind.Position, Fen = Italian });
         setup.Adjudication.Edit(setup.Adjudication.Draft with { Limits = true, MoveLimit = 150 });
@@ -111,12 +120,12 @@ public class TournamentSetupTests
         using var folder = new TestFolder();
         var setup = new TournamentSetup(TestEngines.Named(folder, "A", "B"), Tournaments);
         var fresh = (setup.Blocker, SetupDialog.BlockerText(setup.Blocker));
-        setup.Clock.Edit(setup.Clock.Draft with { Kind = ClockKind.WholeGame, Minutes = 0, Seconds = 0 });
+        setup.Clock.Shared.Edit(setup.Clock.Shared.Draft with { Kind = ClockKind.WholeGame, Minutes = 0, Seconds = 0 });
         var enginesFirst = setup.Blocker;
         setup.Include(Id(setup, "A"), plays: true);
         setup.Include(Id(setup, "B"), plays: true);
         var time = setup.Blocker;
-        setup.Clock.Edit(setup.Clock.Draft with { Minutes = 1 });
+        setup.Clock.Shared.Edit(setup.Clock.Shared.Draft with { Minutes = 1 });
 
         using (Assert.Multiple())
         {
@@ -335,11 +344,122 @@ public class TournamentSetupTests
             await Assert.That(setup.Roster.Select(listed => (listed.Engine.Name, listed.Plays)))
                 .IsEquivalentTo([("C", true), ("A", true), ("B", true), ("D", false)], CollectionOrdering.Matching);
             await Assert.That(again.Entrants).IsEquivalentTo(previous.Entrants, CollectionOrdering.Matching);
+            await Assert.That(setup.Clock.Own).IsFalse();
             await Assert.That((again.Name, again.Format, again.GamesPerPairing, again.SwapColors, again.OpeningRepeats, again.Wait))
                 .IsEqualTo((previous.Name, previous.Format, previous.GamesPerPairing, previous.SwapColors, previous.OpeningRepeats, previous.Wait));
             await Assert.That((again.Concurrency, again.RecoverCrashes, again.SaveUnfinished, again.PgnPath, again.Adjudication))
                 .IsEqualTo((previous.Concurrency, previous.RecoverCrashes, previous.SaveUnfinished, previous.PgnPath, previous.Adjudication));
             await Assert.That(again.Opening is Opening.FromPosition { Position: var position } && Fen.Format(position) == Italian).IsTrue();
+        }
+    }
+
+    [Test]
+    public async Task OwnTimes_Split_EachEngineStartsOnTheSharedClock_ThenPlaysOnItsOwn()
+    {
+        using var folder = new TestFolder();
+        var setup = Ready(TestEngines.Named(folder, "A", "B", "C"), "A", "B");
+        SetClock(setup.Clock.Shared, TenPlusATenth);
+        var changes = 0;
+        setup.Changed += () => changes++;
+
+        setup.Clock.SetOwn(true);
+        var split = (changes, setup.Clock.Own);
+        var startedOn = ((string[])["A", "B", "C"]).Select(name => setup.Clock.Of(Id(setup, name)).Control).ToArray();
+        SetClock(setup.Clock.Of(Id(setup, "B")), FortyPlusFourTenths);
+
+        using (Assert.Multiple())
+        {
+            await Assert.That(split).IsEqualTo((1, true));
+            await Assert.That(startedOn).IsEquivalentTo((TimeControl?[])[TenPlusATenth, TenPlusATenth, TenPlusATenth], CollectionOrdering.Matching);
+            await Assert.That(Begin(setup).Entrants.Select(player => (player.Entry.Name, player.Clock)))
+                .IsEquivalentTo([("A", TenPlusATenth), ("B", FortyPlusFourTenths)], CollectionOrdering.Matching);
+        }
+    }
+
+    [Test]
+    public async Task OwnTimes_Joined_EveryEnginePlaysOnTheFirstPlayingEnginesClock()
+    {
+        using var folder = new TestFolder();
+        var setup = Ready(TestEngines.Named(folder, "A", "B", "C"), "A", "B", "C");
+        setup.Move(Id(setup, "C"), -2);
+        setup.Clock.SetOwn(true);
+        SetClock(setup.Clock.Of(Id(setup, "C")), FortyPlusFourTenths);
+        SetClock(setup.Clock.Of(Id(setup, "A")), TenPlusATenth);
+        var changes = 0;
+        setup.Changed += () => changes++;
+
+        setup.Clock.SetOwn(false);
+
+        using (Assert.Multiple())
+        {
+            await Assert.That((changes, setup.Clock.Own, setup.Clock.Shared.Control)).IsEqualTo((1, false, (TimeControl?)FortyPlusFourTenths));
+            await Assert.That(Begin(setup).Entrants.Select(player => player.Clock))
+                .IsEquivalentTo([FortyPlusFourTenths, FortyPlusFourTenths, FortyPlusFourTenths], CollectionOrdering.Matching);
+        }
+    }
+
+    [Test]
+    public async Task OwnTimes_ZeroOnAPlayingEnginesClock_KeepsStartOff_AndZeroOnAClockNoEnginePlaysOnDoesNot()
+    {
+        using var folder = new TestFolder();
+        var setup = Ready(TestEngines.Named(folder, "A", "B", "C"), "A", "B");
+        setup.Clock.SetOwn(true);
+        SetWholeGame(setup.Clock.Shared, minutes: 0);
+        SetWholeGame(setup.Clock.Of(Id(setup, "C")), minutes: 0);
+        var unplayed = (setup.TimeProblem, setup.CanStart);
+
+        SetWholeGame(setup.Clock.Of(Id(setup, "B")), minutes: 0);
+
+        using (Assert.Multiple())
+        {
+            await Assert.That(unplayed).IsEqualTo(((string?)null, true));
+            await Assert.That(setup.Blocker).IsEqualTo((TournamentPage.Time, "Set a time above zero to start."));
+            await Assert.That(setup.TryBegin(out _)).IsFalse();
+        }
+    }
+
+    [Test]
+    public async Task OwnTimes_Rerun_StartsSplitWithEachEnginesClock()
+    {
+        using var folder = new TestFolder();
+        var engines = TestEngines.Named(folder, "A", "B", "C");
+        var setup = Ready(engines, "A", "B");
+        setup.Clock.SetOwn(true);
+        SetClock(setup.Clock.Of(Id(setup, "A")), TenPlusATenth);
+        SetClock(setup.Clock.Of(Id(setup, "B")), FortyPlusFourTenths);
+        var previous = Begin(setup);
+
+        var again = new TournamentSetup(engines, Tournaments, previous);
+
+        using (Assert.Multiple())
+        {
+            await Assert.That(again.Clock.Own).IsTrue();
+            await Assert.That(Begin(again).Entrants).IsEquivalentTo(previous.Entrants, CollectionOrdering.Matching);
+            await Assert.That((again.Clock.Shared.Control, again.Clock.Of(Id(again, "C")).Control))
+                .IsEqualTo(((TimeControl?)TenPlusATenth, (TimeControl?)TenPlusATenth));
+        }
+    }
+
+    [Test]
+    public async Task OwnTimes_RerunAfterTheFirstEntrantLeftTheList_SharesTheClockTheOthersAgreedOn()
+    {
+        using var folder = new TestFolder();
+        var engines = TestEngines.Named(folder, "A", "B", "C", "D");
+        var setup = Ready(engines, "A", "B", "C");
+        setup.Clock.SetOwn(true);
+        SetClock(setup.Clock.Of(Id(setup, "A")), TenPlusATenth);
+        SetClock(setup.Clock.Of(Id(setup, "B")), FortyPlusFourTenths);
+        SetClock(setup.Clock.Of(Id(setup, "C")), FortyPlusFourTenths);
+        var previous = Begin(setup);
+        engines.Remove(Id(setup, "A"));
+
+        var again = new TournamentSetup(engines, Tournaments, previous);
+
+        using (Assert.Multiple())
+        {
+            await Assert.That(again.Clock.Own).IsFalse();
+            await Assert.That((again.Clock.Shared.Control, again.Clock.Of(Id(again, "D")).Control))
+                .IsEqualTo(((TimeControl?)FortyPlusFourTenths, (TimeControl?)FortyPlusFourTenths));
         }
     }
 

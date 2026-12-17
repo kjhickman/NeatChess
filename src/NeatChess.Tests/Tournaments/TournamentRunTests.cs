@@ -108,6 +108,32 @@ public class TournamentRunTests
     }
 
     [Test]
+    public async Task EntrantsOnTheirOwnClocks_EachPlaysOnItsOwnWithEitherColor_AndThePgnShowsBoth()
+    {
+        using var folder = new TestFolder();
+        var plan = Plan(
+            folder.PgnFile,
+            [
+                Fake("A") with { Clock = new TimeControl.Periods(TimeSpan.FromMinutes(10), TimeSpan.FromMilliseconds(100)) },
+                Fake("B") with { Clock = new TimeControl.Periods(TimeSpan.FromMinutes(40), TimeSpan.FromMilliseconds(400)) },
+            ],
+            gamesPerPairing: 4);
+
+        await using var run = Run(plan);
+        await Finished(run);
+        var written = TestFolder.ReadBack(plan.PgnPath);
+
+        await Assert.That(written.Select(game => (game.Headers["White"], game.Headers["WhiteTimeControl"], game.Headers["Black"], game.Headers["BlackTimeControl"])))
+            .IsEquivalentTo(
+                [
+                    ("A", "600+0.1", "B", "2400+0.4"),
+                    ("B", "2400+0.4", "A", "600+0.1"),
+                    ("A", "600+0.1", "B", "2400+0.4"),
+                    ("B", "2400+0.4", "A", "600+0.1"),
+                ]);
+    }
+
+    [Test]
     public async Task Concurrency_Four_RunsFourGamesAtOnceEachWithItsOwnEngines()
     {
         using var folder = new TestFolder();

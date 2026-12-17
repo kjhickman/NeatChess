@@ -72,6 +72,12 @@ sealed class NewTournamentDialog : PagedDialogDriver<NewTournamentDialog>
 
     public NewTournamentDialog Time(string kind) => Pick("Time", kind);
 
+    /// <summary>Picks <paramref name="kind"/> in the time editor named <paramref name="editor"/>, such as "Stockfish's time".</summary>
+    public NewTournamentDialog Time(string editor, string kind) => Pick(editor, kind);
+
+    public string[] Pickers =>
+        [.. Window.GetVisualDescendants().OfType<ComboBox>().Where(picker => picker.IsEffectivelyVisible).OrderBy(picker => Ui.Bounds(picker).Y).Select(Ui.LabelOf)];
+
     /// <summary>Whether the control a user knows by <paramref name="name"/> is shown on the page the dialog shows, scrolled into view or not.</summary>
     public bool Shows(string name) => Ui.Shows(name);
 
