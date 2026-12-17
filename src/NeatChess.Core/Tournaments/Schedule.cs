@@ -34,12 +34,18 @@ sealed record Encounter(int Round, EncounterSide First, EncounterSide Second);
 sealed record GameSlot(int Number, int Round, int Encounter, int White, int Black);
 
 /// <summary>
-/// One game a tournament started, and its result once it has one. The result is null while the game runs, and stays null when the
-/// game never finishes. <see cref="Pgn"/> is the game as the run appended it to its file, kept exactly when the result is.
-/// <see cref="EngineLogPath"/> is the file the run wrote the game's engine logs to when an engine failed and lost the game, and
-/// null for every other game and when that file couldn't be written.
+/// How a tournament game opens: the start <see cref="Opening.TryDraw"/> gave, which carries the suite cursor kept after it, and the
+/// seed of the chance its seats take book moves with. Games that repeat an opening share one draw.
 /// </summary>
-sealed record TournamentGame(GameSlot Slot, GameResult? Result, string? Pgn = null, string? EngineLogPath = null);
+sealed record OpeningDraw(GameStart Start, int BookSeed);
+
+/// <summary>
+/// One game a tournament started: its slot, the draw it started from, and its result once it has one. The result is null while the
+/// game runs, and stays null when the game never finishes. <see cref="Pgn"/> is the game as the run appended it to its file, kept
+/// exactly when the result is. <see cref="EngineLogPath"/> is the file the run wrote the game's engine logs to when an engine
+/// failed and lost the game, and null for every other game and when that file couldn't be written.
+/// </summary>
+sealed record TournamentGame(GameSlot Slot, OpeningDraw Draw, GameResult? Result, string? Pgn = null, string? EngineLogPath = null);
 
 /// <summary>What <see cref="Schedule.Next"/> says can happen now.</summary>
 abstract record ScheduleStep

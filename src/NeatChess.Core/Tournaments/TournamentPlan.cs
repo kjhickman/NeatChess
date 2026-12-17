@@ -6,8 +6,8 @@ using System.Collections.Immutable;
 /// seats it.
 /// </summary>
 /// <remarks>
-/// Values only. <see cref="Opening"/> is where the tournament's suite cursor starts, and whoever plays the plan keeps its own
-/// moving copy.
+/// Values only. <see cref="Opening"/> is where the tournament's suite cursor starts. Whoever plays the plan keeps the moving
+/// cursor on each game's <see cref="OpeningDraw"/>.
 /// </remarks>
 sealed record TournamentPlan
 {

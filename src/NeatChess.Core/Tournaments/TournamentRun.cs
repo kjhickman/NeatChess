@@ -109,8 +109,6 @@ sealed class TournamentRun : IAsyncDisposable
     readonly LaneState[] _lanes;
     readonly List<Task> _ending = [];
     readonly TaskCompletionSource _ended = new(TaskCreationOptions.RunContinuationsAsynchronously);
-    Opening _opening;
-    OpeningDraw? _repeated;
     ImmutableArray<TournamentGame> _games = [];
 
     /// <param name="time">Where every game's clocks and every lane's rest take the time from.</param>
@@ -125,7 +123,6 @@ sealed class TournamentRun : IAsyncDisposable
         _random = random;
         _timeouts = timeouts ?? EngineTimeouts.Default;
         _schedule = Schedule.For(plan);
-        _opening = plan.Opening;
         _lanes = [.. Enumerable.Range(0, plan.Concurrency).Select(LaneState (_) => new LaneState.Open())];
         Lanes = [.. new LiveGame?[plan.Concurrency]];
         Standings = Standings.Of(plan, _schedule, []);
@@ -214,13 +211,13 @@ sealed class TournamentRun : IAsyncDisposable
                         return;
                     }
 
-                    if (!TryDrawOpening(slot, out var opening))
+                    if (!TryDraw(slot, out var draw))
                     {
                         Finish(new TournamentEnd.OpeningNotDrawn());
                         return;
                     }
 
-                    Start(lane, slot, opening);
+                    Start(lane, new TournamentGame(slot, draw, Result: null));
                     break;
                 case ScheduleStep.AwaitResults:
                     return;
@@ -237,30 +234,32 @@ sealed class TournamentRun : IAsyncDisposable
         }
     }
 
-    bool TryDrawOpening(GameSlot slot, [NotNullWhen(true)] out OpeningDraw? opening)
+    bool TryDraw(GameSlot slot, [NotNullWhen(true)] out OpeningDraw? draw)
     {
-        if (_repeated is null || (slot.Number - 1) % Plan.OpeningRepeats == 0)
+        var last = _games.IsEmpty ? null : _games[^1];
+        if (last is not null && (slot.Number - 1) % Plan.OpeningRepeats != 0)
         {
-            if (!_opening.TryDraw(_random, out var start, out _))
-            {
-                opening = null;
-                return false;
-            }
-
-            _opening = start.Opening;
-            _repeated = new(start, _random.Next());
+            draw = last.Draw;
+            return true;
         }
 
-        opening = _repeated;
+        if (!(last?.Draw.Start.Opening ?? Plan.Opening).TryDraw(_random, out var start, out _))
+        {
+            draw = null;
+            return false;
+        }
+
+        draw = new(start, _random.Next());
         return true;
     }
 
-    void Start(int lane, GameSlot slot, OpeningDraw opening)
+    void Start(int lane, TournamentGame entry)
     {
+        var (slot, draw) = (entry.Slot, entry.Draw);
         var game = new ChessGame(_time);
-        game.NewGame(new Players(Plan.Entrants[slot.White], Plan.Entrants[slot.Black]), opening.Start, Plan.Adjudication);
+        game.NewGame(new Players(Plan.Entrants[slot.White], Plan.Entrants[slot.Black]), draw.Start, Plan.Adjudication);
         game.EditTags(game.Tags.With("Event", Plan.Name).With("Round", slot.Round.ToString(CultureInfo.InvariantCulture)));
-        _games = _games.Add(new(slot, Result: null));
+        _games = slot.Number > _games.Length ? _games.Add(entry) : _games.SetItem(slot.Number - 1, entry);
         if (game.IsOver)
         {
             var wrote = RecordAndAppend(slot, game);
@@ -275,7 +274,7 @@ sealed class TournamentRun : IAsyncDisposable
         }
         else
         {
-            var table = new Table(this, lane, slot, game, new EngineSeats(game, _timeouts, new Random(opening.BookSeed)));
+            var table = new Table(this, lane, slot, game, new EngineSeats(game, _timeouts, new Random(draw.BookSeed)));
             _lanes[lane] = new LaneState.Playing(table);
             Lanes = Lanes.SetItem(lane, table.Live);
         }
@@ -352,7 +351,7 @@ sealed class TournamentRun : IAsyncDisposable
         var pgn = game.Pgn;
         if (game.Result is { } result)
         {
-            _games = _games.SetItem(slot.Number - 1, new(slot, result, pgn));
+            _games = _games.SetItem(slot.Number - 1, _games[slot.Number - 1] with { Result = result, Pgn = pgn });
             Standings = Standings.Of(Plan, _schedule, _games.AsSpan());
         }
 
@@ -370,15 +369,16 @@ sealed class TournamentRun : IAsyncDisposable
 
     async void Clear(int lane, Task ending)
     {
-        _lanes[lane] = new LaneState.Clearing();
+        var clearing = new LaneState.Clearing();
+        _lanes[lane] = clearing;
         await Task.Yield();
         await ending.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing | ConfigureAwaitOptions.ContinueOnCapturedContext);
-        if (Plan.Wait > TimeSpan.Zero && _lanes[lane] is LaneState.Clearing)
+        if (Plan.Wait > TimeSpan.Zero && ReferenceEquals(_lanes[lane], clearing))
         {
             await Task.Delay(Plan.Wait, _time);
         }
 
-        if (_lanes[lane] is LaneState.Clearing)
+        if (ReferenceEquals(_lanes[lane], clearing))
         {
             _lanes[lane] = new LaneState.Open();
             Fill();
@@ -407,8 +407,6 @@ sealed class TournamentRun : IAsyncDisposable
         Task.WhenAll(_ending).ContinueWith(_ => _ended.SetResult(), TaskScheduler.Default);
         Changed?.Invoke();
     }
-
-    sealed record OpeningDraw(GameStart Start, int BookSeed);
 
     abstract record LaneState
     {
