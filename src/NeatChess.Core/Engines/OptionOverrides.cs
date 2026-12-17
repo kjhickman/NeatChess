@@ -12,6 +12,9 @@ sealed record OptionOverrides
 
     public static OptionOverrides None { get; } = new(ImmutableDictionary.Create<string, string>(StringComparer.OrdinalIgnoreCase));
 
+    /// <summary>The values set, by option name in any case.</summary>
+    public IReadOnlyDictionary<string, string> Values => _values;
+
     /// <summary>The value <paramref name="option"/> plays with: this one when set, else <paramref name="entry"/>'s saved one.</summary>
     public string ValueOf(EngineEntry entry, EngineOption option) =>
         _values.TryGetValue(option.Name, out var value) ? value : entry.ValueOf(option);

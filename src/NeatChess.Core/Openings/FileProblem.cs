@@ -8,7 +8,8 @@ enum FileProblem : byte
     Unreadable,
 
     /// <summary>
-    /// A PGN file or suite with no game or position that parses, a book with no entries, or a path whose length is zero.
+    /// A PGN file or suite with no game or position that parses, a book with no entries, a tournament file that holds no tournament
+    /// NeatChess can read, or a path whose length is zero.
     /// </summary>
     Empty,
 
