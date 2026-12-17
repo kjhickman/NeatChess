@@ -23,6 +23,8 @@ sealed class TournamentDriver(Ui ui)
             line.Named<TextBlock>("Record") is { IsVisible: true } record ? record.Text ?? "" : "")),
     ];
 
+    public CrosstableDriver Crosstable => new(ui);
+
     /// <summary>Each line of the active tab's results list, in game order, as its number, round, White, Black, and result.</summary>
     public string[] ResultRows =>
         [.. Lines("Game ").Select(line => string.Join(' ', ((string[])["Number", "Round", "White", "Black", "Result"]).Select(line.Text)))];

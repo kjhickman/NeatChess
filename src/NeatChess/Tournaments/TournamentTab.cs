@@ -4,10 +4,10 @@ using Avalonia.Controls;
 /// <summary>
 /// A tab that runs one tournament. It owns the <see cref="TournamentRun"/>, so it owns every game and engine the run starts, and the
 /// <see cref="TournamentView"/> its panels read. It lays them out in the window's two columns, each its own panel, as the game tab
-/// does. While no game is open, the main panel scrolls the <see cref="GameGrid"/> with the <see cref="ResultsList"/> under it, and
-/// the side column holds the <see cref="StandingsPanel"/>. A game opened from its tile takes both columns as the view's
-/// <see cref="GameStage"/> until All Games brings the grid back. The tab holds no game the user plays, so no command that changes a
-/// game reaches it. Its games go on while another tab is active, and closing it stops the tournament.
+/// does. While no game is open, the main panel scrolls the <see cref="GameGrid"/> with the <see cref="CrosstablePanel"/> and the
+/// <see cref="ResultsList"/> under it, and the side column holds the <see cref="StandingsPanel"/>. A game opened from its tile takes
+/// both columns as the view's <see cref="GameStage"/> until All Games brings the grid back. The tab holds no game the user plays, so
+/// no command that changes a game reaches it. Its games go on while another tab is active, and closing it stops the tournament.
 /// </summary>
 sealed class TournamentTab : Tab
 {
@@ -21,7 +21,7 @@ sealed class TournamentTab : Tab
         View = new TournamentView(Run, frame);
         _grid = new GameGrid(View);
         var games = new StackPanel { Spacing = 24, Margin = new Thickness(16) };
-        games.Children.AddRange([_grid, new ResultsList(View)]);
+        games.Children.AddRange([_grid, new CrosstablePanel(View), new ResultsList(View)]);
         var main = new Border { Classes = { NeatTheme.Panel }, Child = new ScrollViewer { Content = games } };
         var standings = new StandingsPanel(View, frame.Commands);
 

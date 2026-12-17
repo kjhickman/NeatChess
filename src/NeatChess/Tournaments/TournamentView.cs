@@ -10,6 +10,12 @@ using ChessLite;
 sealed record StandingRow(string Rank, string Name, string Points, string Detail, string Record);
 
 /// <summary>
+/// One entrant's row of the crosstable, as text: its rank, its name, its score against each entrant in rank order, such as "3½/6",
+/// and its points. <see cref="Cells"/> holds a blank against itself and against an entrant it never finished a game with.
+/// </summary>
+sealed record CrosstableRow(string Rank, string Name, ImmutableArray<string> Cells, string Points);
+
+/// <summary>
 /// One line of the results list, as text: the game's number, its round, its players, and its result or "Playing". It
 /// <see cref="Opens"/> its game through <see cref="TournamentView.Open(int)"/> while a lane holds the game or once it has a result.
 /// </summary>
@@ -57,6 +63,12 @@ sealed class TournamentView : IAsyncDisposable
 
     /// <summary>One row for each entrant, best first, as <see cref="Standings"/> ranks them.</summary>
     public ImmutableArray<StandingRow> Standings { get; private set; } = [];
+
+    /// <summary>
+    /// One row for each entrant, in the order of <see cref="Standings"/>, with a cell for each entrant in that order. None with fewer
+    /// than three entrants, whose standings already say who beat whom.
+    /// </summary>
+    public ImmutableArray<CrosstableRow> Crosstable { get; private set; } = [];
 
     /// <summary>One row for each game started, in number order.</summary>
     public ImmutableArray<ResultRow> Results { get; private set; } = [];
@@ -139,7 +151,9 @@ sealed class TournamentView : IAsyncDisposable
 
         _lastGames = games;
         Tiles = [.. Run.Lanes.OfType<LiveGame>()];
-        Standings = [.. Run.Standings.Ranked.Select((standing, place) => Row(standing, place + 1))];
+        var ranked = Run.Standings.Ranked;
+        Standings = [.. ranked.Select((standing, place) => Row(standing, place + 1))];
+        Crosstable = ranked.Length < 3 ? [] : [.. ranked.Select((standing, place) => CrossRow(standing, place + 1, ranked))];
         Results = [.. games.Select(Row)];
         Status = Progress();
         Publish();
@@ -179,6 +193,19 @@ sealed class TournamentView : IAsyncDisposable
         string.Create(CultureInfo.InvariantCulture, $"{standing.Record.Points:0.#}"),
         Detail(standing),
         Record(standing.Record));
+
+    CrosstableRow CrossRow(Standing standing, int rank, ImmutableArray<Standing> ranked) => new(
+        rank.ToString(CultureInfo.InvariantCulture),
+        standing.Name,
+        [.. ranked.Select(column => Run.Standings.Against(standing.Entrant, column.Entrant) is { Games: > 0 } met ? $"{HalfPoints(met)}/{met.Games}" : "")],
+        HalfPoints(standing.Record));
+
+    static string HalfPoints(Wdl record) => (record.Wins + record.Draws / 2, record.Draws % 2) switch
+    {
+        (0, 1) => "½",
+        (var whole, 1) => $"{whole}½",
+        (var whole, _) => $"{whole}",
+    };
 
     string Detail(Standing standing)
     {

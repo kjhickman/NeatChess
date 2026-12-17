@@ -72,6 +72,7 @@ public class TournamentTabTests
             await Assert.That(status).IsEqualTo("Round robin · 0 of 2 games · 2 running");
             await Assert.That(board.Tournament.Status).IsEqualTo("Finished · 2 games");
             await Assert.That(board.Tournament.ResultRows).IsEquivalentTo([$"1 1 A B {Drawn}", $"2 1 B A {Drawn}"], CollectionOrdering.Matching);
+            await Assert.That(board.Tournament.Crosstable.IsShown).IsFalse();
             await Assert.That(journals.AnyRunning).IsFalse();
         }
     }
@@ -101,6 +102,12 @@ public class TournamentTabTests
                     new StandingRow("3", "Crashing", "0", "4 games · 0.0% · Elo —", "+0 =0 −4 · LOS 2.3%"),
                 ],
                 CollectionOrdering.Matching);
+            await Assert.That(board.Tournament.Crosstable.IsShown).IsTrue();
+            await Assert.That(board.Tournament.Crosstable.Columns).IsEquivalentTo(["#", "Engine", "1", "2", "3", "Points"], CollectionOrdering.Matching);
+            await Assert.That(board.Tournament.Crosstable.Rows.Length).IsEqualTo(3);
+            await Assert.That(board.Tournament.Crosstable.Rows[0]).IsEquivalentTo(["1", "Steady", "", "1/2", "2/2", "3"], CollectionOrdering.Matching);
+            await Assert.That(board.Tournament.Crosstable.Rows[1]).IsEquivalentTo(["2", "Even", "1/2", "", "2/2", "3"], CollectionOrdering.Matching);
+            await Assert.That(board.Tournament.Crosstable.Rows[2]).IsEquivalentTo(["3", "Crashing", "0/2", "0/2", "", "0"], CollectionOrdering.Matching);
             await Assert.That(board.Tournament.ResultRows.Length).IsEqualTo(6);
             await Assert.That(board.Tournament.ResultRows.Any(row => row.EndsWith(" Playing", StringComparison.Ordinal))).IsFalse();
             await Assert.That(board.Tournament.Status).IsEqualTo("Finished · 6 games");
@@ -285,6 +292,8 @@ public class TournamentTabTests
                         ("Victim", "0", "2 games · 0.0% · Elo —"),
                     ],
                     CollectionOrdering.Matching);
+            await Assert.That(board.Tournament.Crosstable.Rows.Select(row => string.Join(' ', row[1..])))
+                .IsEquivalentTo(["Steady  ½/1 1/1 1½", "Even ½/1  1/1 1½", "Victim 0/1 0/1  0"], CollectionOrdering.Matching);
             await Assert.That(TestFolder.ReadBack(folder.PgnFile).Length).IsEqualTo(3);
             await Assert.That(journals.AnyRunning || victims.AnyRunning).IsFalse();
         }
