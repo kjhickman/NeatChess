@@ -149,7 +149,7 @@ public class Chess960RuleTests
         {
             await Assert.That(game.Pgn).Contains("[Variant \"Chess960\"]");
             await Assert.That(game.Pgn).Contains("[FEN \"rkrnnqbb/pppppppp/8/8/8/8/PPPPPPPP/RKRNNQBB w KQkq - 0 1\"]");
-            await Assert.That(Fen.Format(loaded.Plies[0].Position)).IsEqualTo(Fen.Format(Chess960.Start(959, 959)));
+            await Assert.That(Fen.Format(loaded.Plies[0].Position)).IsEqualTo(Fen.Format(Chess960.CreatePosition(959)));
             await Assert.That(Sans(loaded)).IsEquivalentTo(["c4", "c5"], CollectionOrdering.Matching);
         }
     }
@@ -168,7 +168,7 @@ public class Chess960RuleTests
 
         using (Assert.Multiple())
         {
-            await Assert.That(Chess960.Governs(game.Plies[0].Position)).IsFalse();
+            await Assert.That(game.Plies[0].Position.HasChess960CastlingRights).IsFalse();
             await Assert.That(game.Tags["Variant"]).IsEqualTo("Chess960");
             await Assert.That(game.Pgn).Contains("[Variant \"Chess960\"]");
             if (fen is not null)
@@ -178,7 +178,7 @@ public class Chess960RuleTests
 
             await Assert.That(opened).IsTrue();
             await Assert.That(loaded.Tags["Variant"]).IsEqualTo("Chess960");
-            await Assert.That(Fen.Format(loaded.Plies[0].Position)).IsEqualTo(Fen.Format(Chess960.Start(number, number)));
+            await Assert.That(Fen.Format(loaded.Plies[0].Position)).IsEqualTo(Fen.Format(Chess960.CreatePosition(number)));
             await Assert.That(Sans(loaded)).IsEquivalentTo(["c4", "c5"], CollectionOrdering.Matching);
         }
     }
@@ -186,7 +186,7 @@ public class Chess960RuleTests
     [Test]
     public async Task Pgn_ADoubleChess960StartWithStandardCastlingSquares_WritesVariant_AndPastingAFenDropsIt()
     {
-        var game = Players.TwoPeople.Seated(start: new GameStart(Chess960.Start(414, 518), [], new Opening.FromDoubleChess960()));
+        var game = Players.TwoPeople.Seated(start: new GameStart(Chess960.CreatePosition(414, 518), [], new Opening.FromDoubleChess960()));
         var pgn = game.Pgn;
 
         game.TryLoad("4k3/8/8/8/8/8/4P3/4K3 w - - 0 1");

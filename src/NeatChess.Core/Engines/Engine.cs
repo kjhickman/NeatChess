@@ -289,7 +289,7 @@ sealed partial class Engine : IAsyncDisposable
 
         public Move[] Moves => moves;
 
-        public bool Is960 { get; } = Chess960.Governs(start);
+        public bool Is960 { get; } = start.HasChess960CastlingRights;
 
         public static Line Of(ReadOnlySpan<Ply> plies)
         {

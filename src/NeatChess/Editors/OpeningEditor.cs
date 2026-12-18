@@ -1,5 +1,6 @@
 using System.Collections.Immutable;
 using System.Diagnostics.CodeAnalysis;
+using ChessLite;
 using ChessLite.Parsing;
 
 enum OpeningKind : byte
@@ -133,7 +134,7 @@ sealed class OpeningEditor : DraftEditor<OpeningDraft>
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(draft.SuitePlies ?? 1, nameof(draft));
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(draft.BookPlies ?? 1, nameof(draft));
         ArgumentOutOfRangeException.ThrowIfNegative(draft.Chess960Number ?? 0, nameof(draft));
-        ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(draft.Chess960Number ?? 0, Chess960.Count, nameof(draft));
+        ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(draft.Chess960Number ?? 0, Chess960.PositionCount, nameof(draft));
     }
 
     string SuitePath => Draft.SuitePath.Trim();

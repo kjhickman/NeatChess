@@ -187,7 +187,7 @@ public class TournamentFileTests
         game.EngineLogPath);
 
     static int Arrangement(string backRank) =>
-        Enumerable.Range(0, Chess960.Count).First(number => Fen.Format(Chess960.Start(number, number)).Split(' ')[0].EndsWith(backRank, StringComparison.Ordinal));
+        Enumerable.Range(0, Chess960.PositionCount).First(number => Fen.Format(Chess960.CreatePosition(number)).Split(' ')[0].EndsWith(backRank, StringComparison.Ordinal));
 
     static ImmutableArray<Move> Line(Position initial, params string[] sans)
     {
@@ -365,7 +365,7 @@ public class TournamentFileTests
     public async Task DoubleChess960Line_WithEachSidesCastle_ReadsBackMoveForMove()
     {
         using var folder = new TestFolder();
-        var initial = Chess960.Start(Arrangement("RNBQKRNB"), black: 518);
+        var initial = Chess960.CreatePosition(Arrangement("RNBQKRNB"), black: 518);
         var line = Line(initial, "Nf3", "Nf6", "O-O", "e6", "a3", "Be7", "b3", "O-O");
         var plan = Plan(folder, opening: new Opening.FromDoubleChess960(), adjudication: Adjudication.None);
         var record = Record(plan);
@@ -376,7 +376,7 @@ public class TournamentFileTests
         using (Assert.Multiple())
         {
             await Assert.That(Fen.Format(read.Initial)).IsEqualTo(Fen.Format(initial));
-            await Assert.That(Chess960.Governs(read.Initial)).IsTrue();
+            await Assert.That(read.Initial.HasChess960CastlingRights).IsTrue();
             await Assert.That(read.Line.ToArray()).IsEquivalentTo(line.ToArray(), CollectionOrdering.Matching);
         }
     }
