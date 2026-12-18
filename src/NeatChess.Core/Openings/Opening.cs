@@ -129,7 +129,7 @@ abstract record Opening
         /// <exception cref="ArgumentOutOfRangeException"><paramref name="number"/> is outside 0 to 959.</exception>
         public FromChess960(int? number)
         {
-            if (number is < 0 or >= Chess960.Count)
+            if (number is < 0 or >= Chess960.PositionCount)
             {
                 throw new ArgumentOutOfRangeException(nameof(number), number, null);
             }
@@ -141,8 +141,8 @@ abstract record Opening
 
         public override bool TryDraw(Random random, [NotNullWhen(true)] out GameStart? start, out FileProblem problem)
         {
-            var number = Number ?? random.Next(Chess960.Count);
-            (start, problem) = (new GameStart(Chess960.Start(number, number), [], this), default);
+            var number = Number ?? random.Next(Chess960.PositionCount);
+            (start, problem) = (new GameStart(Chess960.CreatePosition(number), [], this), default);
             return true;
         }
     }
@@ -152,7 +152,8 @@ abstract record Opening
     {
         public override bool TryDraw(Random random, [NotNullWhen(true)] out GameStart? start, out FileProblem problem)
         {
-            (start, problem) = (new GameStart(Chess960.Start(random.Next(Chess960.Count), random.Next(Chess960.Count)), [], this), default);
+            var (white, black) = (random.Next(Chess960.PositionCount), random.Next(Chess960.PositionCount));
+            (start, problem) = (new GameStart(Chess960.CreatePosition(white, black), [], this), default);
             return true;
         }
     }
