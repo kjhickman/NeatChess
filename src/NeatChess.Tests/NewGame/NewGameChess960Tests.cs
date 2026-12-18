@@ -1,3 +1,4 @@
+using ChessLite;
 using ChessLite.Parsing;
 using TUnit.Assertions.Enums;
 
@@ -23,7 +24,7 @@ public class NewGameChess960Tests
 
         using (Assert.Multiple())
         {
-            await Assert.That(board.Viewer.ShownFen).IsEqualTo(Fen.Format(Chess960.Start(959, 959)));
+            await Assert.That(board.Viewer.ShownFen).IsEqualTo(Fen.Format(Chess960.CreatePosition(959)));
             await Assert.That(board.Viewer.Game.PlyCount).IsEqualTo(0);
         }
     }
@@ -81,7 +82,7 @@ public class NewGameChess960Tests
         using (Assert.Multiple())
         {
             await Assert.That(shown).IsEqualTo(("Chess960", "357", false));
-            await Assert.That(board.Viewer.ShownFen).IsEqualTo(Fen.Format(Chess960.Start(357, 357)));
+            await Assert.That(board.Viewer.ShownFen).IsEqualTo(Fen.Format(Chess960.CreatePosition(357)));
         }
     }
 
