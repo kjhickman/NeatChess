@@ -1,9 +1,6 @@
 using System.Buffers.Binary;
 using ChessLite;
-using ChessLite.Movement;
 using ChessLite.Parsing;
-using ChessLite.Primitives;
-using ChessLite.State;
 
 namespace NeatChess.Tests;
 
@@ -65,11 +62,7 @@ static class BookFile
     }
 
     static ushort Encode(string uci) =>
-        PolyglotBook.Encode(new Move(
-            Enum.Parse<Square>(uci[..2]),
-            Enum.Parse<Square>(uci[2..4]),
-            uci.Length > 4 ? (PromotedPieceType)("nbrq".IndexOf(uci[4]) + 2) : PromotedPieceType.None,
-            PieceType.None,
-            PieceType.None,
-            SpecialMoveType.None));
+        (ushort)((int)Enum.Parse<Square>(uci[2..4])
+            | (int)Enum.Parse<Square>(uci[..2]) << 6
+            | (uci.Length > 4 ? "nbrq".IndexOf(uci[4]) + 1 : 0) << 12);
 }

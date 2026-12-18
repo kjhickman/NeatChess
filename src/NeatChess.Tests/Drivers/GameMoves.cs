@@ -1,9 +1,7 @@
 using System.Collections.Immutable;
 using Avalonia.Threading;
 using ChessLite;
-using ChessLite.Movement;
 using ChessLite.Parsing;
-using ChessLite.Primitives;
 using Microsoft.Extensions.Time.Testing;
 
 namespace NeatChess.Tests;
@@ -51,7 +49,7 @@ static class GameMoves
     public static string LegalMove(Game game, int at)
     {
         Span<Move> moves = stackalloc Move[Move.MaxLegalMoves];
-        return game.WriteLegalMoves(moves) > at ? moves[at].ToString() : throw new ArgumentOutOfRangeException(nameof(at), at, null);
+        return game.Position.WriteLegalMoves(moves) > at ? moves[at].ToString() : throw new ArgumentOutOfRangeException(nameof(at), at, null);
     }
 
     /// <summary>
@@ -63,7 +61,7 @@ static class GameMoves
         var line = new Game(game.Plies[^1].Position);
         var sans = new List<string>();
         Span<Move> legal = stackalloc Move[Move.MaxLegalMoves];
-        while (sans.Count < moves && line.WriteLegalMoves(legal) > 0)
+        while (sans.Count < moves && line.Position.WriteLegalMoves(legal) > 0)
         {
             sans.Add(San.Format(line.Position, legal[0]));
             line.MakeMove(legal[0]);
@@ -73,7 +71,7 @@ static class GameMoves
     }
 
     public static Move MoveIn(ChessGame.HeldTurn turn, string uci) =>
-        new Game(turn.Line[^1].Position).TryParseUciMove(uci, out var move)
+        turn.Line[^1].Position.TryParseUciMove(uci, out var move)
             ? move
             : throw new ArgumentException($"{uci} is not legal at the end of the line.", nameof(uci));
 
@@ -99,7 +97,7 @@ static class GameMoves
         var line = ImmutableArray.CreateBuilder<Move>();
         foreach (var uci in uciMoves)
         {
-            if (!game.TryParseUciMove(uci, out var move))
+            if (!game.Position.TryParseUciMove(uci, out var move))
             {
                 throw new ArgumentException($"{uci} is not legal after {string.Join(' ', line)}.", nameof(uciMoves));
             }

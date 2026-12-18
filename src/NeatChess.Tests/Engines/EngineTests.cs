@@ -1,6 +1,5 @@
 using System.Collections.Concurrent;
 using ChessLite;
-using ChessLite.Movement;
 using TUnit.Assertions.Enums;
 
 namespace NeatChess.Tests;
@@ -916,7 +915,7 @@ public class EngineTests
         }
 
         Span<Move> moves = stackalloc Move[Move.MaxLegalMoves];
-        return [.. moves[..board.WriteLegalMoves(moves)].ToArray().Select(move => move.ToString())];
+        return [.. moves[..board.Position.WriteLegalMoves(moves)].ToArray().Select(move => move.ToString())];
     }
 
     static bool IsLegal(ChessGame game, Move move) =>

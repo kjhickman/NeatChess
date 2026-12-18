@@ -3,9 +3,7 @@ using System.Diagnostics.CodeAnalysis;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using ChessLite;
-using ChessLite.Movement;
 using ChessLite.Parsing;
-using ChessLite.State;
 using ChessLite.Syzygy;
 
 /// <summary>A tournament as its file holds it: the plan, every game started, and how it ended, or null when it never did.</summary>
@@ -254,7 +252,7 @@ sealed partial class TournamentFile(string path)
         var line = ImmutableArray.CreateBuilder<Move>(game.Line.Length);
         foreach (var san in game.Line)
         {
-            if (!played.TryParseSanMove(san, out var move))
+            if (!played.Position.TryParseSanMove(san, out var move))
             {
                 throw new JsonException();
             }

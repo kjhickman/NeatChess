@@ -38,7 +38,7 @@ public class OpeningSuiteTests
     static GameStart Draw(Opening opening) =>
         opening.TryDraw(Chance, out var start, out var problem) ? start : throw new InvalidOperationException($"The draw gave {problem}.");
 
-    static string[] Uci(IEnumerable<ChessLite.Movement.Move> moves) => [.. moves.Select(move => move.ToString())];
+    static string[] Uci(IEnumerable<ChessLite.Move> moves) => [.. moves.Select(move => move.ToString())];
 
     [Test]
     public async Task Read_Pgn_KeepsEachGameThatParsesAndSkipsTheRest()

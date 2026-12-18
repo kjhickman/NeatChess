@@ -1,5 +1,4 @@
 using ChessLite;
-using ChessLite.State;
 using ChessLite.Syzygy;
 
 /// <summary>

@@ -1,7 +1,4 @@
 using ChessLite;
-using ChessLite.Movement;
-using ChessLite.Primitives;
-using ChessLite.State;
 
 /// <summary>
 /// One position of a game and the move that led to it. <see cref="Origin"/> says how that move came into the game, and
@@ -14,6 +11,6 @@ readonly record struct Ply(Position Position, Move? Move, string San, Square Che
     {
         var position = game.Position.Clone();
         var king = position.SideToMove == PlayerColor.White ? position.WhiteKing : position.BlackKing;
-        return new(position, move, san, game.IsInCheck() ? king.GetFirstSquare() : Square.None, origin, spent);
+        return new(position, move, san, game.Position.IsInCheck() ? king.GetFirstSquare() : Square.None, origin, spent);
     }
 }

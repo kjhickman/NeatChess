@@ -1,6 +1,5 @@
 using Avalonia.Input;
 using ChessLite;
-using ChessLite.Movement;
 using TUnit.Assertions.Enums;
 
 namespace NeatChess.Tests;
@@ -32,7 +31,7 @@ public class BestMoveArrowTests
     static string[] LegalMovesShown(BoardWindow board)
     {
         Span<Move> legal = stackalloc Move[Move.MaxLegalMoves];
-        var count = new Game(board.Viewer.Shown.Position).WriteLegalMoves(legal);
+        var count = board.Viewer.Shown.Position.WriteLegalMoves(legal);
         return [.. legal[..count].ToArray().Select(move => move.ToString())];
     }
 

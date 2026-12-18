@@ -1,5 +1,5 @@
 using System.Diagnostics.CodeAnalysis;
-using ChessLite.State;
+using ChessLite;
 
 enum SuiteOrder : byte
 {

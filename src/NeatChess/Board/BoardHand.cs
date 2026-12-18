@@ -1,9 +1,7 @@
 using Avalonia;
 using Avalonia.Media;
 using Avalonia.Media.Immutable;
-using ChessLite.Movement;
-using ChessLite.Primitives;
-using ChessLite.State;
+using ChessLite;
 
 /// <summary>What the board does after its hand took a pointer event.</summary>
 [Flags]

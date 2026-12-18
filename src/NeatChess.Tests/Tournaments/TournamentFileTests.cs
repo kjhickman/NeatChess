@@ -2,9 +2,7 @@ using System.Collections.Immutable;
 using System.Security.Cryptography;
 using System.Text.Json.Nodes;
 using ChessLite;
-using ChessLite.Movement;
 using ChessLite.Parsing;
-using ChessLite.State;
 using TUnit.Assertions.Enums;
 
 namespace NeatChess.Tests;
@@ -197,7 +195,7 @@ public class TournamentFileTests
         var line = ImmutableArray.CreateBuilder<Move>();
         foreach (var san in sans)
         {
-            if (!game.TryParseSanMove(san, out var move))
+            if (!game.Position.TryParseSanMove(san, out var move))
             {
                 throw new InvalidOperationException($"{san} is not legal in the test's line.");
             }

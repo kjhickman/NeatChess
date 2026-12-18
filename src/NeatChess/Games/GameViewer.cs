@@ -1,6 +1,5 @@
 using System.Globalization;
 using ChessLite;
-using ChessLite.Movement;
 using ChessLite.Parsing;
 
 sealed class GameViewer : IDisposable

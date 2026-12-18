@@ -1,7 +1,5 @@
 using ChessLite;
-using ChessLite.Movement;
 using ChessLite.Parsing;
-using ChessLite.Primitives;
 using TUnit.Assertions.Enums;
 using TUnit.Core.Enums;
 
@@ -28,7 +26,7 @@ public class PolyglotBookTests
     ];
 
     static Move Uci(string fen, string uci) =>
-        new Game(Fen.Parse(fen)).TryParseUciMove(uci, out var move)
+        Fen.Parse(fen).TryParseUciMove(uci, out var move)
             ? move
             : throw new ArgumentException($"{uci} is not legal in {fen}.", nameof(uci));
 

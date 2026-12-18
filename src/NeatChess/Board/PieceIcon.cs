@@ -3,7 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Media;
 using Avalonia.Media.Immutable;
 using Avalonia.Styling;
-using ChessLite.Primitives;
+using ChessLite;
 
 /// <summary>One piece drawn at a fixed size, as the sidebar shows pieces. A black piece gets a light halo in dark mode.</summary>
 sealed class PieceIcon : Control

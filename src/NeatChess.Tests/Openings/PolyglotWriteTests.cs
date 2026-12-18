@@ -1,7 +1,5 @@
 using ChessLite;
-using ChessLite.Movement;
 using ChessLite.Parsing;
-using ChessLite.State;
 using TUnit.Assertions.Enums;
 
 namespace NeatChess.Tests;
@@ -22,7 +20,7 @@ public class PolyglotWriteTests
     {
         using var folder = new TestFolder();
         var position = Fen.Parse(fen);
-        var legal = new Game(position).GetLegalMoves();
+        var legal = position.GetLegalMoves();
         var path = Path.Combine(folder.Path, "book.bin");
 
         PolyglotBook.TryWrite(path, legal.Select(move => Played(fen, move)));
@@ -184,7 +182,7 @@ public class PolyglotWriteTests
     static Position At(params string[] moves) => Line(moves).Position;
 
     static Move Uci(Position position, string uci) =>
-        new Game(position).TryParseUciMove(uci, out var move) ? move : throw new ArgumentException($"{uci} is not legal here.", nameof(uci));
+        position.TryParseUciMove(uci, out var move) ? move : throw new ArgumentException($"{uci} is not legal here.", nameof(uci));
 
     static PolyglotBook Read(string path) =>
         PolyglotBook.TryRead(path, out var book, out var problem)

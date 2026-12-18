@@ -1,7 +1,5 @@
 using System.Collections.Immutable;
 using ChessLite;
-using ChessLite.Movement;
-using ChessLite.Primitives;
 
 /// <summary>
 /// What an analysis says about the position the board shows. <see cref="Lines"/> holds one <see cref="ThinkingText"/> for each

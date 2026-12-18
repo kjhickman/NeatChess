@@ -1,5 +1,5 @@
+using ChessLite;
 using ChessLite.Parsing;
-using ChessLite.Primitives;
 using TUnit.Assertions.Enums;
 
 namespace NeatChess.Tests;

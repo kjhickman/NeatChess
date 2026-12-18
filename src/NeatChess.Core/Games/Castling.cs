@@ -1,7 +1,4 @@
 using ChessLite;
-using ChessLite.Movement;
-using ChessLite.Primitives;
-using ChessLite.State;
 
 /// <summary>
 /// Where a person drops the king to castle. Dropping it on the rook it castles with castles in every game. Dropping it on the

@@ -1,6 +1,5 @@
 using System.Collections.Immutable;
 using ChessLite;
-using ChessLite.Movement;
 using ChessLite.Parsing;
 using TUnit.Assertions.Enums;
 using static NeatChess.Tests.GameMoves;

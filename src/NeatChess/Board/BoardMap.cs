@@ -1,6 +1,5 @@
 using Avalonia;
 using ChessLite;
-using ChessLite.Primitives;
 
 /// <summary>
 /// Where a board's squares lie, in two spaces. Board units are a square of <see cref="Side"/> with <see cref="Cell"/> to a square

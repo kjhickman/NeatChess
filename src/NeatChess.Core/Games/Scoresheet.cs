@@ -1,8 +1,5 @@
 using ChessLite;
-using ChessLite.Movement;
 using ChessLite.Parsing;
-using ChessLite.Primitives;
-using ChessLite.State;
 
 /// <summary>
 /// The moves of one game from its initial position: the plies a view reads, and the ChessLite <see cref="Game"/> the rules read.
@@ -78,7 +75,7 @@ sealed class Scoresheet
     /// </summary>
     public bool TryGetLegalMove(Square from, Square to, PromotedPieceType promotion, out Move move)
     {
-        if (_game.TryGetLegalMove(from, to, promotion, out move))
+        if (_game.Position.TryGetLegalMove(from, to, promotion, out move))
         {
             return true;
         }

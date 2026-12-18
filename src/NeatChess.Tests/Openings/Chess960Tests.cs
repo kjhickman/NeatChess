@@ -1,6 +1,5 @@
 using ChessLite;
 using ChessLite.Parsing;
-using ChessLite.Primitives;
 
 namespace NeatChess.Tests;
 
