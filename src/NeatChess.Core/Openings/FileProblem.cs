@@ -13,7 +13,10 @@ enum FileProblem : byte
     /// </summary>
     Empty,
 
-    /// <summary>The file's length isn't a whole number of Polyglot entries, or its keys aren't sorted.</summary>
+    /// <summary>
+    /// The file's length isn't a whole number of Polyglot entries, its keys aren't sorted, it has more entries for one position
+    /// than any position has legal moves, or it is too large to read into memory.
+    /// </summary>
     NotABook,
 }
 

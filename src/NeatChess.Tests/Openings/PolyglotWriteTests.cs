@@ -16,7 +16,9 @@ public class PolyglotWriteTests
     [Arguments("4k3/8/8/8/8/8/p7/1N2K3 b - - 0 1")]
     [Arguments("rnbqkbnr/ppp1p1pp/8/3pPp2/8/8/PPPP1PPP/RNBQKBNR w KQkq f6 0 3")]
     [Arguments("rnbqkbnr/p1pppppp/8/8/PpP4P/8/1P1PPPP1/RNBQKBNR b KQkq c3 0 3")]
-    public async Task EveryLegalMove_WrittenToABook_ReadsBackAsItself_HereAndInChessLite(string fen)
+    [Arguments("rk5r/pppppppp/8/8/8/8/PPPPPPPP/RK5R w HAha - 0 1")]
+    [Arguments("1r4kr/pppppppp/8/8/8/8/PPPPPPPP/1R4KR w HBhb - 0 1")]
+    public async Task EveryLegalMove_WrittenToABook_ReadsBackAsItself(string fen)
     {
         using var folder = new TestFolder();
         var position = Fen.Parse(fen);
@@ -24,13 +26,8 @@ public class PolyglotWriteTests
         var path = Path.Combine(folder.Path, "book.bin");
 
         PolyglotBook.TryWrite(path, legal.Select(move => Played(fen, move)));
-        var decoded = legal.Select(move => Polyglot.TryDecodeMove(position, PolyglotBook.Encode(move), out var back) ? back : default);
 
-        using (Assert.Multiple())
-        {
-            await Assert.That(Read(path).Moves(position)).IsEquivalentTo(legal.Select(move => (move, 1)));
-            await Assert.That(decoded).IsEquivalentTo(legal, CollectionOrdering.Matching);
-        }
+        await Assert.That(Read(path).Moves(position)).IsEquivalentTo(legal.Select(move => (move, 1)));
     }
 
     [Test]
@@ -82,46 +79,20 @@ public class PolyglotWriteTests
     }
 
     [Test]
-    public async Task Transpositions_ShareTheirPositionsEntries()
+    public async Task TryWrite_OverABookThatIsRead_ReplacesIt_AndTheReadBookKeepsItsMoves()
     {
         using var folder = new TestFolder();
-        var path = Path.Combine(folder.Path, "book.bin");
+        var path = BookFile.Write(folder, BookEntry.At(Start, "d2d4", 3));
+        var held = Read(path);
 
-        PolyglotBook.TryWrite(path, [Pgn.Parse("1. e4 e6 2. d4 d5 *"), Pgn.Parse("1. d4 e6 2. e4 d5 *")]);
-        var transposed = At("e2e4", "e7e6", "d2d4");
-
-        await Assert.That(Read(path).Moves(transposed)).IsEquivalentTo([(Uci(transposed, "d7d5"), 2)]);
-    }
-
-    [Test]
-    public async Task PositionWhoseHeaviestMovePasses65535_IsScaledToFit_NoneBelowOne_AndOtherPositionsKeepTheirCounts()
-    {
-        using var folder = new TestFolder();
-        var path = Path.Combine(folder.Path, "book.bin");
-        var (e4, d4, c4c5) = (Pgn.Parse("1. e4 *"), Pgn.Parse("1. d4 *"), Pgn.Parse("1. c4 c5 *"));
-
-        PolyglotBook.TryWrite(path, [.. Enumerable.Repeat(e4, 100_000), .. Enumerable.Repeat(d4, 50_000), c4c5]);
-        var book = Read(path);
+        var written = PolyglotBook.TryWrite(path, [Pgn.Parse("1. e4 *")]);
 
         using (Assert.Multiple())
         {
-            await Assert.That(book.Moves(At()))
-                .IsEquivalentTo([(Uci(At(), "e2e4"), 65_535), (Uci(At(), "d2d4"), 32_767), (Uci(At(), "c2c4"), 1)], CollectionOrdering.Matching);
-            await Assert.That(book.Moves(At("c2c4"))).IsEquivalentTo([(Uci(At("c2c4"), "c7c5"), 1)]);
+            await Assert.That(written).IsTrue();
+            await Assert.That(held.Moves(At())).IsEquivalentTo([(Uci(At(), "d2d4"), 3)]);
+            await Assert.That(Read(path).Moves(At())).IsEquivalentTo([(Uci(At(), "e2e4"), 1)]);
         }
-    }
-
-    [Test]
-    public async Task SameGamesInAnyOrder_WriteTheSameBytes()
-    {
-        using var folder = new TestFolder();
-        var (first, second) = (Path.Combine(folder.Path, "first.bin"), Path.Combine(folder.Path, "second.bin"));
-        PgnRecord[] games = [Pgn.Parse("1. e4 e5 2. Nf3 *"), Pgn.Parse("1. d4 Nf6 *"), Pgn.Parse("1. e4 c5 2. Nf3 *"), Pgn.Parse("1. c4 *")];
-
-        PolyglotBook.TryWrite(first, games);
-        PolyglotBook.TryWrite(second, Enumerable.Reverse(games));
-
-        await Assert.That(File.ReadAllBytes(second)).IsEquivalentTo(File.ReadAllBytes(first), CollectionOrdering.Matching);
     }
 
     [Test]

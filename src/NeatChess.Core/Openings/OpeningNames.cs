@@ -1,12 +1,13 @@
 using System.Text;
 using ChessLite;
+using ChessLite.Parsing;
 
 /// <summary>An opening's ECO code, such as D06, and its full name, such as Queen's Gambit Declined: Austrian Defense.</summary>
 readonly record struct OpeningName(string Eco, string Name);
 
 /// <summary>
 /// The openings Lichess names, from the five TSV files of lichess-org/chess-openings embedded here, one for each ECO volume. Each
-/// row names the position its line reaches, keyed by <see cref="PolyglotBook.Key"/>, so a game that reaches it by any order of
+/// row names the position its line reaches, keyed by <see cref="Polyglot.Key"/>, so a game that reaches it by any order of
 /// moves gets its name. The table is built the first time a name is looked up, by replaying every line.
 /// </summary>
 static class OpeningNames
@@ -25,7 +26,7 @@ static class OpeningNames
     {
         for (var ply = Math.Min(line.Length - 1, Table.Longest); ply >= 0; ply--)
         {
-            if (Table.ByKey.TryGetValue(PolyglotBook.Key(line[ply].Position), out var name))
+            if (Table.ByKey.TryGetValue(Polyglot.Key(line[ply].Position), out var name))
             {
                 return name;
             }
@@ -68,7 +69,7 @@ static class OpeningNames
                     plies++;
                 }
 
-                byKey.TryAdd(PolyglotBook.Key(game.Position), new OpeningName(eco, name));
+                byKey.TryAdd(Polyglot.Key(game.Position), new OpeningName(eco, name));
                 longest = Math.Max(longest, plies);
             }
         }

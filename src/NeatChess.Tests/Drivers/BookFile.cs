@@ -10,7 +10,7 @@ namespace NeatChess.Tests;
 /// </summary>
 readonly record struct BookEntry(ulong Key, string Move, ushort Weight)
 {
-    public static BookEntry At(Position position, string move, ushort weight = 1) => new(PolyglotBook.Key(position), move, weight);
+    public static BookEntry At(Position position, string move, ushort weight = 1) => new(Polyglot.Key(position), move, weight);
 
     public static BookEntry At(string fen, string move, ushort weight = 1) => At(Fen.Parse(fen), move, weight);
 }
