@@ -75,22 +75,24 @@ public class NewButtonTests
     }
 
     [Test]
-    public async Task NewButton_OnHome_SitsRightAfterTheBookBesideTheGear()
+    public async Task NewButton_OnHome_FollowsTheNewTab_AsItFollowsAGame()
     {
         using var board = BoardWindow.OpenHome();
         var betweenTools = board.Menu.TitleBarBounds("Settings…").Left - board.Menu.TitleBarBounds("Menu").Right;
         var bookAfterGear = board.Menu.TitleBarBounds("Game Library").Left - board.Menu.TitleBarBounds("Settings…").Right;
-        var onStart = board.Menu.TitleBarBounds("New").Left - board.Menu.TitleBarBounds("Game Library").Right;
+        var onStart = board.Menu.TitleBarBounds("New").Left - board.Strip.Bounds("New tab").Right;
 
         board.Strip.Open(new TestTab("Round robin"));
+        var afterATab = board.Menu.TitleBarBounds("New").Left - board.Strip.Bounds("Round robin").Right;
         board.Strip.CloseActive();
-        var afterClosing = board.Menu.TitleBarBounds("New").Left - board.Menu.TitleBarBounds("Game Library").Right;
+        var afterClosing = board.Menu.TitleBarBounds("New").Left - board.Strip.Bounds("New tab").Right;
 
         using (Assert.Multiple())
         {
             await Assert.That(bookAfterGear).IsEqualTo(betweenTools);
-            await Assert.That(onStart).IsEqualTo(betweenTools);
-            await Assert.That(afterClosing).IsEqualTo(betweenTools);
+            await Assert.That(onStart).IsGreaterThanOrEqualTo(0).And.IsLessThan(ButtonsApart);
+            await Assert.That(afterATab).IsEqualTo(onStart);
+            await Assert.That(afterClosing).IsEqualTo(onStart);
         }
     }
 

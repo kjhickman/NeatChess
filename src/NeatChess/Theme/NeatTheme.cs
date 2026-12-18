@@ -57,6 +57,8 @@ static class NeatTheme
     public const string Primary = "primary";
     public const string Destructive = "destructive";
     public const string Launch = "launch";
+    public const string LaunchUnderlay = "launch-underlay";
+    public const string Home = "home";
     public const string Ply = "ply";
     public const string Book = "book";
     public const string MoveNumber = "number";
@@ -98,8 +100,10 @@ static class NeatTheme
     const string CardBrush = "NeatCard";
     const string ControlBrush = "NeatControl";
     const string HairlineBrush = "NeatHairline";
+    const string SolidHairlineBrush = "NeatSolidHairline";
     const string PopoverBrush = "NeatPopover";
     const string SecondaryText = "NeatSecondaryText";
+    const string SolidSecondaryText = "NeatSolidSecondaryText";
     const string TertiaryText = "NeatTertiaryText";
     const string ProblemText = "NeatProblemText";
     const string ProblemTint = "NeatProblemTint";
@@ -111,6 +115,8 @@ static class NeatTheme
     const string OnAccentBrush = "NeatOnAccent";
     const string OnProblemBrush = "NeatOnProblem";
     const string LookKey = "NeatLook";
+
+    static readonly BoxShadows LiftOffBoard = BoxShadows.Parse("0 2 10 0 #2E000000");
 
     static readonly (string Background, string Border)[] FloatingSurfaces =
     [
@@ -149,8 +155,10 @@ static class NeatTheme
             [CardBrush] = new ImmutableSolidColorBrush(palette.Card),
             [ControlBrush] = new ImmutableSolidColorBrush(palette.Control),
             [HairlineBrush] = new ImmutableSolidColorBrush(palette.Hairline),
+            [SolidHairlineBrush] = new ImmutableSolidColorBrush(palette.Flatten(palette.Hairline)),
             [PopoverBrush] = new ImmutableSolidColorBrush(palette.Popover),
             [SecondaryText] = new ImmutableSolidColorBrush(palette.Secondary),
+            [SolidSecondaryText] = new ImmutableSolidColorBrush(palette.Flatten(palette.Secondary)),
             [TertiaryText] = new ImmutableSolidColorBrush(palette.Tertiary),
             [ProblemText] = new ImmutableSolidColorBrush(palette.Problem),
             [ProblemTint] = new ImmutableSolidColorBrush(palette.Problem, 0.12),
@@ -221,6 +229,27 @@ static class NeatTheme
         .. Library(),
         .. BoardAndTiles(),
         .. CaptionButtons(),
+        .. HomeTab(),
+    ];
+
+    static Style[] HomeTab() =>
+    [
+        Style(
+            x => x.OfType<Border>().Class(LaunchUnderlay),
+            (Border.BackgroundProperty, Dynamic(CanvasBrush)),
+            (Border.CornerRadiusProperty, new CornerRadius(20)),
+            (Border.BoxShadowProperty, LiftOffBoard)),
+        Style(
+            x => x.OfType<Border>().Class(Home).Descendant().OfType<Button>().Class(Secondary),
+            (TemplatedControl.BorderBrushProperty, Dynamic(SolidHairlineBrush)),
+            (TemplatedControl.BorderThicknessProperty, new Thickness(1))),
+        Style(
+            x => x.OfType<Border>().Class(Home).Descendant().OfType<Border>().Class(Keycap),
+            (Border.BackgroundProperty, Dynamic(SolidHairlineBrush)),
+            (TextElement.ForegroundProperty, Dynamic(SolidSecondaryText))),
+        Style(
+            x => x.OfType<Border>().Class(Home).Descendant().OfType<TextBlock>().Class(Caption),
+            (TextBlock.ForegroundProperty, Dynamic(SolidSecondaryText))),
     ];
 
     static Style[] Surfaces() =>
@@ -349,7 +378,10 @@ static class NeatTheme
             (TextElement.FontSizeProperty, 10.5),
             (TextElement.FontWeightProperty, FontWeight.SemiBold),
             (TextElement.ForegroundProperty, Dynamic(SecondaryText))),
-        Style(x => x.OfType<Border>().Class(Keycap).Child().OfType<TextBlock>(), (Layoutable.HorizontalAlignmentProperty, HorizontalAlignment.Center)),
+        Style(
+            x => x.OfType<Border>().Class(Keycap).Child().OfType<TextBlock>(),
+            (Layoutable.HorizontalAlignmentProperty, HorizontalAlignment.Center),
+            (Layoutable.VerticalAlignmentProperty, VerticalAlignment.Center)),
     ];
 
     static Style[] Notices() =>
@@ -648,6 +680,7 @@ static class NeatTheme
     static Style[] BoardAndTiles() =>
     [
         Style(x => x.OfType<Board>(), (Board.LookProperty, Dynamic(LookKey))),
+        Style(x => x.OfType<BoardMotif>(), (BoardMotif.LookProperty, Dynamic(LookKey))),
         Style(x => x.OfType<EvaluationGraph>(), (EvaluationGraph.LookProperty, Dynamic(LookKey))),
         Style(x => x.OfType<ThemeSwatch>(), (ThemeSwatch.LookProperty, Dynamic(LookKey))),
         Style(

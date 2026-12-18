@@ -7,17 +7,55 @@ public class HomeTests
     const string Game = "White vs Black";
 
     [Test]
-    public async Task Start_ShowsHomeWithAnEmptyStrip_AndItsThreeButtons()
+    public async Task Start_ShowsHomeAsTheStripsOnlyTab_WithNoCloseButton_AndItsTwoButtons()
     {
         using var board = BoardWindow.OpenHome();
+        board.Strip.Hover("New tab");
 
         using (Assert.Multiple())
         {
             await Assert.That(board.Strip.ShowsHome).IsTrue();
-            await Assert.That(board.Strip.Headers).IsEmpty();
+            await Assert.That(board.Strip.Headers).IsEquivalentTo(["New tab"], CollectionOrdering.Matching);
+            await Assert.That(board.Strip.Active).IsEqualTo("New tab");
+            await Assert.That(board.Menu.ShowsButton("Close New tab")).IsFalse();
             await Assert.That(board.Menu.ShowsButton("New game")).IsTrue();
             await Assert.That(board.Menu.ShowsButton("New tournament")).IsTrue();
-            await Assert.That(board.Menu.ShowsButton("Game library")).IsTrue();
+            await Assert.That(board.Menu.ShowsButton("Game library")).IsFalse();
+        }
+    }
+
+    [Test]
+    public async Task Home_HintsTheKeysThatStartSomething_AsThePaletteShowsThem_OverAFaintBoard()
+    {
+        using var board = BoardWindow.OpenHome();
+        var hints = board.Home.Hints;
+        board.Palette.Toggle();
+        var palette = new[] { "New Game…", "New Tournament…", "Open…", "Game Library" }.Select(title => string.Join(" ", board.Palette.Keys(title))).ToArray();
+
+        using (Assert.Multiple())
+        {
+            await Assert.That(hints.Select(hint => hint.Label)).IsEquivalentTo(["New game", "New tournament", "Open file", "Library"], CollectionOrdering.Matching);
+            await Assert.That(hints.All(hint => hint.Keys.Length > 0)).IsTrue();
+            await Assert.That(hints.Select(hint => string.Join(" ", hint.Keys))).IsEquivalentTo(palette, CollectionOrdering.Matching);
+            await Assert.That(board.Home.ShowsMotif).IsTrue();
+        }
+    }
+
+    [Test]
+    public async Task NewTab_WhileTheLibraryShowsOverHome_BringsHomeBack()
+    {
+        using var board = BoardWindow.OpenHome();
+        board.Menu.ClickTitleBar("Game Library");
+        var overHome = board.Strip.Active;
+
+        board.Strip.SwitchTo("New tab");
+
+        using (Assert.Multiple())
+        {
+            await Assert.That(overHome).IsEqualTo("Library");
+            await Assert.That(board.Strip.Active).IsEqualTo("New tab");
+            await Assert.That(board.Strip.ShowsHome).IsTrue();
+            await Assert.That(board.Menu.TitleBarPressed("Game Library")).IsFalse();
         }
     }
 
@@ -39,7 +77,7 @@ public class HomeTests
     }
 
     [Test]
-    public async Task NewGameButton_OpensAGameTab()
+    public async Task NewGameButton_TurnsTheNewTabIntoTheGame()
     {
         using var board = BoardWindow.OpenHome();
 
@@ -120,7 +158,7 @@ public class HomeTests
         using (Assert.Multiple())
         {
             await Assert.That(board.Notice).IsEqualTo("The clipboard has no FEN or PGN.");
-            await Assert.That(board.Strip.Headers).IsEmpty();
+            await Assert.That(board.Strip.Headers).IsEquivalentTo(["New tab"], CollectionOrdering.Matching);
             await Assert.That(board.Strip.ShowsHome).IsTrue();
         }
     }
@@ -137,7 +175,7 @@ public class HomeTests
         using (Assert.Multiple())
         {
             await Assert.That(board.Notice).IsEqualTo($"There's no file at {gone}.");
-            await Assert.That(board.Strip.Headers).IsEmpty();
+            await Assert.That(board.Strip.Headers).IsEquivalentTo(["New tab"], CollectionOrdering.Matching);
             await Assert.That(board.Strip.ShowsHome).IsTrue();
         }
     }

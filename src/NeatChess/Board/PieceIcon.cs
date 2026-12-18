@@ -5,7 +5,7 @@ using Avalonia.Media.Immutable;
 using Avalonia.Styling;
 using ChessLite.Primitives;
 
-/// <summary>One piece drawn at a fixed size, as the sidebar and the home tab show pieces. A black piece gets a light halo in dark mode.</summary>
+/// <summary>One piece drawn at a fixed size, as the sidebar shows pieces. A black piece gets a light halo in dark mode.</summary>
 sealed class PieceIcon : Control
 {
     static readonly ImmutablePen Halo = new(new ImmutableSolidColorBrush(Color.FromArgb(150, 255, 255, 255)), 4);

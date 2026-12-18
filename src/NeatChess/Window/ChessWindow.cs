@@ -10,8 +10,9 @@ using Avalonia.Threading;
 /// <summary>
 /// The app's window: the title bar with the menu, Settings, the Game Library's book, the <see cref="TabStrip"/>, and the New button
 /// right after the strip's last tab, the active tab's content under it, the toast, and the command palette over everything. It
-/// shows whatever its <see cref="TabList"/>'s active tab is. It opens on its <see cref="HomeTab"/> with no other tab, and shows it
-/// again whenever the last tab closes. The book shows the <see cref="LibraryTab"/> over the strip, pressed while it shows.
+/// shows whatever its <see cref="TabList"/>'s active tab is. It opens on its <see cref="HomeTab"/>, the strip's only tab while no
+/// other is open, and shows it again whenever the last tab closes. The book shows the <see cref="LibraryTab"/> over the strip,
+/// pressed while it shows.
 /// </summary>
 /// <remarks>
 /// The strip and the New button share the title bar's room but a drag room at its right. The button sits right after the strip,
@@ -254,8 +255,7 @@ sealed class ChessWindow : Window
         var settings = InTitleBar(commands.IconButton(Commands.Settings));
         var library = InTitleBar(commands.IconToggle(Commands.GameLibrary));
         var create = InTitleBar(commands.NewButton);
-        var strip = new TabStrip(Tabs, commands.Close);
-        Tabs.Changed += () => strip.Margin = Tabs.All.IsEmpty ? default : StripMargin;
+        var strip = new TabStrip(Tabs, commands.Close) { Margin = StripMargin };
         var tabs = new DockPanel { HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 0, DragRoom, 0) };
         DockPanel.SetDock(create, Dock.Right);
         tabs.Children.AddRange([create, strip]);

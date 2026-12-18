@@ -59,8 +59,8 @@ public class TabTests
         using (Assert.Multiple())
         {
             await Assert.That(board.Strip.ShowsHome).IsTrue();
-            await Assert.That(board.Strip.Headers).IsEmpty();
-            await Assert.That(board.Strip.Active).IsEqualTo("Home");
+            await Assert.That(board.Strip.Headers).IsEquivalentTo(["New tab"], CollectionOrdering.Matching);
+            await Assert.That(board.Strip.Active).IsEqualTo("New tab");
         }
     }
 

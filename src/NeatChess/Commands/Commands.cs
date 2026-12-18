@@ -4,6 +4,7 @@ using ChessLite;
 
 static class Commands
 {
+    public static readonly Command Open;
     public static readonly Command NewGame;
     public static readonly Command NewTournament;
     public static readonly Command Palette;
@@ -29,7 +30,7 @@ static class Commands
     /// </summary>
     public static readonly Command[] All =
     [
-        OnTab("Open…", Shortcut.Chord(Key.O), null, MenuSection.File,
+        Open = OnTab("Open…", Shortcut.Chord(Key.O), null, MenuSection.File,
             Always, OpenFile),
         OnDesk("Save", Shortcut.Chord(Key.S), null, MenuSection.File,
             Always, SaveGame),

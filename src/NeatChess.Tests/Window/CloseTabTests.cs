@@ -44,7 +44,7 @@ public class CloseTabTests
         using (Assert.Multiple())
         {
             await Assert.That(answers.Asked).IsEquivalentTo(["End this game?"], CollectionOrdering.Matching);
-            await Assert.That(board.Strip.Headers).IsEmpty();
+            await Assert.That(board.Strip.Headers).IsEquivalentTo(["New tab"], CollectionOrdering.Matching);
             await Assert.That(board.Strip.ShowsHome).IsTrue();
         }
     }

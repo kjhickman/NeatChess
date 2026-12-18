@@ -10,8 +10,9 @@ using Avalonia.Media;
 /// <summary>
 /// A header for each of the window's tabs, in strip order, all as wide as each other. Each tab has a close button inside its
 /// header's pill, which shows while the pointer is over the pill, and the header's text makes room for it then. A click
-/// on a header makes its tab active. The strip is empty while the home tab shows. Each header and close button takes clicks inside
-/// the title bar's drag region.
+/// on a header makes its tab active. While no tab is open, the strip shows the home tab's header alone, with no close button, so
+/// a click on it brings the home tab back from a page such as the library. Each header and close button takes clicks inside the
+/// title bar's drag region.
 /// </summary>
 /// <remarks>
 /// The pills share the strip's room, each between <see cref="NeatTheme.MinTabWidth"/> and <see cref="NeatTheme.MaxTabWidth"/>, and
@@ -23,8 +24,9 @@ sealed class TabStrip : Border
     readonly TabList _tabs;
     readonly Action<Tab> _close;
     readonly TabRow _row = new();
+    readonly ImmutableArray<Tab> _home;
     ImmutableArray<Tab> _shown = [];
-    (Tab Tab, ChoiceButton Header, TextBlock Title, Button Close)[] _headers = [];
+    (Tab Tab, ChoiceButton Header, TextBlock Title, Button? Close)[] _headers = [];
     Tab? _revealed;
 
     /// <param name="close">Closes a tab when its close button is clicked, asking first when the tab asks to be asked.</param>
@@ -32,6 +34,7 @@ sealed class TabStrip : Border
     {
         _tabs = tabs;
         _close = close;
+        _home = [tabs.Home];
         Name = "TabStrip";
         Child = _row;
         tabs.Changed += Show;
@@ -42,18 +45,25 @@ sealed class TabStrip : Border
 
     void Show()
     {
-        if (_shown != _tabs.All)
+        var tabs = _tabs.All.IsEmpty ? _home : _tabs.All;
+        if (_shown != tabs)
         {
-            _shown = _tabs.All;
+            _shown = tabs;
             _headers = [.. _shown.Select(tab =>
             {
                 var title = new TextBlock { TextTrimming = TextTrimming.CharacterEllipsis };
-                return (tab, Header(tab, title), title, CloseButton(tab));
+                return (tab, Header(tab, title), title, tab == _tabs.Home ? null : CloseButton(tab));
             })];
             _row.Children.Clear();
             foreach (var (_, header, _, close) in _headers)
             {
-                _row.Children.Add(new Grid { Classes = { NeatTheme.TabPill }, Children = { header, close } });
+                var pill = new Grid { Classes = { NeatTheme.TabPill }, Children = { header } };
+                if (close is not null)
+                {
+                    pill.Children.Add(close);
+                }
+
+                _row.Children.Add(pill);
             }
         }
 
@@ -63,7 +73,10 @@ sealed class TabStrip : Border
             header.IsChecked = tab == _tabs.Active;
             AutomationProperties.SetName(header, tab.Header);
             ToolTip.SetTip(header, tab.Header);
-            AutomationProperties.SetName(close, $"Close {tab.Header}");
+            if (close is not null)
+            {
+                AutomationProperties.SetName(close, $"Close {tab.Header}");
+            }
         }
 
         if (_tabs.Active != _revealed)

@@ -9,14 +9,6 @@ using Avalonia.VisualTree;
 
 sealed class CommandPalette : Border
 {
-    static readonly (KeyModifiers Modifier, string Mac, string Other)[] ModifierCaps =
-    [
-        (KeyModifiers.Control, "⌃", "Ctrl"),
-        (KeyModifiers.Alt, "⌥", "Alt"),
-        (KeyModifiers.Shift, "⇧", "Shift"),
-        (KeyModifiers.Meta, "⌘", "Win"),
-    ];
-
     readonly CommandSet.Bound[] _commands;
     readonly TextBox _search = new() { PlaceholderText = "Search commands" };
     readonly TextBlock _heading = new() { Text = "Commands", Classes = { NeatTheme.Caption }, Margin = new Thickness(8, 4, 8, 6) };
@@ -171,38 +163,12 @@ sealed class CommandPalette : Border
         on.Classes.Add(NeatTheme.Accent);
         on.IsVisible = command.IsOn;
         var title = new TextBlock { Text = command.Command.Title, VerticalAlignment = VerticalAlignment.Center };
-        var keybind = new StackPanel { Name = "Keybind", Orientation = Orientation.Horizontal, Spacing = 3, VerticalAlignment = VerticalAlignment.Center };
-        if (command.Gesture is { } gesture)
-        {
-            keybind.Children.AddRange(Keycaps(gesture).Select(cap => new Border { Classes = { NeatTheme.Keycap }, Child = new TextBlock { Text = cap } }));
-        }
-
+        var keybind = Keybind.Of(command.Gesture);
         on.Margin = new Thickness(0, 0, 8, 0);
         Grid.SetColumn(on, 1);
         Grid.SetColumn(keybind, 2);
         var row = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto,Auto") };
         row.Children.AddRange([on, title, keybind]);
         return row;
-    }
-
-    static IEnumerable<string> Keycaps(KeyGesture gesture)
-    {
-        var mac = OperatingSystem.IsMacOS();
-        foreach (var (modifier, macCap, otherCap) in ModifierCaps)
-        {
-            if (gesture.KeyModifiers.HasFlag(modifier))
-            {
-                yield return mac ? macCap : otherCap.ToUpperInvariant();
-            }
-        }
-
-        yield return gesture.Key switch
-        {
-            Key.Left => "←",
-            Key.Right => "→",
-            Key.Up => "↑",
-            Key.Down => "↓",
-            var key => new KeyGesture(key).ToString("p", null).ToUpperInvariant(),
-        };
     }
 }

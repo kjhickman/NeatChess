@@ -42,12 +42,12 @@ public class LibraryTabTests
     {
         using var board = BoardWindow.OpenHome();
 
-        board.Menu.ClickButton("Game library");
+        board.Menu.ClickTitleBar("Game Library");
 
         using (Assert.Multiple())
         {
             await Assert.That(board.Strip.Active).IsEqualTo("Library");
-            await Assert.That(board.Strip.Headers).IsEmpty();
+            await Assert.That(board.Strip.Headers).IsEquivalentTo(["New tab"], CollectionOrdering.Matching);
             await Assert.That(board.Strip.ShowsHome).IsFalse();
             await Assert.That(board.Menu.TitleBarPressed("Game Library")).IsTrue();
             await Assert.That(board.Menu.IsChecked("Game Library")).IsTrue();
@@ -62,7 +62,7 @@ public class LibraryTabTests
     public async Task Book_ShowsTheLibraryOverATab_AndAgainBringsBackThatTab_KeepingTheSameLibrary()
     {
         using var board = BoardWindow.OpenHome();
-        board.Menu.ClickButton("Game library");
+        board.Menu.ClickTitleBar("Game Library");
         var library = board.Library.View;
         board.Strip.Open(new TestTab("First"));
         board.Strip.Open(new TestTab("Second"));
@@ -99,7 +99,7 @@ public class LibraryTabTests
         using var board = BoardWindow.OpenHome(
             files: new FilePicks().Importing(big),
             openLibraryFile: path => new GatedStream(path, midpoint, paused, resume));
-        board.Menu.ClickButton("Game library");
+        board.Menu.ClickTitleBar("Game Library");
 
         try
         {
@@ -163,7 +163,7 @@ public class LibraryTabTests
         using var folder = new TestFolder();
         var pgn = folder.Write("collection.pgn", SampleCollection);
         using var board = BoardWindow.OpenHome(files: new FilePicks().Importing(pgn));
-        board.Menu.ClickButton("Game library");
+        board.Menu.ClickTitleBar("Game Library");
         board.Library.ClickImport();
         await board.Library.Settled();
 
@@ -218,7 +218,7 @@ public class LibraryTabTests
         var engines = TestEngines.List(folder, ("Analyst", FakeEngine.Launch(FakeEngine.Reporting(1))));
         var pgn = folder.Write("collection.pgn", SampleCollection);
         using var board = BoardWindow.OpenHome(engines, files: new FilePicks().Importing(pgn));
-        board.Menu.ClickButton("Game library");
+        board.Menu.ClickTitleBar("Game Library");
         board.Library.ClickImport();
         await board.Library.Settled();
         board.Library.FilterPlayer("Alice");
@@ -268,7 +268,7 @@ public class LibraryTabTests
         using var folder = new TestFolder();
         var pgn = folder.Write("collection.pgn", SampleCollection);
         using var board = BoardWindow.OpenHome(files: new FilePicks().Importing(pgn));
-        board.Menu.ClickButton("Game library");
+        board.Menu.ClickTitleBar("Game Library");
         board.Library.ClickImport();
         await board.Library.Settled();
 
@@ -301,7 +301,7 @@ public class LibraryTabTests
         var exported = Path.Combine(folder.Path, "alice.pgn");
         var picks = new FilePicks().Importing(source).SavingTo(exported);
         using var board = BoardWindow.OpenHome(files: picks);
-        board.Menu.ClickButton("Game library");
+        board.Menu.ClickTitleBar("Game Library");
         board.Library.ClickImport();
         await board.Library.Settled();
 
@@ -332,7 +332,7 @@ public class LibraryTabTests
         var bookPath = Path.Combine(folder.Path, "alice.bin");
         var picks = new FilePicks().Importing(source).SavingBookTo(bookPath);
         using var board = BoardWindow.OpenHome(files: picks);
-        board.Menu.ClickButton("Game library");
+        board.Menu.ClickTitleBar("Game Library");
         board.Library.ClickImport();
         await board.Library.Settled();
 
@@ -363,7 +363,7 @@ public class LibraryTabTests
 
         using (var firstRun = BoardWindow.OpenHome(files: new FilePicks().Importing(first, second), library: LibraryFiles.Load(folder.LibraryFile)))
         {
-            firstRun.Menu.ClickButton("Game library");
+            firstRun.Menu.ClickTitleBar("Game Library");
             firstRun.Library.ClickImport();
             await firstRun.Library.Settled();
             await Assert.That(firstRun.Library.GameCount).IsEqualTo(2);
@@ -372,7 +372,7 @@ public class LibraryTabTests
         File.Delete(first);
 
         using var secondRun = BoardWindow.OpenHome(library: LibraryFiles.Load(folder.LibraryFile));
-        secondRun.Menu.ClickButton("Game library");
+        secondRun.Menu.ClickTitleBar("Game Library");
         await secondRun.Library.Settled();
         var afterRestart = (secondRun.Library.Files, secondRun.Library.GameCount, Rows: secondRun.Library.VisibleRows.Select(row => row.Event).ToArray());
 
@@ -399,7 +399,7 @@ public class LibraryTabTests
             "[Event \"Broken\"]\n[White \"W1\"]\n[Black \"B1\"]\n[Result \"1-0\"]\n\n1. Qz9 1-0\n\n"
             + "[Event \"Playable\"]\n[White \"W2\"]\n[Black \"B2\"]\n[Result \"0-1\"]\n\n1. e4 e5 0-1\n");
         using var board = BoardWindow.OpenHome(files: new FilePicks().Importing(mixed));
-        board.Menu.ClickButton("Game library");
+        board.Menu.ClickTitleBar("Game Library");
         board.Library.ClickImport();
         await board.Library.Settled();
 
@@ -411,7 +411,7 @@ public class LibraryTabTests
         using (Assert.Multiple())
         {
             await Assert.That(afterBroken).IsEqualTo(("NeatChess couldn't read game 1 of mixed.pgn.", "Library"));
-            await Assert.That(headersAfterBroken).IsEmpty();
+            await Assert.That(headersAfterBroken).IsEquivalentTo(["New tab"], CollectionOrdering.Matching);
             await Assert.That(board.Strip.Active).IsEqualTo("W2 vs B2");
             await Assert.That(board.Moves.Rows).IsEquivalentTo(["1. e4 e5"], CollectionOrdering.Matching);
         }
@@ -423,7 +423,7 @@ public class LibraryTabTests
         using var folder = new TestFolder();
         var pgn = folder.Write("collection.pgn", SampleCollection);
         using var board = BoardWindow.OpenHome(files: new FilePicks().Importing(pgn));
-        board.Menu.ClickButton("Game library");
+        board.Menu.ClickTitleBar("Game Library");
         board.Library.ClickImport();
         await board.Library.Settled();
 
@@ -443,7 +443,7 @@ public class LibraryTabTests
         using var folder = new TestFolder();
         var pgn = folder.Write("collection.pgn", SampleCollection);
         using var board = BoardWindow.OpenHome(files: new FilePicks().Importing(pgn));
-        board.Menu.ClickButton("Game library");
+        board.Menu.ClickTitleBar("Game Library");
         board.Library.ClickImport();
         await board.Library.Settled();
 
@@ -474,7 +474,7 @@ public class LibraryTabTests
     public async Task LibraryView_DisposeAsync_IsIdempotent()
     {
         using var board = BoardWindow.OpenHome();
-        board.Menu.ClickButton("Game library");
+        board.Menu.ClickTitleBar("Game Library");
         var view = board.Library.View;
 
         await view.DisposeAsync();

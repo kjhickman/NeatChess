@@ -19,7 +19,7 @@ src/
 │   ├── Commands/           # Every user action, and the menus, keys, and palette that run them
 │   ├── Games/              # A game tab: GameViewer (what its views read and say) and GameDesk (the user's control)
 │   ├── Analysis/           # Analysis of a position no engine plays: AnalysisSwitch (the user's control), AnalysisText (what it says), its card, EvalBar, and the Analysis Settings dialog
-│   ├── Board/              # Board with BoardMap, BoardHand, BoardArrows, PromotionPicker, BoardPalette; PieceArt.cs is generated
+│   ├── Board/              # Board with BoardMap, BoardHand, BoardArrows, PromotionPicker, BoardPalette, and BoardMotif, the home tab's faint board; PieceArt.cs is generated
 │   ├── NewGame/            # The New Game dialog and its model
 │   ├── Tournaments/        # A tournament tab and the New Tournament dialog
 │   ├── Library/            # LibraryTab, the page the title bar's book shows over the strip, with LibraryView, its model, and its panels

@@ -71,6 +71,9 @@ sealed class CommandSet
 
     public Button Button(Command command, string label) => CommandButton(Find(command), label);
 
+    /// <summary>The key that runs <paramref name="command"/> on this platform, as its menu item shows it, or null without one.</summary>
+    public KeyGesture? Gesture(Command command) => Find(command).Gesture;
+
     /// <summary>
     /// An icon button that runs <paramref name="command"/>, one that turns something on and off, and shows pressed while it is on.
     /// The set keeps its IsChecked for the window's life, as it keeps a menu item's check mark, so a click never presses it ahead

@@ -14,7 +14,8 @@ sealed record TabFrame(
 /// <summary>
 /// One tab of a <see cref="ChessWindow"/>. Its kind decides what it owns and how it lays that out: <see cref="GameTab"/> owns one
 /// of the user's games, <see cref="TournamentTab"/> owns a tournament, <see cref="LibraryTab"/> owns the game library, a page
-/// never in the strip, and <see cref="HomeTab"/> owns nothing. The window, the tab strip, and the commands see only this type.
+/// never in the strip, and <see cref="HomeTab"/>, the strip's only tab while no other is open, owns nothing. The window, the tab
+/// strip, and the commands see only this type.
 /// </summary>
 /// <remarks>
 /// A tab keeps running while another tab is active: its games go on, its clocks run, and its engines think. Only its content leaves
@@ -71,10 +72,10 @@ abstract class Tab : IAsyncDisposable
 
 /// <summary>
 /// The window's tabs, in strip order, and which one is active. The tab strip, the commands, and the window read it and ask it to
-/// change. While no tab is open, the active tab is <see cref="Home"/>, which is never in the strip. A page such as the library is
-/// never in the strip either: <see cref="Toggle"/> shows it over the strip and brings back the tab it covered. A tab closed here
-/// is gone from the list at once, and everything it owns ends in the background, so closing a tab never blocks the UI thread.
-/// <see cref="DisposeAsync"/> waits for those too.
+/// change. While no tab is open, the active tab is <see cref="Home"/>, which is never in <see cref="All"/>, though the strip shows
+/// its header then. A page such as the library is never in the strip: <see cref="Toggle"/> shows it over the strip and brings back
+/// the tab it covered. A tab closed here is gone from the list at once, and everything it owns ends in the background, so closing
+/// a tab never blocks the UI thread. <see cref="DisposeAsync"/> waits for those too.
 /// </summary>
 sealed class TabList : IAsyncDisposable
 {
@@ -86,7 +87,7 @@ sealed class TabList : IAsyncDisposable
     /// <summary>Raised when a tab opens or closes, another tab becomes active, or the active tab raises its own Changed.</summary>
     public event Action? Changed;
 
-    /// <summary>The tabs in the strip, in strip order. <see cref="Home"/> is never one of them.</summary>
+    /// <summary>The open tabs, in strip order. <see cref="Home"/> is never one of them.</summary>
     public ImmutableArray<Tab> All { get; private set; } = [];
 
     /// <summary>

@@ -45,6 +45,7 @@ sealed class BoardWindow : IDisposable
         Tournament = new TournamentDriver(_ui);
         Library = new LibraryDriver(_ui, () => window.Library ?? throw new InvalidOperationException("The library hasn't shown yet."));
         Look = new LookDriver(_ui);
+        Home = new HomeDriver(_ui);
     }
 
     public SidebarDriver Sidebar { get; }
@@ -64,6 +65,8 @@ sealed class BoardWindow : IDisposable
     public LibraryDriver Library { get; }
 
     public LookDriver Look { get; }
+
+    public HomeDriver Home { get; }
 
     /// <summary>The folder, fresh for each window, that a tournament saves to when New Tournament names no PGN file.</summary>
     public TournamentFolder Tournaments { get; }
