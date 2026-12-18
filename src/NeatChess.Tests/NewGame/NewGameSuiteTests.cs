@@ -12,7 +12,7 @@ public class NewGameSuiteTests
     static string After(string uci)
     {
         var game = new Game();
-        game.MakeMove(game.TryParseUciMove(uci, out var move) ? move : throw new ArgumentException($"{uci} is not legal.", nameof(uci)));
+        game.MakeMove(game.Position.TryParseUciMove(uci, out var move) ? move : throw new ArgumentException($"{uci} is not legal.", nameof(uci)));
         return Fen.Format(game);
     }
 

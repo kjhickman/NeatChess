@@ -1,7 +1,5 @@
 using System.Collections.Immutable;
 using ChessLite;
-using ChessLite.Movement;
-using ChessLite.State;
 
 /// <summary>
 /// What <see cref="ChessGame.NewGame"/> starts a game from: <see cref="Initial"/>, the <see cref="Line"/> played from it before

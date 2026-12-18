@@ -1,7 +1,6 @@
 using Avalonia.Input;
 using Avalonia.Threading;
 using ChessLite;
-using ChessLite.Movement;
 using TUnit.Assertions.Enums;
 using static NeatChess.Tests.GameMoves;
 

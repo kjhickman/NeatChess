@@ -1,7 +1,6 @@
 using System.Globalization;
 using System.Text;
 using ChessLite;
-using ChessLite.State;
 
 /// <summary>
 /// What the thinking panel says about one engine's latest report. <see cref="Score"/> is from White's point of view whichever

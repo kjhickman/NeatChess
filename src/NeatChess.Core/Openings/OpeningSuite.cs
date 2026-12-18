@@ -1,9 +1,8 @@
 using System.Collections.Immutable;
 using System.Diagnostics.CodeAnalysis;
 using System.Text;
-using ChessLite.Movement;
+using ChessLite;
 using ChessLite.Parsing;
-using ChessLite.State;
 using Microsoft.Win32.SafeHandles;
 
 /// <summary>

@@ -5,7 +5,6 @@ using Avalonia.Controls.Shapes;
 using Avalonia.Layout;
 using Avalonia.Media;
 using ChessLite;
-using ChessLite.Primitives;
 
 sealed class Sidebar : Border
 {

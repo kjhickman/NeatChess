@@ -5,8 +5,6 @@ using Avalonia.Input;
 using Avalonia.Media;
 using Avalonia.Media.Immutable;
 using ChessLite;
-using ChessLite.Primitives;
-using ChessLite.State;
 
 /// <summary>
 /// Draws the position a <see cref="GameViewer"/> shows and, at a desk, takes a person's moves on it. Each piece of its state has

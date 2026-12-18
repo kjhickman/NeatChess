@@ -1,6 +1,5 @@
 using System.Collections.Concurrent;
 using ChessLite;
-using ChessLite.Movement;
 using ChessLite.Parsing;
 
 /// <summary>
@@ -286,7 +285,7 @@ public static class ScriptedEngine
             for (var next = move; next is not null && moves.Count < script.Variation; next = FirstLegalMove(line))
             {
                 moves.Add(next);
-                if (!line.TryParseUciMove(next, _chess960, out var legal))
+                if (!line.Position.TryParseUciMove(next, _chess960, out var legal))
                 {
                     break;
                 }
@@ -301,11 +300,11 @@ public static class ScriptedEngine
 
         string? LegalMove(Game game, int at)
         {
-            var moves = game.GetLegalMoves();
+            var moves = game.Position.GetLegalMoves();
             return moves.Length > at ? Uci.Format(moves[at], _chess960) : null;
         }
 
-        int? Ranks => _multiPv is { } asked ? Math.Clamp(Game.GetLegalMoves().Length, 1, asked) : script.MultiPv;
+        int? Ranks => _multiPv is { } asked ? Math.Clamp(Game.Position.GetLegalMoves().Length, 1, asked) : script.MultiPv;
 
         void Listen()
         {
@@ -424,7 +423,7 @@ public static class ScriptedEngine
 
         string? Guess(string move)
         {
-            if (!_ponder || script.Move is not null || !Game.TryParseUciMove(move, _chess960, out var played))
+            if (!_ponder || script.Move is not null || !Game.Position.TryParseUciMove(move, _chess960, out var played))
             {
                 return null;
             }
@@ -454,7 +453,7 @@ public static class ScriptedEngine
 
             foreach (var text in moves < 0 ? [] : setup[(moves + 1)..])
             {
-                if (!Game.TryParseUciMove(text, _chess960, out var move))
+                if (!Game.Position.TryParseUciMove(text, _chess960, out var move))
                 {
                     return false;
                 }

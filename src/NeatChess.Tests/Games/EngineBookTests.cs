@@ -1,5 +1,4 @@
 using ChessLite;
-using ChessLite.Movement;
 using Microsoft.Extensions.Time.Testing;
 using TUnit.Assertions.Enums;
 using static NeatChess.Tests.GameMoves;
@@ -246,7 +245,7 @@ public class EngineBookTests
         }
 
         var moves = new Move[Move.MaxLegalMoves];
-        var count = Math.Min(width, game.WriteLegalMoves(moves));
+        var count = Math.Min(width, game.Position.WriteLegalMoves(moves));
         for (var at = 0; at < count; at++)
         {
             entries.Add(BookEntry.At(game.Position, moves[at].ToString(), (ushort)(at + 1)));

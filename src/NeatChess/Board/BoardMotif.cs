@@ -5,8 +5,6 @@ using Avalonia.Media.Immutable;
 using Avalonia.Styling;
 using ChessLite;
 using ChessLite.Parsing;
-using ChessLite.Primitives;
-using ChessLite.State;
 
 /// <summary>
 /// A faint board that only decorates, as behind the home tab's buttons: the final position of one of a few well-known games, the

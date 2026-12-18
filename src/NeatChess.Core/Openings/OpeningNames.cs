@@ -59,7 +59,7 @@ static class OpeningNames
                         continue;
                     }
 
-                    if (!game.TryParseSanMove(token, out var move))
+                    if (!game.Position.TryParseSanMove(token, out var move))
                     {
                         throw new InvalidDataException($"{volume}.tsv names {name} with {token}, which isn't legal in {pgn}.");
                     }

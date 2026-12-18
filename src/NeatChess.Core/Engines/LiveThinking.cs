@@ -1,8 +1,6 @@
 using System.Collections.Immutable;
 using ChessLite;
-using ChessLite.Movement;
 using ChessLite.Parsing;
-using ChessLite.State;
 
 /// <summary>A legal move of a line with its SAN in the position it is played from.</summary>
 readonly record struct LineMove(Move Move, string San);
@@ -63,7 +61,7 @@ sealed record LiveThinking
         var line = new Game(from, historyCapacity: pv.Count);
         foreach (var text in pv)
         {
-            if (!line.TryParseUciMove(text, Is960, out var move))
+            if (!line.Position.TryParseUciMove(text, Is960, out var move))
             {
                 break;
             }

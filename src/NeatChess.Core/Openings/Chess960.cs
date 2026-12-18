@@ -1,6 +1,5 @@
+using ChessLite;
 using ChessLite.Parsing;
-using ChessLite.Primitives;
-using ChessLite.State;
 
 /// <summary>
 /// The 960 back ranks of Chess960, numbered 0 to 959 as Scharnagl numbers them, and the rule that tells whether a game castles by

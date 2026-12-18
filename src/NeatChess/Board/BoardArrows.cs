@@ -2,9 +2,6 @@ using Avalonia;
 using Avalonia.Media;
 using Avalonia.Media.Immutable;
 using ChessLite;
-using ChessLite.Movement;
-using ChessLite.Primitives;
-using ChessLite.State;
 
 /// <summary>
 /// The arrows a board draws for its engines' thinking: the move the engine to move would play, in its side's ink, and the reply

@@ -1,6 +1,6 @@
 using System.Collections.Immutable;
 using System.Globalization;
-using ChessLite.Movement;
+using ChessLite;
 
 sealed partial class Engine
 {
@@ -130,7 +130,7 @@ sealed partial class Engine
             }
 
             var (best, final) = await BestMoveAsync(request.Limit, stop).ConfigureAwait(false);
-            if (!request.Searched.TryParseUciMove(best.Move, request.Line.Is960, out var move))
+            if (!request.Searched.Position.TryParseUciMove(best.Move, request.Line.Is960, out var move))
             {
                 throw new EngineException(EngineFailure.IllegalMove, engineText: best.Move);
             }
@@ -185,7 +185,7 @@ sealed partial class Engine
         static Guessed? Guess(SearchRequest request, Move move, string? reply)
         {
             var after = request.After(move);
-            if (reply is null || after.GetOutcome() is not null || !after.TryParseUciMove(reply, request.Line.Is960, out var guess))
+            if (reply is null || after.GetOutcome() is not null || !after.Position.TryParseUciMove(reply, request.Line.Is960, out var guess))
             {
                 return null;
             }

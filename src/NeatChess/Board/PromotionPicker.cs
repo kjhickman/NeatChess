@@ -1,7 +1,7 @@
 using Avalonia;
 using Avalonia.Media;
 using Avalonia.Media.Immutable;
-using ChessLite.Primitives;
+using ChessLite;
 
 /// <summary>
 /// The promotion picker open over the square a pawn promotes on. Its one layout puts the queen on that square, the other choices

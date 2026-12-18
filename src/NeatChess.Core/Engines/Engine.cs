@@ -1,8 +1,6 @@
 using System.Collections.Immutable;
 using ChessLite;
-using ChessLite.Movement;
 using ChessLite.Parsing;
-using ChessLite.State;
 
 /// <summary>
 /// A running UCI engine that has finished its handshake. Calls run one at a time, in call order. When a task this type returns
@@ -270,7 +268,7 @@ sealed partial class Engine : IAsyncDisposable
                 searched.MakeMove(move);
             }
 
-            return searched.HasAnyLegalMove()
+            return searched.Position.HasAnyLegalMove()
                 ? new SearchRequest(searchedLine, limit, searched)
                 : throw new ArgumentException("The last position has no legal move.", nameof(line));
         }

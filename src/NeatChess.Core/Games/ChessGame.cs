@@ -1,8 +1,6 @@
 using System.Diagnostics.CodeAnalysis;
 using ChessLite;
-using ChessLite.Movement;
 using ChessLite.Parsing;
-using ChessLite.Primitives;
 
 /// <summary>
 /// One game and every rule of how it changes. It keeps the setup, the tags, the result, and the count of changes, a

@@ -3,10 +3,7 @@ using System.Collections.Immutable;
 using System.Diagnostics.CodeAnalysis;
 using System.Runtime.InteropServices;
 using ChessLite;
-using ChessLite.Movement;
 using ChessLite.Parsing;
-using ChessLite.Primitives;
-using ChessLite.State;
 
 /// <summary>
 /// An opening book in the Polyglot format: entries of 16 bytes, sorted by the key of their position, that each hold a key, a move,
@@ -297,7 +294,7 @@ sealed partial class PolyglotBook
         var promotion = (entry >> 12) & 7;
         var piece = promotion == 0 ? PromotedPieceType.None : (PromotedPieceType)(promotion + 1);
         move = default;
-        return promotion <= 4 && game.TryGetLegalMove(from, to, piece, out move);
+        return promotion <= 4 && game.Position.TryGetLegalMove(from, to, piece, out move);
     }
 
     static int KindOf(PieceType piece) => piece switch

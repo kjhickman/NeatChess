@@ -1,6 +1,5 @@
 using Avalonia.Threading;
 using ChessLite;
-using ChessLite.Movement;
 using ChessLite.Parsing;
 using Microsoft.Extensions.Time.Testing;
 
@@ -153,7 +152,7 @@ public class AllocationTests
             var moves = new List<Move>();
             while (moves.Count < plies && game.GetOutcome() is null)
             {
-                var move = legal[random.Next(game.WriteLegalMoves(legal))];
+                var move = legal[random.Next(game.Position.WriteLegalMoves(legal))];
                 game.MakeMove(move);
                 moves.Add(move);
             }
@@ -176,7 +175,7 @@ public class AllocationTests
         var line = new Game(game.Plies[^1].Position);
         var pv = new List<string>();
         Span<Move> legal = stackalloc Move[Move.MaxLegalMoves];
-        while (pv.Count < 18 && line.WriteLegalMoves(legal) > 0)
+        while (pv.Count < 18 && line.Position.WriteLegalMoves(legal) > 0)
         {
             pv.Add(legal[0].ToString());
             line.MakeMove(legal[0]);
