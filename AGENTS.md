@@ -1,6 +1,6 @@
 # NeatChess
 
-A cross-platform desktop chess GUI. People and UCI engines play games against each other, engines play tournaments, and an engine analyses any position no engine is playing, including a finished game. It is built with Avalonia 12 on .NET 11 and published with Native AOT. Every chess rule comes from [ChessLite](https://github.com/kjhickman/ChessLite), a NuGet package we also maintain. When a ChessLite change would make NeatChess simpler or faster, tell the user instead of working around it.
+A cross-platform desktop chess GUI. People and UCI engines play games against each other, engines play tournaments, and an engine analyses any position no engine is playing, including a finished game. It is built with Avalonia 12 on .NET 11 and published with Native AOT. Every chess rule comes from [ChessLite](https://github.com/kjhickman/ChessLite), and `ChessLite.Uci` from the same repository reads and writes every line of UCI. We maintain both NuGet packages. When a change to either would make NeatChess simpler or faster, tell the user instead of working around it.
 
 ## Map
 
@@ -8,7 +8,7 @@ A cross-platform desktop chess GUI. People and UCI engines play games against ea
 src/
 ├── NeatChess.Core/         # The game without a UI: no Avalonia reference, no text the user reads
 │   ├── Games/              # ChessGame with its Scoresheet (moves) and GameClock (time); EngineSeats plays engine sides
-│   ├── Engines/            # UCI engine processes, the UCI parser, the saved engine list, and Analyst, which thinks on a line
+│   ├── Engines/            # UCI engine processes and what NeatChess asks of them, the saved engine list, and Analyst, which thinks on a line
 │   ├── Openings/           # How a game opens: positions, opening suites, Polyglot books, and OpeningNames, built from the Lichess TSVs in chess-openings/
 │   ├── Pgn/                # PGN files, tags, and move comments
 │   ├── Library/            # The game library: its saved file list, GameLibrary, which scans PGN headers in the background, and the GameFilter of its games

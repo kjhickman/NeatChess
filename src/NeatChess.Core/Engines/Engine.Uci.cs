@@ -1,6 +1,7 @@
 using System.Collections.Immutable;
 using System.Globalization;
 using ChessLite;
+using ChessLite.Parsing;
 using ChessLite.Uci;
 
 sealed partial class Engine
@@ -38,7 +39,7 @@ sealed partial class Engine
         public async Task<EngineIdentity> HandshakeAsync(CancellationToken cancel)
         {
             using var wait = Process.Wait(Process.Timeouts.Handshake, EngineFailure.NoHandshake, cancel);
-            Process.Send(Uci.Hello);
+            Process.Send(new UciCommand.Uci());
             string? name = null;
             var options = new List<UciOption>();
             while (true)
@@ -73,7 +74,7 @@ sealed partial class Engine
                 var text = owned.GetValueOrDefault(option.Name);
                 if (text is not null && option.TryAccept(text, out var value))
                 {
-                    Process.Send(Uci.SetOption(option, value));
+                    Process.Send(new UciCommand.SetOption(option.Name, value));
                     if (ReferenceEquals(option, multiPv))
                     {
                         reported = long.Parse(value, CultureInfo.InvariantCulture);
@@ -118,7 +119,7 @@ sealed partial class Engine
             if (_ponder is Pondering { Line: var pondered } && pondered.Matches(request.Line))
             {
                 _ponder = null;
-                Process.Send(Uci.PonderHit);
+                Process.Send(new UciCommand.PonderHit());
             }
             else
             {
@@ -127,7 +128,7 @@ sealed partial class Engine
                 await BarrierAsync().ConfigureAwait(false);
                 stop.ThrowIfCancellationRequested();
                 _watched = new Watched(request.Line, expectedReply: null, MultiPv);
-                Process.Send(Uci.Go(request.Limit, request.Line.SideToMove));
+                Process.Send(request.Limit.ToGo(request.Line.SideToMove));
             }
 
             var (best, final) = await BestMoveAsync(request.Limit, stop).ConfigureAwait(false);
@@ -151,7 +152,7 @@ sealed partial class Engine
             }
 
             _watched = new Watched(line, expectedReply: null, MultiPv);
-            Process.Send(Uci.GoInfinite);
+            Process.Send(new UciCommand.Go { Infinite = true });
             if (!await MovedOnItsOwnAsync(stop).ConfigureAwait(false))
             {
                 await StopAsync().ConfigureAwait(false);
@@ -168,8 +169,8 @@ sealed partial class Engine
             _ponder = null;
             SendPosition(guessed);
             await BarrierAsync().ConfigureAwait(false);
-            _watched = new Watched(guessed.WithoutLast, ChessLite.Parsing.Uci.Format(guessed.Moves[^1], guessed.Is960), MultiPv);
-            Process.Send(Uci.GoPonder(limit, guessed.SideToMove));
+            _watched = new Watched(guessed.WithoutLast, Uci.Format(guessed.Moves[^1], guessed.Is960), MultiPv);
+            Process.Send(limit.ToGo(guessed.SideToMove, ponder: true));
             _ponder = new Pondering(guessed);
         }
 
@@ -200,10 +201,10 @@ sealed partial class Engine
             if (_chess960Option is { } option && line.Is960 != _chess960)
             {
                 _chess960 = line.Is960;
-                Process.Send(Uci.SetOption(option, _chess960 ? "true" : "false"));
+                Process.Send(new UciCommand.SetOption(option.Name, _chess960 ? "true" : "false"));
             }
 
-            Process.Send(Uci.Position(line.Start, line.Moves, line.Is960));
+            Process.Send(new UciCommand.Position(line.Start, line.Moves, line.Is960));
         }
 
         async Task<(UciMessage.BestMove Best, UciMessage.Info? Final)> BestMoveAsync(SearchLimit limit, CancellationToken stop)
@@ -254,7 +255,7 @@ sealed partial class Engine
         async Task BarrierAsync(CancellationToken cancel = default)
         {
             using var wait = Process.Wait(Process.Timeouts.Ready, EngineFailure.NotReady, cancel);
-            Process.Send(Uci.IsReady);
+            Process.Send(new UciCommand.IsReady());
             while (await wait.ReadAsync().ConfigureAwait(false) is not UciMessage.ReadyOk)
             {
             }
@@ -263,7 +264,7 @@ sealed partial class Engine
         async Task<(UciMessage.BestMove Best, UciMessage.Info? Final)> StopAsync(UciMessage.Info? final = null)
         {
             using var wait = Process.Wait(Process.Timeouts.Stop, EngineFailure.DidNotStop);
-            Process.Send(Uci.Stop);
+            Process.Send(new UciCommand.Stop());
             while (true)
             {
                 if (Note(await wait.ReadAsync().ConfigureAwait(false), ref final) is { } best)
