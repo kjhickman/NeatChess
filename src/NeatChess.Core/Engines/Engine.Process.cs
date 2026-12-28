@@ -71,9 +71,9 @@ sealed partial class Engine
             _process.BeginErrorReadLine();
         }
 
-        public void Send(string line)
+        public void Send(UciCommand command)
         {
-            Debug.Assert(!line.AsSpan().ContainsAny('\n', '\r'));
+            var line = command.ToString();
             _log?.Append(LineDirection.ToEngine, line);
             try
             {
@@ -93,7 +93,7 @@ sealed partial class Engine
             Volatile.Write(ref _requested, 1);
             if (quit && !HasEnded)
             {
-                Send(Uci.Quit);
+                Send(new UciCommand.Quit());
                 await WithinAsync(_ended.Task, Timeouts.Quit).ConfigureAwait(false);
             }
 
