@@ -1,6 +1,7 @@
 using System.Collections.Immutable;
 using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
+using ChessLite.Uci;
 
 /// <summary>The formats the format picker offers, in the order it lists them.</summary>
 enum FormatKind : byte
@@ -352,7 +353,7 @@ sealed class TournamentSetup : DraftEditor<TournamentDraft>, ISetup<TournamentPa
 
     /// <summary>The value <paramref name="engine"/> plays <paramref name="option"/> with in this tournament.</summary>
     /// <exception cref="ArgumentException">No saved engine has the id <paramref name="engine"/>.</exception>
-    public string ValueOf(Guid engine, EngineOption option)
+    public string ValueOf(Guid engine, UciOption option)
     {
         var listed = Roster[IndexOf(engine)];
         return listed.Options.ValueOf(listed.Engine, option);
@@ -365,7 +366,7 @@ sealed class TournamentSetup : DraftEditor<TournamentDraft>, ISetup<TournamentPa
     /// the value again.
     /// </summary>
     /// <exception cref="ArgumentException">No saved engine has the id <paramref name="engine"/>.</exception>
-    public void SetValue(Guid engine, EngineOption option, string text)
+    public void SetValue(Guid engine, UciOption option, string text)
     {
         var index = IndexOf(engine);
         var listed = Roster[index];
@@ -384,7 +385,7 @@ sealed class TournamentSetup : DraftEditor<TournamentDraft>, ISetup<TournamentPa
     /// engine whose option rejects the value keeps its own.
     /// </summary>
     /// <exception cref="ArgumentException">No saved engine has the id <paramref name="from"/>.</exception>
-    public void SetForEveryEngine(Guid from, EngineOption option)
+    public void SetForEveryEngine(Guid from, UciOption option)
     {
         var value = ValueOf(from, option);
         Roster =
@@ -400,7 +401,7 @@ sealed class TournamentSetup : DraftEditor<TournamentDraft>, ISetup<TournamentPa
     /// Whether two or more engines that play declare an option of <paramref name="option"/>'s name, so setting it for every engine
     /// reaches another.
     /// </summary>
-    public bool IsShared(EngineOption option) => Entrants.Count(engine => Declared(engine, option) is not null) > 1;
+    public bool IsShared(UciOption option) => Entrants.Count(engine => Declared(engine, option) is not null) > 1;
 
     /// <summary>
     /// Reads a suite, book, or tablebase path waiting to be read, and a suite whose file changed since it was read, as New Game's
@@ -454,7 +455,7 @@ sealed class TournamentSetup : DraftEditor<TournamentDraft>, ISetup<TournamentPa
         ArgumentOutOfRangeException.ThrowIfGreaterThan(draft.SprtBeta, MostSprtError);
     }
 
-    static EngineOption? Declared(EngineEntry engine, EngineOption option) =>
+    static UciOption? Declared(EngineEntry engine, UciOption option) =>
         engine.Options.FirstOrDefault(declared => declared.Matches(option.Name));
 
     EnginePlayer? Seated(RosterEntry listed) =>

@@ -3,6 +3,7 @@ using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Layout;
+using ChessLite.Uci;
 
 /// <summary>
 /// The option table of one engine: a row for each option <see cref="Shown"/> lists, with the option's name, a control for its value,
@@ -16,14 +17,14 @@ sealed class OptionTable : Grid
 
     static readonly string[] LeadingOptions =
     [
-        "Threads", "Hash", Uci.MultiPvOption, "Move Overhead",
+        "Threads", "Hash", UciOptionNames.MultiPv, "Move Overhead",
         "SyzygyPath", "SyzygyProbeDepth", "Syzygy50MoveRule", "SyzygyProbeLimit", "EvalFile",
         "UCI_LimitStrength", "UCI_Elo", "UCI_ShowWDL",
     ];
 
     readonly EngineEntry _entry;
-    readonly Func<EngineOption, string> _valueOf;
-    readonly Action<EngineOption, string> _set;
+    readonly Func<UciOption, string> _valueOf;
+    readonly Action<UciOption, string> _set;
     readonly List<Action> _rows = [];
     bool _showing;
 
@@ -33,9 +34,9 @@ sealed class OptionTable : Grid
     /// <param name="beside">Builds the control at the end of an option's row, or null for none.</param>
     public OptionTable(
         EngineEntry entry,
-        Func<EngineOption, string> valueOf,
-        Action<EngineOption, string> set,
-        Func<EngineOption, Control?>? beside = null)
+        Func<UciOption, string> valueOf,
+        Action<UciOption, string> set,
+        Func<UciOption, Control?>? beside = null)
     {
         _entry = entry;
         _valueOf = valueOf;
@@ -79,8 +80,8 @@ sealed class OptionTable : Grid
     /// The options a table shows: all but the engine's Ponder and UCI_Chess960 options, which each game sets. The common options
     /// come first in one order for every engine, then the rest in the order the engine declared them.
     /// </summary>
-    public static IEnumerable<EngineOption> Shown(EngineEntry entry) =>
-        entry.Options.Where(option => !option.Matches(Uci.PonderOption) && !option.Matches(Uci.Chess960Option)).OrderBy(Order);
+    public static IEnumerable<UciOption> Shown(EngineEntry entry) =>
+        entry.Options.Where(option => !option.Matches(UciOptionNames.Ponder) && !option.Matches(UciOptionNames.Chess960)).OrderBy(Order);
 
     /// <summary>Whether this table was built for <paramref name="entry"/>'s engine and options, so <see cref="Show"/> can refresh it.</summary>
     public bool Shows(EngineEntry entry) => entry.Id == _entry.Id && ReferenceEquals(entry.Options, _entry.Options);
@@ -97,7 +98,7 @@ sealed class OptionTable : Grid
         _showing = false;
     }
 
-    static int Order(EngineOption option) => Array.FindIndex(LeadingOptions, option.Matches) is var at and >= 0 ? at : LeadingOptions.Length;
+    static int Order(UciOption option) => Array.FindIndex(LeadingOptions, option.Matches) is var at and >= 0 ? at : LeadingOptions.Length;
 
     void Place(Control control, int column)
     {
@@ -106,18 +107,18 @@ sealed class OptionTable : Grid
         Children.Add(control);
     }
 
-    (Control Control, Action Show)? OptionEditor(EngineOption option)
+    (Control Control, Action Show)? OptionEditor(UciOption option)
     {
         switch (option)
         {
-            case CheckOption check:
+            case UciOption.Check check:
             {
                 var box = new CheckBox();
                 box.IsCheckedChanged += (_, _) => Set(check, box.IsChecked == true ? "true" : "false");
                 return (box, () => box.IsChecked = _valueOf(check) == "true");
             }
 
-            case SpinOption spin:
+            case UciOption.Spin spin:
             {
                 var number = new NumericUpDown
                 {
@@ -133,14 +134,14 @@ sealed class OptionTable : Grid
                 return (number, () => number.Value = decimal.TryParse(_valueOf(spin), NumberStyles.Integer, CultureInfo.InvariantCulture, out var value) ? value : null);
             }
 
-            case ComboOption combo:
+            case UciOption.Combo combo:
             {
                 var choices = new ComboBox { ItemsSource = combo.Choices, MinWidth = 150 };
                 choices.SelectionChanged += (_, _) => Set(combo, choices.SelectedItem as string ?? "");
                 return (choices, () => choices.SelectedItem = _valueOf(combo));
             }
 
-            case StringOption text:
+            case UciOption.Text text:
             {
                 var box = new TextBox();
                 Form.OnCommit(box, () => Set(text, box.Text ?? ""));
@@ -152,7 +153,7 @@ sealed class OptionTable : Grid
         }
     }
 
-    void Set(EngineOption option, string value)
+    void Set(UciOption option, string value)
     {
         if (!_showing)
         {

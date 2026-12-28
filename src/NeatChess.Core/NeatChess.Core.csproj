@@ -9,6 +9,7 @@
 
   <ItemGroup>
     <PackageReference Include="ChessLite" Version="1.0.0-alpha.24" />
+    <PackageReference Include="ChessLite.Uci" Version="1.0.0-alpha.24" />
     <InternalsVisibleTo Include="NeatChess" />
     <InternalsVisibleTo Include="NeatChess.Tests" />
     <EmbeddedResource Include="Openings/chess-openings/*.tsv" LogicalName="chess-openings/%(Filename)%(Extension)" />

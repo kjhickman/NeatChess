@@ -15,6 +15,7 @@ using ChessLite.Parsing;
 /// <c>--ignore-stop</c> keeps thinking when told to stop,
 /// <c>--ignore-quit</c> keeps running after <c>quit</c>,
 /// <c>--move TEXT</c> answers every search with TEXT,
+/// <c>--before-move TEXT</c> writes TEXT right before each <c>bestmove</c>,
 /// <c>--log PATH</c> writes its process id to PATH and then every line it receives,
 /// <c>--log-dir DIR</c> writes the same to DIR/PID.log, where PID is its process id, so every process started with one DIR keeps
 /// its own journal,
@@ -73,6 +74,8 @@ public static class ScriptedEngine
 
         public string? Move { get; init; }
 
+        public string? BeforeMove { get; init; }
+
         public string? Log { get; init; }
 
         public string? Banner { get; init; }
@@ -119,6 +122,7 @@ public static class ScriptedEngine
                     "--ignore-stop" => script with { IgnoreStop = true },
                     "--ignore-quit" => script with { IgnoreQuit = true },
                     "--move" => script with { Move = args[++at] },
+                    "--before-move" => script with { BeforeMove = args[++at] },
                     "--log" => script with { Log = args[++at] },
                     "--log-dir" => script with { Log = Path.Combine(args[++at], $"{Environment.ProcessId}.log") },
                     "--banner" => script with { Banner = args[++at] },
@@ -256,6 +260,11 @@ public static class ScriptedEngine
                 if (!script.ReportAtStart && !search.Infinite)
                 {
                     ReportThinking(move, first: 1, last: script.Reports);
+                }
+
+                if (script.BeforeMove is { } line)
+                {
+                    Say(line);
                 }
 
                 Move(move);

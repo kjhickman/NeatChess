@@ -1,4 +1,5 @@
 using ChessLite;
+using ChessLite.Uci;
 
 /// <summary>
 /// One point of the evaluation graph: the final score of the search behind the move that led to <see cref="Ply"/>, by the engine
@@ -34,7 +35,7 @@ static class Evaluation
     /// lead of a third of a pawn already shows: one pawn plots nearly half way to the edge, and four pawns plot next to it. A
     /// mate is at the edge, and no score plots outside it.
     /// </summary>
-    public static double Height(Score score) => score.Kind == ScoreKind.Mate
+    public static double Height(UciScore score) => score.IsMate
         ? score.Value < 0 ? -1 : 1
         : Math.Tanh(score.Value / CurveWidthInCentipawns);
 }

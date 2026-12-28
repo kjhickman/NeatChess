@@ -3,6 +3,7 @@ using System.Security.Cryptography;
 using System.Text.Json.Nodes;
 using ChessLite;
 using ChessLite.Parsing;
+using ChessLite.Uci;
 using TUnit.Assertions.Enums;
 
 namespace NeatChess.Tests;
@@ -39,11 +40,11 @@ public class TournamentFileTests
     {
         Options =
         [
-            new SpinOption("Hash", 16, 1, 1024),
-            new CheckOption("Ponder", false),
-            new ComboOption("Style", "Normal", ["Solid", "Normal", "Risky"]),
-            new StringOption("Book", ""),
-            new ButtonOption("Clear Hash"),
+            new UciOption.Spin("Hash", 16, 1, 1024),
+            new UciOption.Check("Ponder", false),
+            new UciOption.Combo("Style", "Normal", ["Solid", "Normal", "Risky"]),
+            new UciOption.Text("Book", ""),
+            new UciOption.Button("Clear Hash"),
         ],
         Overrides = new Dictionary<string, string> { ["Hash"] = "64" },
     };
@@ -157,12 +158,12 @@ public class TournamentFileTests
         _ => "standard",
     };
 
-    static string Described(EngineOption option) => option switch
+    static string Described(UciOption option) => option switch
     {
-        SpinOption spin => $"spin {spin.Name} {spin.Default} {spin.Min} {spin.Max}",
-        CheckOption check => $"check {check.Name} {check.Default}",
-        ComboOption combo => $"combo {combo.Name} {combo.Default} {string.Join('|', combo.Choices)}",
-        StringOption text => $"string {text.Name} '{text.Default}'",
+        UciOption.Spin spin => $"spin {spin.Name} {spin.Default} {spin.Min} {spin.Max}",
+        UciOption.Check check => $"check {check.Name} {check.Default}",
+        UciOption.Combo combo => $"combo {combo.Name} {combo.Default} {string.Join('|', combo.Choices)}",
+        UciOption.Text text => $"string {text.Name} '{text.Default}'",
         _ => $"button {option.Name}",
     };
 

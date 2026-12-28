@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Text.Json.Serialization.Metadata;
+using ChessLite.Uci;
 
 enum SavedFileProblem : byte
 {
@@ -145,4 +146,9 @@ abstract class SavedValue<T>(SavedFile<T> file)
 [JsonSerializable(typeof(SettingsFile))]
 [JsonSerializable(typeof(EngineListFile))]
 [JsonSerializable(typeof(LibraryFileList))]
+[JsonSerializable(typeof(UciOption.Check))]
+[JsonSerializable(typeof(UciOption.Spin))]
+[JsonSerializable(typeof(UciOption.Combo))]
+[JsonSerializable(typeof(UciOption.Text))]
+[JsonSerializable(typeof(UciOption.Button))]
 sealed partial class SavedFileJson : JsonSerializerContext;

@@ -1,3 +1,4 @@
+using ChessLite.Uci;
 using TUnit.Assertions.Enums;
 
 namespace NeatChess.Tests;
@@ -17,7 +18,7 @@ public class AnalysisTextTests
     }
 
     static Thinking Line(
-        Score score,
+        UciScore score,
         string variation,
         int depth = 12,
         int? selectiveDepth = null,
@@ -37,9 +38,9 @@ public class AnalysisTextTests
     {
         var thinking = About(
             BlackToMove,
-            Line(Score.Centipawns(31), "e8d7 e2e3 d7d6"),
-            Line(Score.Centipawns(-50), "e8f7 e2e4"),
-            Line(Score.MateIn(3), "e8e7"));
+            Line(UciScore.Centipawns(31), "e8d7 e2e3 d7d6"),
+            Line(UciScore.Centipawns(-50), "e8f7 e2e4"),
+            Line(UciScore.MateIn(3), "e8e7"));
 
         var text = Of(BlackToMove, thinking);
 
@@ -49,7 +50,7 @@ public class AnalysisTextTests
                 ["-0.31 24... Kd7 25. e3 Kd6", "+0.50 24... Kf7 25. e4", "#-3 24... Ke7"],
                 CollectionOrdering.Matching);
             await Assert.That(text.BestMoves.Select(move => move.ToString())).IsEquivalentTo(["e8d7", "e8f7", "e8e7"], CollectionOrdering.Matching);
-            await Assert.That(text.Bar).IsEqualTo(Evaluation.Height(Score.Centipawns(-31)));
+            await Assert.That(text.Bar).IsEqualTo(Evaluation.Height(UciScore.Centipawns(-31)));
             await Assert.That(text.Problem).IsNull();
         }
     }
@@ -63,8 +64,8 @@ public class AnalysisTextTests
     {
         var thinking = About(
             WhiteToMove,
-            Line(Score.Centipawns(10), "e2e3", selectiveDepth: selectiveDepth, nodes: nodes, seconds: seconds),
-            Line(Score.Centipawns(0), "e2e4", depth: 11));
+            Line(UciScore.Centipawns(10), "e2e3", selectiveDepth: selectiveDepth, nodes: nodes, seconds: seconds),
+            Line(UciScore.Centipawns(0), "e2e4", depth: 11));
 
         await Assert.That(Of(WhiteToMove, thinking).Status).IsEqualTo(status);
     }
@@ -76,8 +77,8 @@ public class AnalysisTextTests
     {
         var thinking = About(
             WhiteToMove,
-            Line(Score.Centipawns(10), "e2e3", nodes: 1_200_000, seconds: 12.34, hashFull: hashFull, tablebaseHits: tablebaseHits),
-            Line(Score.Centipawns(0), "e2e4", depth: 11, hashFull: 900, tablebaseHits: 99));
+            Line(UciScore.Centipawns(10), "e2e3", nodes: 1_200_000, seconds: 12.34, hashFull: hashFull, tablebaseHits: tablebaseHits),
+            Line(UciScore.Centipawns(0), "e2e4", depth: 11, hashFull: 900, tablebaseHits: 99));
 
         var text = Of(WhiteToMove, thinking);
 
@@ -93,7 +94,7 @@ public class AnalysisTextTests
     {
         var mover = fen == WhiteToMove ? "e2e3" : "e8d7";
 
-        await Assert.That(Of(fen, About(fen, Line(Score.MateIn(mateIn), mover))).Bar).IsEqualTo(bar);
+        await Assert.That(Of(fen, About(fen, Line(UciScore.MateIn(mateIn), mover))).Bar).IsEqualTo(bar);
     }
 
     [Test]
@@ -114,7 +115,7 @@ public class AnalysisTextTests
     [Test]
     public async Task Failure_SaysWhyAndShowsNoScore()
     {
-        var thinking = About(WhiteToMove, Line(Score.Centipawns(10), "e2e3"));
+        var thinking = About(WhiteToMove, Line(UciScore.Centipawns(10), "e2e3"));
 
         var text = AnalysisText.Of("Fake", new EngineException(EngineFailure.Exited, exitCode: 3), thinking, Shown(WhiteToMove), lastBar: 0.4);
 
@@ -129,7 +130,7 @@ public class AnalysisTextTests
     [Test]
     public async Task MoreLinesThanAnAnalysisShows_KeepsTheBestOnes()
     {
-        var ranked = Enumerable.Range(1, AnalysisText.MostLines + 2).Select(rank => Line(Score.Centipawns(-rank), "e2e3")).ToArray();
+        var ranked = Enumerable.Range(1, AnalysisText.MostLines + 2).Select(rank => Line(UciScore.Centipawns(-rank), "e2e3")).ToArray();
 
         var text = Of(WhiteToMove, About(WhiteToMove, ranked));
 
@@ -145,7 +146,7 @@ public class AnalysisTextTests
     [Test]
     public async Task LineThatOpensWithAnIllegalMove_IsShownWithoutMovesAndGivesNoBestMove()
     {
-        var thinking = About(WhiteToMove, Line(Score.Centipawns(10), "e2e3"), Line(Score.Centipawns(0), "e2e5 e8d7"));
+        var thinking = About(WhiteToMove, Line(UciScore.Centipawns(10), "e2e3"), Line(UciScore.Centipawns(0), "e2e5 e8d7"));
 
         var text = Of(WhiteToMove, thinking);
 

@@ -1,4 +1,5 @@
 using ChessLite;
+using ChessLite.Uci;
 using Microsoft.Extensions.Time.Testing;
 using TUnit.Assertions.Enums;
 using static NeatChess.Tests.GameMoves;
@@ -148,7 +149,7 @@ public class PlayerRuleTests
         game.TryHoldTurn(out var turn);
         turn!.TryBeginSearch(out _);
         time.Pass(TimeSpan.FromMilliseconds(400));
-        var thinking = new Thinking(12, Score.Centipawns(31), ["e7e5", "g1f3"], TimeSpan.FromMilliseconds(380), 50_000, SelectiveDepth: 18);
+        var thinking = new Thinking(12, UciScore.Centipawns(31), ["e7e5", "g1f3"], TimeSpan.FromMilliseconds(380), 50_000, SelectiveDepth: 18);
 
         turn.TryPlay(MoveIn(turn, "e7e5"), thinking);
 
@@ -275,7 +276,7 @@ public class PlayerRuleTests
         var game = PersonAsWhite.Seated();
         game.Play("e2e4");
         game.TryHoldTurn(out var turn);
-        turn!.TryPlay(MoveIn(turn, "e7e5"), new Thinking(8, Score.Centipawns(-20), ["e7e5"], Time: null, Nodes: null, SelectiveDepth: null));
+        turn!.TryPlay(MoveIn(turn, "e7e5"), new Thinking(8, UciScore.Centipawns(-20), ["e7e5"], Time: null, Nodes: null, SelectiveDepth: null));
 
         game.TakeBack();
         var afterTakeBack = game.PlyCount;

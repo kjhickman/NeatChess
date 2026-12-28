@@ -1,4 +1,5 @@
 using ChessLite.Parsing;
+using ChessLite.Uci;
 using Microsoft.Extensions.Time.Testing;
 using TUnit.Assertions.Enums;
 using static NeatChess.Tests.TestTournaments;
@@ -32,7 +33,7 @@ public class TournamentSetupTests
     static TournamentPlan Begin(TournamentSetup setup) =>
         setup.TryBegin(out var plan) ? plan : throw new InvalidOperationException("The setup can't start.");
 
-    static EngineOption Declared(EngineList engines, string option) => engines.Entries[0].Options.Single(declared => declared.Matches(option));
+    static UciOption Declared(EngineList engines, string option) => engines.Entries[0].Options.Single(declared => declared.Matches(option));
 
     static void Save(EngineList engines, string engine, Func<EngineEntry, EngineEntry> edit) =>
         engines.Put(edit(engines.Entries.Single(entry => entry.Name == engine)));

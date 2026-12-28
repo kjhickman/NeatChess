@@ -1,10 +1,12 @@
+using ChessLite.Uci;
+
 /// <summary>
 /// How to start an engine process. <see cref="Arguments"/> is one command line, split the way the platform splits it. An empty
 /// <see cref="WorkingDirectory"/> means the folder that holds <see cref="Command"/>, because engines load nets and books relative to it.
 /// </summary>
 sealed record EngineLaunch(string Command, string Arguments, string WorkingDirectory);
 
-sealed record EngineIdentity(string Name, IReadOnlyList<EngineOption> Options);
+sealed record EngineIdentity(string Name, IReadOnlyList<UciOption> Options);
 
 /// <summary>
 /// Bounds on every wait inside <see cref="Engine"/>. A wait that reaches its bound kills the engine and fails with the matching

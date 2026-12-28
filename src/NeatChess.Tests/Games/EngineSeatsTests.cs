@@ -1,4 +1,5 @@
 using ChessLite;
+using ChessLite.Uci;
 using Microsoft.Extensions.Time.Testing;
 using TUnit.Assertions.Enums;
 using static NeatChess.Tests.TestEngines;
@@ -54,7 +55,7 @@ public class EngineSeatsTests
         using (Assert.Multiple())
         {
             await Assert.That(reply.Origin).IsTypeOf<MoveOrigin.ByEngine>();
-            await Assert.That((thinking?.Depth, thinking?.Score)).IsEqualTo((3, Score.Centipawns(20)));
+            await Assert.That((thinking?.Depth, thinking?.Score)).IsEqualTo((3, UciScore.Centipawns(20)));
             await Assert.That(thinking?.Pv).IsEquivalentTo([reply.Move.ToString()], CollectionOrdering.Matching);
         }
     }
