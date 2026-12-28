@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using ChessLite;
 using ChessLite.Parsing;
+using ChessLite.Uci;
 
 /// <summary>
 /// A chess engine for tests. It plays the first legal move ChessLite generates, so its moves are legal and the same on every run.
@@ -162,7 +163,7 @@ public static class ScriptedEngine
         int? _multiPv;
         TimeSpan _ponderhitThinks;
 
-        Game Game { get; set; } = new();
+        Game Game { get; } = new();
 
         bool IsPondering => _search is { Due: null, Infinite: false };
 
@@ -188,7 +189,7 @@ public static class ScriptedEngine
                 var patience = _heldMove is null || untilDue == TimeSpan.Zero ? untilDue : HoldCheck;
                 if (_heard.TryTake(out var line, patience))
                 {
-                    if (Hear(line.Split(' ', StringSplitOptions.RemoveEmptyEntries)) is { } exitCode)
+                    if (UciCommand.TryParse(line, out var command) && Hear(command) is { } exitCode)
                     {
                         return exitCode;
                     }
@@ -211,6 +212,8 @@ public static class ScriptedEngine
         }
 
         static void Say(string line) => Console.Out.WriteLine(line);
+
+        static void Say(UciMessage message) => Say(message.ToString());
 
         void StartThinking(TimeSpan think)
         {
@@ -267,7 +270,7 @@ public static class ScriptedEngine
                     Say(line);
                 }
 
-                Move(move);
+                Say(new UciMessage.BestMove(move, Guess(move)));
                 _moves++;
             }
         }
@@ -287,7 +290,7 @@ public static class ScriptedEngine
             }
         }
 
-        string Variation(string move)
+        IReadOnlyList<string> Variation(string move)
         {
             var line = Game.Clone();
             var moves = new List<string>();
@@ -302,7 +305,7 @@ public static class ScriptedEngine
                 line.MakeMove(legal);
             }
 
-            return string.Join(' ', moves);
+            return moves;
         }
 
         string? FirstLegalMove(Game game) => LegalMove(game, 0);
@@ -328,86 +331,95 @@ public static class ScriptedEngine
 
         static TimeSpan Max(TimeSpan left, TimeSpan right) => left > right ? left : right;
 
-        int? Hear(string[] words)
+        int? Hear(UciCommand command)
         {
-            switch (words)
+            switch (command)
             {
-                case ["uci"] when !script.Mute:
-                    Say("id name Fake");
-                    Say("id author NeatChess");
-                    Say("option name Hash type spin default 16 min 1 max 1024");
-                    Say("option name Ponder type check default false");
-                    Say("option name Style type combo default Normal var Solid var Normal var Risky");
-                    Say("option name Clear Hash type button");
-                    Say("option name Book type string default <empty>");
-                    Say("option name UCI_Chess960 type check default false");
-                    if (script.AnalysisOptions is { } most)
-                    {
-                        Say($"option name MultiPV type spin default 1 min 1 max {most}");
-                        Say("option name UCI_AnalyseMode type check default false");
-                    }
-
-                    Say("uciok");
+                case UciCommand.Uci when !script.Mute:
+                    Introduce();
                     break;
-                case ["setoption", "name", "Ponder", "value", var value] when bool.TryParse(value, out var on):
+                case UciCommand.SetOption { Name: UciOptionNames.Ponder } set when bool.TryParse(set.Value, out var on):
                     _ponder = on;
                     break;
-                case ["setoption", "name", "UCI_Chess960", "value", var value] when bool.TryParse(value, out var on):
+                case UciCommand.SetOption { Name: UciOptionNames.Chess960 } set when bool.TryParse(set.Value, out var on):
                     _chess960 = on;
                     break;
-                case ["setoption", "name", "MultiPV", "value", var value] when script.AnalysisOptions is { } allowed && int.TryParse(value, out var lines):
+                case UciCommand.SetOption { Name: UciOptionNames.MultiPv } set when script.AnalysisOptions is { } allowed && int.TryParse(set.Value, out var lines):
                     _multiPv = Math.Clamp(lines, 1, allowed);
                     break;
-                case ["isready"]:
-                    Say("readyok");
+                case UciCommand.IsReady:
+                    Say(new UciMessage.ReadyOk());
                     break;
-                case ["position", .. var setup]:
-                    if (!TrySetUp(setup))
-                    {
-                        return UnplayablePosition;
-                    }
-
-                    break;
-                case ["go", ..] when script.ExitOnGo is { } exitCode:
+                case UciCommand.Position position when !position.TrySetUp(Game, _chess960, out _):
+                    return UnplayablePosition;
+                case UciCommand.Go when script.ExitOnGo is { } exitCode:
                     Console.Error.WriteLine($"exiting with code {exitCode}");
                     return exitCode;
-                case ["go", "infinite"]:
+                case UciCommand.Go { Infinite: true }:
                     StartAnalysing();
                     break;
-                case ["go", "ponder", .. var fields]:
-                    _ponderhitThinks = ThinkTimeFor(fields);
+                case UciCommand.Go { Ponder: true } go:
+                    _ponderhitThinks = ThinkTimeFor(go);
                     _search = new Search(Due: null);
                     if (FirstLegalMove(Game) is { } reply)
                     {
-                        Say($"info depth 2 score cp 7 nodes 1 time 1 pv {reply}");
+                        Say(new UciMessage.Info { Depth = 2, Score = UciScore.Centipawns(7), Nodes = 1, Time = TimeSpan.FromMilliseconds(1), Pv = [reply] });
                     }
 
                     break;
-                case ["go", .. var fields]:
-                    StartThinking(ThinkTimeFor(fields));
+                case UciCommand.Go go:
+                    StartThinking(ThinkTimeFor(go));
                     break;
-                case ["ponderhit"] when IsPondering:
+                case UciCommand.PonderHit when IsPondering:
                     StartThinking(_ponderhitThinks);
                     break;
-                case ["stop"] when !script.IgnoreStop:
+                case UciCommand.Stop when !script.IgnoreStop:
                     MoveNow();
                     break;
-                case ["quit"] when !script.IgnoreQuit:
+                case UciCommand.Quit when !script.IgnoreQuit:
                     return 0;
             }
 
             return null;
         }
 
+        void Introduce()
+        {
+            Say(new UciMessage.IdName("Fake"));
+            Say(new UciMessage.IdAuthor("NeatChess"));
+            Say(new UciOption.Spin("Hash", 16, 1, 1024));
+            Say(new UciOption.Check(UciOptionNames.Ponder, false));
+            Say(new UciOption.Combo("Style", "Normal", ["Solid", "Normal", "Risky"]));
+            Say(new UciOption.Button("Clear Hash"));
+            Say(new UciOption.Text("Book", ""));
+            Say(new UciOption.Check(UciOptionNames.Chess960, false));
+            if (script.AnalysisOptions is { } most)
+            {
+                Say(new UciOption.Spin(UciOptionNames.MultiPv, 1, 1, most));
+                Say(new UciOption.Check(UciOptionNames.AnalyseMode, false));
+            }
+
+            Say(new UciMessage.UciOk());
+        }
+
         void Report(int depth, int centipawns, string move)
         {
             var ranks = Ranks;
-            var score = script.Mate is { } mate ? $"mate {mate}" : $"cp {centipawns}";
-            var tables = $"{(script.HashFull is { } hash ? $" hashfull {hash}" : "")}{(script.TablebaseHits is { } hits ? $" tbhits {hits}" : "")}";
-            var lines = new List<string> { $"info depth {depth}{(ranks is null ? "" : " multipv 1")} score {score} nodes {script.Nodes} time 1{tables} pv {Line(move)}" };
+            var best = new UciMessage.Info
+            {
+                Depth = depth,
+                MultiPv = ranks is null ? null : 1,
+                Score = script.Mate is { } mate ? UciScore.MateIn(mate) : UciScore.Centipawns(centipawns),
+                Nodes = script.Nodes,
+                Time = TimeSpan.FromMilliseconds(1),
+                HashFull = script.HashFull,
+                TablebaseHits = script.TablebaseHits,
+                Pv = Line(move),
+            };
+            var lines = new List<UciMessage> { best };
             for (var rank = 2; rank <= ranks; rank++)
             {
-                lines.Add($"info depth {depth} multipv {rank} score cp -50 nodes {script.Nodes} time 1{tables} pv {Line(LegalMove(Game, rank - 1) ?? move)}");
+                lines.Add(best with { MultiPv = rank, Score = UciScore.Centipawns(-50), Pv = Line(LegalMove(Game, rank - 1) ?? move) });
             }
 
             if (script.WorstFirst)
@@ -418,17 +430,13 @@ public static class ScriptedEngine
             lines.ForEach(Say);
         }
 
-        string Line(string move) => script.Variation > 1 ? Variation(move) : move;
+        IReadOnlyList<string> Line(string move) => script.Variation > 1 ? Variation(move) : [move];
 
-        void Move(string move) => Say(Guess(move) is { } reply ? $"bestmove {move} ponder {reply}" : $"bestmove {move}");
+        TimeSpan ThinkTimeFor(UciCommand.Go go) => ThinkTime(
+            Milliseconds(go.MoveTimeMilliseconds),
+            Milliseconds(Game.Position.SideToMove == PlayerColor.White ? go.WhiteTimeMilliseconds : go.BlackTimeMilliseconds));
 
-        TimeSpan ThinkTimeFor(string[] fields) =>
-            ThinkTime(Milliseconds(fields, "movetime"), Milliseconds(fields, Game.Position.SideToMove == PlayerColor.White ? "wtime" : "btime"));
-
-        static TimeSpan? Milliseconds(string[] fields, string name) =>
-            Array.IndexOf(fields, name) is >= 0 and var at && at + 1 < fields.Length && long.TryParse(fields[at + 1], out var milliseconds)
-                ? TimeSpan.FromMilliseconds(milliseconds)
-                : null;
+        static TimeSpan? Milliseconds(long? count) => count is { } milliseconds ? TimeSpan.FromMilliseconds(milliseconds) : null;
 
         string? Guess(string move)
         {
@@ -440,37 +448,6 @@ public static class ScriptedEngine
             var after = Game.Clone();
             after.MakeMove(played);
             return FirstLegalMove(after);
-        }
-
-        bool TrySetUp(string[] setup)
-        {
-            var moves = Array.IndexOf(setup, "moves");
-            var board = moves < 0 ? setup : setup[..moves];
-            if (board is ["fen", .. var fen])
-            {
-                if (!Fen.TryParse(string.Join(' ', fen), out var position))
-                {
-                    return false;
-                }
-
-                Game = new Game(position!);
-            }
-            else
-            {
-                Game = new Game();
-            }
-
-            foreach (var text in moves < 0 ? [] : setup[(moves + 1)..])
-            {
-                if (!Game.Position.TryParseUciMove(text, _chess960, out var move))
-                {
-                    return false;
-                }
-
-                Game.MakeMove(move);
-            }
-
-            return true;
         }
 
         readonly record struct Search(DateTime? Due, bool Infinite = false);
