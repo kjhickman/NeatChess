@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using ChessLite;
+using ChessLite.Uci;
 using TUnit.Assertions.Enums;
 
 namespace NeatChess.Tests;
@@ -50,10 +51,43 @@ public class EngineTests
         using (Assert.Multiple())
         {
             await Assert.That(reply.Thinking?.Depth).IsEqualTo(3);
-            await Assert.That(reply.Thinking?.Score).IsEqualTo(Score.Centipawns(20));
+            await Assert.That(reply.Thinking?.Score).IsEqualTo(UciScore.Centipawns(20));
             await Assert.That(reply.Thinking?.Nodes).IsEqualTo(1);
             await Assert.That(reply.Thinking?.Time).IsEqualTo(TimeSpan.FromMilliseconds(1));
             await Assert.That(reply.Thinking?.Pv).IsEquivalentTo([reply.Move.ToString()], CollectionOrdering.Matching);
+        }
+    }
+
+    [Test]
+    [Arguments("info string that was all")]
+    [Arguments("info depth 9 currmove e2e4 currmovenumber 1")]
+    [Arguments("info nodes 900 nps 900000 time 7")]
+    public async Task Search_EngineEndsOnAnInfoLineThatIsNoReport_MoveAndFeedKeepTheLastReport(string line)
+    {
+        var feed = new EngineFeed();
+        await using var engine = await Engine.StartAsync(FakeEngine.Launch("--reports", "3", "--before-move", line), timeouts: FakeEngine.Timeouts, feed: feed);
+
+        var reply = await engine.SearchAsync(new ChessGame().Plies, FakeEngine.Quick);
+
+        await Assert.That((reply.Thinking?.Depth, feed.Thinking?.Report.Depth)).IsEqualTo((3, 3));
+    }
+
+    [Test]
+    public async Task Search_EngineReportsATimeTooLargeToHold_StillAnswers()
+    {
+        await using var engine = await Engine.StartAsync(
+            FakeEngine.Launch("--before-move", "info depth 9 score cp 900 time 1000000000000000 pv e2e4"),
+            timeouts: FakeEngine.Timeouts);
+        var game = new ChessGame();
+
+        var first = await engine.SearchAsync(game.Plies, FakeEngine.Quick);
+        game.Play(first.Move.ToString());
+        var next = await engine.SearchAsync(game.Plies, FakeEngine.Quick);
+
+        using (Assert.Multiple())
+        {
+            await Assert.That((first.Thinking?.Depth, first.Thinking?.Time)).IsEqualTo((9, null));
+            await Assert.That(IsLegal(game, next.Move)).IsTrue();
         }
     }
 
@@ -81,7 +115,7 @@ public class EngineTests
 
         var reply = await engine.SearchAsync(new ChessGame().Plies, FakeEngine.Quick);
 
-        await Assert.That(reply.Thinking?.Score).IsEqualTo(Score.Centipawns(0));
+        await Assert.That(reply.Thinking?.Score).IsEqualTo(UciScore.Centipawns(0));
     }
 
     [Test]
@@ -101,7 +135,7 @@ public class EngineTests
         using (Assert.Multiple())
         {
             await Assert.That(thinking.Ranked.Select(rank => (rank.Depth, rank.Score))).IsEquivalentTo(
-                [(2, Score.Centipawns(10)), (2, Score.Centipawns(-50)), (2, Score.Centipawns(-50))],
+                [(2, UciScore.Centipawns(10)), (2, UciScore.Centipawns(-50)), (2, UciScore.Centipawns(-50))],
                 CollectionOrdering.Matching);
             await Assert.That(thinking.Ranked.Select(rank => rank.Pv[0])).IsEquivalentTo(LegalMoves(game)[..3], CollectionOrdering.Matching);
         }
@@ -146,7 +180,7 @@ public class EngineTests
 
         var reply = await engine.SearchAsync(new ChessGame().Plies, FakeEngine.Quick).WaitAsync(FakeEngine.Patience);
 
-        await Assert.That((reply.Thinking?.Depth, reply.Thinking?.Score)).IsEqualTo((2, Score.Centipawns(10)));
+        await Assert.That((reply.Thinking?.Depth, reply.Thinking?.Score)).IsEqualTo((2, UciScore.Centipawns(10)));
     }
 
     [Test]
@@ -283,12 +317,12 @@ public class EngineTests
             await Assert.That(identity.Name).IsEqualTo("Fake");
             await Assert.That(identity.Options.Select(option => $"{option.GetType().Name} {option.Name} {option.DefaultText}")).IsEquivalentTo(
             [
-                "SpinOption Hash 16",
-                "CheckOption Ponder false",
-                "ComboOption Style Normal",
-                "ButtonOption Clear Hash ",
-                "StringOption Book ",
-                "CheckOption UCI_Chess960 false",
+                "Spin Hash 16",
+                "Check Ponder false",
+                "Combo Style Normal",
+                "Button Clear Hash ",
+                "Text Book ",
+                "Check UCI_Chess960 false",
             ]);
         }
     }
@@ -725,7 +759,7 @@ public class EngineTests
 
         var reply = await engine.SearchAsync(game.Plies, FakeEngine.Quick);
 
-        await Assert.That((reply.Thinking?.Depth, reply.Thinking?.Score)).IsEqualTo((2, Score.Centipawns(7)));
+        await Assert.That((reply.Thinking?.Depth, reply.Thinking?.Score)).IsEqualTo((2, UciScore.Centipawns(7)));
     }
 
     [Test]
@@ -739,7 +773,7 @@ public class EngineTests
 
         var reply = await engine.SearchAsync(game.Plies, FakeEngine.Quick);
 
-        await Assert.That((reply.Thinking?.Depth, reply.Thinking?.Score)).IsEqualTo((1, Score.Centipawns(0)));
+        await Assert.That((reply.Thinking?.Depth, reply.Thinking?.Score)).IsEqualTo((1, UciScore.Centipawns(0)));
     }
 
     [Test]

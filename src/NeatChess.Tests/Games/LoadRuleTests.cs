@@ -1,5 +1,6 @@
 using ChessLite;
 using ChessLite.Parsing;
+using ChessLite.Uci;
 using Microsoft.Extensions.Time.Testing;
 using TUnit.Assertions.Enums;
 
@@ -11,7 +12,7 @@ public class LoadRuleTests
 
     readonly FakeTimeProvider _time = new();
 
-    static Thinking Thought(int centipawns) => new(12, Score.Centipawns(centipawns), ["e2e4"], TimeSpan.FromSeconds(1), Nodes: 1000, SelectiveDepth: 14);
+    static Thinking Thought(int centipawns) => new(12, UciScore.Centipawns(centipawns), ["e2e4"], TimeSpan.FromSeconds(1), Nodes: 1000, SelectiveDepth: 14);
 
     ChessGame Ended(string ending)
     {

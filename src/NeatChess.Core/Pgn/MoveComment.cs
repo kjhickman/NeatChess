@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text.RegularExpressions;
+using ChessLite.Uci;
 
 /// <summary>
 /// The comment a PGN carries after each move, read and written both ways. An engine's move with its thinking is
@@ -40,8 +41,8 @@ static partial class MoveComment
     {
         var score = thinking.Score switch
         {
-            { Kind: ScoreKind.Mate, Value: < 0 } mated => string.Create(CultureInfo.InvariantCulture, $"-M{-mated.Value}"),
-            { Kind: ScoreKind.Mate } mating => string.Create(CultureInfo.InvariantCulture, $"+M{mating.Value}"),
+            { IsMate: true, Value: < 0 } mated => string.Create(CultureInfo.InvariantCulture, $"-M{-mated.Value}"),
+            { IsMate: true } mating => string.Create(CultureInfo.InvariantCulture, $"+M{mating.Value}"),
             var centipawns => (centipawns.Value / 100m).ToString("+0.00;-0.00;0.00", CultureInfo.InvariantCulture),
         };
         var seconds = time is { } took ? $" {GameTags.Seconds(took)}s" : "";
@@ -52,8 +53,8 @@ static partial class MoveComment
     {
         var (mate, pawns, seconds) = (evaluation.Groups["mate"], evaluation.Groups["pawns"], evaluation.Groups["seconds"]);
         var score = mate.Success
-            ? Score.MateIn(int.Parse(mate.ValueSpan, CultureInfo.InvariantCulture) * (evaluation.Groups["sign"].Value == "-" ? -1 : 1))
-            : Score.Centipawns((int)(decimal.Parse(pawns.ValueSpan, NumberStyles.Number, CultureInfo.InvariantCulture) * 100));
+            ? UciScore.MateIn(int.Parse(mate.ValueSpan, CultureInfo.InvariantCulture) * (evaluation.Groups["sign"].Value == "-" ? -1 : 1))
+            : UciScore.Centipawns((int)(decimal.Parse(pawns.ValueSpan, NumberStyles.Number, CultureInfo.InvariantCulture) * 100));
         TimeSpan? time = seconds.Success
             ? TimeSpan.FromMilliseconds((long)(decimal.Parse(seconds.ValueSpan, NumberStyles.Number, CultureInfo.InvariantCulture) * 1000))
             : null;

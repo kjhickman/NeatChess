@@ -3,6 +3,7 @@ using System.Diagnostics;
 using System.Diagnostics.CodeAnalysis;
 using System.Text;
 using System.Threading.Channels;
+using ChessLite.Uci;
 
 sealed partial class Engine
 {
@@ -116,9 +117,12 @@ sealed partial class Engine
             if (line is not null)
             {
                 _log?.Append(LineDirection.FromEngine, line);
-                var message = Uci.Parse(line);
-                _heardOnReadingThread?.Invoke(message);
-                _messages.Writer.TryWrite(message);
+                if (UciMessage.TryParse(line, out var message))
+                {
+                    _heardOnReadingThread?.Invoke(message);
+                    _messages.Writer.TryWrite(message);
+                }
+
                 return;
             }
 

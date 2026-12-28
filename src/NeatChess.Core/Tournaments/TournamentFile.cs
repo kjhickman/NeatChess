@@ -2,9 +2,11 @@ using System.Collections.Immutable;
 using System.Diagnostics.CodeAnalysis;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using System.Text.Json.Serialization.Metadata;
 using ChessLite;
 using ChessLite.Parsing;
 using ChessLite.Syzygy;
+using ChessLite.Uci;
 
 /// <summary>A tournament as its file holds it: the plan, every game started, and how it ended, or null when it never did.</summary>
 sealed record TournamentRecord(TournamentPlan Plan, ImmutableArray<TournamentGame> Games, TournamentEnd? End);
@@ -45,6 +47,8 @@ abstract record TournamentFileProblem
 sealed partial class TournamentFile(string path)
 {
     public const string Suffix = ".tournament.json";
+
+    static readonly JsonTypeInfo<Shape> ShapeJson = SavedOptions.In<Shape>(Json.Default);
 
     public string Path { get; } = System.IO.Path.GetFullPath(path);
 
@@ -107,7 +111,7 @@ sealed partial class TournamentFile(string path)
             Directory.CreateDirectory(System.IO.Path.GetDirectoryName(Path)!);
             using (var stream = File.Create(temporary))
             {
-                JsonSerializer.Serialize(stream, Write(record), Json.Default.Shape);
+                JsonSerializer.Serialize(stream, Write(record), ShapeJson);
             }
 
             File.Move(temporary, Path, overwrite: true);
@@ -124,7 +128,7 @@ sealed partial class TournamentFile(string path)
         using var stream = File.OpenRead(full);
         try
         {
-            return (JsonSerializer.Deserialize(stream, Json.Default.Shape), FileProblem.Empty);
+            return (JsonSerializer.Deserialize(stream, ShapeJson), FileProblem.Empty);
         }
         catch (Exception bad) when (bad is JsonException or ArgumentException)
         {
@@ -417,6 +421,11 @@ sealed partial class TournamentFile(string path)
         RespectNullableAnnotations = true,
         RespectRequiredConstructorParameters = true)]
     [JsonSerializable(typeof(Shape))]
+    [JsonSerializable(typeof(UciOption.Check))]
+    [JsonSerializable(typeof(UciOption.Spin))]
+    [JsonSerializable(typeof(UciOption.Combo))]
+    [JsonSerializable(typeof(UciOption.Text))]
+    [JsonSerializable(typeof(UciOption.Button))]
     sealed partial class Json : JsonSerializerContext;
 
     sealed record Shape(

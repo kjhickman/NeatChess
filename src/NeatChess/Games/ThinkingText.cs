@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text;
 using ChessLite;
+using ChessLite.Uci;
 
 /// <summary>
 /// What the thinking panel says about one engine's latest report. <see cref="Score"/> is from White's point of view whichever
@@ -63,15 +64,15 @@ sealed record ThinkingText(string Score, string Depth, string Effort, string Tab
 
     static string HitsText(long hits) => $"{Compact(hits)} TB hits";
 
-    static string ScoreText(Score score)
+    static string ScoreText(UciScore score)
     {
         var bound = score.Bound switch
         {
-            ScoreBound.Lower => "≥ ",
-            ScoreBound.Upper => "≤ ",
+            UciBound.Lower => "≥ ",
+            UciBound.Upper => "≤ ",
             _ => "",
         };
-        return score.Kind == ScoreKind.Mate
+        return score.IsMate
             ? string.Create(CultureInfo.InvariantCulture, $"{bound}#{score.Value}")
             : string.Create(CultureInfo.InvariantCulture, $"{bound}{score.Value / 100.0:+0.00;-0.00;0.00}");
     }

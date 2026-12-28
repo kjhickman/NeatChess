@@ -1,6 +1,7 @@
 using System.Collections.Immutable;
 using ChessLite;
 using ChessLite.Parsing;
+using ChessLite.Uci;
 using Microsoft.Extensions.Time.Testing;
 using TUnit.Assertions.Enums;
 
@@ -357,7 +358,7 @@ public class TournamentResumeTests
             await Assert.That(told.Count(values => values.Length == 0)).IsEqualTo(2);
         }
 
-        EngineOption Option(string name) => engines.Entries[0].Options.Single(option => option.Matches(name));
+        UciOption Option(string name) => engines.Entries[0].Options.Single(option => option.Matches(name));
     }
 
     [Test]

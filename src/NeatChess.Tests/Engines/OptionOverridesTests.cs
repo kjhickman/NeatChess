@@ -1,12 +1,14 @@
+using ChessLite.Uci;
+
 namespace NeatChess.Tests;
 
 public class OptionOverridesTests
 {
-    static readonly SpinOption Hash = new("Hash", 16, 1, 1024);
+    static readonly UciOption.Spin Hash = new("Hash", 16, 1, 1024);
 
-    static readonly ComboOption Style = new("Style", "Normal", ["Solid", "Normal", "Risky"]);
+    static readonly UciOption.Combo Style = new("Style", "Normal", ["Solid", "Normal", "Risky"]);
 
-    static EngineEntry Declaring(params EngineOption[] options) => TestEngines.FakeEntry() with { Options = options };
+    static EngineEntry Declaring(params UciOption[] options) => TestEngines.FakeEntry() with { Options = options };
 
     [Test]
     public async Task With_TheDefault_KeepsIt_SoTheEngineIsToldIt()
@@ -54,7 +56,7 @@ public class OptionOverridesTests
     public async Task KeepingValid_DropsOptionsTheEngineNoLongerDeclaresOrAccepts_AndKeepsTheRest()
     {
         var overrides = OptionOverrides.None.With(Hash, "512").With(Style, "Risky");
-        var smallerHash = new SpinOption("Hash", 16, 1, 256);
+        var smallerHash = new UciOption.Spin("Hash", 16, 1, 256);
 
         using (Assert.Multiple())
         {
@@ -82,7 +84,7 @@ public class OptionOverridesTests
     [Test]
     public async Task Equals_SameValuesInAnyOrderAndAnyCase_AndDifferentValuesDiffer()
     {
-        var lowerHash = new SpinOption("hash", 16, 1, 1024);
+        var lowerHash = new UciOption.Spin("hash", 16, 1, 1024);
         var one = OptionOverrides.None.With(Hash, "64").With(Style, "Risky");
         var other = OptionOverrides.None.With(Style, "Risky").With(lowerHash, "64");
 

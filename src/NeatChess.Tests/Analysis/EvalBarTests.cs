@@ -1,4 +1,5 @@
 using Avalonia.Input;
+using ChessLite.Uci;
 
 namespace NeatChess.Tests;
 
@@ -19,7 +20,7 @@ public class EvalBarTests
             frame.At(board.Flipped ? "h8" : "a1", left, IntoTheBar));
     }
 
-    static double ShareOf(int centipawnsForWhite) => (1 + Evaluation.Height(Score.Centipawns(centipawnsForWhite))) / 2;
+    static double ShareOf(int centipawnsForWhite) => (1 + Evaluation.Height(UciScore.Centipawns(centipawnsForWhite))) / 2;
 
     [Test]
     public async Task FollowsTheBestLinesScore_WithWhitesShareOnWhitesSide()

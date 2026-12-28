@@ -1,13 +1,14 @@
 using System.Collections.Immutable;
 using System.Globalization;
 using ChessLite;
+using ChessLite.Uci;
 
 sealed partial class Engine
 {
     sealed class UciConversation
     {
         readonly bool _ponders;
-        CheckOption? _chess960Option;
+        UciOption.Check? _chess960Option;
         bool _chess960;
         Ponder? _ponder;
         volatile Watched? _watched;
@@ -39,7 +40,7 @@ sealed partial class Engine
             using var wait = Process.Wait(Process.Timeouts.Handshake, EngineFailure.NoHandshake, cancel);
             Process.Send(Uci.Hello);
             string? name = null;
-            var options = new List<EngineOption>();
+            var options = new List<UciOption>();
             while (true)
             {
                 switch (await wait.ReadAsync().ConfigureAwait(false))
@@ -47,8 +48,8 @@ sealed partial class Engine
                     case UciMessage.IdName id:
                         name = id.Name;
                         break;
-                    case UciMessage.Option option:
-                        options.Add(option.Declared);
+                    case UciOption option:
+                        options.Add(option);
                         break;
                     case UciMessage.UciOk:
                         return new EngineIdentity(name ?? "", options);
@@ -57,13 +58,13 @@ sealed partial class Engine
         }
 
         public Task ConfigureAsync(
-            IReadOnlyList<EngineOption> declared,
+            IReadOnlyList<UciOption> declared,
             IReadOnlyDictionary<string, string>? values,
             int? lines,
             CancellationToken cancel)
         {
-            var multiPv = declared.OfType<SpinOption>().FirstOrDefault(option => option.Matches(Uci.MultiPvOption));
-            _chess960Option = declared.OfType<CheckOption>().FirstOrDefault(option => option.Matches(Uci.Chess960Option));
+            var multiPv = declared.OfType<UciOption.Spin>().FirstOrDefault(option => option.Matches(UciOptionNames.MultiPv));
+            _chess960Option = declared.OfType<UciOption.Check>().FirstOrDefault(option => option.Matches(UciOptionNames.Chess960));
             _chess960 = _chess960Option?.Default ?? false;
             var owned = OwnOptions(values, lines, multiPv);
             var reported = multiPv?.Default ?? 1;
@@ -84,7 +85,7 @@ sealed partial class Engine
             return BarrierAsync(cancel);
         }
 
-        Dictionary<string, string> OwnOptions(IReadOnlyDictionary<string, string>? values, int? lines, SpinOption? multiPv)
+        Dictionary<string, string> OwnOptions(IReadOnlyDictionary<string, string>? values, int? lines, UciOption.Spin? multiPv)
         {
             var owned = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
             foreach (var (name, value) in values ?? ImmutableDictionary<string, string>.Empty)
@@ -92,20 +93,20 @@ sealed partial class Engine
                 owned.TryAdd(name, value);
             }
 
-            owned.Remove(Uci.PonderOption);
-            owned.Remove(Uci.Chess960Option);
+            owned.Remove(UciOptionNames.Ponder);
+            owned.Remove(UciOptionNames.Chess960);
             if (_ponders)
             {
-                owned[Uci.PonderOption] = "true";
+                owned[UciOptionNames.Ponder] = "true";
             }
 
             if (lines is { } wanted)
             {
-                owned.Remove(Uci.MultiPvOption);
-                owned[Uci.AnalyseModeOption] = "true";
+                owned.Remove(UciOptionNames.MultiPv);
+                owned[UciOptionNames.AnalyseMode] = "true";
                 if (multiPv is not null)
                 {
-                    owned[multiPv.Name] = Math.Max(multiPv.Min, Math.Min(wanted, multiPv.Max)).ToString(CultureInfo.InvariantCulture);
+                    owned[multiPv.Name] = multiPv.Clamp(wanted).ToString(CultureInfo.InvariantCulture);
                 }
             }
 
@@ -136,7 +137,7 @@ sealed partial class Engine
             }
 
             _ponder = _ponders ? Guess(request, move, best.Ponder) : null;
-            return new EngineMove(move, final);
+            return new EngineMove(move, Thinking.From(final));
         }
 
         public async Task AnalyzeAsync(Line line, CancellationToken stop)
@@ -205,9 +206,9 @@ sealed partial class Engine
             Process.Send(Uci.Position(line.Start, line.Moves, line.Is960));
         }
 
-        async Task<(UciMessage.BestMove Best, Thinking? Final)> BestMoveAsync(SearchLimit limit, CancellationToken stop)
+        async Task<(UciMessage.BestMove Best, UciMessage.Info? Final)> BestMoveAsync(SearchLimit limit, CancellationToken stop)
         {
-            Thinking? final = null;
+            UciMessage.Info? final = null;
             try
             {
                 using var thinking = Process.Wait(limit.Budget + Process.Timeouts.SearchGrace, EngineFailure.DidNotStop, stop);
@@ -259,7 +260,7 @@ sealed partial class Engine
             }
         }
 
-        async Task<(UciMessage.BestMove Best, Thinking? Final)> StopAsync(Thinking? final = null)
+        async Task<(UciMessage.BestMove Best, UciMessage.Info? Final)> StopAsync(UciMessage.Info? final = null)
         {
             using var wait = Process.Wait(Process.Timeouts.Stop, EngineFailure.DidNotStop);
             Process.Send(Uci.Stop);
@@ -272,9 +273,9 @@ sealed partial class Engine
             }
         }
 
-        static UciMessage.BestMove? Note(UciMessage message, ref Thinking? final)
+        static UciMessage.BestMove? Note(UciMessage message, ref UciMessage.Info? final)
         {
-            final = message is UciMessage.Info { MultiPv: 1 } info ? info.Thinking : final;
+            final = message is UciMessage.Info { MultiPv: null or 1 } info && Thinking.IsIn(info) ? info : final;
             return message as UciMessage.BestMove;
         }
 
@@ -284,17 +285,18 @@ sealed partial class Engine
 
             public LiveThinking? HeardOnReadingThread(UciMessage.Info info)
             {
-                if (info.MultiPv < 1 || info.MultiPv > mostRanks)
+                var rank = info.MultiPv ?? 1;
+                if (rank < 1 || rank > mostRanks || Thinking.From(info) is not { } thinking)
                 {
                     return null;
                 }
 
-                while (_ranks.Count < info.MultiPv)
+                while (_ranks.Count < rank)
                 {
                     _ranks.Add(null);
                 }
 
-                _ranks[info.MultiPv - 1] = expectedReply is null ? info.Thinking : info.Thinking with { Pv = [expectedReply, .. info.Thinking.Pv] };
+                _ranks[rank - 1] = expectedReply is null ? thinking : thinking with { Pv = [expectedReply, .. thinking.Pv] };
                 var ranked = ImmutableArray.CreateBuilder<Thinking>(_ranks.Count);
                 foreach (var known in _ranks)
                 {

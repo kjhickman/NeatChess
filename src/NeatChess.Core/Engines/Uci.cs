@@ -1,37 +1,10 @@
-using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using System.Text;
 using ChessLite;
 using ChessLite.Parsing;
+using ChessLite.Uci;
 
-abstract record UciMessage
-{
-    UciMessage()
-    {
-    }
-
-    public sealed record IdName(string Name) : UciMessage;
-
-    public sealed record Option(EngineOption Declared) : UciMessage;
-
-    public sealed record UciOk : UciMessage;
-
-    public sealed record ReadyOk : UciMessage;
-
-    /// <summary>
-    /// An <c>info</c> line that carries a depth, a score, and a principal variation. Any other <c>info</c> line is <see cref="Other"/>.
-    /// <see cref="MultiPv"/> ranks the line among those an engine reports side by side under MultiPV, 1 for the best, and is 1 when
-    /// the line names no rank.
-    /// </summary>
-    public sealed record Info(Thinking Thinking, int MultiPv) : UciMessage;
-
-    /// <summary><see cref="Move"/> is the engine's text, which may be <c>(none)</c> or <c>0000</c>.</summary>
-    public sealed record BestMove(string Move, string? Ponder) : UciMessage;
-
-    public sealed record Other(string Line) : UciMessage;
-}
-
-/// <summary>UCI text in both directions, as pure functions. <see cref="Parse"/> never throws.</summary>
+/// <summary>UCI text to an engine, as pure functions.</summary>
 static class Uci
 {
     public const string Hello = "uci";
@@ -43,24 +16,12 @@ static class Uci
     public const string PonderHit = "ponderhit";
     public const string Quit = "quit";
 
-    /// <summary>The check option that tells an engine it may be asked to ponder, so it can budget its time for it.</summary>
-    public const string PonderOption = "Ponder";
-
-    /// <summary>The spin option that says how many lines an engine reports side by side, best first.</summary>
-    public const string MultiPvOption = "MultiPV";
-
-    /// <summary>The check option that tells an engine it analyses a position instead of playing a game.</summary>
-    public const string AnalyseModeOption = "UCI_AnalyseMode";
-
-    /// <summary>The check option that tells an engine its castles are written as the king taking its own rook, as Chess960 needs.</summary>
-    public const string Chess960Option = "UCI_Chess960";
-
     const string EmptyText = "<empty>";
 
     static readonly string StandardFen = Fen.Format(new Game());
 
-    /// <summary><paramref name="value"/> has passed <see cref="EngineOption.TryAccept"/>.</summary>
-    public static string SetOption(EngineOption option, string value) => $"setoption name {option.Name} value {(value is "" ? EmptyText : value)}";
+    /// <summary><paramref name="value"/> has passed <see cref="UciOption.TryAccept"/>.</summary>
+    public static string SetOption(UciOption option, string value) => $"setoption name {option.Name} value {(value is "" ? EmptyText : value)}";
 
     /// <summary>The line from <paramref name="start"/>, with each castle written as the king taking its own rook when <paramref name="chess960"/> is set.</summary>
     public static string Position(Position start, Move[] moves, bool chess960)
@@ -98,162 +59,6 @@ static class Uci
     /// <paramref name="limit"/> holds the clocks the search will run on. The fields are those of <see cref="Go"/>.
     /// </summary>
     public static string GoPonder(SearchLimit limit, PlayerColor side) => $"go ponder{Fields(limit, side)}";
-
-    public static UciMessage Parse(string line)
-    {
-        var words = new Words(line);
-        if (words.Next() is "info")
-        {
-            return TryParseInfo(words, out var info) ? info : new UciMessage.Other(line);
-        }
-
-        return line.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries) switch
-        {
-            ["id", "name", _, ..] tokens => new UciMessage.IdName(string.Join(' ', tokens.AsSpan(2))),
-            ["option", ..] tokens when TryParseOption(tokens.AsSpan(1), out var declared) => new UciMessage.Option(declared),
-            ["uciok"] => new UciMessage.UciOk(),
-            ["readyok"] => new UciMessage.ReadyOk(),
-            ["bestmove", var move, "ponder", var ponder, ..] => new UciMessage.BestMove(move, ponder),
-            ["bestmove", var move, ..] => new UciMessage.BestMove(move, null),
-            _ => new UciMessage.Other(line),
-        };
-    }
-
-    static bool TryParseOption(ReadOnlySpan<string> tokens, [NotNullWhen(true)] out EngineOption? declared)
-    {
-        declared = null;
-        var type = tokens.IndexOf("type");
-        if (tokens is not ["name", ..] || type < 2 || type + 1 >= tokens.Length)
-        {
-            return false;
-        }
-
-        var name = string.Join(' ', tokens[1..type]);
-        var kind = tokens[type + 1];
-        var fields = tokens[(type + 2)..];
-        string? defaultText = null;
-        long? min = null;
-        long? max = null;
-        var choices = new List<string>();
-        for (var at = 0; at < fields.Length;)
-        {
-            var end = at + 1;
-            while (end < fields.Length && (kind == "string" || fields[end] is not ("default" or "min" or "max" or "var")))
-            {
-                end++;
-            }
-
-            var value = string.Join(' ', fields[(at + 1)..end]);
-            switch (fields[at])
-            {
-                case "default":
-                    defaultText = value;
-                    break;
-                case "min":
-                    min = Number(value);
-                    break;
-                case "max":
-                    max = Number(value);
-                    break;
-                case "var":
-                    choices.Add(value);
-                    break;
-                default:
-                    return false;
-            }
-
-            at = end;
-        }
-
-        declared = kind switch
-        {
-            "check" when bool.TryParse(defaultText, out var on) => new CheckOption(name, on),
-            "spin" when Number(defaultText) is { } value && min is { } low && max is { } high => new SpinOption(name, value, low, high),
-            "combo" when defaultText is not null && choices.Count > 0 => new ComboOption(name, defaultText, choices),
-            "button" => new ButtonOption(name),
-            "string" => new StringOption(name, defaultText is null or EmptyText ? "" : defaultText),
-            _ => null,
-        };
-        return declared is not null;
-    }
-
-    static bool TryParseInfo(Words words, [NotNullWhen(true)] out UciMessage.Info? info)
-    {
-        int? depth = null;
-        int? selectiveDepth = null;
-        int? multiPv = null;
-        int? centipawns = null;
-        int? mate = null;
-        long? nodes = null;
-        long? milliseconds = null;
-        int? hashFull = null;
-        long? tablebaseHits = null;
-        var bound = ScoreBound.Exact;
-        string[]? pv = null;
-        while (words.Next() is { IsEmpty: false } word)
-        {
-            switch (word)
-            {
-                case "depth":
-                    depth = (int?)Number(words.Next());
-                    break;
-                case "seldepth":
-                    selectiveDepth = (int?)Number(words.Next());
-                    break;
-                case "multipv":
-                    multiPv = (int?)Number(words.Next());
-                    break;
-                case "cp":
-                    centipawns = (int?)Number(words.Next());
-                    break;
-                case "mate":
-                    mate = (int?)Number(words.Next());
-                    break;
-                case "lowerbound":
-                    bound = ScoreBound.Lower;
-                    break;
-                case "upperbound":
-                    bound = ScoreBound.Upper;
-                    break;
-                case "nodes":
-                    nodes = Number(words.Next());
-                    break;
-                case "time":
-                    milliseconds = Number(words.Next());
-                    break;
-                case "hashfull":
-                    hashFull = (int?)Number(words.Next());
-                    break;
-                case "tbhits":
-                    tablebaseHits = Number(words.Next());
-                    break;
-                case "pv":
-                    pv = words.TakeRest();
-                    break;
-                case "string":
-                    words = default;
-                    break;
-            }
-        }
-
-        Score? score = mate is { } moves ? new Score(ScoreKind.Mate, moves, bound)
-            : centipawns is { } value ? new Score(ScoreKind.Centipawns, value, bound)
-            : null;
-        info = depth is { } plies && score is { } scored && pv is not null
-            ? new UciMessage.Info(
-                new Thinking(
-                    plies,
-                    scored,
-                    pv,
-                    milliseconds is { } time ? TimeSpan.FromMilliseconds(time) : null,
-                    nodes,
-                    selectiveDepth,
-                    hashFull,
-                    tablebaseHits),
-                multiPv ?? 1)
-            : null;
-        return info is not null;
-    }
 
     static string Fields(SearchLimit limit, PlayerColor side)
     {
@@ -307,45 +112,6 @@ static class Uci
         if (milliseconds > 0)
         {
             text.Append(CultureInfo.InvariantCulture, $" {name} {milliseconds}");
-        }
-    }
-
-    static long? Number(ReadOnlySpan<char> text) =>
-        long.TryParse(text, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out var number) ? number : null;
-
-    ref struct Words(ReadOnlySpan<char> text)
-    {
-        ReadOnlySpan<char> _rest = text;
-
-        public ReadOnlySpan<char> Next()
-        {
-            _rest = _rest.TrimStart();
-            var end = 0;
-            while (end < _rest.Length && !char.IsWhiteSpace(_rest[end]))
-            {
-                end++;
-            }
-
-            var word = _rest[..end];
-            _rest = _rest[end..];
-            return word;
-        }
-
-        public string[] TakeRest()
-        {
-            var count = 0;
-            for (var counting = this; !counting.Next().IsEmpty;)
-            {
-                count++;
-            }
-
-            var words = new string[count];
-            for (var at = 0; at < count; at++)
-            {
-                words[at] = Next().ToString();
-            }
-
-            return words;
         }
     }
 }

@@ -1,132 +1,14 @@
 using ChessLite;
 using ChessLite.Parsing;
-using TUnit.Assertions.Enums;
+using ChessLite.Uci;
 
 namespace NeatChess.Tests;
 
 public class UciTests
 {
-    static readonly SpinOption Hash = new("Hash", 16, 1, 1024);
-    static readonly CheckOption Ponder = new("Ponder", false);
-    static readonly ComboOption Style = new("Style", "Normal", ["Solid", "Normal", "Risky"]);
-    static readonly StringOption Book = new("Book", "");
-    static readonly ButtonOption ClearHash = new("Clear Hash");
+    static readonly UciOption.Spin Hash = new("Hash", 16, 1, 1024);
+    static readonly UciOption.Text Book = new("Book", "");
     static readonly TimeSpan Minute = TimeSpan.FromMinutes(1);
-
-    [Test]
-    public async Task IdNameLine_ParsesTheName()
-    {
-        await Assert.That(Uci.Parse("id name Stockfish 19")).IsEqualTo(new UciMessage.IdName("Stockfish 19"));
-    }
-
-    [Test]
-    [Arguments("id author the Stockfish developers (see AUTHORS file)")]
-    [Arguments("Stockfish 19 by the Stockfish developers (see AUTHORS file)")]
-    [Arguments("info string NNUE evaluation using nn-1a298aa575a0.nnue (109MiB, (86896, 1024, 32, 32, 1))")]
-    [Arguments("info depth 4 currmove e7e5 currmovenumber 1")]
-    [Arguments("option name Hash type spin default sixteen min 1 max 33554432")]
-    [Arguments("option name Hash type dial default 16")]
-    [Arguments("bestmove")]
-    [Arguments("")]
-    public async Task LineWithNothingToUse_IsOther(string line)
-    {
-        await Assert.That(Uci.Parse(line)).IsEqualTo(new UciMessage.Other(line));
-    }
-
-    [Test]
-    public async Task StockfishOptions_ParseByKind()
-    {
-        using (Assert.Multiple())
-        {
-            await Assert.That(Uci.Parse("option name Debug Log File type string default <empty>"))
-                .IsEqualTo(new UciMessage.Option(new StringOption("Debug Log File", "")));
-            await Assert.That(Uci.Parse("option name EvalFile type string default nn-1a298aa575a0.nnue"))
-                .IsEqualTo(new UciMessage.Option(new StringOption("EvalFile", "nn-1a298aa575a0.nnue")));
-            await Assert.That(Uci.Parse("option name Hash type spin default 16 min 1 max 33554432"))
-                .IsEqualTo(new UciMessage.Option(new SpinOption("Hash", 16, 1, 33554432)));
-            await Assert.That(Uci.Parse("option name Clear Hash type button"))
-                .IsEqualTo(new UciMessage.Option(new ButtonOption("Clear Hash")));
-            await Assert.That(Uci.Parse("option name Syzygy50MoveRule type check default true"))
-                .IsEqualTo(new UciMessage.Option(new CheckOption("Syzygy50MoveRule", true)));
-        }
-    }
-
-    [Test]
-    public async Task ComboOption_ParsesDefaultAndChoices()
-    {
-        var message = Uci.Parse("option name Play Style type combo default Very Solid var Very Solid var Normal var Risky");
-
-        var combo = (ComboOption)((UciMessage.Option)message).Declared;
-
-        using (Assert.Multiple())
-        {
-            await Assert.That(combo.Name).IsEqualTo("Play Style");
-            await Assert.That(combo.Default).IsEqualTo("Very Solid");
-            await Assert.That(combo.Choices).IsEquivalentTo(["Very Solid", "Normal", "Risky"], CollectionOrdering.Matching);
-        }
-    }
-
-    [Test]
-    public async Task InfoWithPv_ParsesThinking()
-    {
-        var message = Uci.Parse("info depth 3 seldepth 5 multipv 1 score cp -18 nodes 585 nps 292500 hashfull 0 tbhits 0 time 2 pv c7c5 g1f3 b8c6 f1c4");
-
-        var (thinking, rank) = (UciMessage.Info)message;
-
-        using (Assert.Multiple())
-        {
-            await Assert.That(rank).IsEqualTo(1);
-            await Assert.That(thinking.Depth).IsEqualTo(3);
-            await Assert.That(thinking.SelectiveDepth).IsEqualTo(5);
-            await Assert.That(thinking.Score).IsEqualTo(Score.Centipawns(-18));
-            await Assert.That(thinking.Nodes).IsEqualTo(585);
-            await Assert.That(thinking.Time).IsEqualTo(TimeSpan.FromMilliseconds(2));
-            await Assert.That(thinking.Pv).IsEquivalentTo(["c7c5", "g1f3", "b8c6", "f1c4"], CollectionOrdering.Matching);
-        }
-    }
-
-    [Test]
-    public async Task InfoWithHashAndTablebaseHits_ParsesBoth()
-    {
-        var reported = ((UciMessage.Info)Uci.Parse("info depth 18 score cp 40 nodes 9000 time 30 hashfull 500 tbhits 12 pv e2e4")).Thinking;
-        var silent = ((UciMessage.Info)Uci.Parse("info depth 18 score cp 40 nodes 9000 time 30 pv e2e4")).Thinking;
-
-        using (Assert.Multiple())
-        {
-            await Assert.That((reported.HashFull, reported.TablebaseHits)).IsEqualTo((500, 12L));
-            await Assert.That((silent.HashFull, silent.TablebaseHits)).IsEqualTo(((int?)null, (long?)null));
-        }
-    }
-
-    [Test]
-    [Arguments("info depth 20 seldepth 27 multipv 2 score cp 12 nodes 2216580 time 812 pv d7d5 e4d5 d8d5", 2)]
-    [Arguments("info depth 20 seldepth 27 score cp 12 nodes 2216580 time 812 pv d7d5 e4d5 d8d5", 1)]
-    public async Task InfoUnderMultiPv_ParsesItsRank(string line, int rank)
-    {
-        await Assert.That(((UciMessage.Info)Uci.Parse(line)).MultiPv).IsEqualTo(rank);
-    }
-
-    [Test]
-    public async Task InfoWithBound_ParsesMateAndCentipawnScores()
-    {
-        var mated = ((UciMessage.Info)Uci.Parse("info depth 12 score mate -3 upperbound nodes 4521 time 5 pv g8h8 d1h5")).Thinking;
-        var ahead = ((UciMessage.Info)Uci.Parse("info depth 12 score cp 31 lowerbound nodes 4521 time 5 pv e7e5")).Thinking;
-
-        using (Assert.Multiple())
-        {
-            await Assert.That(mated.Score).IsEqualTo(new Score(ScoreKind.Mate, -3, ScoreBound.Upper));
-            await Assert.That(ahead.Score).IsEqualTo(new Score(ScoreKind.Centipawns, 31, ScoreBound.Lower));
-        }
-    }
-
-    [Test]
-    [Arguments("bestmove e7e5 ponder g1f3", "e7e5", "g1f3")]
-    [Arguments("bestmove e7e5", "e7e5", null)]
-    [Arguments("bestmove (none)", "(none)", null)]
-    public async Task BestMove_ParsesMoveAndPonder(string line, string move, string? ponder)
-    {
-        await Assert.That(Uci.Parse(line)).IsEqualTo(new UciMessage.BestMove(move, ponder));
-    }
 
     [Test]
     public async Task SetOption_FormatsValueAndEmptyText()
@@ -265,36 +147,6 @@ public class UciTests
     }
 
     [Test]
-    public async Task Option_AcceptedValue_ComesBackAsTheEngineExpectsIt()
-    {
-        using (Assert.Multiple())
-        {
-            await Assert.That(Accepted(Hash, "0064")).IsEqualTo("64");
-            await Assert.That(Accepted(Ponder, "True")).IsEqualTo("true");
-            await Assert.That(Accepted(Style, "risky")).IsEqualTo("Risky");
-            await Assert.That(Accepted(Book, "books/main book.bin")).IsEqualTo("books/main book.bin");
-        }
-    }
-
-    [Test]
-    public async Task Option_ValueItCannotTake_IsRejected()
-    {
-        using (Assert.Multiple())
-        {
-            await Assert.That(Accepted(Hash, "0")).IsNull();
-            await Assert.That(Accepted(Hash, "1025")).IsNull();
-            await Assert.That(Accepted(Hash, "lots")).IsNull();
-            await Assert.That(Accepted(Ponder, "1")).IsNull();
-            await Assert.That(Accepted(Style, "Wild")).IsNull();
-            await Assert.That(Accepted(ClearHash, "true")).IsNull();
-            await Assert.That(Accepted(Book, "64\nquit")).IsNull();
-            await Assert.That(Accepted(Hash, "64\nquit")).IsNull();
-            await Assert.That(Accepted(Book, "64\r")).IsNull();
-            await Assert.That(Accepted(Hash, "64\r")).IsNull();
-        }
-    }
-
-    [Test]
     [Arguments(0, 1, 1, 1, 0, 0)]
     [Arguments(1, 0, 1, 1, 0, 0)]
     [Arguments(1, 1, 0, 1, 0, 0)]
@@ -329,8 +181,6 @@ public class UciTests
 
         await Assert.That(limit.Budget).IsEqualTo(TimeSpan.FromMilliseconds(budgetMilliseconds));
     }
-
-    static string? Accepted(EngineOption option, string text) => option.TryAccept(text, out var value) ? value : null;
 
     static ClockTime Clock(double milliseconds, double increment = 0) =>
         new(TimeSpan.FromMilliseconds(milliseconds), TimeSpan.FromMilliseconds(increment));

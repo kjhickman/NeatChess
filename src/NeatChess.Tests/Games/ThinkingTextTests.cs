@@ -1,15 +1,16 @@
 using ChessLite;
 using ChessLite.Parsing;
+using ChessLite.Uci;
 
 namespace NeatChess.Tests;
 
 public class ThinkingTextTests
 {
     static Thinking Report(
-        Score score, int depth = 12, int? selectiveDepth = null, long? nodes = null, double? seconds = null, int? hashFull = null, long? tablebaseHits = null) =>
+        UciScore score, int depth = 12, int? selectiveDepth = null, long? nodes = null, double? seconds = null, int? hashFull = null, long? tablebaseHits = null) =>
         new(depth, score, [], seconds is { } time ? TimeSpan.FromSeconds(time) : null, nodes, selectiveDepth, hashFull, tablebaseHits);
 
-    static string ScoreOf(Score score, PlayerColor engine) => ThinkingText.Of(Report(score), engine, "").Score;
+    static string ScoreOf(UciScore score, PlayerColor engine) => ThinkingText.Of(Report(score), engine, "").Score;
 
     [Test]
     [Arguments(31, PlayerColor.White, "+0.31")]
@@ -20,7 +21,7 @@ public class ThinkingTextTests
     [Arguments(1234, PlayerColor.White, "+12.34")]
     public async Task Score_InCentipawns_IsPawnsFromWhitesPointOfView(int centipawns, PlayerColor engine, string shown)
     {
-        await Assert.That(ScoreOf(Score.Centipawns(centipawns), engine)).IsEqualTo(shown);
+        await Assert.That(ScoreOf(UciScore.Centipawns(centipawns), engine)).IsEqualTo(shown);
     }
 
     [Test]
@@ -30,7 +31,7 @@ public class ThinkingTextTests
     [Arguments(-2, PlayerColor.Black, "#2")]
     public async Task Score_Mate_CountsMovesFromWhitesPointOfView(int moves, PlayerColor engine, string shown)
     {
-        await Assert.That(ScoreOf(Score.MateIn(moves), engine)).IsEqualTo(shown);
+        await Assert.That(ScoreOf(UciScore.MateIn(moves), engine)).IsEqualTo(shown);
     }
 
     [Test]
@@ -40,7 +41,7 @@ public class ThinkingTextTests
     [Arguments(false, PlayerColor.Black, "≥ -0.31")]
     public async Task Score_Bound_SaysWhichWayFromWhitesPointOfView(bool lower, PlayerColor engine, string shown)
     {
-        var bounded = new Score(ScoreKind.Centipawns, 31, lower ? ScoreBound.Lower : ScoreBound.Upper);
+        var bounded = UciScore.Centipawns(31, lower ? UciBound.Lower : UciBound.Upper);
 
         await Assert.That(ScoreOf(bounded, engine)).IsEqualTo(shown);
     }
@@ -50,7 +51,7 @@ public class ThinkingTextTests
     [Arguments(20, 37, "Depth 20/37")]
     public async Task Depth_ShowsTheSelectiveDepthWhenTheEngineReportsIt(int depth, int? selectiveDepth, string shown)
     {
-        var text = ThinkingText.Of(Report(Score.Centipawns(0), depth, selectiveDepth), PlayerColor.White, "");
+        var text = ThinkingText.Of(Report(UciScore.Centipawns(0), depth, selectiveDepth), PlayerColor.White, "");
 
         await Assert.That(text.Depth).IsEqualTo(shown);
     }
@@ -64,7 +65,7 @@ public class ThinkingTextTests
     [Arguments(2_340_000_000L, 65.0, "2.34B nodes · 36M/s · 1:05")]
     public async Task Effort_ShowsNodesSpeedAndTime(long nodes, double seconds, string shown)
     {
-        var text = ThinkingText.Of(Report(Score.Centipawns(0), nodes: nodes, seconds: seconds), PlayerColor.White, "");
+        var text = ThinkingText.Of(Report(UciScore.Centipawns(0), nodes: nodes, seconds: seconds), PlayerColor.White, "");
 
         await Assert.That(text.Effort).IsEqualTo(shown);
     }
@@ -76,7 +77,7 @@ public class ThinkingTextTests
     public async Task Numbered_CountsMovesFromThePositionTheLineStartsIn(string fen, string variation, string shown)
     {
         Fen.TryParse(fen, out var from);
-        var thinking = new LiveThinking([Report(Score.Centipawns(0)) with { Pv = variation.Split(' ') }], fen, [], is960: false);
+        var thinking = new LiveThinking([Report(UciScore.Centipawns(0)) with { Pv = variation.Split(' ') }], fen, [], is960: false);
 
         await Assert.That(ThinkingText.Numbered(from!, thinking.Line(1, from!))).IsEqualTo(shown);
     }
@@ -86,9 +87,9 @@ public class ThinkingTextTests
     {
         using (Assert.Multiple())
         {
-            await Assert.That(ThinkingText.Of(Report(Score.Centipawns(0)), PlayerColor.White, "").Effort).IsEqualTo("");
-            await Assert.That(ThinkingText.Of(Report(Score.Centipawns(0), nodes: 4000), PlayerColor.White, "").Effort).IsEqualTo("4k nodes");
-            await Assert.That(ThinkingText.Of(Report(Score.Centipawns(0), seconds: 2), PlayerColor.White, "").Effort).IsEqualTo("2.00s");
+            await Assert.That(ThinkingText.Of(Report(UciScore.Centipawns(0)), PlayerColor.White, "").Effort).IsEqualTo("");
+            await Assert.That(ThinkingText.Of(Report(UciScore.Centipawns(0), nodes: 4000), PlayerColor.White, "").Effort).IsEqualTo("4k nodes");
+            await Assert.That(ThinkingText.Of(Report(UciScore.Centipawns(0), seconds: 2), PlayerColor.White, "").Effort).IsEqualTo("2.00s");
         }
     }
 
@@ -100,7 +101,7 @@ public class ThinkingTextTests
     [Arguments(null, null, "")]
     public async Task Tables_ShowWhatTheEngineReportedOfItsHashAndTablebases(int? hashFull, long? tablebaseHits, string shown)
     {
-        var text = ThinkingText.Of(Report(Score.Centipawns(0), nodes: 4000, seconds: 2, hashFull: hashFull, tablebaseHits: tablebaseHits), PlayerColor.White, "");
+        var text = ThinkingText.Of(Report(UciScore.Centipawns(0), nodes: 4000, seconds: 2, hashFull: hashFull, tablebaseHits: tablebaseHits), PlayerColor.White, "");
 
         await Assert.That((text.Tables, text.Effort)).IsEqualTo((shown, "4k nodes · 2k/s · 2.00s"));
     }

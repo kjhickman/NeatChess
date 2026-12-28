@@ -1,5 +1,6 @@
 using ChessLite;
 using ChessLite.Syzygy;
+using ChessLite.Uci;
 
 /// <summary>
 /// The rules that end a game before the rules of chess do. <see cref="ChessGame"/> keeps one beside its players, and only
@@ -39,7 +40,7 @@ sealed record Adjudication
             ?? Draw?.Judge(plies)
             ?? ((plies.Length - 1) / 2 >= MoveLimit ? GameResult.MoveLimitReached : null);
 
-    internal static bool EachScore(ReadOnlySpan<Ply> plies, int latest, int moves, Func<Score, bool> holds)
+    internal static bool EachScore(ReadOnlySpan<Ply> plies, int latest, int moves, Func<UciScore, bool> holds)
     {
         var seen = 0;
         for (var ply = latest; ply >= 1 && seen < moves; ply -= 2, seen++)
@@ -95,7 +96,7 @@ sealed record DrawAdjudication
                 : null;
     }
 
-    bool IsNearZero(Score score) => score.Kind == ScoreKind.Centipawns && score.Value >= -Centipawns && score.Value <= Centipawns;
+    bool IsNearZero(UciScore score) => !score.IsMate && score.Value >= -Centipawns && score.Value <= Centipawns;
 }
 
 /// <summary>
@@ -137,9 +138,9 @@ sealed record ResignAdjudication
             ? GameResult.ResignAdjudicated(plies[loserLatest - 1].Position.SideToMove)
             : null;
 
-    bool IsLost(Score score) => score.Kind == ScoreKind.Mate ? score.Value < 0 : score.Value <= -Centipawns;
+    bool IsLost(UciScore score) => score.IsMate ? score.Value < 0 : score.Value <= -Centipawns;
 
-    bool IsWon(Score score) => score.Kind == ScoreKind.Mate ? score.Value > 0 : score.Value >= Centipawns;
+    bool IsWon(UciScore score) => score.IsMate ? score.Value > 0 : score.Value >= Centipawns;
 }
 
 /// <summary>

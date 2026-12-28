@@ -1,4 +1,5 @@
 using ChessLite;
+using ChessLite.Uci;
 using Microsoft.Extensions.Time.Testing;
 using TUnit.Assertions.Enums;
 using static NeatChess.Tests.GameMoves;
@@ -9,7 +10,7 @@ public class EvaluationGraphTests
 {
     static readonly EnginePlayer Fake = TestEngines.Fake();
 
-    static Thinking Scored(Score score) => new(1, score, [], Time: null, Nodes: null, SelectiveDepth: null);
+    static Thinking Scored(UciScore score) => new(1, score, [], Time: null, Nodes: null, SelectiveDepth: null);
 
     static BoardWindow AgainstBlack(TestFolder folder)
     {
@@ -141,15 +142,15 @@ public class EvaluationGraphTests
     public async Task Of_EachEngineMove_IsItsScoreFromWhitesPointOfView()
     {
         var game = new Players(Fake, Fake).Seated();
-        game.EnginePlays("e2e4", Scored(Score.Centipawns(50)));
-        game.EnginePlays("e7e5", Scored(Score.Centipawns(50)));
-        game.EnginePlays("g1f3", Scored(Score.MateIn(3)));
-        game.EnginePlays("b8c6", Scored(Score.MateIn(2)));
-        game.EnginePlays("f1c4", Scored(Score.MateIn(-4)));
+        game.EnginePlays("e2e4", Scored(UciScore.Centipawns(50)));
+        game.EnginePlays("e7e5", Scored(UciScore.Centipawns(50)));
+        game.EnginePlays("g1f3", Scored(UciScore.MateIn(3)));
+        game.EnginePlays("b8c6", Scored(UciScore.MateIn(2)));
+        game.EnginePlays("f1c4", Scored(UciScore.MateIn(-4)));
         game.EnginePlays("f8c5");
 
         var points = Evaluation.Of(game.Plies);
-        var half = Evaluation.Height(Score.Centipawns(50));
+        var half = Evaluation.Height(UciScore.Centipawns(50));
 
         await Assert.That(points).IsEquivalentTo(
             [
@@ -176,17 +177,17 @@ public class EvaluationGraphTests
     public async Task Of_MovesOfTheOpeningsLine_GetNoPoints()
     {
         var game = new Players(Fake, Fake).Seated(start: Start(Opening.Standard, "e2e4", "e7e5"));
-        game.EnginePlays("g1f3", Scored(Score.Centipawns(50)));
+        game.EnginePlays("g1f3", Scored(UciScore.Centipawns(50)));
 
         await Assert.That(Evaluation.Of(game.Plies)).IsEquivalentTo(
-            [new EvaluationPoint(3, PlayerColor.White, Evaluation.Height(Score.Centipawns(50)))],
+            [new EvaluationPoint(3, PlayerColor.White, Evaluation.Height(UciScore.Centipawns(50)))],
             CollectionOrdering.Matching);
     }
 
     [Test]
     public async Task Height_GrowsWithTheScoreAndStaysInsideTheMateBand()
     {
-        var heights = new[] { -3000, -500, -100, 0, 100, 500, 3000 }.Select(centipawns => Evaluation.Height(Score.Centipawns(centipawns))).ToArray();
+        var heights = new[] { -3000, -500, -100, 0, 100, 500, 3000 }.Select(centipawns => Evaluation.Height(UciScore.Centipawns(centipawns))).ToArray();
 
         using (Assert.Multiple())
         {
@@ -195,8 +196,8 @@ public class EvaluationGraphTests
             await Assert.That(Math.Round(heights[4], 3)).IsEqualTo(0.462);
             await Assert.That(heights[5]).IsGreaterThan(0.95);
             await Assert.That(Math.Abs(heights[0] + heights[6])).IsLessThan(1e-12);
-            await Assert.That(heights[6]).IsLessThan(Evaluation.Height(Score.MateIn(9)));
-            await Assert.That(Evaluation.Height(Score.MateIn(-1))).IsEqualTo(-1);
+            await Assert.That(heights[6]).IsLessThan(Evaluation.Height(UciScore.MateIn(9)));
+            await Assert.That(Evaluation.Height(UciScore.MateIn(-1))).IsEqualTo(-1);
         }
     }
 }

@@ -1,5 +1,6 @@
 using ChessLite;
 using ChessLite.Parsing;
+using ChessLite.Uci;
 using TUnit.Assertions.Enums;
 
 namespace NeatChess.Tests;
@@ -10,15 +11,15 @@ public class AdjudicationRuleTests
     static readonly EnginePlayer Fake = TestEngines.Fake();
     static readonly Players TwoEngines = new(Fake, Fake);
     static readonly Players PersonAsWhite = new(new Person(), Fake);
-    static readonly Score? NoScore = null;
+    static readonly UciScore? NoScore = null;
 
     static GameStart At(string fen) => new(Fen.Parse(fen), [], new Opening.FromPosition(Fen.Parse(fen)));
 
-    static Score? Cp(int centipawns) => Score.Centipawns(centipawns);
+    static UciScore? Cp(int centipawns) => UciScore.Centipawns(centipawns);
 
     static ResultReason?[] EndsOnPly(int ply, ResultReason reason) => [.. Enumerable.Repeat<ResultReason?>(null, ply - 1), reason];
 
-    static ResultReason?[] ReasonsAfterEach(ChessGame game, params Score?[] scores) =>
+    static ResultReason?[] ReasonsAfterEach(ChessGame game, params UciScore?[] scores) =>
     [
         .. scores.Select(score =>
         {
@@ -81,7 +82,7 @@ public class AdjudicationRuleTests
         {
             "no score" => NoScore,
             "outside the window" => Cp(11),
-            _ => Score.MateIn(9),
+            _ => UciScore.MateIn(9),
         };
 
         var reasons = ReasonsAfterEach(game, Cp(0), broken, Cp(0), Cp(0), Cp(0), Cp(0));
@@ -124,7 +125,7 @@ public class AdjudicationRuleTests
     {
         var game = TwoEngines.Seated(adjudication: Adjudication.None with { Resign = new ResignAdjudication(moveCount: 1, centipawns: 100_000, bothAgree: false) });
 
-        ReasonsAfterEach(game, Score.MateIn(-4));
+        ReasonsAfterEach(game, UciScore.MateIn(-4));
 
         await Assert.That(game.Result?.Winner).IsEqualTo(PlayerColor.Black);
     }

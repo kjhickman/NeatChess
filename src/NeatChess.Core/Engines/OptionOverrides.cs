@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using ChessLite.Uci;
 
 /// <summary>
 /// Option values an engine plays with over its saved ones, such as a tournament's own, matched by name in any case. Each value is
@@ -16,14 +17,14 @@ sealed record OptionOverrides
     public IReadOnlyDictionary<string, string> Values => _values;
 
     /// <summary>The value <paramref name="option"/> plays with: this one when set, else <paramref name="entry"/>'s saved one.</summary>
-    public string ValueOf(EngineEntry entry, EngineOption option) =>
+    public string ValueOf(EngineEntry entry, UciOption option) =>
         _values.TryGetValue(option.Name, out var value) ? value : entry.ValueOf(option);
 
-    /// <summary>Sets <paramref name="option"/> as <see cref="EngineOption.TryAccept"/> returns <paramref name="text"/>. Text it rejects changes nothing.</summary>
-    public OptionOverrides With(EngineOption option, string text) =>
+    /// <summary>Sets <paramref name="option"/> as <see cref="UciOption.TryAccept"/> returns <paramref name="text"/>. Text it rejects changes nothing.</summary>
+    public OptionOverrides With(UciOption option, string text) =>
         option.TryAccept(text, out var value) ? new(_values.SetItem(option.Name, value)) : this;
 
-    public OptionOverrides Without(EngineOption option) => new(_values.Remove(option.Name));
+    public OptionOverrides Without(UciOption option) => new(_values.Remove(option.Name));
 
     /// <summary>The values that an option <paramref name="entry"/> declares still accepts, for an engine whose options changed since.</summary>
     public OptionOverrides KeepingValid(EngineEntry entry) =>

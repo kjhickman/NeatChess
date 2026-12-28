@@ -2,6 +2,7 @@ using System.Collections.Immutable;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Layout;
+using ChessLite.Uci;
 
 /// <summary>
 /// The tournament-only parts of New Tournament, bound to its <see cref="TournamentSetup"/> the way the editors' rows are bound to
@@ -249,7 +250,7 @@ static class TournamentRows
         var choice = new StackPanel { Orientation = Orientation.Horizontal, Spacing = OptionTable.Gap };
         choice.Children.AddRange([label, picker]);
         var host = Form.Below(new Decorator());
-        var everyEngine = new List<(EngineOption Option, Button Button)>();
+        var everyEngine = new List<(UciOption Option, Button Button)>();
         OptionTable? table = null;
         var options = new StackPanel { Margin = new Thickness(0, Form.SectionGap, 0, 0) };
         options.Children.AddRange([choice, host]);

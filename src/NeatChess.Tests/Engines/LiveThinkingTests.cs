@@ -1,6 +1,7 @@
 using System.Collections.Immutable;
 using ChessLite;
 using ChessLite.Parsing;
+using ChessLite.Uci;
 using TUnit.Assertions.Enums;
 using static NeatChess.Tests.GameMoves;
 
@@ -14,7 +15,7 @@ public class LiveThinkingTests
 
     static LiveThinking ThinkingAt(ChessGame game, int ply, params string[] pv) =>
         new(
-            [new Thinking(1, Score.Centipawns(0), pv, Time: null, Nodes: null, SelectiveDepth: null)],
+            [new Thinking(1, UciScore.Centipawns(0), pv, Time: null, Nodes: null, SelectiveDepth: null)],
             Fen.Format(game.Plies[0].Position),
             [.. game.Plies[1..(ply + 1)].ToArray().Select(played => played.Move!.Value)],
             is960: false);
@@ -176,7 +177,7 @@ public class LiveThinkingTests
         {
             await Assert.That(searching).IsTrue();
             await Assert.That((report.Depth, report.Score, report.Nodes, report.Time))
-                .IsEqualTo((3, Score.Centipawns(20), 1L, TimeSpan.FromMilliseconds(1)));
+                .IsEqualTo((3, UciScore.Centipawns(20), 1L, TimeSpan.FromMilliseconds(1)));
             await Assert.That(Sans(line)).IsEquivalentTo(game.FirstLegalLine(3), CollectionOrdering.Matching);
         }
     }

@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using ChessLite.Uci;
 
 sealed class EngineListEditor : DraftEditor<EngineLaunch>, IDisposable
 {
@@ -81,9 +82,9 @@ sealed class EngineListEditor : DraftEditor<EngineLaunch>, IDisposable
         }
     }
 
-    public string ValueOf(EngineOption option) => Selected?.ValueOf(option) ?? "";
+    public string ValueOf(UciOption option) => Selected?.ValueOf(option) ?? "";
 
-    public void SetValue(EngineOption option, string text)
+    public void SetValue(UciOption option, string text)
     {
         if (Selected is not { } entry)
         {

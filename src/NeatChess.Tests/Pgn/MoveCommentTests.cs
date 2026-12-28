@@ -1,5 +1,6 @@
 using System.Text.RegularExpressions;
 using ChessLite.Parsing;
+using ChessLite.Uci;
 using Microsoft.Extensions.Time.Testing;
 using TUnit.Assertions.Enums;
 using static NeatChess.Tests.GameMoves;
@@ -10,11 +11,11 @@ public partial class MoveCommentTests
 {
     static readonly EnginePlayer Fake = TestEngines.Fake() with { Clock = new TimeControl.Periods(TimeSpan.FromMinutes(5)) };
 
-    static Thinking Thought(int depth, Score score, TimeSpan? time) => new(depth, score, ["e2e4"], time, Nodes: 1000, SelectiveDepth: 20);
+    static Thinking Thought(int depth, UciScore score, TimeSpan? time) => new(depth, score, ["e2e4"], time, Nodes: 1000, SelectiveDepth: 20);
 
     static TimeSpan Ms(int milliseconds) => TimeSpan.FromMilliseconds(milliseconds);
 
-    static (int Depth, Score Score, TimeSpan? Time)? Evaluation(MoveOrigin? origin) =>
+    static (int Depth, UciScore Score, TimeSpan? Time)? Evaluation(MoveOrigin? origin) =>
         origin is MoveOrigin.ByEngine { Thinking: { } thinking } ? (thinking.Depth, thinking.Score, thinking.Time) : null;
 
     [GeneratedRegex(@"\s+")]
@@ -30,7 +31,7 @@ public partial class MoveCommentTests
     [Arguments(123456, 30, 61_005, "+1234.56/30 61.005s")]
     public async Task Write_EngineMoveInCentipawns_GivesPawnsDepthAndSeconds(int centipawns, int depth, int milliseconds, string comment)
     {
-        var written = MoveComment.Write(new MoveOrigin.ByEngine(Thought(depth, Score.Centipawns(centipawns), Ms(1))), Ms(milliseconds));
+        var written = MoveComment.Write(new MoveOrigin.ByEngine(Thought(depth, UciScore.Centipawns(centipawns), Ms(1))), Ms(milliseconds));
 
         await Assert.That(written).IsEqualTo(comment);
     }
@@ -40,7 +41,7 @@ public partial class MoveCommentTests
     [Arguments(-3, "-M3/22 3s")]
     public async Task Write_EngineMoveWithAMate_GivesTheMovesToMate(int moves, string comment)
     {
-        var written = MoveComment.Write(new MoveOrigin.ByEngine(Thought(22, Score.MateIn(moves), time: null)), Ms(3000));
+        var written = MoveComment.Write(new MoveOrigin.ByEngine(Thought(22, UciScore.MateIn(moves), time: null)), Ms(3000));
 
         await Assert.That(written).IsEqualTo(comment);
     }
@@ -48,7 +49,7 @@ public partial class MoveCommentTests
     [Test]
     public async Task Write_NoClockMeasuredTheMove_GivesTheThinkingsTime()
     {
-        var written = MoveComment.Write(new MoveOrigin.ByEngine(Thought(12, Score.Centipawns(31), Ms(380))), spent: null);
+        var written = MoveComment.Write(new MoveOrigin.ByEngine(Thought(12, UciScore.Centipawns(31), Ms(380))), spent: null);
 
         await Assert.That(written).IsEqualTo("+0.31/12 0.38s");
     }
@@ -56,7 +57,7 @@ public partial class MoveCommentTests
     [Test]
     public async Task Write_NoTimeKnown_LeavesTheSecondsOut()
     {
-        var written = MoveComment.Write(new MoveOrigin.ByEngine(Thought(12, Score.Centipawns(31), time: null)), spent: null);
+        var written = MoveComment.Write(new MoveOrigin.ByEngine(Thought(12, UciScore.Centipawns(31), time: null)), spent: null);
 
         await Assert.That(written).IsEqualTo("+0.31/12");
     }
@@ -79,7 +80,7 @@ public partial class MoveCommentTests
     [Test]
     public async Task Read_AnEvaluation_IsTheEnginesThinking()
     {
-        (int, Score, TimeSpan?)?[] read =
+        (int, UciScore, TimeSpan?)?[] read =
         [
             Evaluation(MoveComment.Read("+0.35/18 1.2s")),
             Evaluation(MoveComment.Read("-0.20/9 0.4s")),
@@ -88,13 +89,13 @@ public partial class MoveCommentTests
             Evaluation(MoveComment.Read("+M5/22")),
         ];
 
-        (int, Score, TimeSpan?)?[] thinking =
+        (int, UciScore, TimeSpan?)?[] thinking =
         [
-            (18, Score.Centipawns(35), Ms(1200)),
-            (9, Score.Centipawns(-20), Ms(400)),
-            (1, Score.Centipawns(0), Ms(1000)),
-            (40, Score.MateIn(-3), Ms(35)),
-            (22, Score.MateIn(5), null),
+            (18, UciScore.Centipawns(35), Ms(1200)),
+            (9, UciScore.Centipawns(-20), Ms(400)),
+            (1, UciScore.Centipawns(0), Ms(1000)),
+            (40, UciScore.MateIn(-3), Ms(35)),
+            (22, UciScore.MateIn(5), null),
         ];
         await Assert.That(read).IsEquivalentTo(thinking, CollectionOrdering.Matching);
     }
@@ -125,9 +126,9 @@ public partial class MoveCommentTests
     {
         MoveOrigin[] origins =
         [
-            new MoveOrigin.ByEngine(Thought(18, Score.Centipawns(35), Ms(1200))),
-            new MoveOrigin.ByEngine(Thought(7, Score.Centipawns(-1), time: null)),
-            new MoveOrigin.ByEngine(Thought(40, Score.MateIn(-3), Ms(5))),
+            new MoveOrigin.ByEngine(Thought(18, UciScore.Centipawns(35), Ms(1200))),
+            new MoveOrigin.ByEngine(Thought(7, UciScore.Centipawns(-1), time: null)),
+            new MoveOrigin.ByEngine(Thought(40, UciScore.MateIn(-3), Ms(5))),
             new MoveOrigin.FromBook(),
             new MoveOrigin.Pasted("Only move"),
             new MoveOrigin.Pasted(Comment: null),
@@ -146,11 +147,11 @@ public partial class MoveCommentTests
         var game = new Players(Fake, Fake).Seated(time, Start(Opening.Standard, "e2e4"));
         (string Uci, Thinking? Thinking, TimeSpan Took)[] replies =
         [
-            ("e7e5", Thought(9, Score.Centipawns(-20), Ms(390)), Ms(400)),
-            ("g1f3", Thought(18, Score.Centipawns(35), Ms(1150)), Ms(1200)),
+            ("e7e5", Thought(9, UciScore.Centipawns(-20), Ms(390)), Ms(400)),
+            ("g1f3", Thought(18, UciScore.Centipawns(35), Ms(1150)), Ms(1200)),
             ("b8c6", null, Ms(700)),
-            ("f1b5", Thought(22, Score.MateIn(5), Ms(2950)), Ms(3000)),
-            ("a7a6", Thought(40, Score.MateIn(-3), Ms(40)), Ms(50)),
+            ("f1b5", Thought(22, UciScore.MateIn(5), Ms(2950)), Ms(3000)),
+            ("a7a6", Thought(40, UciScore.MateIn(-3), Ms(40)), Ms(50)),
         ];
         foreach (var (uci, thinking, took) in replies)
         {
@@ -160,15 +161,15 @@ public partial class MoveCommentTests
         var reloaded = new ChessGame(time);
         reloaded.Load(Pgn.Parse(game.Pgn));
 
-        (int, Score, TimeSpan?)?[] evaluations =
+        (int, UciScore, TimeSpan?)?[] evaluations =
         [
             null,
             null,
-            (9, Score.Centipawns(-20), Ms(400)),
-            (18, Score.Centipawns(35), Ms(1200)),
+            (9, UciScore.Centipawns(-20), Ms(400)),
+            (18, UciScore.Centipawns(35), Ms(1200)),
             null,
-            (22, Score.MateIn(5), Ms(3000)),
-            (40, Score.MateIn(-3), Ms(50)),
+            (22, UciScore.MateIn(5), Ms(3000)),
+            (40, UciScore.MateIn(-3), Ms(50)),
         ];
         using (Assert.Multiple())
         {

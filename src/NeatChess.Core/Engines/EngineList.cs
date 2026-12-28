@@ -1,13 +1,16 @@
 using System.Collections.Immutable;
+using System.Text.Json.Serialization.Metadata;
 
 sealed record EngineListFile(ImmutableArray<EngineEntry> Engines);
 
 /// <summary>The saved engine list, kept in a <see cref="SavedFile{T}"/> that saves every change at once.</summary>
 sealed class EngineList(SavedFile<EngineListFile> file) : SavedValue<EngineListFile>(file)
 {
+    static readonly JsonTypeInfo<EngineListFile> Json = SavedOptions.In<EngineListFile>(SavedFileJson.Default);
+
     public ImmutableArray<EngineEntry> Entries => Value.Engines;
 
-    public static EngineList Load(string path) => new(SavedFile<EngineListFile>.Load(path, SavedFileJson.Default.EngineListFile, new([])));
+    public static EngineList Load(string path) => new(SavedFile<EngineListFile>.Load(path, Json, new([])));
 
     /// <summary>Adds <paramref name="entry"/>, or replaces the entry with its <see cref="EngineEntry.Id"/>, and saves.</summary>
     public void Put(EngineEntry entry) =>
